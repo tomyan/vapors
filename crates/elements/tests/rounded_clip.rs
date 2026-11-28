@@ -78,9 +78,13 @@ fn a_point_outside_a_rounded_corner_misses_what_the_box_clips() {
     let painted = doc.painted().expect("painted");
     let fill = painted.hit([50.0, 30.0]).expect("the fill is hit");
 
-    // Then: inside the padding box's rectangle, outside its 11px curve,
-    // the card is hit, not the fill; just inside the curve, the fill
-    assert_eq!(painted.hit([2.0, 2.0]), Some(card));
+    // Then: outside the card's 12px border curve, the body (a box is hit
+    // by its rounded border box, as in Chromium: rounded_box.events);
+    // inside the padding box's 11px curve, the fill. The band between the
+    // two curves is 1px here, inside the 1px Chromium's point leans (its
+    // 1x1 square, rounded_box.events), so it is held to Chromium at
+    // rounded_box's #thick, with an 8px border.
+    assert_eq!(painted.hit([2.0, 2.0]), Some(doc.body()));
     assert_eq!(painted.hit([5.0, 5.0]), Some(fill));
     assert_ne!(fill, card);
 }
