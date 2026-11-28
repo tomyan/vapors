@@ -174,3 +174,20 @@ fn a_scrolled_rounded_box_is_hit_by_its_curve_where_it_now_is() {
     assert_eq!(painted.hit([5.0, 5.0]), Some(round), "inside the curve");
     assert_eq!(painted.hit([2.0, 2.0]), Some(scroller), "outside the curve");
 }
+
+#[test]
+fn a_border_radius_too_large_for_f32_makes_a_pill_that_hovers() {
+    // Given: a radius past f32's range, which parses to infinity
+    let css = ".round { width: 100px; height: 60px; background-color: white; \
+        border-radius: 1e39px; }";
+    let (doc, round, _) = page(css, false);
+    let painted = doc.painted().expect("painted");
+
+    // When / Then: hit without a panic; a pill, its ends' curves 30px
+    assert_eq!(painted.hit([50.0, 30.0]), Some(round), "the middle");
+    assert_eq!(
+        painted.hit([2.0, 2.0]),
+        Some(doc.body()),
+        "outside the left end"
+    );
+}

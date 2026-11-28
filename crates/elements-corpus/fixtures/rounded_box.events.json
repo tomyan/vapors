@@ -287,6 +287,24 @@
       "line": 53,
       "selections": {},
       "values": {}
+    },
+    {
+      "action": "Click(23.0, 19.0)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "div#plain",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 64,
+      "selections": {},
+      "values": {}
     }
   ]
 }

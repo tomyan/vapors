@@ -90,6 +90,10 @@ fn unsupported_borders_corners_and_shadows_are_refused() {
         ),
         (".box { border-radius: 50%; }", "is a percentage"),
         (".box { box-shadow: inset 0 0 2px red; }", "inset shadow"),
+        (
+            ".box { font-size: 0; border-radius: 1e999em; }",
+            "`border-top-left-radius: NaNpx` is not a number",
+        ),
     ] {
         // Given
         let mut doc = document();
@@ -186,4 +190,26 @@ fn a_negative_shadow_blur_is_refused() {
             .any(|e| e.contains("negative blur radius") && e.starts_with("app.css:1:")),
         "{errors:?}"
     );
+}
+
+#[test]
+fn a_border_radius_past_chromiums_largest_length_is_drawn_at_it() {
+    // Given: a box larger than twice the largest radius, so its radii are
+    // not fitted down, with a radius past f32's range (which parsed to
+    // infinity) and one just past the largest
+    for radius in ["1e39px", "33554431px"] {
+        let sheet = format!(
+            "body {{ margin: 0; }} .box {{ width: 70000000px; height: 70000000px; \
+             background-color: red; border-radius: {radius}; }}"
+        );
+
+        // When
+        let items = painted_items(&sheet, 1.0);
+
+        // Then: 33,554,428px, as Chromium 157 computes it
+        let [Item::Quad(quad)] = items.as_slice() else {
+            panic!("{radius}: one quad, got {items:?}");
+        };
+        assert_eq!(quad.radii, [33_554_428.0; 4], "{radius}");
+    }
 }

@@ -13,8 +13,9 @@ use crate::layout::BoxRect;
 /// `radii` (CSS px, top-left, top-right, bottom-right, bottom-left): the
 /// square cut to the rect is not empty, and at each corner whose r x r
 /// square holds it whole, its point nearest the curve's centre is within
-/// the radius. What reaches outside every corner's square meets the
-/// rect's straight part.
+/// the radius (closed: a square whose left-out corner lies on the curve
+/// meets it, as Chromium answers, `rounded_box.events`). What reaches
+/// outside every corner's square meets the rect's straight part.
 ///
 /// Exact, to f32 rounding, for radii fitted to the rect (Backgrounds 3
 /// §5.5: adjacent radii sum to at most their side), so no two corners'

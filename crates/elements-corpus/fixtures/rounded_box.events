@@ -57,3 +57,9 @@ expect event click body
 # #plain, where a 1 device px square (0.5 CSS px) gives the body to the
 # first (probed 2026-11-28, entry 149; not steps, as this fixture plays at
 # its first viewport, 1x).
+# At tangency the square meets: (23, 19)'s square [23, 24) x [19, 20)
+# leaves out its corner (24, 20), which lies exactly on #plain's 20px
+# curve (20.0px from (36, 36)), and Chromium still hits the box, as
+# meets_pixel's closed test does (entry 149).
+click 23 19                   the square's excluded corner on the curve: the box
+expect event click div#plain
