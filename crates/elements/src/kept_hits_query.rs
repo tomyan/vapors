@@ -32,15 +32,19 @@ impl KeptHits {
         found
     }
 
-    /// Whether `hit` holds `point` on the page: its rect, and the rounded
-    /// clip its part is under, if any.
+    /// Whether `hit` holds `point` on the page: its rect, its element's
+    /// rounded border box when it is that element's own hit, and the
+    /// rounded clip its part is under, if any.
     fn holds_at(
         &self,
-        &(label, (frame, (_, rect))): &(Label, FramedHit),
+        &(label, (frame, (node, rect))): &(Label, FramedHit),
         point: [f32; 2],
         (frames, rounding): (&Frames, Rounding<'_>),
     ) -> bool {
         if !holds(&frames.hit(frame, rect), point) || !frames.round_holds(frame, point) {
+            return false;
+        }
+        if !self.in_own_shape((label, frame, node), point, frames) {
             return false;
         }
         let Some(&slot) = self.rounded.get(&label) else {
@@ -52,14 +56,25 @@ impl KeptHits {
                  nothing (kept_clips.rs `rounding`); reproduce with `cargo xtask test`"
             )
         });
-        let [x, y] = point;
-        let at = BoxRect {
-            x,
-            y,
-            width: 0.0,
-            height: 0.0,
-        };
-        crate::clip_rounded::holds(frames.on_page(frame, padding), radii, at)
+        crate::clip_rounded::holds(frames.on_page(frame, padding), radii, point_rect(point))
+    }
+
+    /// Whether `point` is inside the rounded border box of `node` at
+    /// `label` in `frame`, when it is that box's element; true when its
+    /// border box is square or the hit is another element's.
+    fn in_own_shape(
+        &self,
+        (label, frame, node): (Label, usize, NodeId),
+        point: [f32; 2],
+        frames: &Frames,
+    ) -> bool {
+        match self.shaped.get(&label) {
+            Some(&(shaped, border_box, radii)) if shaped == node => {
+                let on_page = frames.on_page(frame, border_box);
+                crate::clip_rounded::holds(on_page, radii, point_rect(point))
+            }
+            _ => true,
+        }
     }
 
     /// Panics, naming the point and both answers, when `found`, through
@@ -106,5 +121,16 @@ impl KeptHits {
             .filter(|hit| self.holds_at(hit, point, (frames, rounding)));
         let found = holding.max_by_key(|&&&(label, _)| label);
         (found.map(|(_, (_, (node, _)))| *node), tested.len())
+    }
+}
+
+/// `point` as a rect with no size, which a shape holds when it holds the
+/// point.
+fn point_rect([x, y]: [f32; 2]) -> BoxRect {
+    BoxRect {
+        x,
+        y,
+        width: 0.0,
+        height: 0.0,
     }
 }

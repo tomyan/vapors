@@ -224,7 +224,11 @@ The six recommendations of the first draft are taken:
     refusal is in `style/overflow.rs`, naming `border-radius` and the
     element.
 14. **Hit testing (F3.2).** Hits stay on the CPU, cut by the box's clip
-    chain in CSS px; a rounded clip cuts them by its rounded shape.
+    chain in CSS px; a rounded clip cuts them by its rounded shape. A
+    box's own hit is also cut by its border box with its fitted radii,
+    with or without an overflow clip, as Chromium hits it (entry 97, the
+    corpus's `rounded_box` fixture): a point in a cut-off corner finds
+    what is under the box.
 15. **The other class.** F1 already panics on a frame class other than
     `WholeTranslate`, naming F4a, in every build; that is the guard for
     clips under a transform, and F3 adds none.

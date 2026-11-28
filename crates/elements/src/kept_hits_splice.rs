@@ -28,7 +28,8 @@ impl KeptHits {
     }
 
     /// The hits of each `(old, new)` of `relabelled` labelled `new`, with
-    /// the rounded clip they are under: every one found by its old label
+    /// the rounded clip they are under and their rounded border box:
+    /// every one found by its old label
     /// first, while each frame's list is in
     /// order and no new label stands for an old one, then relabelled.
     fn relabel(&mut self, relabelled: &[(Label, Label)]) {
@@ -42,6 +43,11 @@ impl KeptHits {
             .filter_map(|&(old, new)| Some((new, self.rounded.remove(&old)?)))
             .collect();
         self.rounded.extend(rounded);
+        let shaped: Vec<(Label, super::Shape)> = relabelled
+            .iter()
+            .filter_map(|&(old, new)| Some((new, self.shaped.remove(&old)?)))
+            .collect();
+        self.shaped.extend(shaped);
         let found: Vec<(usize, std::ops::Range<usize>, Label)> = held
             .into_iter()
             .map(|(frame, old, new)| (frame, self.positions(frame, old), new))

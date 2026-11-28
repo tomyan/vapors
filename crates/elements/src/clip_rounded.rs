@@ -21,6 +21,14 @@ pub(crate) enum Met {
     Overlap(BoxClip),
 }
 
+/// The border box's corner radii, CSS pixels, at `border_box` with
+/// border radii `radii`: fitted as CSS scales them (Backgrounds 3 §5.5).
+/// A box is hit inside this shape (`kept_hits_query.rs`), as Chromium
+/// hits it.
+pub(crate) fn border_radii(border_box: BoxRect, radii: [f32; 4]) -> [f32; 4] {
+    crate::corners::fitted(radii, rect(border_box))
+}
+
 /// The padding box's corner radii, CSS pixels, of `layout_box` at
 /// `border_box` with border radii `radii`: the radii fitted to the
 /// border box as CSS scales them (Backgrounds 3 §5.5), less the border
@@ -32,7 +40,7 @@ pub(crate) fn padding_radii(
     border_box: BoxRect,
     radii: [f32; 4],
 ) -> [f32; 4] {
-    let fitted = crate::corners::fitted(radii, rect(border_box));
+    let fitted = border_radii(border_box, radii);
     let border = layout_box.layout.border;
     let corners = [
         border.top.max(border.left),

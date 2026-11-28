@@ -58,12 +58,19 @@ fn a_rounded_list_past_the_framing_depth_updates() {
     );
 }
 
-/// Asserts a point outside the card's top-left curve, inside its
-/// rectangle, hits the card, not the first row, and one inside the curve
-/// the row: the rows' frame is cut by the card's rounded clip.
+/// Asserts a point between the card's 12px border curve and its 11px
+/// padding curve hits the card, not the first row, and one inside the
+/// padding curve the row: the rows' frame is cut by the card's rounded
+/// clip. Outside both curves is the body's, as the card is hit by its
+/// rounded border box (as in Chromium: rounded_box.events).
 fn assert_rows_cut_round(doc: &Document, card: NodeId, row: NodeId) {
     let painted = doc.painted().expect("painted");
-    assert_eq!(painted.hit([2.0, 2.0]), Some(card), "outside the curve");
+    assert_eq!(
+        painted.hit([2.0, 2.0]),
+        Some(doc.body()),
+        "outside both curves"
+    );
+    assert_eq!(painted.hit([4.0, 4.0]), Some(card), "between the curves");
     assert_eq!(painted.hit([6.0, 6.0]), Some(row), "inside the curve");
 }
 
@@ -139,13 +146,15 @@ fn a_list_that_rounds_itself_frames_its_rows_cut_by_its_curve() {
     let page = header_list(40, &css, at(1.0));
     let doc = page.doc.borrow();
 
-    // Then: framed; outside the curve the list is hit, inside it the first
-    // row (its first cell, there)
+    // Then: framed; outside the curve is the body's (the list has no
+    // border, so its border and padding curves are one, and it is hit by
+    // its rounded border box, as in Chromium), inside it the first row
+    // (its first cell, there)
     assert_eq!(doc.update_counts().lanes_framed, 1, "the rows are framed");
     let painted = doc.painted().expect("painted");
     assert_eq!(
         painted.hit([1.0, 11.0]),
-        Some(page.list),
+        Some(doc.body()),
         "outside the curve"
     );
     let cell = doc.children(page.rows[0])[0];

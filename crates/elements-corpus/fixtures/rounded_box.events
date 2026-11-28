@@ -1,0 +1,27 @@
+# #plain: border box x 16..136, y 16..96, 20px corners, the top-left
+# curve's centre (36, 36). Chromium hits a box by its rounded border box:
+# a click in the cut-off corner misses it, one on the straight edge or
+# inside the curve hits it.
+# #holder: border box x 160..280, y 16..96, its top-left curve's centre
+# (180, 36); #over overflows past that corner (x 150..180, y 6..36) and
+# nothing clips it, so a click on it there is the child's.
+listen click
+click 19 19                   outside #plain's corner curve: the body
+expect event click body
+click 37 17                   on #plain's straight top edge: the box
+expect event click div#plain
+click 23 23                   inside #plain's corner curve: the box
+expect event click div#plain
+click 156 12                  on #over, past #holder's corner: the child
+expect event click div#over
+# #thick: border box x 304..440, y 16..112, 20px corners, an 8px border,
+# overflow hidden; its padding box x 312..432 has 12px corners. Both
+# top-left curves are centred at (324, 36). Outside the border curve is
+# the body's; between the curves is the box's (its child is clipped off
+# there); inside the padding curve is the child's.
+click 306 18                  outside #thick's border curve: the body
+expect event click body
+click 313 25                  between #thick's two curves: the box
+expect event click div#thick
+click 318 30                  inside #thick's padding curve: the child
+expect event click div#wide

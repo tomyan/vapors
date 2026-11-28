@@ -35,6 +35,8 @@ fn paint_element(node: NodeId, rect: BoxRect, input: &PaintInput<'_>, out: &mut 
         let clip = input.clip.map(|clip| clip.rect);
         out.hits.push((node, crate::clip::within(clip, rect)));
         out.cursors.insert(node, used.cursor);
+        let radii = crate::clip_rounded::border_radii(rect, used.decoration.radii);
+        out.own_radii = radii.iter().any(|r| *r > 0.0).then_some((node, radii));
     }
     if !used.visible {
         return;
