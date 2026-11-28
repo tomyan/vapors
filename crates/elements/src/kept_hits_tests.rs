@@ -137,3 +137,25 @@ fn the_patch_records_the_hits_removed_and_added() {
         "b is untouched"
     );
 }
+
+#[test]
+#[should_panic(expected = "rounded border box is NodeId(2)'s, but it holds NodeId(1)'s hit")]
+fn a_rounded_border_box_naming_another_element_than_its_hit_is_refused() {
+    // Given: a hit of element 1 whose label's shape is element 2's, which
+    // paint never makes (an element's part holds its own hit alone)
+    let (mut doc, _) = page();
+    let painted = doc.update(VIEWPORT).expect("updates");
+    let rect = crate::layout::BoxRect {
+        x: 0.0,
+        y: 0.0,
+        width: 50.0,
+        height: 50.0,
+    };
+    let frame = painted.kept_hits().hits()[0].0;
+    let mut hits = KeptHits::default();
+    let hit = std::iter::once((frame, (NodeId(1), rect)));
+    hits.put(1, hit, (None, Some((NodeId(2), rect, [10.0; 4]))));
+
+    // When / Then: refused, naming both
+    hits.hit([25.0, 25.0], &painted.frames, &|_| None);
+}

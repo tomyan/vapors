@@ -91,6 +91,40 @@ fn a_border_radius_changed_alone_moves_the_hit() {
 }
 
 #[test]
+fn a_rounded_box_a_sibling_moves_is_hit_by_its_curve_where_it_now_is() {
+    // Given: the box under a 10px spacer, laid out once
+    let css = format!("{ROUND} .spacer {{ height: 10px; }} .tall {{ height: 30px; }}");
+    let mut doc = document();
+    let body = doc.body();
+    let spacer = element(&mut doc, body, "div", "spacer");
+    let round = element(&mut doc, body, "div", "round");
+    doc.add_stylesheet("page.css", &format!("body {{ margin: 0; }} {css}"))
+        .expect("parses");
+    doc.update(viewport(400.0, 300.0)).expect("updates");
+
+    // When: the spacer grows 20px, moving the box down by whole pixels,
+    // so its kept paint is shifted, not drawn again
+    doc.set_attribute(spacer, "class", "spacer tall");
+    doc.update(viewport(400.0, 300.0)).expect("updates");
+
+    // Then: shifted; its curve now centred at (12, 42), inside it the box
+    // and outside it the body (the debug build's kept-paint check holds
+    // the kept shape to a fresh one too)
+    assert!(
+        doc.update_counts().boxes_shifted >= 1,
+        "{:?}",
+        doc.update_counts()
+    );
+    let painted = doc.painted().expect("painted");
+    assert_eq!(painted.hit([5.0, 35.0]), Some(round), "inside the curve");
+    assert_eq!(
+        painted.hit([2.0, 32.0]),
+        Some(doc.body()),
+        "outside the curve"
+    );
+}
+
+#[test]
 fn a_scrolled_rounded_box_is_hit_by_its_curve_where_it_now_is() {
     // Given: the box under a 50px spacer in a 60px scroller, scrolled 50px,
     // so it is at the page's corner with its curve centred at (12, 12)

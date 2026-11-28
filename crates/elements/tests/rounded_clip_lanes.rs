@@ -58,39 +58,40 @@ fn a_rounded_list_past_the_framing_depth_updates() {
     );
 }
 
-/// Asserts a point between the card's 12px border curve and its 11px
-/// padding curve hits the card, not the first row, and one inside the
-/// padding curve the row: the rows' frame is cut by the card's rounded
-/// clip. Outside both curves is the body's, as the card is hit by its
-/// rounded border box (as in Chromium: rounded_box.events).
-fn assert_rows_cut_round(doc: &Document, card: NodeId, row: NodeId) {
+/// Asserts a point outside the card's top-left curves, inside the first
+/// row's rect, is the body's, not the row's (the rows' frame is cut by
+/// the card's rounded clip, and the card is hit by its rounded border
+/// box, as in Chromium: `rounded_box.events`), and one inside its padding
+/// curve the row's. The 1px band between the curves is within the 1px
+/// Chromium's point leans (its 1x1 square), so the band is held to
+/// Chromium at `rounded_box`'s `#thick`, with an 8px border.
+fn assert_rows_cut_round(doc: &Document, row: NodeId) {
     let painted = doc.painted().expect("painted");
     assert_eq!(
         painted.hit([2.0, 2.0]),
         Some(doc.body()),
         "outside both curves"
     );
-    assert_eq!(painted.hit([4.0, 4.0]), Some(card), "between the curves");
     assert_eq!(painted.hit([6.0, 6.0]), Some(row), "inside the curve");
 }
 
 #[test]
 fn a_framed_lane_under_a_rounded_clip_from_above_is_cut_by_it() {
     // Given: whole-pixel rows, so the list frames them
-    let (mut doc, card, rows) = card_list("");
+    let (mut doc, _, rows) = card_list("");
 
     // When
     doc.update(at(1.0)).expect("updates");
 
     // Then
     assert_eq!(doc.update_counts().lanes_framed, 1, "the rows are framed");
-    assert_rows_cut_round(&doc, card, rows[0]);
+    assert_rows_cut_round(&doc, rows[0]);
 }
 
 #[test]
 fn a_lane_under_a_rounded_clip_that_comes_to_be_framed_is_cut_by_it() {
     // Given: a fractional row, so the list declines to frame
-    let (mut doc, card, rows) = card_list(".odd { height: 10.5px; }");
+    let (mut doc, _, rows) = card_list(".odd { height: 10.5px; }");
     doc.set_attribute(rows[10], "class", "row odd");
     doc.update(at(1.0)).expect("updates");
 
@@ -100,7 +101,7 @@ fn a_lane_under_a_rounded_clip_that_comes_to_be_framed_is_cut_by_it() {
 
     // Then
     assert_eq!(doc.update_counts().lanes_framed, 1, "the rows are framed");
-    assert_rows_cut_round(&doc, card, rows[0]);
+    assert_rows_cut_round(&doc, rows[0]);
 }
 
 #[test]

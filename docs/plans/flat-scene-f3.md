@@ -228,7 +228,10 @@ The six recommendations of the first draft are taken:
     box's own hit is also cut by its border box with its fitted radii,
     with or without an overflow clip, as Chromium hits it (entry 97, the
     corpus's `rounded_box` fixture): a point in a cut-off corner finds
-    what is under the box.
+    what is under the box. Both rounded terms test the point, where
+    Chromium tests a 1x1 px square [x, x+1) x [y, y+1), so they differ
+    within about 1.4px of a corner curve (probed: `rounded_box.events`'s
+    closing comment); matching the square is its own slice.
 15. **The other class.** F1 already panics on a frame class other than
     `WholeTranslate`, naming F4a, in every build; that is the guard for
     clips under a transform, and F3 adds none.
