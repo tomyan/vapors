@@ -164,6 +164,10 @@ fn rect(at: BoxRect) -> Rect {
     Rect::new(at.x, at.y, at.x + at.width, at.y + at.height)
 }
 
+#[path = "clip_rounded_pixel.rs"]
+mod pixel;
+pub(crate) use pixel::meets_pixel;
+
 #[cfg(test)]
 #[path = "clip_rounded_tests.rs"]
 mod tests;

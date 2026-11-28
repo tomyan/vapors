@@ -1,0 +1,78 @@
+use super::meets_pixel;
+use crate::layout::BoxRect;
+
+/// A 100 x 60 rect at the origin; with 20px corners their curves are
+/// centred at (20, 20), (80, 20), (80, 40) and (20, 40).
+const RECT: BoxRect = BoxRect {
+    x: 0.0,
+    y: 0.0,
+    width: 100.0,
+    height: 60.0,
+};
+
+#[test]
+fn a_hit_square_leans_toward_the_box_at_every_curve_but_the_bottom_right() {
+    // Given: a point just outside each curve, and the square's corner
+    // nearest that curve's centre
+    let cases = [
+        // top-left: the square's (x+1, y+1) reaches in
+        ([5.0, 5.0], true, "21.2px out, the square's (6, 6) 19.8px"),
+        ([4.0, 4.0], false, "22.6px out, the square's (5, 5) 21.2px"),
+        // top-right: (x, y+1)
+        ([94.0, 5.0], true, "20.5px out, the square's (94, 6) 19.8px"),
+        ([95.0, 4.0], false, "the square's (95, 5) 21.2px"),
+        // bottom-left: (x+1, y)
+        ([5.0, 54.0], true, "20.5px out, the square's (6, 54) 19.8px"),
+        ([4.0, 55.0], false, "the square's (5, 55) 21.2px"),
+        // bottom-right: the point itself, so no lean
+        ([94.0, 54.0], true, "19.8px, inside"),
+        (
+            [94.4, 54.4],
+            false,
+            "20.4px out, the square's nearest is the point",
+        ),
+    ];
+    for (point, meets, why) in cases {
+        // When
+        let met = meets_pixel(RECT, [20.0; 4], point);
+
+        // Then
+        assert_eq!(met, meets, "{point:?}: {why}");
+    }
+}
+
+#[test]
+fn a_hit_square_meets_a_rect_only_where_it_overlaps_it() {
+    // Given: squares at and past the edges (half-open, as the point's rect
+    // test), with square and rounded corners
+    let cases = [
+        ([100.0, 30.0], [20.0; 4], false, "starts on the right edge"),
+        ([-1.0, 30.0], [20.0; 4], false, "ends on the left edge"),
+        (
+            [-0.5, 30.0],
+            [20.0; 4],
+            true,
+            "half over the straight left edge",
+        ),
+        (
+            [50.0, -0.5],
+            [20.0; 4],
+            true,
+            "half over the straight top edge",
+        ),
+        ([-0.5, -0.5], [0.0; 4], true, "over a square corner"),
+        (
+            [-1.0, -1.0],
+            [0.0; 4],
+            false,
+            "touching a square corner's point",
+        ),
+    ];
+    for (point, radii, meets, why) in cases {
+        // When
+        let met = meets_pixel(RECT, radii, point);
+
+        // Then
+        assert_eq!(met, meets, "{point:?} with radii {radii:?}: {why}");
+    }
+}

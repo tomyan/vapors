@@ -51,6 +51,24 @@ fn a_point_in_a_rounded_corner_misses_the_box_and_finds_the_body() {
 }
 
 #[test]
+fn a_point_just_outside_a_top_left_curve_hits_the_box_as_in_chromium() {
+    // Given: a hit is the point's 1x1 px square, which Chromium tests
+    // (rounded_box.events), so it leans toward a top-left curve
+    let (doc, round, _) = page(ROUND, false);
+    let painted = doc.painted().expect("painted");
+
+    // When / Then: (3, 3) is 12.7px from the curve's centre, but its
+    // square reaches (4, 4), 11.3px, inside the 12px curve: the box;
+    // (2, 2)'s square reaches (3, 3), 12.7px: the body
+    assert_eq!(painted.hit([3.0, 3.0]), Some(round), "the square inside");
+    assert_eq!(
+        painted.hit([2.0, 2.0]),
+        Some(doc.body()),
+        "the square outside"
+    );
+}
+
+#[test]
 fn a_child_past_a_rounded_corner_with_no_clip_is_hit_there() {
     // Given: the box 20px in, its curve centred at (32, 32); the child
     // pushed 10px up and left past it (x 10..30, y 10..30), nothing clips
