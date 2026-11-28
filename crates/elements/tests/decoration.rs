@@ -187,3 +187,83 @@ fn a_negative_shadow_blur_is_refused() {
         "{errors:?}"
     );
 }
+
+#[test]
+fn a_border_radius_past_chromiums_largest_length_is_drawn_at_it() {
+    // Given: a box larger than twice the largest radius, so its radii are
+    // not fitted down, with a radius past f32's range (which parsed to
+    // infinity) and one just past the largest
+    for radius in ["1e39px", "33554431px"] {
+        let sheet = format!(
+            "body {{ margin: 0; }} .box {{ width: 70000000px; height: 70000000px; \
+             background-color: red; border-radius: {radius}; }}"
+        );
+
+        // When
+        let items = painted_items(&sheet, 1.0);
+
+        // Then: 33,554,428px, as Chromium 157 computes it
+        let [Item::Quad(quad)] = items.as_slice() else {
+            panic!("{radius}: one quad, got {items:?}");
+        };
+        assert_eq!(quad.radii, [33_554_428.0; 4], "{radius}");
+    }
+}
+
+#[test]
+fn an_infinite_radius_times_a_font_size_of_0_is_square_as_in_chromium() {
+    // Given: `1e999em` at font-size 0, which Chromium 157 computes as 0px
+    // (it clamps the literal to f32's largest, and that times 0 is 0)
+    let sheet = "body { margin: 0; } .box { width: 100px; height: 60px; \
+        background-color: red; font-size: 0; border-radius: 1e999em; }";
+
+    // When
+    let items = painted_items(sheet, 1.0);
+
+    // Then: drawn with square corners, not refused
+    let [Item::Quad(quad)] = items.as_slice() else {
+        panic!("one quad, got {items:?}");
+    };
+    assert_eq!(quad.radii, [0.0; 4]);
+}
+
+#[test]
+fn an_infinite_vw_radius_in_a_window_resized_to_nothing_updates_as_in_chromium() {
+    // Given: a `1e999vw` radius, laid out in a window
+    let mut doc = document();
+    let body = doc.body();
+    element(&mut doc, body, "div", "box");
+    let sheet = "body { margin: 0; } .box { width: 100px; height: 60px; \
+        background-color: red; border-radius: 1e999vw; }";
+    doc.add_stylesheet("app.css", sheet).expect("parses");
+    let at = |width, height| Viewport {
+        width,
+        height,
+        scale: 1.0,
+    };
+    doc.update(at(400.0, 300.0)).expect("updates");
+
+    // When: the window is resized to nothing, where the radius is an
+    // infinite length times 0
+    let resized = doc.update(at(0.0, 0.0)).map(quad_radii);
+
+    // Then: it updates, with square corners (Chromium computes the radius
+    // as 0px), and back at a size the box is a pill again
+    assert_eq!(
+        resized,
+        Ok(vec![[0.0; 4]]),
+        "a resize to 0x0 is not refused"
+    );
+    let painted = doc.update(at(400.0, 300.0)).expect("updates");
+    assert_eq!(quad_radii(painted), vec![[30.0; 4]], "a pill at 400x300");
+}
+
+/// The radii of every quad `painted` draws.
+fn quad_radii(painted: &vapors_elements::Painted) -> Vec<[f32; 4]> {
+    let scene = painted.scene().to_scene();
+    let quads = scene.items().iter().filter_map(|item| match item {
+        Item::Quad(quad) => Some(quad.radii),
+        _ => None,
+    });
+    quads.collect()
+}

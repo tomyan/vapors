@@ -32,9 +32,10 @@ impl KeptHits {
         found
     }
 
-    /// Whether `hit` holds `point` on the page: its rect, its element's
-    /// rounded border box when it is that element's own hit, and the
-    /// rounded clip its part is under, if any.
+    /// Whether `hit` holds `point` on the page: its rect holds the point;
+    /// its element's rounded border box, when it is that element's own
+    /// hit, and the rounded clips it is under meet the point's 1x1 px hit
+    /// square (`clip_rounded::meets_pixel`, as Chromium).
     fn holds_at(
         &self,
         &(label, (frame, (node, rect))): &(Label, FramedHit),
@@ -56,11 +57,12 @@ impl KeptHits {
                  nothing (kept_clips.rs `rounding`); reproduce with `cargo xtask test`"
             )
         });
-        crate::clip_rounded::holds(frames.on_page(frame, padding), radii, point_rect(point))
+        crate::clip_rounded::meets_pixel(frames.on_page(frame, padding), radii, point)
     }
 
-    /// Whether `point` is inside the rounded border box of `node`'s hit at
-    /// `label` in `frame`; true when its border box is square. Panics when
+    /// Whether `point`'s hit square meets the rounded border box of
+    /// `node`'s hit at `label` in `frame`; true when its border box is
+    /// square. Panics when
     /// the label's shape is another element's: an element's part holds
     /// its own hit alone (`paint_own.rs`; an inline element's hits are its
     /// text run's part's, which has no shape).
@@ -79,7 +81,7 @@ impl KeptHits {
              element's part holds its own hit alone (paint_own.rs); reproduce with `cargo xtask test`"
         );
         let on_page = frames.on_page(frame, border_box);
-        crate::clip_rounded::holds(on_page, radii, point_rect(point))
+        crate::clip_rounded::meets_pixel(on_page, radii, point)
     }
 
     /// Panics, naming the point and both answers, when `found`, through
@@ -126,16 +128,5 @@ impl KeptHits {
             .filter(|hit| self.holds_at(hit, point, (frames, rounding)));
         let found = holding.max_by_key(|&&&(label, _)| label);
         (found.map(|(_, (_, (node, _)))| *node), tested.len())
-    }
-}
-
-/// `point` as a rect with no size, which a shape holds when it holds the
-/// point.
-fn point_rect([x, y]: [f32; 2]) -> BoxRect {
-    BoxRect {
-        x,
-        y,
-        width: 0.0,
-        height: 0.0,
     }
 }

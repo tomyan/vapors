@@ -121,9 +121,25 @@ pub(crate) fn width_px(value: &Value) -> Result<f32, String> {
     }
 }
 
+/// The largest corner radius, CSS px: Chromium 157 computes any larger
+/// one (`1e39px`, `33554429px` .. `33554431px`) as this
+/// (`computedStyleMap()`, probed 2026-11-28, entry 149; Chromium clamps
+/// `width` there too, which vapors does not). A radius past f32's range
+/// otherwise reaches paint as infinity, which `corners::fitted` makes NaN.
+const MAX_RADIUS_PX: f32 = 33_554_428.0;
+
 fn radius(value: &Value) -> Result<f32, String> {
     match amount(value)? {
-        Amount::Px(px) => Ok(px),
+        // NaN is an infinite length times 0: an infinite literal times a 0
+        // factor (`1e999em` at font-size 0, or `1e999vw` in a 0-wide
+        // viewport, which a resize can make at run time), or 0 times an
+        // infinite factor (`0em` under `font-size: 1e999px`). Chromium 157
+        // clamps the literal to f32's largest at parse (it serialises
+        // `1e999em` as `3.40282e+38em`), so it computes these as 0px
+        // (computedStyleMap(), probed 2026-11-28, entry 149, the first
+        // case); so does this, deliberately, not as an error
+        Amount::Px(px) if px.is_nan() => Ok(0.0),
+        Amount::Px(px) => Ok(px.min(MAX_RADIUS_PX)),
         Amount::Fraction(_) | Amount::Calc(_) => Err(format!(
             "is a percentage, which makes elliptical corners on a box that is not square; vapors draws circular corners, so give the radius in px (a large one, such as 9999px, makes a pill), until {}",
             later("a slice after F2c")
