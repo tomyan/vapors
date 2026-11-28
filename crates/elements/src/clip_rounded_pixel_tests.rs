@@ -78,17 +78,28 @@ fn a_hit_square_meets_a_rect_only_where_it_overlaps_it() {
 }
 
 #[test]
-#[should_panic(expected = "the radii are not fitted to the rect")]
-fn unfitted_radii_are_refused() {
-    // Given: 30px corners on a 40px tall box, whose left and right
-    // corners' squares overlap, which the per-corner test does not cover
+fn radii_past_the_rect_are_fitted_to_it_before_the_square_is_tested() {
+    // Given: 30px corners on a 40px tall box, which fit as 20px ones
+    // (curves centred at (20, 20)); unfitted the curve would be centred at
+    // (30, 30)
     let box_40 = BoxRect {
         height: 40.0,
         ..RECT
     };
 
+    // When: (5, 7)'s square reaches (6, 8): 18.4px from (20, 20), inside the
+    // fitted curve; 32.6px from (30, 30), outside the unfitted one
+    let met = meets_pixel(box_40, [30.0; 4], [5.0, 7.0]);
+
+    // Then
+    assert!(met, "the fitted curve, not the radii as given");
+}
+
+#[test]
+#[should_panic(expected = "a radius is negative")]
+fn a_negative_radius_is_refused() {
     // When / Then
-    meets_pixel(box_40, [30.0; 4], [50.0, 20.0]);
+    meets_pixel(RECT, [20.0, -1.0, 20.0, 20.0], [50.0, 30.0]);
 }
 
 #[test]

@@ -16,15 +16,12 @@ use crate::layout::BoxRect;
 /// the radius. What reaches outside every corner's square meets the
 /// rect's straight part.
 ///
-/// Exact only for radii fitted to the rect (Backgrounds 3 §5.5: adjacent
-/// radii sum to at most their side), so no two corners' squares overlap
-/// and a cut leaving one crosses its edge line, which is inside the shape.
-/// The radii are fitted again to `outer` here, as their callers fit them
-/// to the same box elsewhere (`border_radii`, `padding_radii`, a frame's
-/// rounded clip) and f32 rounding of a moved rect's edges can put their
-/// sum past this side by a fraction of a pixel. Panics on a non-finite
-/// point, rect or radius, and on radii the fit moves by more than
-/// `FIT_DRIFT`, naming them.
+/// Exact, to f32 rounding, for radii fitted to the rect (Backgrounds 3
+/// §5.5: adjacent radii sum to at most their side), so no two corners'
+/// squares overlap and a cut leaving one crosses its edge line, which is
+/// inside the shape. The radii are fitted again to `outer` here
+/// (`fitted_here`). Panics on a non-finite point, rect or radius, and on
+/// a negative radius, naming them.
 pub(crate) fn meets_pixel(outer: BoxRect, radii: [f32; 4], point: [f32; 2]) -> bool {
     let radii = fitted_here(outer, radii, point);
     let [x, y] = point;
@@ -41,16 +38,20 @@ pub(crate) fn meets_pixel(outer: BoxRect, radii: [f32; 4], point: [f32; 2]) -> b
     (0..4).all(|corner| meets_corner(rect, radii[corner], corner, cut))
 }
 
-/// The most a radius may move when fitted again to the rect a hit is
-/// tested against: f32 rounding of the same box's edges at another place
-/// is under half an ulp of its coordinates, which is 0.5px only past
-/// 2^23 px (8,388,608), beyond the depth a lane frames for. More is radii
-/// fitted to another box, refused.
-const FIT_DRIFT: f32 = 0.5;
-
 /// `radii` fitted to `outer` (`corners::fitted`). Panics, naming them,
-/// when `point`, `outer` or `radii` are not finite, or when the fit moves
-/// a radius by more than `FIT_DRIFT` or one is below 0.
+/// when `point`, `outer` or `radii` are not finite, or a radius is below 0.
+///
+/// RELAXED: radii past this rect's sides are fitted to it silently, not
+/// refused. Each caller fits them to the same box elsewhere
+/// (`border_radii`, `padding_radii`, a frame's rounded clip), in its frame,
+/// and f32 rounding of the box's edges there and here differs by up to
+/// an ulp of the larger coordinates (half where one is near 0), so their
+/// sum can pass this side:
+/// 0.004px at y 80,000, 0.5px past 2^23 px, more deeper (a lane that
+/// declines framing places its rows in the page's coordinates). No bound
+/// both admits that and refuses radii of another box, which a fit that
+/// fits cannot see either. Retired when callers pass radii fitted to the
+/// rect they pass (fitted on the page, or carried with that rect).
 fn fitted_here(outer: BoxRect, radii: [f32; 4], point: [f32; 2]) -> [f32; 4] {
     let rect = [outer.x, outer.y, outer.width, outer.height];
     let finite = point
@@ -63,19 +64,13 @@ fn fitted_here(outer: BoxRect, radii: [f32; 4], point: [f32; 2]) -> [f32; 4] {
         "a hit square at {point:?} against {outer:?} with radii {radii:?}: the point, rect and \
          radii must be finite; reproduce with `cargo xtask test`"
     );
-    let fitted = crate::corners::fitted(radii, super::rect(outer));
-    let moved = radii
-        .iter()
-        .zip(fitted)
-        .map(|(r, f)| r - f)
-        .fold(0.0, f32::max);
     assert!(
-        radii.iter().all(|r| *r >= 0.0) && moved <= FIT_DRIFT,
-        "a hit square at {point:?} against {outer:?} with radii {radii:?}: the radii are not \
-         fitted to the rect (fitting moves one {moved}px, past {FIT_DRIFT}; corners::fitted); \
-         reproduce with `cargo xtask test`"
+        radii.iter().all(|r| *r >= 0.0),
+        "a hit square at {point:?} against {outer:?} with radii {radii:?}: a radius is \
+         negative, which style refuses (`<length-percentage [0,inf]>`) and no fit gives; a \
+         transition reaching it must clamp; reproduce with `cargo xtask test`"
     );
-    fitted
+    crate::corners::fitted(radii, super::rect(outer))
 }
 
 /// Whether `cut`, within `rect`, keeps a point inside corner `corner`'s
