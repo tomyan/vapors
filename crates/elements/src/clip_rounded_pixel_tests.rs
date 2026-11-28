@@ -78,7 +78,7 @@ fn a_hit_square_meets_a_rect_only_where_it_overlaps_it() {
 }
 
 #[test]
-#[should_panic(expected = "the radii fitted to the rect")]
+#[should_panic(expected = "the radii are not fitted to the rect")]
 fn unfitted_radii_are_refused() {
     // Given: 30px corners on a 40px tall box, whose left and right
     // corners' squares overlap, which the per-corner test does not cover
@@ -92,7 +92,7 @@ fn unfitted_radii_are_refused() {
 }
 
 #[test]
-#[should_panic(expected = "must be finite")]
+#[should_panic(expected = "the point, rect and radii must be finite")]
 fn a_point_that_is_not_a_number_is_refused() {
     // When / Then: a NaN point, which max and min would pass as the rect
     meets_pixel(RECT, [20.0; 4], [f32::NAN, 20.0]);
@@ -113,4 +113,26 @@ fn radii_fitted_to_exactly_their_side_are_taken() {
         "inside the left end"
     );
     assert!(!meets_pixel(pill, radii, [1.0, 1.0]), "outside its curve");
+}
+
+#[test]
+fn radii_fitted_to_the_same_box_far_down_the_page_are_taken() {
+    // Given: a 19.2px tall pill fitted where its rect is at y 80,000, where
+    // (y + h) - y rounds to 19.203125, so its radii sum past 19.2
+    let far = vapors_scene::Rect::new(0.0, 80_000.0, 100.0, 80_019.2);
+    let radii = crate::corners::fitted([9999.0; 4], far);
+    let near = BoxRect {
+        x: 0.0,
+        y: 0.0,
+        width: 100.0,
+        height: 19.2,
+    };
+    assert!(
+        radii[0] + radii[3] > near.height,
+        "the sum is past the side"
+    );
+
+    // When / Then: the same box tested near the top: fitted again, not
+    // refused, and hit inside its left end
+    assert!(meets_pixel(near, radii, [9.0, 9.0]), "inside the left end");
 }
