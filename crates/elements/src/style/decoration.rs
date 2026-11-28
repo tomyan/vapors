@@ -130,11 +130,15 @@ const MAX_RADIUS_PX: f32 = 33_554_428.0;
 
 fn radius(value: &Value) -> Result<f32, String> {
     match amount(value)? {
-        // NaN (an infinite length times a 0 font size, `1e999em`) is no
-        // radius; `f32::min` would make it the largest one
-        Amount::Px(px) if px.is_nan() => Err(
-            "is not a number (an infinite length times a font size of 0); give the radius a finite length".into(),
-        ),
+        // NaN is an infinite length times 0: an infinite literal times a 0
+        // factor (`1e999em` at font-size 0, or `1e999vw` in a 0-wide
+        // viewport, which a resize can make at run time), or 0 times an
+        // infinite factor (`0em` under `font-size: 1e999px`). Chromium 157
+        // clamps the literal to f32's largest at parse (it serialises
+        // `1e999em` as `3.40282e+38em`), so it computes these as 0px
+        // (computedStyleMap(), probed 2026-11-28, entry 149, the first
+        // case); so does this, deliberately, not as an error
+        Amount::Px(px) if px.is_nan() => Ok(0.0),
         Amount::Px(px) => Ok(px.min(MAX_RADIUS_PX)),
         Amount::Fraction(_) | Amount::Calc(_) => Err(format!(
             "is a percentage, which makes elliptical corners on a box that is not square; vapors draws circular corners, so give the radius in px (a large one, such as 9999px, makes a pill), until {}",
