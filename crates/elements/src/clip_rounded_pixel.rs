@@ -15,7 +15,16 @@ use crate::layout::BoxRect;
 /// square holds it whole, its point nearest the curve's centre is within
 /// the radius. What reaches outside every corner's square meets the
 /// rect's straight part.
-pub(crate) fn meets_pixel(outer: BoxRect, radii: [f32; 4], [x, y]: [f32; 2]) -> bool {
+///
+/// Exact only for radii fitted to the rect (Backgrounds 3 §5.5: adjacent
+/// radii sum to at most their side), so no two corners' squares overlap
+/// and a cut leaving one crosses its edge line, which is inside the shape;
+/// every caller passes fitted radii (`border_radii`, `padding_radii`, a
+/// frame's rounded clip). Panics on unfitted radii and on a non-finite
+/// point, rect or radius, naming them.
+pub(crate) fn meets_pixel(outer: BoxRect, radii: [f32; 4], point: [f32; 2]) -> bool {
+    refuse_unfitted(outer, radii, point);
+    let [x, y] = point;
     let rect = super::rect(outer);
     let cut = Rect::new(
         x.max(rect.left),
@@ -27,6 +36,36 @@ pub(crate) fn meets_pixel(outer: BoxRect, radii: [f32; 4], [x, y]: [f32; 2]) -> 
         return false;
     }
     (0..4).all(|corner| meets_corner(rect, radii[corner], corner, cut))
+}
+
+/// Adjacent radii may exceed their side by this share of it: float
+/// error in a fit that scales them to exactly the side (`corners::fitted`).
+const FIT_SLACK: f32 = 1e-4;
+
+/// Panics, naming them, unless `point`, `outer` and `radii` are finite,
+/// the radii at least 0 and each side's two radii within its length.
+fn refuse_unfitted(outer: BoxRect, radii: [f32; 4], point: [f32; 2]) {
+    let [tl, tr, br, bl] = radii;
+    let sides = [
+        (outer.width, tl + tr),
+        (outer.height, tr + br),
+        (outer.width, br + bl),
+        (outer.height, bl + tl),
+    ];
+    let finite = point.iter().chain(&radii).all(|v| v.is_finite())
+        && [outer.x, outer.y, outer.width, outer.height]
+            .iter()
+            .all(|v| v.is_finite());
+    let fitted = radii.iter().all(|r| *r >= 0.0)
+        && sides
+            .iter()
+            .all(|(side, sum)| *sum <= side * (1.0 + FIT_SLACK));
+    assert!(
+        finite && fitted,
+        "a hit square at {point:?} against {outer:?} with radii {radii:?}: the radii and point \
+         must be finite and the radii fitted to the rect (corners::fitted); reproduce with \
+         `cargo xtask test`"
+    );
 }
 
 /// Whether `cut`, within `rect`, keeps a point inside corner `corner`'s

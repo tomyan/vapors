@@ -29,7 +29,7 @@ expect event click div#wide
 # box or a rounded clip, not the point, so it leans toward the box: up to
 # about 1.4px at a top-left curve, 1px along one axis at a top-right or
 # bottom-left one, not at a bottom-right one (entry 149; probed first in
-# entry 97). Each step below lies 0.5 to 2.7px outside a curve; the square
+# entry 97). Each step below lies 0.36 to 2.7px outside a curve; the square
 # meets the curve on all but the bottom-right one and the control.
 click 21 22                   0.52px outside #plain's top-left curve: the box
 expect event click div#plain
@@ -52,3 +52,8 @@ click 434.6 106.6             0.65px outside #thick's bottom-right curve: the bo
 expect event click body
 click 434.4 106.4             0.36px outside it, rounding to (434, 106): the body
 expect event click body
+# At device scale 2 the square is still 1 CSS px: played at 640x400@2
+# (deviceScaleFactor 2), Chromium gave (309, 21) #thick and (21, 22)
+# #plain, where a 1 device px square (0.5 CSS px) gives the body to the
+# first (probed 2026-11-28, entry 149; not steps, as this fixture plays at
+# its first viewport, 1x).

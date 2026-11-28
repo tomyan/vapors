@@ -76,3 +76,41 @@ fn a_hit_square_meets_a_rect_only_where_it_overlaps_it() {
         assert_eq!(met, meets, "{point:?} with radii {radii:?}: {why}");
     }
 }
+
+#[test]
+#[should_panic(expected = "the radii fitted to the rect")]
+fn unfitted_radii_are_refused() {
+    // Given: 30px corners on a 40px tall box, whose left and right
+    // corners' squares overlap, which the per-corner test does not cover
+    let box_40 = BoxRect {
+        height: 40.0,
+        ..RECT
+    };
+
+    // When / Then
+    meets_pixel(box_40, [30.0; 4], [50.0, 20.0]);
+}
+
+#[test]
+#[should_panic(expected = "must be finite")]
+fn a_point_that_is_not_a_number_is_refused() {
+    // When / Then: a NaN point, which max and min would pass as the rect
+    meets_pixel(RECT, [20.0; 4], [f32::NAN, 20.0]);
+}
+
+#[test]
+fn radii_fitted_to_exactly_their_side_are_taken() {
+    // Given: a pill, each side's two radii its whole height
+    let radii = [30.0; 4];
+    let pill = BoxRect {
+        height: 60.0,
+        ..RECT
+    };
+
+    // When / Then: inside the left end's curve, and in its cut-off corner
+    assert!(
+        meets_pixel(pill, radii, [10.0, 30.0]),
+        "inside the left end"
+    );
+    assert!(!meets_pixel(pill, radii, [1.0, 1.0]), "outside its curve");
+}
