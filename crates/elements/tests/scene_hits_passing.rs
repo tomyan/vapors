@@ -1,114 +1,68 @@
 //! A `gpu-surface` whose `pointer-events` is `none`, lying over other
-//! content, with a watched scene (docs/gpu-surface.md, "Input"): a mesh
-//! whose anchor takes the pointer is the target where the scene answers
-//! it, and everywhere else the pointer goes to what is painted below
-//! the surface. A 3D object in front of an HTML panel is hit where it
-//! is drawn, the panel where it is not (docs/plans/one-tree.md, slice
-//! T1). The page is `scene_hits_page::passing`'s; the events and the
-//! hover are in `scene_hits_passing_events.rs`.
+//! content, with a watched scene (docs/gpu-surface.md, "Input"): the
+//! pointer passes through the whole surface to what is painted below
+//! it. The scene is not asked, so a mesh whose anchor's own
+//! `pointer-events` is `auto` is not hit either (Tom, 2026-11-29, lead
+//! entry 157, Q31: this is kept; docs/plans/one-tree.md, section 6).
+//! The page is `scene_hits_page::passing`'s: both meshes' anchors
+//! compute `auto`, and the source answers a mesh at every point here.
 
 use crate::support;
 
+use std::cell::RefCell;
+use std::rc::Rc;
+use support::pointer::record;
 use support::scene_hits_page::{
     A_OVER_BODY, A_OVER_SIDE, Answer, B_OVER_SIDE, BORDER_OVER_SIDE, page, passing,
 };
 use vapors_dom::Dom;
+use vapors_elements::{Cursor, Document};
 
 #[test]
 fn the_surface_is_painted_over_side_so_one_that_takes_the_pointer_hides_it() {
     // Given: the page as the other tests have it, the surface taking
     // the pointer: this is what `pointer-events: none` changes
     let page = page("gpu-surface { position: relative; } .side { margin-top: -60px; }");
-    page.answer.set(Answer::Nothing);
 
-    // Then
-    assert_eq!(page.hit(A_OVER_SIDE), Some(page.surface));
-    assert_eq!(page.hit(BORDER_OVER_SIDE), Some(page.surface));
-}
-
-#[test]
-fn a_mesh_on_a_surface_that_passes_the_pointer_is_the_target() {
-    // Given
-    let page = passing("");
-
-    // Then
+    // Then: the scene is asked and its mesh is the target
     assert_eq!(page.hit(A_OVER_SIDE), Some(page.a));
-    assert_eq!(page.hit(B_OVER_SIDE), Some(page.b));
-    assert_eq!(page.hit(A_OVER_BODY), Some(page.a));
+    assert_eq!(page.hit(BORDER_OVER_SIDE), Some(page.surface));
+    assert_eq!(page.asks.borrow().len(), 1);
 }
 
 #[test]
-fn the_scene_is_asked_once_with_the_point_from_the_content_box() {
+fn the_pointer_passes_through_a_mesh_that_takes_it_to_what_is_painted_below() {
     // Given
     let page = passing("");
-
-    // When
-    page.hit(A_OVER_SIDE);
-
-    // Then
-    assert_eq!(*page.asks.borrow(), [([50.0, 48.0], [200.0, 100.0])]);
-}
-
-#[test]
-fn where_the_scene_answers_nothing_what_is_painted_below_is_the_target() {
-    // Given
-    let page = passing("");
-    page.answer.set(Answer::Nothing);
     let body = page.doc.borrow().body();
 
     // Then
     assert_eq!(page.hit(A_OVER_SIDE), Some(page.side));
+    assert_eq!(page.hit(B_OVER_SIDE), Some(page.side));
     assert_eq!(page.hit(A_OVER_BODY), Some(body));
+    assert_eq!(page.hit(BORDER_OVER_SIDE), Some(page.side));
 }
 
 #[test]
-fn a_mesh_that_does_not_take_the_pointer_passes_it_below() {
-    for css in [".a { pointer-events: none; }", ".a { visibility: hidden; }"] {
-        // Given
-        let page = passing(css);
-
-        // Then: the source passes over a; b still takes it
-        assert_eq!(page.hit(A_OVER_SIDE), Some(page.side), "{css}");
-        assert_eq!(page.hit(B_OVER_SIDE), Some(page.b), "{css}");
-    }
-}
-
-#[test]
-fn the_border_of_a_surface_that_passes_the_pointer_passes_it_and_does_not_ask() {
+fn the_scene_is_not_asked() {
     // Given
     let page = passing("");
 
-    // Then
-    assert_eq!(page.hit(BORDER_OVER_SIDE), Some(page.side));
-    assert!(page.asks.borrow().is_empty());
-}
-
-#[test]
-fn a_hidden_surface_asks_nothing() {
-    // Given: nothing of the scene is drawn
-    let page = passing("gpu-surface { visibility: hidden; }");
-
-    // Then
-    assert_eq!(page.hit(A_OVER_SIDE), Some(page.side));
-    assert!(page.asks.borrow().is_empty());
-}
-
-#[test]
-fn with_no_scene_watched_on_the_surface_the_pointer_passes() {
-    // Given: the scene is watched on "view", and the surface is "other"
-    let page = passing("");
-    page.doc
-        .borrow_mut()
-        .set_attribute(page.surface, "name", "other");
+    // When: a hit test, a move, a press, and a node of the scene moving
+    // under the resting pointer
+    page.hit(A_OVER_SIDE);
+    Document::pointer_moved(&page.doc, A_OVER_SIDE);
+    Document::tapped(&page.doc, A_OVER_SIDE);
+    page.doc.borrow_mut().hits_moved(page.scene);
+    page.update();
     page.update();
 
     // Then
-    assert_eq!(page.hit(A_OVER_SIDE), Some(page.side));
     assert!(page.asks.borrow().is_empty());
 }
 
 #[test]
-fn a_failing_source_passes_the_pointer_below_and_refuses_the_next_update() {
+fn a_failing_source_is_not_asked_so_no_update_is_refused() {
     // Given
     let page = passing("");
     page.answer.set(Answer::Fails);
@@ -116,58 +70,53 @@ fn a_failing_source_passes_the_pointer_below_and_refuses_the_next_update() {
     // When
     let hit = page.hit(A_OVER_SIDE);
 
-    // Then
+    // Then: `update` panics on a refusal
     assert_eq!(hit, Some(page.side));
-    let refusals = page.refusals();
-    assert!(
-        refusals
-            .iter()
-            .any(|refusal| refusal.contains("the camera is gone")
-                && refusal.contains("answered as where the scene answers no node")),
-        "{refusals:?}"
-    );
+    page.update();
 }
 
 #[test]
-fn the_box_under_the_pointer_is_the_one_below_the_surface() {
-    // Given: `Painted::hit` answers boxes only; scrolling starts there
+fn a_click_reaches_the_element_below_and_neither_the_mesh_nor_the_surface() {
+    // Given
     let page = passing("");
-
-    // Then: not the surface, though its scene answers a mesh there
-    let doc = page.doc.borrow();
-    let painted = doc.painted().expect("painted");
-    assert_eq!(painted.hit(A_OVER_SIDE), Some(page.side));
-}
-
-#[test]
-fn a_removed_surface_that_passed_the_pointer_still_passes_it() {
-    // Given: removed since the last update, so its hit is still kept
-    let page = passing("");
+    let log = Rc::new(RefCell::new(Vec::new()));
+    for (node, label) in [
+        (page.a, "a"),
+        (page.side, "side"),
+        (page.surface, "surface"),
+    ] {
+        record(&page.doc, node, "click", label, &log);
+    }
 
     // When
-    page.doc.borrow_mut().remove(page.surface);
+    Document::tapped(&page.doc, A_OVER_SIDE);
 
-    // Then: as before it was removed where its scene answers nothing
-    assert_eq!(page.hit(A_OVER_SIDE), Some(page.side));
-    assert!(page.asks.borrow().is_empty());
+    // Then
+    assert_eq!(*log.borrow(), ["side click"]);
 }
 
 #[test]
-fn a_surface_with_no_scene_over_one_with_a_mesh_passes_the_pointer_to_the_mesh() {
-    // Given: a second surface, painted over the first, no scene on it
-    let page = passing(".top { position: absolute; left: 0; top: 0; margin: 0; }");
-    {
-        let mut doc = page.doc.borrow_mut();
-        let body = doc.body();
-        let top = doc.create_element("gpu-surface");
-        doc.set_attribute(top, "name", "top");
-        doc.set_attribute(top, "class", "top");
-        doc.append(body, top);
-    }
+fn the_hover_is_the_element_belows_and_not_the_meshs() {
+    // Given: each shows its hover in a colour
+    let page = passing(
+        ".a { color: #000000; } .a:hover { color: #ff0000; } \
+         .side:hover { background-color: #ff0000; }",
+    );
+
+    // When
+    Document::pointer_moved(&page.doc, A_OVER_SIDE);
     page.update();
 
-    // Then: both pass it; the lower one's scene answers
-    assert_eq!(page.hit(A_OVER_SIDE), Some(page.a));
-    page.answer.set(Answer::Nothing);
-    assert_eq!(page.hit(A_OVER_SIDE), Some(page.side));
+    // Then
+    assert_eq!(page.a_red(), 0.0);
+    assert!(support::pointer::quad_colours(&page.doc).contains(&[255, 0, 0, 255]));
+}
+
+#[test]
+fn the_cursor_is_the_element_belows_and_not_the_meshs() {
+    // Given
+    let page = passing(".a { cursor: pointer; } .side { cursor: crosshair; }");
+
+    // Then
+    assert_eq!(page.doc.borrow().cursor(A_OVER_SIDE), Cursor::Crosshair);
 }

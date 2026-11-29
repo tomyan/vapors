@@ -20,10 +20,7 @@ pub(crate) fn paint_own(
     out: &mut Painting,
 ) {
     match &boxes[index].content {
-        Content::Element(node) => {
-            let surface = boxes[index].surface.is_some();
-            paint_element(*node, surface, rects[index], input, out);
-        }
+        Content::Element(node) => paint_element(*node, rects[index], input, out),
         Content::Text(run) => paint_text(run, rects[index], input, out),
         Content::Vacant => unreachable!("a vacant slot is no box's child"),
     }
@@ -31,24 +28,12 @@ pub(crate) fn paint_own(
 
 /// The element's shadows, then its background and border, unless it is
 /// hidden; a background that became the canvas's is not painted again.
-/// Also its place among the elements the pointer can hit. A visible
-/// `gpu-surface` (`surface`) that does not take the pointer keeps its
-/// place too, with no cursor: its hit passes the pointer to its scene's
-/// meshes and, where they answer none, to the hit below
-/// (`Painted::takes_pointer`, `events_hit.rs`).
-fn paint_element(
-    node: NodeId,
-    surface: bool,
-    rect: BoxRect,
-    input: &PaintInput<'_>,
-    out: &mut Painting,
-) {
+/// Also its place among the elements the pointer can hit.
+fn paint_element(node: NodeId, rect: BoxRect, input: &PaintInput<'_>, out: &mut Painting) {
     let used = &input.used[&node];
-    if used.visible && (used.takes_pointer || surface) {
+    if used.visible && used.takes_pointer {
         let clip = input.clip.map(|clip| clip.rect);
         out.hits.push((node, crate::clip::within(clip, rect)));
-    }
-    if used.visible && used.takes_pointer {
         out.cursors.insert(node, used.cursor);
         let radii = crate::clip_rounded::border_radii(rect, used.decoration.radii);
         out.own_radii = radii.iter().any(|r| *r > 0.0).then_some((node, radii));

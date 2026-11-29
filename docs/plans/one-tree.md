@@ -1,9 +1,10 @@
 # One document tree for HTML, SVG and 3D: thin slices
 
 Status: plan, 2026-11-29 (lead entry 157). Read from `origin/main` at
-`c08dd99c`. Slice T1 is built on the branch that adds this file; the
-other slices are proposals. No number here was measured for this
-document; each slice names what it measures.
+`c08dd99c`. Every slice is a proposal. T1 was built one way and that
+way was decided against (section 6); the branch that adds this file
+pins the behaviour that is kept. Section 6 holds the one measurement
+taken; each slice names what it measures.
 
 Direction this follows (Tom, through the lead's rendering roadmap of
 2026-11-27, "Agreed direction"): one document tree for HTML, SVG and
@@ -36,8 +37,9 @@ F12 HTML inside a scene), `css-for-3d.md` (C1 to C8),
 What the first mixed case needs that main lacks: a 3D object in front
 of live HTML and SVG has to lie on a surface painted over them, and a
 surface that takes the pointer hides them from it, while one with
-`pointer-events: none` is not hit at all, its meshes included. T1
-closes that. Everything else in the first case already draws.
+`pointer-events: none` is not hit at all, its meshes included. T1 is
+to close that, and how is open (section 6). Everything else in the
+first case already draws.
 
 ## 2. Target
 
@@ -74,7 +76,7 @@ Tom before it is built.
 
 | Step | Change | Keeps | Risk |
 |---|---|---|---|
-| M-a | Hits unified at page level (T1). No data moves | every API | low: a `pointer-events: none` surface gains a hit entry |
+| M-a | Hits unified at page level (T1). No data moves | every API | depends on the route chosen for T1 (section 6) |
 | M-b | The document owns node data: `Dom` gains typed scene-node setters (transform, geometry, material, shading) on scene tags; `scene3d-components` writes them instead of the store; the store becomes a view the document fills (`Scene` built from the tree each change, by dirty node) | `SceneRenderer`, the `gpu-surface` route, pixels | medium: two writers during the step; an assertion holds the store to the tree (one question, one answer) |
 | M-c | The painter draws scene nodes from the tree in the one pass with depth (flat-scene F8). `<Scene>` no longer needs `scene=` and `surface=`; a `<Scene>` is an element with a box | `Item::Surface` for application renderers | high: `passes` per frame, MSAA, materials, the racer's 60 s run all move; F8's acceptance applies |
 | M-d | The store's node tree is deleted; `Meshes` (geometry and material registry) stays | geometry and material handles | low once M-c holds |
@@ -97,7 +99,7 @@ need no change to how a scene is drawn.
 
 | # | Slice | A person gets | Accepted when | Cost to run |
 |---|---|---|---|---|
-| T1 | A surface with `pointer-events: none` passes the pointer to its scene's meshes, and elsewhere to what is painted below | A 3D object over a panel can be clicked where it is drawn, and the panel everywhere else | `crates/elements/tests/scene_hits_passing.rs`: mesh hit, fall-through to the element below, border, hidden surface, no watched scene, failing source, click paths, hover following a moving mesh both ways; existing `scene_hits*` unchanged | unit tier |
+| T1 | A surface lying over a panel gives the pointer to its scene's meshes where they are drawn, and elsewhere to what is painted below. Not through `pointer-events: none` on the surface, which keeps passing the pointer through the whole scene (section 6); the route is open | A 3D object over a panel can be clicked where it is drawn, and the panel everywhere else | Mesh hit, fall-through to the element below, border, hidden surface, no watched scene, failing source, click paths, hover following a moving mesh both ways; existing `scene_hits*` and `scene_hits_passing.rs` unchanged | unit tier |
 | T2 | The mixed page: a text field and an `<svg>` annotation, a `gpu-surface` over both with one opaque mesh crossing them, as a `.wisp` example with a script of fixed steps | The first mixed case on screen | At each step: the field's and the annotation's pixels are covered inside the mesh's silhouette and unchanged outside it (lavapipe, spot pixels and ink boxes as `one_scene.pixels`); `Document::hit` at points inside and outside the silhouette gives the mesh, the field, the annotation; typing in the half-covered field changes its text and its pixels outside the silhouette | gpu tier, one page |
 | T3 | Incremental work pinned on that page | Evidence that moving the object does not repaint the page | Per step with the mesh moving: `elements_restyled`, layout and paint counts 0, `batches_written` 0, one surface render, one transform slot written. Per keystroke in the field with the mesh still: 0 surface renders, the field's batch written alone. Idle: 0 frames | unit and gpu tiers, counts only |
 | T4 | Measures: GPU frame time (median, p95 from `GpuTimer`), resident GPU memory (a new sum of texture and buffer bytes alive: swapchain-size surface backing, depth, MSAA colour, atlas, retained buffers), release size of the mixed example and of hello (`ls -l` of the stripped binary and the web wasm, recorded with target, features and profile) | The baseline the one-pass work is judged against | Three scenes as the roadmap names them (static, UI-only motion, joint motion), numbers in `docs/perf/` with machine, viewport and revision; the memory sum checked against a hand count on one page | judged build; coordinated with the parity owner |
@@ -111,14 +113,8 @@ first, so T5 and T6 are refactors under fixed pixels, hits and counts.
 
 ## 5. Trade-offs
 
-- **T1's rule against "a transparent scene pixel never takes the
-  pointer".** T1 is opt-in through `pointer-events: none` on the
-  surface, the same shape as an SVG container with `none` and a shape
-  with `auto`. The alternative, always falling through where the scene
-  answers no mesh, changes what existing pages do (the surface is the
-  target today, tested and documented, and a surface may draw an
-  opaque background the document cannot see). T1 changes nothing for a
-  surface that takes the pointer.
+- **T1's routes.** Section 6 lists them. Each either changes what an
+  existing page does or adds something an author must write.
 - **Surface-first mixed case (T2 to T4) before the one pass (T6).**
   The 3D object is drawn through a texture the size of its surface
   until T6, so the first case is "HTML and SVG direct, 3D through a
@@ -138,42 +134,39 @@ first, so T5 and T6 are refactors under fixed pixels, hits and counts.
   not have (roadmap M2) and an equivalence test to be trusted; direct
   drawing needs neither.
 
-## 6. T1 as built
+## 6. T1: what was decided, and what is open
 
-- Paint: a visible `gpu-surface` whose `pointer-events` is `none`
-  keeps its hit among the kept hits, with no cursor entry
-  (`paint_own.rs`). An element that takes the pointer paints both, so
-  `Painted::takes_pointer` reads the cursor map; no new per-slot field.
-- Query: `KeptHits::held` gives every hit holding a point, last
-  painted first, held in a debug build to a scan of every hit.
-  `Document::hit` walks them: a hit that takes the pointer is the
-  target, or its scene's anchor; a surface's that does not is the
-  target only as the anchor its scene answers, else the walk goes on.
-  `Painted::hit` (boxes only; scrolling starts there) passes over such
-  a surface, and is one scan as before when the top hit takes the
-  pointer.
-- Guards: a hit painted with no cursor on anything but a `gpu-surface`
-  panics naming the painter to fix (`events_hit.rs`); a debug build
-  holds the first of `held` to the hit test's own answer. A passing
-  surface removed since the last update is passed over; a removed
-  element that takes the pointer ends the test with no target, as
-  before.
-- Cost: one hit entry per visible `pointer-events: none` surface; a
-  hit test sorts the hits holding its point (the nesting depth at that
-  point), where it took their maximum before. A surface that does not
-  take the pointer and has a watched scene now has its scene asked on
-  each hit test over it, and, while the pointer rests over it and a
-  node of the scene moves, on each update (`hits_moved`), as a surface
-  that takes the pointer already does. On main such a surface kept no
-  hit and its scene was never asked. The racer's track is one: it
-  inherits `none` from `body` (`crates/racer/ui/hud.wisp`). Where its
-  scene's anchors inherit `none` too, every ask passes over every mesh
-  and answers nothing (`crates/scene3d/src/pick.rs`). Not measured. If
-  the racer's judged run shows it, the option is to not ask a scene
-  whose own anchor computes `none`, at the price of a rule CSS does not
-  have (a mesh with `auto` under such a scene would not be hit).
-- Contract change, raised with the lead: `pointer-events: none` on a
-  surface with a watched scene no longer hides the scene's meshes from
-  the pointer when their anchors' own `pointer-events` is `auto`.
-  Scene anchors are not the surface's descendants, so a page that sets
-  `none` on a common ancestor (the racer's `html, body`) is unchanged.
+Built first and decided against (Tom, 2026-11-29, Q31): a surface with
+`pointer-events: none` and a watched scene had its scene asked, and a
+mesh whose anchor's own `pointer-events` is `auto` was the target
+where the scene answered it. It changed what `none` on a surface does
+today, so it is not taken.
+
+Kept, and pinned by `crates/elements/tests/scene_hits_passing.rs`: with
+`pointer-events: none` on a surface the pointer passes through the
+whole surface to what is painted below it. A scene watched on it is
+not asked, by a hit test, a move, a press or `hits_moved`, so a mesh
+with `auto` is not hit, hovered or pressed, and a failing source
+refuses no update.
+
+Measured on that first build, for whichever route is chosen (racer,
+release, `Racer::new()` laid out at 1100x720, no frames drawn, pointer
+moves alternating between two points over the track, Intel Core
+i5-10500T, median of 5 runs): asking a scene that answers no mesh cost
+about 2.3 µs an ask, and the event route hit-tests the point three
+times a move, so a move went from 1.43 µs to 8.26 µs. A route that
+asks a scene on a surface the racer's track would match has that cost
+on the racer.
+
+Routes for T1, none built, each a decision for Tom:
+
+| Route | An author writes | Existing pages |
+|---|---|---|
+| A surface that takes the pointer passes it below where its scene answers no mesh | nothing | change: the surface is the target there today (`scene_hits::where_the_scene_answers_nothing_the_surface_is_the_target`), and a surface may draw an opaque background the document cannot see |
+| An attribute on the surface that asks for that (a name is to be chosen) | the attribute | unchanged |
+| Wait for the scene in the one pass (T6, flat-scene F8), where a mesh is a painted item with its own hit | nothing | unchanged until M-c; the first mixed case (T2) then has the object drawn over the panel and not hit |
+
+T2 can go ahead of the choice with `pointer-events: none` on its
+surface: the field and the annotation then take the pointer everywhere,
+inside the object's silhouette too, and the mesh's hit is added to
+T2's checks once a route is taken.

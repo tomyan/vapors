@@ -119,17 +119,13 @@ impl Document {
     }
 
     /// Whether the hovered element is the surface named `surface` or in
-    /// `anchor`'s subtree, or that surface passed the pointer on to what
-    /// is hovered (`Pointer::passed`).
+    /// `anchor`'s subtree.
     fn pointer_over_scene(&self, anchor: NodeId, surface: &str) -> bool {
-        let named = |node: &NodeId| {
-            self.contains(*node) && crate::surfaces::name(&self.arena, *node) == Some(surface)
+        let Some(hovered) = self.pointer.hovered.filter(|node| self.contains(*node)) else {
+            return false;
         };
-        if self.pointer.passed.iter().any(named) {
-            return true;
-        }
-        let hovered = self.pointer.hovered.filter(|node| self.contains(*node));
-        hovered.is_some_and(|hovered| named(&hovered) || self.chain(hovered).contains(&anchor))
+        crate::surfaces::name(&self.arena, hovered) == Some(surface)
+            || self.chain(hovered).contains(&anchor)
     }
 
     /// Drops the sources of the scenes in `node`'s subtree, which is

@@ -156,8 +156,5 @@ pub(super) fn hover_capturing(document: &Rc<RefCell<Document>>) -> Option<NodeId
         doc.set_flag_chain(vapors_css::tree::States::HOVER, Some(capturing));
         doc.pointer.hovered = Some(capturing);
     }
-    // the capturing element is hovered wherever the pointer is, so no
-    // surface passed the pointer on to it (`Pointer::passed`)
-    doc.pointer.passed.clear();
     Some(capturing)
 }

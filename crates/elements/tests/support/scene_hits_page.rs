@@ -29,7 +29,7 @@ pub const SHEET: &str = "body { margin: 0; } \
     .side { height: 20px; } \
     .holder { position: absolute; left: 300px; top: 250px; width: 10px; height: 10px; }";
 
-/// What makes the page one whose surface passes the pointer on
+/// What makes the page one whose surface does not take the pointer
 /// (`scene_hits_passing.rs`): the surface positioned, so it paints over
 /// `div.side`, with `pointer-events: none`, and `side` pulled up under
 /// it. `side` then spans y 54 to 74 across the page; the surface's

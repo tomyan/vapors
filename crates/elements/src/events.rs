@@ -31,10 +31,6 @@ pub(crate) enum Asked {
 pub(crate) struct Pointer {
     pub(crate) pressed: Option<NodeId>,
     pub(crate) hovered: Option<NodeId>,
-    /// The surfaces over `hovered` under the pointer that do not take it
-    /// and whose scenes answered no mesh there, as of the last hover
-    /// test (`events_hit.rs`).
-    pub(crate) passed: Vec<NodeId>,
     /// The fingers down now, with where each last was (3-E1b).
     pub(crate) touches: Vec<(u64, Point)>,
     /// Each pointer's capture, by pointer id (the mouse's is `MOUSE`).
@@ -83,7 +79,6 @@ impl Document {
         let mut doc = document.borrow_mut();
         doc.set_flag_chain(States::HOVER, None);
         doc.pointer.hovered = None;
-        doc.pointer.passed.clear();
         doc.pointer.position = None;
         if doc.captured(MOUSE).capture.is_none() {
             doc.set_flag_chain(States::ACTIVE, None);
@@ -128,7 +123,12 @@ impl Document {
 
     fn hover(&mut self, point: Point) -> Option<NodeId> {
         self.pointer.position = Some(point);
-        self.hover_at(point)
+        let target = self.hit(point);
+        if target != self.pointer.hovered {
+            self.set_flag_chain(States::HOVER, target);
+            self.pointer.hovered = target;
+        }
+        target
     }
 
     /// `target`, the capturing element while captured (review-v77, M3),

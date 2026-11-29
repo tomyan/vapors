@@ -242,6 +242,34 @@ impl Painted {
     pub fn is_visible(&self, node: NodeId) -> bool {
         self.visible.contains(&node)
     }
+
+    /// The cursor over `point`: the one of the element it hits, the
+    /// default arrow where it hits none. Boxes only: over a `gpu-surface`
+    /// with a watched scene this is the surface's cursor, and
+    /// `Document::cursor` gives the mesh's.
+    #[must_use]
+    pub fn cursor(&self, point: [f32; 2]) -> Cursor {
+        self.hit(point)
+            .and_then(|node| self.cursors.get(&node).copied())
+            .unwrap_or(Cursor::Default)
+    }
+
+    /// The topmost element under `point` (CSS pixels) that takes the
+    /// pointer: the last one painted whose border box holds it. A box
+    /// holds its left and top edges, not its right and bottom. Boxes
+    /// only: a watched scene's meshes are hit through `Document::hit`;
+    /// scrolling starts here, at the box under the pointer.
+    #[must_use]
+    pub fn hit(&self, [x, y]: [f32; 2]) -> Option<NodeId> {
+        let rounding = |slot| self.order.clips.rounding(slot);
+        self.kept_hits().hit([x, y], &self.frames, &rounding)
+    }
+
+    /// The kept hits, gathered from the scene view when none are kept.
+    pub(crate) fn kept_hits(&self) -> &crate::kept_hits::KeptHits {
+        self.hits
+            .get_or_init(|| crate::kept_hits::KeptHits::of(&self.scene()))
+    }
 }
 
 /// The value an id names, or a panic naming the id.
@@ -252,6 +280,3 @@ fn resolved<'a, T>(value: Option<&'a T>, kind: &str, id: u32) -> &'a T {
         )
     })
 }
-
-#[path = "painted_hits.rs"]
-mod hits;

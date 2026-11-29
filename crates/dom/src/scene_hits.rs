@@ -5,10 +5,7 @@
 //! surface. The anchor it answers becomes the target: `:hover` and
 //! `:active` go on it and its ancestors, and pointer events go to it and
 //! bubble through the scene's anchors to the scene anchor and on through
-//! that anchor's HTML ancestors. Where the source answers no anchor the
-//! surface is the target; a surface whose `pointer-events` is `none` is
-//! asked all the same, and where the source answers none there, the
-//! target is what is painted below the surface.
+//! that anchor's HTML ancestors.
 
 use crate::NodeId;
 
@@ -32,10 +29,7 @@ pub struct HitAsk<'a> {
 }
 
 /// Answers the anchor under an [`HitAsk`]'s point: `Ok(None)` over no
-/// node, so the surface itself is the target. Wherever this says the
-/// surface is the target, the target for a surface whose
-/// `pointer-events` is `none` is what is painted below it. The anchor
-/// must be in the
+/// node, so the surface itself is the target. The anchor must be in the
 /// watched scene anchor's subtree and take the pointer. An `Err` is
 /// refused: the surface is the target for that hit, and the next update
 /// fails naming the scene anchor and the message (once per message). It
