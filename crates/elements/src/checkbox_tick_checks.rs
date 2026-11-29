@@ -3,13 +3,12 @@
 //! more (`display: none` on it or an ancestor, or its `type` changed) has
 //! the shape released: paint never visits it, so it would otherwise hold
 //! the shape until it leaves the tree. On a page with no shape tick this
-//! is one check of an empty map. After paint, a tick too large to draw
-//! refuses the update, naming the checkbox, as the atlas's refusal of it
-//! did before the shape route (df948235).
+//! is one check of an empty map. After paint, a tick the shape cache
+//! refuses (past its largest) refuses the update, naming the checkbox,
+//! as the atlas's refusal of it did before the shape route (df948235).
 
 use vapors_dom::NodeId;
 
-use crate::checkbox_tick_shape::MAX_SIDE_DEVICE_PX;
 use crate::document::Document;
 use crate::error::ElementError;
 use crate::layout::{Key, Placed};
@@ -32,37 +31,34 @@ impl Document {
 
 impl Document {
     /// One refusal per checkbox in `refused`, with its tick's square's
-    /// side in device px, which paint did not draw.
+    /// side in device px and the shape cache's reason, which paint did
+    /// not draw.
     ///
     /// # Errors
     /// Any checkbox in `refused`.
     pub(crate) fn refuse_large_ticks(
         &self,
-        refused: &[(NodeId, f32)],
+        refused: &[crate::paint_refusals::TickRefusal],
     ) -> Result<(), Vec<ElementError>> {
         if refused.is_empty() {
             return Ok(());
         }
-        let mut errors = Vec::new();
-        let mut seen: Vec<NodeId> = Vec::new();
-        for &(node, side) in refused {
-            if seen.contains(&node) {
-                continue; // paint can visit a box twice (a debug build's check)
-            }
-            seen.push(node);
-            let element = crate::check::describe(&self.arena, node);
-            errors.push(ElementError::Refused(too_large(&element, side)));
-        }
-        Err(errors)
+        Err(refused
+            .iter()
+            .map(|(node, side, reason)| {
+                let element = crate::check::describe(&self.arena, *node);
+                ElementError::Refused(too_large(&element, *side, reason))
+            })
+            .collect())
     }
 }
 
-fn too_large(element: &str, side: f32) -> String {
+fn too_large(element: &str, side: f32, reason: &str) -> String {
     format!(
-        "{element}: its checked tick would be drawn in a square of {side} device px, past the \
-         {MAX_SIDE_DEVICE_PX} px a checkbox's tick is drawn at; paint refuses the update rather \
-         than draw it; fix: make the checkbox smaller; reproduce: `cargo test -p vapors-elements \
-         --test tests checkbox_tick_limit`"
+        "{element}: its checked tick, in a square of {side} device px, is not drawn: {reason}; \
+         paint refuses the update rather than draw it; fix: make the checkbox smaller, or draw \
+         it at a lower device scale; reproduce: `cargo test -p vapors-elements --test tests \
+         checkbox_tick_limit`"
     )
 }
 

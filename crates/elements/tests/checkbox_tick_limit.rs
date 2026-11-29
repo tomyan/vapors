@@ -17,7 +17,7 @@ const AT_2X: Viewport = Viewport {
 };
 
 /// A checked checkbox `side` CSS px square.
-fn page(side: u32) -> (Document, NodeId) {
+fn page(side: impl std::fmt::Display) -> (Document, NodeId) {
     let mut doc = document();
     let body = doc.body();
     let input = element(&mut doc, body, "input", "giant");
@@ -78,4 +78,57 @@ fn a_tick_at_the_largest_shape_is_drawn() {
         })
         .collect();
     assert_eq!(shapes, [4096.0]);
+}
+
+#[test]
+fn a_tick_whose_rounding_crosses_the_shape_caches_most_is_refused_not_a_panic() {
+    // Given: 18204.4453125 CSS px at 2.25x, a square of 40960 device px
+    // in f32, but 4096.0005 device px per unit in the cache's arithmetic
+    // (the branch review): one answer, the cache's, decides
+    let (mut doc, _) = page(18_204.445_312_5);
+    let at = Viewport {
+        scale: 2.25,
+        ..AT_2X
+    };
+
+    // When
+    let errors = doc.update(at).err().expect("refused");
+
+    // Then
+    let text: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    assert_eq!(text.len(), 1, "{text:?}");
+    assert!(text[0].contains("past the 4096"), "{text:?}");
+}
+
+#[test]
+fn a_tick_a_scale_change_makes_too_large_is_refused() {
+    // Given: 20481 CSS px, drawn at 1x (20481 device px)
+    let (mut doc, _) = page(20_481);
+    let at_1x = Viewport {
+        scale: 1.0,
+        ..AT_2X
+    };
+    doc.update(at_1x).expect("drawn at 1x");
+
+    // When
+    let refused = doc.update(AT_2X).is_err();
+
+    // Then
+    assert!(refused);
+}
+
+#[test]
+fn a_box_grown_past_the_most_at_the_same_scale_is_refused_once() {
+    // Given: a small box drawn at 2x, its paint kept for the next update
+    let (mut doc, input) = page(20_481);
+    doc.set_attribute(input, "class", "giant small");
+    doc.update(AT_2X).expect("drawn small");
+
+    // When: it grows past the most, the update painting from the kept
+    // paint (where a debug build also paints every box fresh)
+    doc.set_attribute(input, "class", "giant");
+    let errors = doc.update(AT_2X).err().expect("refused");
+
+    // Then: one refusal, not one from each paint
+    assert_eq!(errors.len(), 1, "{errors:?}");
 }

@@ -28,6 +28,10 @@ pub(crate) struct NotPlaced {
     pub(crate) part: PartKind,
 }
 
+/// A checkbox whose tick the shape cache refuses: the checkbox, its
+/// tick's square's side in device px, and the cache's reason.
+pub(crate) type TickRefusal = (vapors_dom::NodeId, f32, String);
+
 /// What paint refused, for the update to report after paint.
 pub(crate) struct Refused {
     /// The boxes it could not place.
@@ -36,9 +40,9 @@ pub(crate) struct Refused {
     pub(crate) long_chains: Vec<(usize, usize)>,
     /// The boxes a rounded clip refuses, and why (`clip_refusals.rs`).
     pub(crate) rounded: Vec<(usize, crate::clip_refusals::RoundedRefusal)>,
-    /// The checkboxes whose tick is too large to draw, with its square's
-    /// side in device px (`checkbox_tick_checks.rs`).
-    pub(crate) ticks: Vec<(vapors_dom::NodeId, f32)>,
+    /// The checkboxes whose tick the shape cache refuses, with its
+    /// square's side in device px and why (`checkbox_tick_checks.rs`).
+    pub(crate) ticks: Vec<TickRefusal>,
 }
 
 impl Document {
