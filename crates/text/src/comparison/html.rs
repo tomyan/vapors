@@ -77,6 +77,10 @@ fn family_css(family: Family<'_>) -> String {
     match family {
         Family::Geist => "'Geist'".to_owned(),
         Family::GeistMono => "'Geist Mono'".to_owned(),
+        // the generic keyword: Chromium resolves it through fontconfig, not
+        // the bundle, so a block in a generic is compared with that face
+        Family::SansSerif => "sans-serif".to_owned(),
+        Family::Monospace => "monospace".to_owned(),
         Family::Named(name) => format!("'{}'", escape(&css_string(name))),
     }
 }

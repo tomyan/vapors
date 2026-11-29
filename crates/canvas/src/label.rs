@@ -123,7 +123,7 @@ fn style() -> Style<'static> {
     Style {
         tabular_figures: true,
         color: INK,
-        ..Style::new(Family::Geist, SIZE)
+        ..Style::new(Family::SansSerif, SIZE)
     }
 }
 

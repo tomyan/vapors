@@ -9,26 +9,51 @@ use parley::setting::Tag;
 use parley::{FontFamily, FontFeature, FontFeatures, FontVariation, FontVariations, StyleProperty};
 use vapors_scene::Color;
 
-use crate::fonts::{GEIST_FAMILY, GEIST_MONO_FAMILY};
+use parley::fontique::GenericFamily;
 
-/// Which family to shape with. Named families resolve through the font
-/// system: the bundle first, then system fonts on native.
+use crate::font_bundle::{FontBundle, Generic};
+
+/// Which family to shape with. The generics resolve through the font
+/// system's bundle ([`FontBundle`](crate::FontBundle)); named families
+/// through the font system: the bundle first, then system fonts on
+/// native.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Family<'a> {
-    /// The bundled UI face.
+    /// The bundled UI face, by name (the `geist` feature).
+    #[cfg(feature = "geist")]
     Geist,
-    /// The bundled monospace.
+    /// The bundled monospace, by name (the `geist` feature).
+    #[cfg(feature = "geist")]
     GeistMono,
+    /// CSS's `sans-serif`: the bundle's face for it.
+    SansSerif,
+    /// CSS's `monospace`: the bundle's face for it.
+    Monospace,
     /// A family by name, as the font declares it.
     Named(&'a str),
 }
 
 impl<'a> Family<'a> {
-    fn name(self) -> &'a str {
+    fn parley(self) -> FontFamily<'a> {
         match self {
-            Self::Geist => GEIST_FAMILY,
-            Self::GeistMono => GEIST_MONO_FAMILY,
-            Self::Named(name) => name,
+            #[cfg(feature = "geist")]
+            Self::Geist => FontFamily::named(crate::fonts::GEIST_FAMILY),
+            #[cfg(feature = "geist")]
+            Self::GeistMono => FontFamily::named(crate::fonts::GEIST_MONO_FAMILY),
+            Self::SansSerif => FontFamily::from(GenericFamily::SansSerif),
+            Self::Monospace => FontFamily::from(GenericFamily::Monospace),
+            Self::Named(name) => FontFamily::named(name),
+        }
+    }
+
+    /// The bundle's generic this names, if it names one.
+    pub(crate) fn generic(self) -> Option<Generic> {
+        match self {
+            Self::SansSerif => Some(Generic::SansSerif),
+            Self::Monospace => Some(Generic::Monospace),
+            #[cfg(feature = "geist")]
+            Self::Geist | Self::GeistMono => None,
+            Self::Named(_) => None,
         }
     }
 }
@@ -79,16 +104,40 @@ impl<'a> Style<'a> {
 
     /// The Parley properties this style sets, at `scale` device pixels
     /// per CSS pixel; what a layout's builder and an editor's default
-    /// style take.
+    /// style take. For a family other than a generic; a generic's
+    /// `line-height: normal` needs the bundle
+    /// ([`Style::properties_in`]).
+    ///
+    /// # Panics
+    ///
+    /// When the family is a generic and the line height is normal.
     #[must_use]
     pub fn properties(&self, scale: f32) -> Vec<StyleProperty<'a, Color>> {
+        self.properties_with(None, scale)
+    }
+
+    /// As [`Style::properties`], a generic family's metrics from
+    /// `bundle`, the font system's ([`FontSystem::bundle`](crate::FontSystem::bundle)).
+    #[must_use]
+    pub fn properties_in(&self, bundle: &FontBundle, scale: f32) -> Vec<StyleProperty<'a, Color>> {
+        self.properties_with(Some(bundle), scale)
+    }
+
+    fn properties_with(
+        &self,
+        bundle: Option<&FontBundle>,
+        scale: f32,
+    ) -> Vec<StyleProperty<'a, Color>> {
+        let line_height = self
+            .line_height
+            .parley(bundle, &self.family, self.size, scale);
         vec![
-            StyleProperty::FontFamily(FontFamily::named(self.family.name())),
+            StyleProperty::FontFamily(self.family.parley()),
             StyleProperty::FontSize(self.size),
             StyleProperty::FontWeight(parley::FontWeight::new(self.weight)),
             StyleProperty::FontVariations(FontVariations::List(Cow::Owned(self.variations()))),
             StyleProperty::FontFeatures(FontFeatures::List(Cow::Owned(self.features()))),
-            StyleProperty::LineHeight(self.line_height.parley(&self.family, self.size, scale)),
+            StyleProperty::LineHeight(line_height),
             StyleProperty::LetterSpacing(self.letter_spacing),
             StyleProperty::FontStyle(if self.italic {
                 parley::FontStyle::Italic
@@ -136,9 +185,15 @@ pub enum LineHeight {
 }
 
 impl LineHeight {
-    fn parley(self, family: &Family<'_>, size: f32, scale: f32) -> parley::LineHeight {
+    fn parley(
+        self,
+        bundle: Option<&FontBundle>,
+        family: &Family<'_>,
+        size: f32,
+        scale: f32,
+    ) -> parley::LineHeight {
         match self {
-            Self::Normal => crate::line_metrics::normal(family, size, scale),
+            Self::Normal => crate::line_metrics::normal(bundle, family, size, scale),
             Self::FontSizeRelative(factor) => parley::LineHeight::FontSizeRelative(factor),
             Self::Px(px) => parley::LineHeight::Absolute(px),
         }

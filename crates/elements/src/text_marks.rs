@@ -33,7 +33,7 @@ impl Document {
         let mut marks = marks_of(&editor.plain);
         marks.composing = composing_rects(&editor.plain, editor.composing.clone());
         let style = self.text_style(node)?.for_layout();
-        let rule = vapors_text::baseline_rule(&style, &[], scale);
+        let rule = vapors_text::baseline_rule_in(self.fonts.bundle(), &style, &[], scale);
         let layout = self.editors.get(&node)?.plain.try_layout()?;
         Some((node, moved_with_glyphs(marks, layout, &rule, scale)))
     }

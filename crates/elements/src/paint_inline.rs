@@ -6,7 +6,7 @@
 //! background behind the text.
 
 use vapors_scene::{Item, Quad};
-use vapors_text::{Layout, content_area};
+use vapors_text::{FontBundle, Layout, content_area_in};
 
 use crate::layout::{BoxRect, InlineRun, InlineSpan};
 use crate::paint::PaintInput;
@@ -22,7 +22,7 @@ pub(crate) fn paint_spans(
     out: &mut Painting,
 ) {
     for span in &run.spans {
-        let fragments = fragments(span, layout, origin, input.scale);
+        let fragments = fragments(span, layout, origin, (input.fonts.bundle(), input.scale));
         if let Some(union) = union(&fragments) {
             out.rects.insert(span.node, union);
         }
@@ -52,8 +52,13 @@ pub(crate) fn paint_spans(
 /// placed as Chromium places an inline box: on the line's baseline, the
 /// glyphs' own (`LineInfo::baseline`), less the span's ascent; its
 /// ascent and descent rounded to a device pixel.
-fn fragments(span: &InlineSpan, layout: &Layout, origin: BoxRect, scale: f32) -> Vec<BoxRect> {
-    let (ascent, descent) = metrics(&span.style.for_layout(), scale);
+fn fragments(
+    span: &InlineSpan,
+    layout: &Layout,
+    origin: BoxRect,
+    (bundle, scale): (&FontBundle, f32),
+) -> Vec<BoxRect> {
+    let (ascent, descent) = metrics(bundle, &span.style.for_layout(), scale);
     // the glyphs' baselines (vapors_text's baseline.rs), the one answer
     let baselines: Vec<f32> = layout.lines().map(|line| line.baseline / scale).collect();
     // An element holding no text still has a box: an empty fragment
@@ -77,8 +82,8 @@ fn fragments(span: &InlineSpan, layout: &Layout, origin: BoxRect, scale: f32) ->
         .collect()
 }
 
-fn metrics(style: &vapors_text::Style<'_>, scale: f32) -> (f32, f32) {
-    content_area(&style.family, style.size, scale).unwrap_or_else(|| {
+fn metrics(bundle: &FontBundle, style: &vapors_text::Style<'_>, scale: f32) -> (f32, f32) {
+    content_area_in(bundle, &style.family, style.size, scale).unwrap_or_else(|| {
         panic!(
             "{:?} is a bundled face, whose metrics are known",
             style.family

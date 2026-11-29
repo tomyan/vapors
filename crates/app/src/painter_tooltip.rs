@@ -87,7 +87,7 @@ fn lay_out(
 ) -> Layout {
     let text_style = Style {
         color: style.color,
-        ..Style::new(Family::Geist, style.font_size)
+        ..Style::new(Family::SansSerif, style.font_size)
     };
     let options = LayoutOptions {
         width: Some(width),

@@ -11,11 +11,17 @@ use vapors_text::{Align, Family, LineHeight, Style};
 
 use super::values::{Reader, keyword, later, shape};
 
-/// The faces vapors bundles, the only ones named until system fonts by
-/// name arrive (a slice after F2c).
+/// The faces an element's text can name until system fonts by name
+/// arrive (a slice after F2c): the generics, which the font system's
+/// bundle binds (`vapors_text::FontBundle`), and Geist's two by name
+/// with the `geist` feature.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Face {
+    SansSerif,
+    Monospace,
+    #[cfg(feature = "geist")]
     Geist,
+    #[cfg(feature = "geist")]
     GeistMono,
 }
 
@@ -39,7 +45,11 @@ impl TextStyle {
     /// The text crate's style for this.
     pub(crate) fn for_layout(&self) -> Style<'static> {
         let family = match self.face {
+            Face::SansSerif => Family::SansSerif,
+            Face::Monospace => Family::Monospace,
+            #[cfg(feature = "geist")]
             Face::Geist => Family::Geist,
+            #[cfg(feature = "geist")]
             Face::GeistMono => Family::GeistMono,
         };
         Style {
@@ -59,7 +69,7 @@ pub(crate) fn text_style(reader: &mut Reader<'_>) -> TextStyle {
     reader.read(WHITE_SPACE, white_space, ());
     let size = reader.read(FONT_SIZE, font_size, 16.0);
     TextStyle {
-        face: reader.read(FONT_FAMILY, face, Face::Geist),
+        face: reader.read(FONT_FAMILY, face, Face::SansSerif),
         size,
         weight: reader.read(FONT_WEIGHT, weight, 400.0),
         line_height: reader.read(LINE_HEIGHT, line_height, LineHeight::Normal),
@@ -78,8 +88,9 @@ fn font_size(value: &Value) -> Result<f32, String> {
     }
 }
 
-/// The first family vapors has. Generic names map to the bundled faces;
-/// a family by name other than Geist's waits for system fonts by name.
+/// The first family vapors has. Generic names map to the font system's
+/// bundle (`FontBundle`); a family by name other than Geist's waits for
+/// system fonts by name.
 fn face(value: &Value) -> Result<Face, String> {
     let families = match value {
         Value::CommaList(items) => items.as_slice(),
@@ -97,13 +108,33 @@ fn face(value: &Value) -> Result<Face, String> {
         _ => return Err(shape("a family name")),
     };
     match name.as_str() {
-        "geist" | "sans-serif" | "system-ui" | "ui-sans-serif" => Ok(Face::Geist),
-        "geist mono" | "monospace" | "ui-monospace" => Ok(Face::GeistMono),
+        "sans-serif" | "system-ui" | "ui-sans-serif" => Ok(Face::SansSerif),
+        "monospace" | "ui-monospace" => Ok(Face::Monospace),
+        "geist" | "geist mono" => geist(&name),
         _ => Err(format!(
-            "names a family vapors does not bundle; use Geist, Geist Mono, sans-serif or monospace until system fonts by name {}",
+            "names a family vapors does not bundle; use sans-serif or monospace (or Geist and Geist Mono, with the geist feature) until system fonts by name {}",
             later("a slice after F2c")
         )),
     }
+}
+
+/// Geist's two faces by name, compiled in with the `geist` feature.
+#[cfg(feature = "geist")]
+#[allow(clippy::unnecessary_wraps)] // the signature of the build without Geist, which refuses
+fn geist(name: &str) -> Result<Face, String> {
+    Ok(if name == "geist" {
+        Face::Geist
+    } else {
+        Face::GeistMono
+    })
+}
+
+/// Without the `geist` feature Geist is not in the binary.
+#[cfg(not(feature = "geist"))]
+fn geist(name: &str) -> Result<Face, String> {
+    Err(format!(
+        "names {name}, which this build leaves out (vapors-elements' geist feature is off); use sans-serif or monospace, which the app's FontBundle binds"
+    ))
 }
 
 #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)] // weights are 1 to 1000
