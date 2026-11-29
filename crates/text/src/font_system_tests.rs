@@ -105,3 +105,21 @@ fn a_monospace_the_bundle_does_not_bind_has_an_unresolvable_baseline_naming_the_
     };
     assert!(why.contains("FontBundle::with_monospace"), "{why}");
 }
+
+#[test]
+fn a_layout_in_a_monospace_the_bundle_does_not_bind_is_refused_naming_the_fix() {
+    // Given: no monospace bound, and line-height: normal
+    let bundle = FontBundle::new(&[GEIST]).expect("a font");
+    let mut system = FontSystem::bundle_only_with(bundle);
+    let style = Style {
+        line_height: crate::LineHeight::Normal,
+        ..Style::new(Family::Monospace, 15.0)
+    };
+
+    // When
+    let layout = Layout::new(&mut system, "let x = 1;", &style, &LayoutOptions::default());
+
+    // Then: laid out, not panicking, and saying why it is not Chromium's
+    let why = layout.baseline_refusal().expect("refused");
+    assert!(why.contains("FontBundle::with_monospace"), "{why}");
+}

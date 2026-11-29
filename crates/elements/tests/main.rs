@@ -11,6 +11,7 @@ mod compiled_sharing;
 mod compiled_sheet_once;
 mod compiled_winners;
 mod font_bundle;
+mod font_bundle_field;
 mod honoured_compiled;
 mod honoured_declared;
 mod paint_finite;

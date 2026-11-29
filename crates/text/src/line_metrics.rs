@@ -14,33 +14,19 @@ use crate::style::Family;
 
 /// The line height of `normal` for `family` at `size` logical pixels,
 /// laid out at `scale`. Only the bundled faces are read here: a generic
-/// from `bundle`, the font system's; a family by name keeps Parley's
-/// unrounded metrics, since it is resolved by the font collection only
-/// during layout.
-///
-/// # Panics
-///
-/// When `family` is a generic and there is no `bundle` to read it from
-/// (a caller that should have passed the font system's), or `bundle`
-/// does not bind it (`monospace` an app did not give, which the elements
-/// crate refuses before layout).
+/// from `bundle`, the font system's. A family whose face is not known
+/// here keeps Parley's unrounded metrics, and its layout says so
+/// (`Layout::baseline_refusal`, naming the fix), which a caller that
+/// must match Chromium refuses: a family by name, resolved by the font
+/// collection only during layout; a generic with no `bundle` given; and
+/// a `monospace` the bundle does not bind (an app that draws none need
+/// not give one; vapors-elements refuses it before layout).
 pub(crate) fn normal(
     bundle: Option<&FontBundle>,
     family: &Family<'_>,
     size: f32,
     scale: f32,
 ) -> LineHeight {
-    assert!(
-        bundle.is_some() || family.generic().is_none(),
-        "line-height: normal for {family:?} needs the font system's bundle; call Style::properties_in"
-    );
-    let unbound = family
-        .generic()
-        .filter(|&g| bundle.is_some_and(|b| b.primary(g).is_none()));
-    assert!(
-        unbound.is_none(),
-        "line-height: normal for {family:?}, which the font system's bundle does not bind; give it with FontBundle::with_monospace, or refuse the text before layout as vapors-elements does"
-    );
     let Some(metrics) = device_metrics(bundle, family, size, scale) else {
         return LineHeight::MetricsRelative(1.0);
     };
@@ -172,15 +158,14 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "which the font system's bundle does not bind")]
-    fn a_normal_line_height_in_a_monospace_the_bundle_does_not_bind_is_refused() {
+    fn a_normal_line_height_in_a_monospace_the_bundle_does_not_bind_keeps_parleys_metrics() {
         // When
-        normal(
-            Some(&FontBundle::new(&[DROID]).expect("a font")),
-            &Family::Monospace,
-            15.0,
-            1.0,
-        );
+        let bundle = FontBundle::new(&[DROID]).expect("a font");
+        let height = normal(Some(&bundle), &Family::Monospace, 15.0, 1.0);
+
+        // Then: unrounded, as for a family by name; the layout's
+        // baseline rule names the fix (font_system_tests.rs)
+        assert_eq!(height, LineHeight::MetricsRelative(1.0));
     }
 
     #[test]
@@ -190,10 +175,12 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "needs the font system's bundle")]
-    fn a_generics_normal_line_height_without_the_bundle_is_refused() {
+    fn a_generics_normal_line_height_without_the_bundle_keeps_parleys_metrics() {
         // When
-        normal(None, &Family::Monospace, 15.0, 1.0);
+        let height = normal(None, &Family::Monospace, 15.0, 1.0);
+
+        // Then
+        assert_eq!(height, LineHeight::MetricsRelative(1.0));
     }
 
     #[test]

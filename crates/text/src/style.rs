@@ -104,13 +104,10 @@ impl<'a> Style<'a> {
 
     /// The Parley properties this style sets, at `scale` device pixels
     /// per CSS pixel; what a layout's builder and an editor's default
-    /// style take. For a family other than a generic; a generic's
-    /// `line-height: normal` needs the bundle
-    /// ([`Style::properties_in`]).
-    ///
-    /// # Panics
-    ///
-    /// When the family is a generic and the line height is normal.
+    /// style take. A generic's `line-height: normal` needs the bundle
+    /// ([`Style::properties_in`]): here it keeps Parley's unrounded
+    /// metrics, and a layout in it reports why
+    /// (`Layout::baseline_refusal`).
     #[must_use]
     pub fn properties(&self, scale: f32) -> Vec<StyleProperty<'a, Color>> {
         self.properties_with(None, scale)
