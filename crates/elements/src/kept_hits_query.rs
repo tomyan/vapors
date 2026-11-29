@@ -36,7 +36,7 @@ impl KeptHits {
     /// what a hit test walks when the topmost may pass the pointer on (a
     /// `gpu-surface` that does not take it, `events_hit.rs`). An element
     /// with several hits there is named once for each. A debug build
-    /// holds the answer to testing every hit.
+    /// holds the answer to testing every hit (`assert_held_as_scanned`).
     pub(crate) fn held(
         &self,
         point: [f32; 2],
@@ -52,24 +52,38 @@ impl KeptHits {
             .flatten();
         let found = self.last_painted_first(tested, point, (frames, rounding));
         if cfg!(debug_assertions) {
-            let every = self.by_frame.values().flatten();
-            let scanned = self.last_painted_first(every, point, (frames, rounding));
-            assert_eq!(
-                found, scanned,
-                "the hits at {point:?} through the frames that can show there are {found:?}, \
-                 testing every hit finds {scanned:?}: Frames::meeting misses a frame holding a \
-                 hit (frames_nested.rs, frames_lane.rs); reproduce with `cargo xtask test`"
-            );
-            let top = self.hit_counted(point, frames, rounding).0;
-            assert_eq!(
-                found.first().copied(),
-                top,
-                "the first of the hits at {point:?}, last painted first, is not the hit test's \
-                 answer {top:?}: `last_painted_first` orders hits otherwise than `hit_counted` \
-                 takes the last (kept_hits_query.rs); reproduce with `cargo xtask test`"
-            );
+            self.assert_held_as_scanned(point, (frames, rounding), &found);
         }
         found
+    }
+
+    /// Panics, naming the point and both answers, when `found`, through
+    /// the frames that can show at `point`, is not what testing every
+    /// hit finds, or its first is not the hit test's own answer
+    /// (`hit_counted`), which `Painted::hit` takes before it walks these.
+    /// O(hits), in a debug build only.
+    fn assert_held_as_scanned(
+        &self,
+        point: [f32; 2],
+        (frames, rounding): (&Frames, Rounding<'_>),
+        found: &[NodeId],
+    ) {
+        let every = self.by_frame.values().flatten();
+        let scanned = self.last_painted_first(every, point, (frames, rounding));
+        assert_eq!(
+            found, scanned,
+            "the hits at {point:?} through the frames that can show there are {found:?}, \
+             testing every hit finds {scanned:?}: Frames::meeting misses a frame holding a \
+             hit (frames_nested.rs, frames_lane.rs); reproduce with `cargo xtask test`"
+        );
+        let top = self.hit_counted(point, frames, rounding).0;
+        assert_eq!(
+            found.first().copied(),
+            top,
+            "the first of the hits at {point:?}, last painted first, is not the hit test's \
+             answer {top:?}: `last_painted_first` orders hits otherwise than `hit_counted` \
+             takes the last (kept_hits_query.rs); reproduce with `cargo xtask test`"
+        );
     }
 
     /// The elements of those of `hits` that hold `point`, by label, the

@@ -280,7 +280,8 @@ surface, with a button positioned over the left one.
   3D object passing in front of an HTML panel uses: the surface lies
   over the panel with `pointer-events: none`, the object takes the
   pointer where it is drawn, and the panel takes it elsewhere (tested:
-  `crates/elements/tests/scene_hits_passing.rs`). The racer's HUD
+  `crates/elements/tests/scene_hits_passing.rs`, and
+  `scene_hits_passing_events.rs` for the press and the hover). The racer's HUD
   (`crates/racer/ui/hud.wisp`) puts `pointer-events: none` on `html` and
   `body` and `auto` on buttons; its track is a `gpu-surface` child of
   the body, so it inherits `none`.

@@ -160,7 +160,18 @@ first, so T5 and T6 are refactors under fixed pixels, hits and counts.
   before.
 - Cost: one hit entry per visible `pointer-events: none` surface; a
   hit test sorts the hits holding its point (the nesting depth at that
-  point), where it took their maximum before.
+  point), where it took their maximum before. A surface that does not
+  take the pointer and has a watched scene now has its scene asked on
+  each hit test over it, and, while the pointer rests over it and a
+  node of the scene moves, on each update (`hits_moved`), as a surface
+  that takes the pointer already does. On main such a surface kept no
+  hit and its scene was never asked. The racer's track is one: it
+  inherits `none` from `body` (`crates/racer/ui/hud.wisp`). Where its
+  scene's anchors inherit `none` too, every ask passes over every mesh
+  and answers nothing (`crates/scene3d/src/pick.rs`). Not measured. If
+  the racer's judged run shows it, the option is to not ask a scene
+  whose own anchor computes `none`, at the price of a rule CSS does not
+  have (a mesh with `auto` under such a scene would not be hit).
 - Contract change, raised with the lead: `pointer-events: none` on a
   surface with a watched scene no longer hides the scene's meshes from
   the pointer when their anchors' own `pointer-events` is `auto`.
