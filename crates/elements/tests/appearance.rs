@@ -41,13 +41,14 @@ fn quads(doc: &mut Document) -> Vec<Quad> {
     .collect()
 }
 
-/// The colour of each checkbox mark painted (an icon: action 55).
+/// The colour of each checkbox mark painted (an icon or a shape: action 55).
 fn marks(doc: &mut Document) -> Vec<Color> {
     let painted = doc.update(viewport(400.0, 200.0)).expect("updates");
     let scene = painted.scene().to_scene();
     let all = scene.items().iter();
     all.filter_map(|i| match i {
         Item::Icon { colour, .. } => Some(*colour),
+        Item::Shape(shape) => Some(shape.colour),
         _ => None,
     })
     .collect()

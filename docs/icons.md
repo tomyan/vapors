@@ -178,7 +178,8 @@ numbers. Its `path` children are not boxes.
   `stroke-width`, the viewBox, and the device size in pixels: one path
   at one size and scale is rasterised once.
 - `Item::Icon { icon, rect, colour }` in the display list, one per
-  `<svg>`; the painter draws it through the text pipeline as one quad
+  `<svg>` (and one per checked checkbox's tick up to 256 device px,
+  `checkbox_paint.rs`); the painter draws it through the text pipeline as one quad
   per path of the atlas coverage tinted by the element's `color`, in
   document order. Chromium paints each path separately, so where two
   paths of a translucent colour overlap the alpha compounds

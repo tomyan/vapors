@@ -49,6 +49,7 @@ mod gpu_app_surface_states;
 mod gpu_app_surfaces;
 mod gpu_app_two_panels;
 mod gpu_app_two_panels_resize;
+mod gpu_checkbox_tick;
 mod gpu_clip_entries;
 mod gpu_clip_joins;
 mod gpu_cull;
