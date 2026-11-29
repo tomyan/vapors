@@ -1,5 +1,6 @@
-//! A checkbox's tick past the largest the shape route draws (40960
-//! device px of square, `checkbox_tick_shape.rs`) refuses the update,
+//! A checkbox's tick past the largest the shape route draws (the shape
+//! cache's 4096 device px per unit of its 10, a square of about 40960
+//! device px, `checkbox_tick_shape.rs`) refuses the update,
 //! naming the checkbox, as the atlas refused it before (df948235); paint
 //! does not panic, and the document updates again once it is smaller.
 
@@ -97,7 +98,10 @@ fn a_tick_whose_rounding_crosses_the_shape_caches_most_is_refused_not_a_panic() 
     // Then
     let text: Vec<String> = errors.iter().map(ToString::to_string).collect();
     assert_eq!(text.len(), 1, "{text:?}");
-    assert!(text[0].contains("past the 4096"), "{text:?}");
+    assert!(
+        text[0].contains("4096.0005 device pixels per unit"),
+        "{text:?}"
+    );
 }
 
 #[test]
@@ -111,10 +115,16 @@ fn a_tick_a_scale_change_makes_too_large_is_refused() {
     doc.update(at_1x).expect("drawn at 1x");
 
     // When
-    let refused = doc.update(AT_2X).is_err();
+    let errors = doc.update(AT_2X).err().expect("refused at 2x");
 
     // Then
-    assert!(refused);
+    let text: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    assert!(
+        text.len() == 1
+            && text[0].contains("<input class=\"giant\">")
+            && text[0].contains("40962 device px"),
+        "{text:?}"
+    );
 }
 
 #[test]

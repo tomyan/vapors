@@ -36,7 +36,7 @@ impl Document {
     ///
     /// # Errors
     /// Any checkbox in `refused`.
-    pub(crate) fn refuse_large_ticks(
+    pub(crate) fn refuse_undrawn_ticks(
         &self,
         refused: &[crate::paint_refusals::TickRefusal],
     ) -> Result<(), Vec<ElementError>> {
@@ -55,9 +55,10 @@ impl Document {
 
 fn too_large(element: &str, side: f32, reason: &str) -> String {
     format!(
-        "{element}: its checked tick, in a square of {side} device px, is not drawn: {reason}; \
-         paint refuses the update rather than draw it; fix: make the checkbox smaller, or draw \
-         it at a lower device scale; reproduce: `cargo test -p vapors-elements --test tests \
+        "{element}: its checked tick, in a square of {side} device px, is not drawn; the shape \
+         cache refuses it, saying \"{reason}\"; paint refuses the update rather than draw it; \
+         fix: for a checkbox, drawing it smaller means a smaller box or a lower device scale \
+         (a checkbox has no image form); reproduce: `cargo test -p vapors-elements --test tests \
          checkbox_tick_limit`"
     )
 }

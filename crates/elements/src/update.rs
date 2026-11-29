@@ -91,7 +91,7 @@ impl Document {
         self.refuse_unplaced(&refused.unplaced, &slotted, viewport.scale)?;
         self.refuse_long_chains(&refused.long_chains, &slotted)?;
         self.refuse_rounded(&refused.rounded, &slotted)?;
-        self.refuse_large_ticks(&refused.ticks)?;
+        self.refuse_undrawn_ticks(&refused.ticks)?;
         self.ax.touch_slots(&changed, &slotted.slots);
         self.counts.boxes_kept = self.boxes.keep(slotted, viewport.scale, &changed.rebuilt);
         (painted.from, painted.stackings) = (from, stackings);

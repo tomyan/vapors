@@ -25,7 +25,7 @@ thread_local! {
 ///
 /// # Errors
 /// The shape cache's refusal, naming the tick: past its 4096 device px
-/// per unit (`MAX_PX_PER_UNIT`), a square over 40960 device px. The one
+/// per unit (`MAX_PX_PER_UNIT`), a square of about 40960 device px. The one
 /// answer to whether a tick is too large; nothing is pushed then.
 pub(crate) fn paint(
     node: NodeId,
