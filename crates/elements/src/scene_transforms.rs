@@ -98,7 +98,8 @@ impl Document {
     /// Calls `anchor`'s sink with `value`. Taken, the document holds it,
     /// and the hover is tested again when the pointer is over the
     /// anchor's scene. Refused, the document holds nothing for the
-    /// anchor, so an equal set tries again, and the next update fails.
+    /// anchor, so an equal set tries again, and every update fails while
+    /// the anchor is in the tree, as for any refusal kept on it.
     fn write_transform(&mut self, anchor: NodeId, value: SceneTransform) {
         let transforms = &mut self.scene_transforms;
         let entry = (transforms.entries.get_mut(&anchor)).expect("the caller made the entry");

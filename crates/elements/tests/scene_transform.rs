@@ -84,6 +84,20 @@ fn a_rotation_and_its_negative_are_one_write_each() {
 }
 
 #[test]
+fn a_zero_and_a_negative_zero_are_one_write_each() {
+    // Given: 0.0 == -0.0, and their bits differ
+    let page = page("");
+    let seen = page.watch_transform(page.a);
+    page.set(page.a, at(0.0));
+
+    // When
+    page.set(page.a, at(-0.0));
+
+    // Then: compared by bits, not by ==
+    assert_eq!(seen.borrow().len(), 2);
+}
+
+#[test]
 fn a_transform_set_before_the_watch_is_kept_and_given_to_the_watch_once() {
     // Given
     let page = page("");

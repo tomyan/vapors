@@ -188,8 +188,10 @@ value of its `transform` signal on its anchor with
 from the held one, calls the anchor's sink before the set returns. The
 sink, registered by `Dom::watch_scene_transform` at mount before the
 effect is made (`crates/scene3d-components/src/transform.rs`), is the
-only writer of the mounted node's transform in the store: it
-invalidates the surface and calls `Scene::set_transform`. A node the
+only writer of the mounted node's transform in the store after mount:
+it invalidates the surface and calls `Scene::set_transform`. At mount the
+store's `add` is given the signal's first value, which the sink then
+writes again. A node the
 application adds to its own `Scene` has no anchor and stays the
 application's to write. Existence and parentage stay with the store and
 `placement.rs` until D2.
@@ -203,9 +205,10 @@ application's to write. Existence and parentage stay with the store and
   watched scene, the hover is tested again at the next update
   (`hits_moved_within`); `SceneHits` no longer holds the document.
 - A sink's `Err` (a refused value, a scene already borrowed, a closed
-  surface) is kept on the anchor once and fails the next update naming
-  the component. The document then holds no value, so an equal set
-  tries again.
+  surface) is kept on the anchor once and fails every update, naming
+  the component, while the anchor is in the tree, as any refusal kept
+  on an element does; a later successful write does not clear it. The
+  document then holds no value, so an equal set tries again.
 - Writes are counted across updates: `Document::take_scene_transform_writes`.
 - A removed subtree is walked once for every scene map
   (`scene_removed.rs`), and not at all while the maps are empty
@@ -223,7 +226,10 @@ frame 0 (B3); an equal set is 0 writes (B4); a group of 4 meshes moved
 is 1 write and 5 worlds (B5); a 999-row list removed beside a scene
 visits 1000 nodes, and 0 on a page with no scene (B6). The test-only
 `assert_store_follows` holds each anchored node's store transform to
-the document's after every step of the scene component tests.
+the document's after each step of the tests in `scene_transforms.rs`
+and the handler test in `scene_transform_borrows.rs`; the scene
+component tests from before D1 (`scene_components.rs`, `scene_rows.rs`,
+`keyed_anchors.rs` and the rest) do not call it.
 
 Not measured: the racer's CPU per frame with D1 (the assessment's 1%
 refutation), which needs a judged run coordinated with the parity

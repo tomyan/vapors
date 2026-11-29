@@ -37,7 +37,8 @@ impl SceneTransform {
 }
 
 /// Called with an anchor's transform when a set gives another value
-/// than the tree holds, before the set returns. An `Err` leaves the
-/// tree holding the value it held, and refuses the tree's next update,
-/// naming the anchor and the message.
+/// than the tree holds, before the set returns. After an `Err` the tree
+/// holds no value for the anchor, so an equal set calls the sink again,
+/// and every update is refused, naming the anchor and the message, while
+/// the anchor is in the tree (as any refused call on it is).
 pub type SceneTransformSink = Box<dyn FnMut(SceneTransform) -> Result<(), String>>;

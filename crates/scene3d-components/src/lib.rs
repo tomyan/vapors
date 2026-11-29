@@ -31,9 +31,10 @@
 //!
 //! Each node is added to the scene at mount. `transform` is a signal
 //! whose values the document holds on the anchor
-//! (`Dom::set_scene_transform`, docs/plans/one-tree.md D1); the anchor's
-//! sink is the only writer of the mounted node's transform in the
-//! store, and an equal value writes nothing. A mesh's appearance
+//! (`Dom::set_scene_transform`, docs/plans/one-tree.md D1); the store's
+//! `add` takes the first value at mount, the anchor's sink is the only
+//! writer of the mounted node's transform after it, and an equal value
+//! writes nothing. A mesh's appearance
 //! follows its anchor's restyle. A change
 //! writes that node alone and invalidates the surface, so the next
 //! frame writes that node's uniform (80 bytes; a transform: its
@@ -77,5 +78,10 @@ pub use camera::{Camera, CameraProps};
 pub use group::{Group, GroupProps};
 pub use light::{Light, LightProps};
 pub use mesh::{Mesh, MeshProps};
+// RELAXED: public only for the store-follows check in
+// tests/support/follows.rs, which integration tests reach as an outside
+// crate; hidden from the docs, so not offered as API. Retired with the
+// placement table in D2 (docs/plans/one-tree.md).
+#[doc(hidden)]
 pub use placement::scene_node;
 pub use scene::{Scene, SceneProps};
