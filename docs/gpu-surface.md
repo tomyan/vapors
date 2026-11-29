@@ -269,7 +269,11 @@ surface, with a button positioned over the left one.
   listener for any of them (`a_listener_for_enter_leave_over_or_out_is_refused_so_vapors_sends_none`),
   so an app cannot wait for one.
 - `pointer-events: none` on a surface lets presses through to what is
-  under it (tested: the panel below takes the press). The racer's HUD
+  under it (tested: the panel below takes the press), everywhere on
+  the surface. A scene watched on it (`Dom::watch_hits`) is not asked,
+  so no mesh of it is hit, hovered or pressed, one whose anchor's own
+  `pointer-events` is `auto` included (tested:
+  `crates/elements/tests/scene_hits_passing.rs`). The racer's HUD
   (`crates/racer/ui/hud.wisp`) puts `pointer-events: none` on `html` and
   `body` and `auto` on buttons; its track is a `gpu-surface` child of
   the body, so it inherits `none`.

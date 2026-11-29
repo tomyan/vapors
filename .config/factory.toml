@@ -90,6 +90,15 @@ chain_hops = "3"
 
 # Files not written by hand; left out of the check.
 [files.generated]
+# The elements crate's one test binary is a list of `mod <file>;`, one
+# line per file under tests/: scripts/one-test-binary.sh wrote it, and
+# each new test file adds its line (backlog action 64, 2026-11-29). It
+# grows with the suite, and its own test, every_test_file_is_a_module,
+# refuses a test file it does not declare. A [files.allow] entry would be
+# refused as stale while the file is within the limit. Being here also
+# leaves it out of `cargo xtask quality`. Retire this entry if the list is
+# generated at build time or the tests are split into more binaries.
+"crates/elements/tests/main.rs" = "the one test binary's module list, one line per test file (scripts/one-test-binary.sh)"
 
 # `[layers.forbid]` maps a crate to crates it must never depend on,
 # directly or through others, by normal dependencies; build and dev
