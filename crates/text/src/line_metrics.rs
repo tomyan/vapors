@@ -20,8 +20,10 @@ use crate::style::Family;
 ///
 /// # Panics
 ///
-/// When `family` is a generic and there is no `bundle` to read it from:
-/// a caller that should have passed the font system's.
+/// When `family` is a generic and there is no `bundle` to read it from
+/// (a caller that should have passed the font system's), or `bundle`
+/// does not bind it (`monospace` an app did not give, which the elements
+/// crate refuses before layout).
 pub(crate) fn normal(
     bundle: Option<&FontBundle>,
     family: &Family<'_>,
@@ -31,6 +33,13 @@ pub(crate) fn normal(
     assert!(
         bundle.is_some() || family.generic().is_none(),
         "line-height: normal for {family:?} needs the font system's bundle; call Style::properties_in"
+    );
+    let unbound = family
+        .generic()
+        .filter(|&g| bundle.is_some_and(|b| b.primary(g).is_none()));
+    assert!(
+        unbound.is_none(),
+        "line-height: normal for {family:?}, which the font system's bundle does not bind; give it with FontBundle::with_monospace, or refuse the text before layout as vapors-elements does"
     );
     let Some(metrics) = device_metrics(bundle, family, size, scale) else {
         return LineHeight::MetricsRelative(1.0);
@@ -111,7 +120,7 @@ fn face(bundle: Option<&FontBundle>, family: &Family<'_>) -> Option<&'static [u8
         Family::Geist => Some(crate::fonts::GEIST),
         #[cfg(feature = "geist")]
         Family::GeistMono => Some(crate::fonts::GEIST_MONO),
-        Family::SansSerif | Family::Monospace => Some(bundle?.primary(family.generic()?)),
+        Family::SansSerif | Family::Monospace => bundle?.primary(family.generic()?),
         Family::Named(_) => None,
     }
 }
@@ -148,6 +157,30 @@ mod tests {
 
         // Then: 16 above and 4 below, no gap
         assert_eq!(height, LineHeight::Absolute(20.0));
+    }
+
+    #[test]
+    fn a_monospace_the_bundle_does_not_bind_has_no_content_area() {
+        // Given
+        let bundle = FontBundle::new(&[DROID]).expect("a font");
+
+        // Then
+        assert_eq!(
+            content_area_in(&bundle, &Family::Monospace, 15.0, 1.0),
+            None
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "which the font system's bundle does not bind")]
+    fn a_normal_line_height_in_a_monospace_the_bundle_does_not_bind_is_refused() {
+        // When
+        normal(
+            Some(&FontBundle::new(&[DROID]).expect("a font")),
+            &Family::Monospace,
+            15.0,
+            1.0,
+        );
     }
 
     #[test]

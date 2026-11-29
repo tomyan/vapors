@@ -29,7 +29,9 @@ fn sans_serif_and_monospace_shape_with_the_default_bundles_geist_faces() {
 #[test]
 fn a_replaced_generic_shapes_with_its_replacement_and_the_other_keeps_geist() {
     // Given: Geist Mono as sans-serif and Geist as monospace
-    let bundle = FontBundle::new(&[GEIST_MONO], &[GEIST]).expect("fonts");
+    let bundle = FontBundle::new(&[GEIST_MONO])
+        .and_then(|b| b.with_monospace(&[GEIST]))
+        .expect("fonts");
     let mut system = FontSystem::bundle_only_with(bundle);
 
     // When
@@ -87,4 +89,19 @@ fn without_the_bundle_a_generics_baseline_is_unresolvable_naming_the_call_to_mak
         panic!("resolved: {rule:?}");
     };
     assert!(why.contains("call baseline_rule_in"), "{why}");
+}
+
+#[test]
+fn a_monospace_the_bundle_does_not_bind_has_an_unresolvable_baseline_naming_the_fix() {
+    // Given
+    let bundle = FontBundle::new(&[GEIST]).expect("a font");
+
+    // When
+    let rule = baseline_rule_in(&bundle, &Style::new(Family::Monospace, 15.0), &[], 1.0);
+
+    // Then
+    let BaselineRule::Unresolvable(why) = rule else {
+        panic!("resolved: {rule:?}");
+    };
+    assert!(why.contains("FontBundle::with_monospace"), "{why}");
 }

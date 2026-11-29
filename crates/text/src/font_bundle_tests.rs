@@ -1,5 +1,6 @@
-//! A bundle takes each generic's files, refuses what is not a font, and
-//! keeps Geist for a generic an app does not replace.
+//! A bundle takes sans-serif's files and, when the app gives them,
+//! monospace's; it refuses what is not a font, and keeps Geist for a
+//! generic an app does not replace.
 
 use super::*;
 use crate::fonts::{GEIST, GEIST_MONO};
@@ -15,23 +16,38 @@ fn at(faces: &[&[u8]]) -> Vec<&'static str> {
 #[test]
 fn a_bundle_binds_each_generic_to_the_files_it_was_given_regular_first() {
     // When
-    let bundle = FontBundle::new(&[GEIST_MONO, GEIST], &[GEIST]).expect("fonts");
+    let bundle = FontBundle::new(&[GEIST_MONO, GEIST])
+        .and_then(|b| b.with_monospace(&[GEIST]))
+        .expect("fonts");
 
     // Then
     assert_eq!(
         at(bundle.faces(Generic::SansSerif)),
         at(&[GEIST_MONO, GEIST])
     );
-    assert_eq!(at(&[bundle.primary(Generic::Monospace)]), at(&[GEIST]));
+    assert_eq!(at(bundle.faces(Generic::Monospace)), at(&[GEIST]));
 }
 
 #[test]
 fn a_generic_given_no_files_is_refused_naming_it() {
     // When
-    let refused = FontBundle::new(&[GEIST], &[]);
+    let no_sans = FontBundle::new(&[]);
+    let no_mono = FontBundle::new(&[GEIST]).and_then(|b| b.with_monospace(&[]));
 
     // Then
-    assert_eq!(refused.err(), Some(FontBundleError::NoFaces("monospace")));
+    assert_eq!(no_sans.err(), Some(FontBundleError::NoFaces("sans-serif")));
+    assert_eq!(no_mono.err(), Some(FontBundleError::NoFaces("monospace")));
+}
+
+#[test]
+fn a_bundle_given_only_sans_serif_binds_no_monospace() {
+    // When
+    let bundle = FontBundle::new(&[GEIST_MONO]).expect("a font");
+
+    // Then
+    assert!(!bundle.has_monospace());
+    assert_eq!(bundle.primary(Generic::Monospace), None);
+    assert!(FontBundle::geist().has_monospace());
 }
 
 #[test]
@@ -40,7 +56,7 @@ fn a_file_that_is_not_a_font_is_refused_naming_its_generic_and_place() {
     static NOT_A_FONT: &[u8] = b"not a font";
 
     // When
-    let refused = FontBundle::new(&[GEIST, NOT_A_FONT], &[GEIST_MONO]);
+    let refused = FontBundle::new(&[GEIST, NOT_A_FONT]);
 
     // Then
     let error = refused.expect_err("refused");
@@ -78,8 +94,12 @@ fn replacing_one_generic_keeps_the_others_geist() {
         .expect("a font");
 
     // Then
-    let primaries =
-        |b: &FontBundle| at(&[b.primary(Generic::SansSerif), b.primary(Generic::Monospace)]);
+    let primaries = |b: &FontBundle| {
+        at(&[
+            b.faces(Generic::SansSerif)[0],
+            b.faces(Generic::Monospace)[0],
+        ])
+    };
     assert_eq!(primaries(&sans), at(&[GEIST_MONO, GEIST_MONO]));
     assert_eq!(primaries(&mono), at(&[GEIST, GEIST]));
 }

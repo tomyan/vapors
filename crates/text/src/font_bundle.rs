@@ -6,10 +6,15 @@
 //! With the `geist` feature (default) [`FontBundle::geist`] binds both
 //! to the bundled Geist and Geist Mono, and an app may replace either.
 //! Without it the Geist files are not compiled in and the only way to
-//! make a bundle is [`FontBundle::new`], which takes both generics: a
-//! build that replaces one and not the other does not compile.
+//! make a bundle is [`FontBundle::new`], which takes `sans-serif`'s
+//! files: a build that gives none does not compile. `monospace` is an
+//! app's choice (Tom, entry 180: the bench draws none): a bundle binds
+//! it only through [`FontBundle::with_monospace`], and without it the
+//! elements crate refuses `font-family: monospace`, naming the element,
+//! rather than draw it in another face.
 
-/// The files of `sans-serif` and of `monospace`.
+/// The files of `sans-serif`, and of `monospace` when the app gives it
+/// (empty when not).
 #[derive(Clone)]
 pub struct FontBundle {
     sans_serif: Vec<&'static [u8]>,
@@ -65,19 +70,16 @@ impl std::fmt::Display for FontBundleError {
 impl std::error::Error for FontBundleError {}
 
 impl FontBundle {
-    /// `sans-serif` from `sans_serif`'s files and `monospace` from
-    /// `monospace`'s, each its regular face first.
+    /// `sans-serif` from `sans_serif`'s files, regular first, and no
+    /// `monospace` ([`FontBundle::with_monospace`] gives one).
     ///
     /// # Errors
     ///
-    /// When either list is empty or holds a file that is not a font.
-    pub fn new(
-        sans_serif: &[&'static [u8]],
-        monospace: &[&'static [u8]],
-    ) -> Result<Self, FontBundleError> {
+    /// When the list is empty or holds a file that is not a font.
+    pub fn new(sans_serif: &[&'static [u8]]) -> Result<Self, FontBundleError> {
         Ok(Self {
             sans_serif: checked(Generic::SansSerif, sans_serif)?,
-            monospace: checked(Generic::Monospace, monospace)?,
+            monospace: Vec::new(),
         })
     }
 
@@ -99,17 +101,29 @@ impl FontBundle {
     /// As [`FontBundle::new`].
     #[cfg(feature = "geist")]
     pub fn with_sans_serif(self, faces: &[&'static [u8]]) -> Result<Self, FontBundleError> {
-        Self::new(faces, &self.monospace)
+        Ok(Self {
+            sans_serif: checked(Generic::SansSerif, faces)?,
+            ..self
+        })
     }
 
     /// This bundle with `monospace` from `faces`, regular first.
     ///
     /// # Errors
     ///
-    /// As [`FontBundle::new`].
-    #[cfg(feature = "geist")]
+    /// When `faces` is empty or holds a file that is not a font.
     pub fn with_monospace(self, faces: &[&'static [u8]]) -> Result<Self, FontBundleError> {
-        Self::new(&self.sans_serif, faces)
+        Ok(Self {
+            monospace: checked(Generic::Monospace, faces)?,
+            ..self
+        })
+    }
+
+    /// Whether this bundle binds `monospace`; without it the elements
+    /// crate refuses `font-family: monospace`.
+    #[must_use]
+    pub fn has_monospace(&self) -> bool {
+        !self.monospace.is_empty()
     }
 
     /// `generic`'s files, regular first.
@@ -120,9 +134,10 @@ impl FontBundle {
         }
     }
 
-    /// `generic`'s regular face, whose metrics its text is placed by.
-    pub(crate) fn primary(&self, generic: Generic) -> &'static [u8] {
-        self.faces(generic)[0]
+    /// `generic`'s regular face, whose metrics its text is placed by;
+    /// `None` for a `monospace` the app did not give.
+    pub(crate) fn primary(&self, generic: Generic) -> Option<&'static [u8]> {
+        self.faces(generic).first().copied()
     }
 }
 

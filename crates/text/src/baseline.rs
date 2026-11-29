@@ -73,6 +73,14 @@ fn rule(
 
 /// Why `base`'s metrics are not known here.
 fn unknown(bundle: Option<&FontBundle>, base: &Style<'_>) -> String {
+    if let (Some(bundle), Some(generic)) = (bundle, base.family.generic())
+        && bundle.primary(generic).is_none()
+    {
+        return format!(
+            "the family {:?} is not in the font system's bundle; give it with FontBundle::with_monospace",
+            base.family
+        );
+    }
     if bundle.is_none() && base.family.generic().is_some() {
         return format!(
             "the family {:?} is the font system's bundle's, which baseline_rule was not given; call baseline_rule_in",
