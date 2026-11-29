@@ -1,12 +1,14 @@
 //! What a hit test that lands on a watched scene's `gpu-surface` asks
 //! the scene (docs/plans/css-for-3d.md C4): the point from the surface's
 //! content box, its size, and which anchors take the pointer
-//! (`scene_takes`). The anchor answered is the target. The surface is
-//! the target over its border (not asked), where the scene answers
-//! nothing, and while an anchor of the scene is not yet styled (the
-//! update that styles it tests the hover again). A source's error, an
-//! answer outside the scene or one that does not take the pointer, and a
-//! surface whose box cannot be read leave the surface the target and are
+//! (`scene_takes`). The anchor answered is the target. No anchor is
+//! answered over the surface's border (not asked), where the scene
+//! answers nothing, and while an anchor of the scene is not yet styled
+//! (the update that styles it tests the hover again): the target is then
+//! the surface, or, for a surface whose `pointer-events` is `none`, what
+//! is painted below it (`events_hit.rs`). A source's error, an answer
+//! outside the scene or one that does not take the pointer, and a
+//! surface whose box cannot be read are answered the same way and are
 //! refused by the next update.
 
 use vapors_dom::{HitAsk, NodeId};
@@ -63,7 +65,9 @@ impl Document {
     /// message however often the pointer meets it; `None`.
     pub(crate) fn refuse_hit(&self, scene: NodeId, why: &str) -> Option<NodeId> {
         let element = describe(&self.arena, scene);
-        let error = ElementError::Refused(format!("{element}: {why}; the surface was the target"));
+        let error = ElementError::Refused(format!(
+            "{element}: {why}; that hit was answered as where the scene answers no node"
+        ));
         let mut refused = self.scene_hits.refused.borrow_mut();
         if !refused.contains(&error) {
             refused.push(error);

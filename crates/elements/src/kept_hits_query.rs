@@ -32,6 +32,56 @@ impl KeptHits {
         found
     }
 
+    /// The element of every hit holding `point`, the last painted first:
+    /// what a hit test walks when the topmost may pass the pointer on (a
+    /// `gpu-surface` that does not take it, `events_hit.rs`). An element
+    /// with several hits there is named once for each. A debug build
+    /// holds the answer to testing every hit.
+    pub(crate) fn held(
+        &self,
+        point: [f32; 2],
+        frames: &Frames,
+        rounding: Rounding<'_>,
+    ) -> Vec<NodeId> {
+        let scale = frames.scale();
+        let [x, y] = point.map(|v| v * scale);
+        let view = vapors_scene::Rect::new(x, y, x + 1.0, y + 1.0);
+        let lists = frames.meeting(view).into_iter();
+        let tested = lists
+            .filter_map(|frame| self.by_frame.get(&frame))
+            .flatten();
+        let found = self.last_painted_first(tested, point, (frames, rounding));
+        if cfg!(debug_assertions) {
+            let every = self.by_frame.values().flatten();
+            let scanned = self.last_painted_first(every, point, (frames, rounding));
+            assert_eq!(
+                found, scanned,
+                "the hits at {point:?} through the frames that can show there are {found:?}, \
+                 testing every hit finds {scanned:?}: Frames::meeting misses a frame holding a \
+                 hit (frames_nested.rs, frames_lane.rs); reproduce with `cargo xtask test`"
+            );
+        }
+        found
+    }
+
+    /// The elements of those of `hits` that hold `point`, by label, the
+    /// last first; hits of one label in the order `max_by_key` takes
+    /// them (`hit_counted`): the later first.
+    fn last_painted_first<'a>(
+        &self,
+        hits: impl Iterator<Item = &'a (Label, FramedHit)>,
+        point: [f32; 2],
+        within: (&Frames, Rounding<'_>),
+    ) -> Vec<NodeId> {
+        let mut holding: Vec<&(Label, FramedHit)> = hits
+            .filter(|hit| self.holds_at(hit, point, within))
+            .collect();
+        // stable, so the reverse puts a label's later hit first
+        holding.sort_by_key(|&&(label, _)| label);
+        let nodes = holding.into_iter().rev();
+        nodes.map(|&(_, (_, (node, _)))| node).collect()
+    }
+
     /// Whether `hit` holds `point` on the page: its rect holds the point;
     /// its element's rounded border box, when it is that element's own
     /// hit, and the rounded clips it is under meet the point's 1x1 px hit
