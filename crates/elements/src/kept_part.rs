@@ -19,8 +19,9 @@ pub(crate) struct Part {
     /// Every element paints its cursor, `auto` included.
     cursors: Vec<(NodeId, Cursor)>,
     visible: Vec<NodeId>,
-    /// Its inline elements' rects, range tracks and text origins, when
-    /// it has any: three empty lists are 72 bytes a slot.
+    /// Its inline elements' rects, range tracks and text origins, and its
+    /// element's own rounded border box's radii, when it has any: three
+    /// empty lists are 72 bytes a slot.
     rare: Option<Box<Rare>>,
 }
 
@@ -30,6 +31,8 @@ struct Rare {
     rects: Vec<(NodeId, BoxRect)>,
     ranges: Vec<(NodeId, crate::range_paint::Track)>,
     text_origins: Vec<(NodeId, [f32; 2])>,
+    /// Its element's own hit's border-box radii (`Painting::own_radii`).
+    own_radii: Option<(NodeId, [f32; 4])>,
 }
 
 /// What a part with no rarer entries reads for them.
@@ -37,6 +40,7 @@ static NO_RARE: Rare = Rare {
     rects: Vec::new(),
     ranges: Vec::new(),
     text_origins: Vec::new(),
+    own_radii: None,
 };
 
 impl Rare {
@@ -45,12 +49,14 @@ impl Rare {
     fn take(painting: &mut Painting) -> Option<Box<Self>> {
         let none = painting.rects.is_empty()
             && painting.ranges.is_empty()
-            && painting.text_origins.is_empty();
+            && painting.text_origins.is_empty()
+            && painting.own_radii.is_none();
         (!none).then(|| {
             Box::new(Self {
                 rects: painting.rects.drain().collect(),
                 ranges: painting.ranges.drain().collect(),
                 text_origins: painting.text_origins.drain().collect(),
+                own_radii: painting.own_radii.take(),
             })
         })
     }
@@ -73,6 +79,12 @@ impl Part {
     /// Its rarer entries, empty when it has none.
     fn rare(&self) -> &Rare {
         self.rare.as_deref().unwrap_or(&NO_RARE)
+    }
+
+    /// The element whose own hit's border box is rounded, and its radii,
+    /// fitted, CSS px.
+    pub(crate) fn own_radii(&self) -> Option<(NodeId, [f32; 4])> {
+        self.rare().own_radii
     }
 
     /// Whether its rarer entries are boxed apart.

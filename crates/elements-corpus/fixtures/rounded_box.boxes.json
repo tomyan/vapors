@@ -1,0 +1,12 @@
+{"viewports": [
+{"viewport": [640,400], "scale": 1,
+"boxes": [
+{"height":128,"tag":"html","width":640,"x":0,"y":0},
+{"height":128,"tag":"body","width":640,"x":0,"y":0},
+{"height":80,"tag":"div","width":120,"x":16,"y":16},
+{"height":80,"tag":"div","width":120,"x":160,"y":16},
+{"height":30,"tag":"div","width":30,"x":150,"y":6},
+{"height":96,"tag":"div","width":136,"x":304,"y":16},
+{"height":30,"tag":"div","width":160,"x":312,"y":24}
+]}
+]}

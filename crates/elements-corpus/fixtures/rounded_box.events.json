@@ -1,0 +1,310 @@
+{
+  "steps": [
+    {
+      "action": "Click(19.0, 19.0)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "body",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 9,
+      "selections": {},
+      "values": {}
+    },
+    {
+      "action": "Click(37.0, 17.0)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "div#plain",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 11,
+      "selections": {},
+      "values": {}
+    },
+    {
+      "action": "Click(23.0, 23.0)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "div#plain",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 13,
+      "selections": {},
+      "values": {}
+    },
+    {
+      "action": "Click(156.0, 12.0)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "div#over",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 15,
+      "selections": {},
+      "values": {}
+    },
+    {
+      "action": "Click(306.0, 18.0)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "body",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 22,
+      "selections": {},
+      "values": {}
+    },
+    {
+      "action": "Click(313.0, 25.0)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "div#thick",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 24,
+      "selections": {},
+      "values": {}
+    },
+    {
+      "action": "Click(318.0, 30.0)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "div#wide",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 26,
+      "selections": {},
+      "values": {}
+    },
+    {
+      "action": "Click(21.0, 22.0)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "div#plain",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 34,
+      "selections": {},
+      "values": {}
+    },
+    {
+      "action": "Click(309.0, 21.0)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "div#thick",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 36,
+      "selections": {},
+      "values": {}
+    },
+    {
+      "action": "Click(434.0, 21.0)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "div#thick",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 38,
+      "selections": {},
+      "values": {}
+    },
+    {
+      "action": "Click(309.0, 106.0)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "div#thick",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 40,
+      "selections": {},
+      "values": {}
+    },
+    {
+      "action": "Click(434.0, 107.0)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "body",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 42,
+      "selections": {},
+      "values": {}
+    },
+    {
+      "action": "Click(308.0, 20.0)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "body",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 44,
+      "selections": {},
+      "values": {}
+    },
+    {
+      "action": "Click(315.0, 27.0)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "div#wide",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 46,
+      "selections": {},
+      "values": {}
+    },
+    {
+      "action": "Click(434.6, 106.6)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "body",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 51,
+      "selections": {},
+      "values": {}
+    },
+    {
+      "action": "Click(434.4, 106.4)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "body",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 53,
+      "selections": {},
+      "values": {}
+    },
+    {
+      "action": "Click(23.0, 19.0)",
+      "checked": {},
+      "events": [
+        {
+          "bubbles": true,
+          "defaultPrevented": false,
+          "pointerType": "mouse",
+          "target": "div#plain",
+          "type": "click"
+        }
+      ],
+      "focus": "body",
+      "focusVisible": false,
+      "line": 64,
+      "selections": {},
+      "values": {}
+    }
+  ]
+}

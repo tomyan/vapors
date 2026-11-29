@@ -1,19 +1,26 @@
 //! The bundled typefaces, embedded so native and web render the same
-//! bytes. See `fonts/README.md` for version and source.
+//! bytes. See `fonts/README.md` for version and source. Compiled in only
+//! with the `geist` feature (default); without it an app's own bundle
+//! (`FontBundle::new`) takes their place and these bytes are not in the
+//! binary.
 
 /// Geist, variable weight 100..900. The UI face.
+#[cfg(feature = "geist")]
 pub const GEIST: &[u8] = include_bytes!("../fonts/Geist-wght.ttf");
 
 /// Geist Mono, variable weight 100..900. Code and numeric readouts.
+#[cfg(feature = "geist")]
 pub const GEIST_MONO: &[u8] = include_bytes!("../fonts/GeistMono-wght.ttf");
 
 /// Family name of [`GEIST`] as the font declares it.
+#[cfg(feature = "geist")]
 pub const GEIST_FAMILY: &str = "Geist";
 
 /// Family name of [`GEIST_MONO`] as the font declares it.
+#[cfg(feature = "geist")]
 pub const GEIST_MONO_FAMILY: &str = "Geist Mono";
 
-#[cfg(test)]
+#[cfg(all(test, feature = "geist"))]
 mod tests {
     use skrifa::MetadataProvider;
     use skrifa::string::StringId;

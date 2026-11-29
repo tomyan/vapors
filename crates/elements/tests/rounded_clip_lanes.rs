@@ -58,13 +58,27 @@ fn a_rounded_list_past_the_framing_depth_updates() {
     );
 }
 
-/// Asserts a point outside the card's top-left curve, inside its
-/// rectangle, hits the card, not the first row, and one inside the curve
-/// the row: the rows' frame is cut by the card's rounded clip.
+/// Asserts the first row is cut by the card's rounded clip where its
+/// frame is: a hit is a point's 1x1 px square, as in Chromium
+/// (`rounded_box.events`), the curves centred at (12, 12). At (2, 2) the
+/// square reaches (3, 3), past the card's 12px border curve: the body.
+/// At (3, 3), inside the row's rect, it reaches (4, 4), 11.3px, outside
+/// the 11px padding curve and inside the border curve: the card, not the
+/// row. At (4, 4) it reaches (5, 5), 9.9px, inside the padding curve: the
+/// row.
 fn assert_rows_cut_round(doc: &Document, card: NodeId, row: NodeId) {
     let painted = doc.painted().expect("painted");
-    assert_eq!(painted.hit([2.0, 2.0]), Some(card), "outside the curve");
-    assert_eq!(painted.hit([6.0, 6.0]), Some(row), "inside the curve");
+    assert_eq!(
+        painted.hit([2.0, 2.0]),
+        Some(doc.body()),
+        "outside both curves"
+    );
+    assert_eq!(painted.hit([3.0, 3.0]), Some(card), "between the curves");
+    assert_eq!(
+        painted.hit([4.0, 4.0]),
+        Some(row),
+        "inside the padding curve"
+    );
 }
 
 #[test]
@@ -139,13 +153,15 @@ fn a_list_that_rounds_itself_frames_its_rows_cut_by_its_curve() {
     let page = header_list(40, &css, at(1.0));
     let doc = page.doc.borrow();
 
-    // Then: framed; outside the curve the list is hit, inside it the first
-    // row (its first cell, there)
+    // Then: framed; outside the curve is the body's (the list has no
+    // border, so its border and padding curves are one, and it is hit by
+    // its rounded border box, as in Chromium), inside it the first row
+    // (its first cell, there)
     assert_eq!(doc.update_counts().lanes_framed, 1, "the rows are framed");
     let painted = doc.painted().expect("painted");
     assert_eq!(
         painted.hit([1.0, 11.0]),
-        Some(page.list),
+        Some(doc.body()),
         "outside the curve"
     );
     let cell = doc.children(page.rows[0])[0];

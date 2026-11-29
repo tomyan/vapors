@@ -10,7 +10,6 @@ use vapors_app::ElementsApp;
 use vapors_elements::Document;
 use vapors_platform::WindowOptions;
 use vapors_signals::Signal;
-use vapors_text::FontSystem;
 
 /// Opens the window for `scenario`; `--rows` sizes the messages feed and
 /// the orders, or the list's rows.
@@ -41,7 +40,7 @@ pub struct Mounted {
 
 /// Mounts the dashboard into a fresh document, with `rows` messages.
 pub fn mount(rows: usize) -> Mounted {
-    let document = Rc::new(RefCell::new(Document::new(FontSystem::new())));
+    let document = Rc::new(RefCell::new(Document::new(crate::fonts::system())));
     let body = document.borrow().body();
     let controls = Controls::new();
     let root = BenchApp::mount(

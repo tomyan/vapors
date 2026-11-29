@@ -23,4 +23,8 @@ pub(crate) struct Painting {
     pub(crate) rects: NodeMap<BoxRect>,
     pub(crate) ranges: NodeMap<crate::range_paint::Track>,
     pub(crate) text_origins: NodeMap<[f32; 2]>,
+    /// The element whose own hit's border box is rounded, and its radii,
+    /// fitted, in CSS px, when any is above 0: a point in a cut-off
+    /// corner misses it, as Chromium hits a box by its rounded border box.
+    pub(crate) own_radii: Option<(NodeId, [f32; 4])>,
 }

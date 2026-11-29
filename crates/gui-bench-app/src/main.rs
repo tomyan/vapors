@@ -20,6 +20,7 @@ mod controls;
 #[path = "../../../docs/gui-bench/spec/dashboard.rs"]
 mod dashboard;
 mod data_colours;
+mod fonts;
 mod list;
 mod live;
 mod order_parts;

@@ -1,0 +1,65 @@
+# #plain: border box x 16..136, y 16..96, 20px corners, the top-left
+# curve's centre (36, 36). Chromium hits a box by its rounded border box:
+# a click in the cut-off corner misses it, one on the straight edge or
+# inside the curve hits it.
+# #holder: border box x 160..280, y 16..96, its top-left curve's centre
+# (180, 36); #over overflows past that corner (x 150..180, y 6..36) and
+# nothing clips it, so a click on it there is the child's.
+listen click
+click 19 19                   outside #plain's corner curve: the body
+expect event click body
+click 37 17                   on #plain's straight top edge: the box
+expect event click div#plain
+click 23 23                   inside #plain's corner curve: the box
+expect event click div#plain
+click 156 12                  on #over, past #holder's corner: the child
+expect event click div#over
+# #thick: border box x 304..440, y 16..112, 20px corners, an 8px border,
+# overflow hidden; its padding box x 312..432 has 12px corners. Both
+# top-left curves are centred at (324, 36). Outside the border curve is
+# the body's; between the curves is the box's (its child is clipped off
+# there); inside the padding curve is the child's.
+click 306 18                  outside #thick's border curve: the body
+expect event click body
+click 313 25                  between #thick's two curves: the box
+expect event click div#thick
+click 318 30                  inside #thick's padding curve: the child
+expect event click div#wide
+# Chromium hit-tests a 1x1 px square [x, x+1) x [y, y+1) against a rounded
+# box or a rounded clip, not the point, so it leans toward the box: up to
+# about 1.4px at a top-left curve, 1px along one axis at a top-right or
+# bottom-left one, not at a bottom-right one (entry 149; probed first in
+# entry 97). Each step below lies 0.36 to 2.7px outside a curve; the square
+# meets the curve on all but the bottom-right one and the control.
+click 21 22                   0.52px outside #plain's top-left curve: the box
+expect event click div#plain
+click 309 21                  1.21px outside #thick's top-left curve: the box
+expect event click div#thick
+click 434 21                  0.52px outside #thick's top-right curve: the box
+expect event click div#thick
+click 309 106                 0.52px outside #thick's bottom-left curve: the box
+expect event click div#thick
+click 434 107                 0.52px outside #thick's bottom-right curve: the body
+expect event click body
+click 308 20                  2.63px outside #thick's top-left curve: the body
+expect event click body
+click 315 27                  0.73px outside #thick's padding curve: the child
+expect event click div#wide
+# The square starts at the point, not at the pixel holding it: at a
+# bottom-right curve a square from floor(x, y), or from the point rounded,
+# would reach (434, 106), 19.8px from the centre, inside the curve.
+click 434.6 106.6             0.65px outside #thick's bottom-right curve: the body
+expect event click body
+click 434.4 106.4             0.36px outside it, rounding to (434, 106): the body
+expect event click body
+# At device scale 2 the square is still 1 CSS px: played at 640x400@2
+# (deviceScaleFactor 2), Chromium gave (309, 21) #thick and (21, 22)
+# #plain, where a 1 device px square (0.5 CSS px) gives the body to the
+# first (probed 2026-11-28, entry 149; not steps, as this fixture plays at
+# its first viewport, 1x).
+# At tangency the square meets: (23, 19)'s square [23, 24) x [19, 20)
+# leaves out its corner (24, 20), which lies exactly on #plain's 20px
+# curve (20.0px from (36, 36)), and Chromium still hits the box, as
+# meets_pixel's closed test does (entry 149).
+click 23 19                   the square's excluded corner on the curve: the box
+expect event click div#plain

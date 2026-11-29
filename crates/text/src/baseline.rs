@@ -10,6 +10,7 @@
 
 use vapors_scene::Color;
 
+use crate::font_bundle::FontBundle;
 use crate::line_metrics::{baseline_below_top, device_metrics};
 use crate::style::{Span, Style};
 
@@ -27,20 +28,40 @@ pub enum BaselineRule {
     Unresolvable(String),
 }
 
-/// The rule for text in `base` with `spans`, laid out at `scale`.
+/// The rule for text in `base` with `spans`, laid out at `scale`. A
+/// generic family's face is the font system's bundle's, so its rule is
+/// unresolvable here ([`baseline_rule_in`]).
 #[must_use]
 pub fn baseline_rule(base: &Style<'_>, spans: &[Span<'_>], scale: f32) -> BaselineRule {
-    let Some(metrics) = device_metrics(&base.family, base.size, scale) else {
-        return BaselineRule::Unresolvable(format!(
-            "the family {:?}'s primary font is resolved only by the layout, so its metrics are not known here",
-            base.family
-        ));
+    rule(None, base, spans, scale)
+}
+
+/// As [`baseline_rule`], a generic family's face from `bundle`, the font
+/// system's ([`FontSystem::bundle`](crate::FontSystem::bundle)).
+#[must_use]
+pub fn baseline_rule_in(
+    bundle: &FontBundle,
+    base: &Style<'_>,
+    spans: &[Span<'_>],
+    scale: f32,
+) -> BaselineRule {
+    rule(Some(bundle), base, spans, scale)
+}
+
+fn rule(
+    bundle: Option<&FontBundle>,
+    base: &Style<'_>,
+    spans: &[Span<'_>],
+    scale: f32,
+) -> BaselineRule {
+    let Some(metrics) = device_metrics(bundle, &base.family, base.size, scale) else {
+        return BaselineRule::Unresolvable(unknown(bundle, base));
     };
     let (ascent, descent) = (metrics.ascent, -metrics.descent);
     let primary = (ascent.round(), descent.round());
     if let Some(span) = spans
         .iter()
-        .find(|span| !alike(base, &span.style, scale, primary))
+        .find(|span| !alike(bundle, (base, &span.style), scale, primary))
     {
         return BaselineRule::Unresolvable(format!(
             "bytes {:?} are {} px with line height {:?} where the text is {} px with {:?}: Blink takes each inline box's own half-leading, which is not placed here (elements refuses such a line: inline_check.rs)",
@@ -50,19 +71,46 @@ pub fn baseline_rule(base: &Style<'_>, spans: &[Span<'_>], scale: f32) -> Baseli
     BaselineRule::Primary { ascent, descent }
 }
 
+/// Why `base`'s metrics are not known here.
+fn unknown(bundle: Option<&FontBundle>, base: &Style<'_>) -> String {
+    if let (Some(bundle), Some(generic)) = (bundle, base.family.generic())
+        && bundle.primary(generic).is_none()
+    {
+        return format!(
+            "the family {:?} is not in the font system's bundle; give it with FontBundle::with_monospace",
+            base.family
+        );
+    }
+    if bundle.is_none() && base.family.generic().is_some() {
+        return format!(
+            "the family {:?} is the font system's bundle's, which baseline_rule was not given; call baseline_rule_in",
+            base.family
+        );
+    }
+    format!(
+        "the family {:?}'s primary font is resolved only by the layout, so its metrics are not known here",
+        base.family
+    )
+}
+
 /// `style`'s ascent and descent rounded to device pixels, when known.
-fn rounded(style: &Style<'_>, scale: f32) -> Option<(f32, f32)> {
-    let metrics = device_metrics(&style.family, style.size, scale)?;
+fn rounded(bundle: Option<&FontBundle>, style: &Style<'_>, scale: f32) -> Option<(f32, f32)> {
+    let metrics = device_metrics(bundle, &style.family, style.size, scale)?;
     Some((metrics.ascent.round(), (-metrics.descent).round()))
 }
 
 /// Whether `span` puts its text on the same line box as `base`'s: the
 /// same specified size (bit for bit) and line height, and the same
 /// rounded vertical metrics.
-fn alike(base: &Style<'_>, span: &Style<'_>, scale: f32, primary: (f32, f32)) -> bool {
+fn alike(
+    bundle: Option<&FontBundle>,
+    (base, span): (&Style<'_>, &Style<'_>),
+    scale: f32,
+    primary: (f32, f32),
+) -> bool {
     span.size.to_bits() == base.size.to_bits()
         && span.line_height == base.line_height
-        && rounded(span, scale) == Some(primary)
+        && rounded(bundle, span, scale) == Some(primary)
 }
 
 /// How far `rule` moves `line`'s baseline from Parley's, in the line's
