@@ -81,6 +81,7 @@ impl Document {
         let laid = (&slotted, &stackings);
         let from = self.painted_from(laid, viewport, (last.as_mut(), &written), &mut changed);
         self.svg_shape_refusals(&slotted, &from.placement.rects, viewport.scale)?;
+        self.release_unplaced_ticks(&slotted);
         drop(layout);
         let paint_span = tracing::trace_span!("update phase", phase = "paint").entered();
         let source = (&from, &slotted.lanes);

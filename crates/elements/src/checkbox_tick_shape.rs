@@ -35,6 +35,7 @@ pub(crate) fn paint(
 ) {
     let transform = crate::svg_shapes_paint::transform(VIEW_BOX, border_box, input);
     let tick = acquired(node, transform[0], colour, input);
+    input.shapes.borrow_mut().ticks.insert(node);
     out.scene.push(item(input.shapes, &tick, transform));
 }
 

@@ -66,7 +66,7 @@ pub(crate) fn paint(
     let (Some(checked), &Content::Element(node)) = (layout_box.checked, &layout_box.content) else {
         return;
     };
-    let colour = ticked(layout_box, checked, border_box, input);
+    let colour = ticked((layout_box, node), checked, border_box, input);
     let side = border_box.width.min(border_box.height) * input.scale;
     match colour {
         Some(colour) if side > RASTER_MAX_DEVICE_PX => {
@@ -80,9 +80,9 @@ pub(crate) fn paint(
     }
 }
 
-/// The tick's colour when `layout_box` draws one.
+/// The tick's colour when `layout_box`, `node`'s, draws one.
 fn ticked(
-    layout_box: &LayoutBox,
+    (layout_box, node): (&LayoutBox, vapors_dom::NodeId),
     checked: bool,
     border_box: BoxRect,
     input: &PaintInput<'_>,
@@ -91,9 +91,6 @@ fn ticked(
     if !checked || layout_box.switch || border_box.width <= 0.0 || border_box.height <= 0.0 {
         return None;
     }
-    let Content::Element(node) = layout_box.content else {
-        return None;
-    };
     let used = &input.used[&node];
     // `appearance: none` draws no mark (`style/appearance.rs`)
     let colour = used.parts.mark_color;
