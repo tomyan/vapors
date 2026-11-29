@@ -32,15 +32,20 @@ impl KeptHits {
         found
     }
 
-    /// Whether `hit` holds `point` on the page: its rect, and the rounded
-    /// clip its part is under, if any.
+    /// Whether `hit` holds `point` on the page: its rect holds the point;
+    /// its element's rounded border box, when it is that element's own
+    /// hit, and the rounded clips it is under meet the point's 1x1 px hit
+    /// square (`clip_rounded::meets_pixel`, as Chromium).
     fn holds_at(
         &self,
-        &(label, (frame, (_, rect))): &(Label, FramedHit),
+        &(label, (frame, (node, rect))): &(Label, FramedHit),
         point: [f32; 2],
         (frames, rounding): (&Frames, Rounding<'_>),
     ) -> bool {
         if !holds(&frames.hit(frame, rect), point) || !frames.round_holds(frame, point) {
+            return false;
+        }
+        if !self.in_own_shape((label, frame, node), point, frames) {
             return false;
         }
         let Some(&slot) = self.rounded.get(&label) else {
@@ -52,14 +57,31 @@ impl KeptHits {
                  nothing (kept_clips.rs `rounding`); reproduce with `cargo xtask test`"
             )
         });
-        let [x, y] = point;
-        let at = BoxRect {
-            x,
-            y,
-            width: 0.0,
-            height: 0.0,
+        crate::clip_rounded::meets_pixel(frames.on_page(frame, padding), radii, point)
+    }
+
+    /// Whether `point`'s hit square meets the rounded border box of
+    /// `node`'s hit at `label` in `frame`; true when its border box is
+    /// square. Panics when
+    /// the label's shape is another element's: an element's part holds
+    /// its own hit alone (`paint_own.rs`; an inline element's hits are its
+    /// text run's part's, which has no shape).
+    fn in_own_shape(
+        &self,
+        (label, frame, node): (Label, usize, NodeId),
+        point: [f32; 2],
+        frames: &Frames,
+    ) -> bool {
+        let Some(&(shaped, border_box, radii)) = self.shaped.get(&label) else {
+            return true;
         };
-        crate::clip_rounded::holds(frames.on_page(frame, padding), radii, at)
+        assert_eq!(
+            shaped, node,
+            "label {label}'s rounded border box is {shaped:?}'s, but it holds {node:?}'s hit: an \
+             element's part holds its own hit alone (paint_own.rs); reproduce with `cargo xtask test`"
+        );
+        let on_page = frames.on_page(frame, border_box);
+        crate::clip_rounded::meets_pixel(on_page, radii, point)
     }
 
     /// Panics, naming the point and both answers, when `found`, through

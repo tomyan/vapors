@@ -15,6 +15,7 @@ mod font_bundle_field;
 mod honoured_compiled;
 mod honoured_declared;
 mod paint_finite;
+mod rounded_box_hits;
 mod rounded_clip;
 mod rounded_clip_frames;
 mod rounded_clip_lanes;

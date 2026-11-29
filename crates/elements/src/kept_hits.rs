@@ -44,7 +44,15 @@ pub(crate) struct KeptHits {
     /// labels under one: a hit there is cut by that box's rounded padding
     /// box (`kept_hits_query.rs`).
     rounded: FxHashMap<Label, usize>,
+    /// The element, border box and fitted radii of each label's box whose
+    /// border box is rounded: its own hit holds a point only inside that
+    /// shape, as Chromium hits it (`kept_hits_query.rs`).
+    shaped: FxHashMap<Label, Shape>,
 }
+
+/// An element's rounded border box: the element, its border box in its
+/// frame and its fitted radii, CSS px.
+pub(crate) type Shape = (NodeId, BoxRect, [f32; 4]);
 
 impl KeptHits {
     /// The longest frame's list of hits: name, length, capacity (the
@@ -60,7 +68,7 @@ impl KeptHits {
     pub(crate) fn of(scene: &crate::SceneView<'_>) -> Self {
         let mut hits = Self::default();
         for (label, kept) in scene.labelled_parts() {
-            hits.put(label, framed(kept), rounded_by(kept));
+            hits.put(label, framed(kept), (rounded_by(kept), shape(kept)));
         }
         hits
     }
@@ -85,7 +93,8 @@ impl KeptHits {
         let first = labels.into_iter().find(differs);
         Some(first.map_or_else(
             || {
-                "kept hits: the same labels and frames, other hits or rounded clips under them"
+                "kept hits: the same labels and frames, other hits, rounded clips or rounded \
+                 border boxes under them"
                     .to_owned()
             },
             |label| {
@@ -96,15 +105,19 @@ impl KeptHits {
     }
 
     /// Puts `hits`, of the box step at `label`, in their frame's list,
-    /// under the rounded clip of box `rounded_by`, if any.
+    /// under the rounded clip of box `rounded_by`, if any, and with its
+    /// element's rounded border box `shape`, if any.
     fn put(
         &mut self,
         label: Label,
         hits: impl Iterator<Item = FramedHit>,
-        rounded_by: Option<usize>,
+        (rounded_by, shape): (Option<usize>, Option<Shape>),
     ) {
         if let Some(slot) = rounded_by {
             self.rounded.insert(label, slot);
+        }
+        if let Some(shape) = shape {
+            self.shaped.insert(label, shape);
         }
         for hit in hits {
             let list = self.by_frame.entry(hit.0).or_default();
@@ -118,6 +131,7 @@ impl KeptHits {
     /// Takes out the hits of the box step at `label`; them.
     pub(super) fn take(&mut self, label: Label) -> Vec<FramedHit> {
         self.rounded.remove(&label);
+        self.shaped.remove(&label);
         let Some(frame) = self.frames.remove(&label) else {
             return Vec::new();
         };
@@ -152,7 +166,8 @@ impl KeptHits {
             let kept = boxes.get(slot).and_then(Option::as_ref);
             let hits: Vec<FramedHit> = kept.into_iter().flat_map(framed).collect();
             changed.extend_from_slice(&hits);
-            self.put(label, hits.into_iter(), kept.and_then(rounded_by));
+            let under = (kept.and_then(rounded_by), kept.and_then(shape));
+            self.put(label, hits.into_iter(), under);
         }
         changed
     }
@@ -169,6 +184,13 @@ impl KeptHits {
 /// The box whose rounded clip `kept` is under, if any.
 fn rounded_by(kept: &KeptBox) -> Option<usize> {
     kept.from.clip.and_then(|clip| clip.rounded_by())
+}
+
+/// `kept`'s element's rounded border box, if its own hit has one: the
+/// border box is its rect (`BoxFrom`), which a shift moves.
+fn shape(kept: &KeptBox) -> Option<Shape> {
+    let (node, radii) = kept.own.own_radii()?;
+    Some((node, kept.from.rect, radii))
 }
 
 /// `kept`'s own hits, each with its frame.
