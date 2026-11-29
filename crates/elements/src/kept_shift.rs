@@ -41,8 +41,8 @@ pub(crate) struct Shift {
 impl Shift {
     /// The shift of `part`, slot `slot`'s kept paint of `layout_box`;
     /// none for a checked checkbox or a switch, whose mark or knob is
-    /// placed from the content box by a fraction of its size that
-    /// `snaps_by` does not check.
+    /// placed from its box by a fraction of its size that `snaps_by`
+    /// does not check.
     pub(crate) fn of_box(
         slot: usize,
         part: &KeptBox,

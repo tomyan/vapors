@@ -353,9 +353,9 @@ and no click, focus or change. `:checked` follows the state, by click
 or by property (`set_property` marks the restyle). The box is the
 element's own (the UA sheet: a 1 px grey border, a 2 px radius, white,
 Chromium's `3px 3px 3px 4px` margins), styled as any element; the mark
-when checked is a rounded square in `--vapors-mark-color` inset a
-quarter of the content box (no path primitive yet: F3 brings paths,
-and a check glyph can replace it then). Without a size it is Chromium's
+when checked is Chromium's tick in `--vapors-mark-color`, drawn over
+the border box in its largest centred square (action 55; it was a
+rounded square inset a quarter of the content box until then). Without a size it is Chromium's
 13 x 13 px (its content 11 px plus the UA sheet's 1 px border, so an
 app that sets `border: 0` gets 11 px where Chromium stays 13), and as
 a flex item it stretches across the line as Chromium's does

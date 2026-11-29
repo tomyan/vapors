@@ -1,0 +1,65 @@
+{
+  "tree": [
+    {
+      "depth": 0,
+      "properties": [
+        "focusable=true"
+      ],
+      "role": "RootWebArea"
+    },
+    {
+      "depth": 1,
+      "name": "13",
+      "properties": [
+        "checked=true",
+        "focusable=true",
+        "invalid=false"
+      ],
+      "role": "checkbox"
+    },
+    {
+      "depth": 1,
+      "name": "18",
+      "properties": [
+        "checked=true",
+        "focusable=true",
+        "invalid=false"
+      ],
+      "role": "checkbox"
+    },
+    {
+      "depth": 1,
+      "name": "20",
+      "properties": [
+        "checked=true",
+        "focusable=true",
+        "invalid=false"
+      ],
+      "role": "checkbox"
+    },
+    {
+      "depth": 1,
+      "name": "40",
+      "properties": [
+        "checked=true",
+        "focusable=true",
+        "invalid=false"
+      ],
+      "role": "checkbox"
+    },
+    {
+      "depth": 1,
+      "name": "100",
+      "properties": [
+        "checked=true",
+        "focusable=true",
+        "invalid=false"
+      ],
+      "role": "checkbox"
+    }
+  ],
+  "viewport": [
+    640,
+    400
+  ]
+}

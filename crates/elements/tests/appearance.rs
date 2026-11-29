@@ -41,6 +41,18 @@ fn quads(doc: &mut Document) -> Vec<Quad> {
     .collect()
 }
 
+/// The colour of each checkbox mark painted (an icon: action 55).
+fn marks(doc: &mut Document) -> Vec<Color> {
+    let painted = doc.update(viewport(400.0, 200.0)).expect("updates");
+    let scene = painted.scene().to_scene();
+    let all = scene.items().iter();
+    all.filter_map(|i| match i {
+        Item::Icon { colour, .. } => Some(*colour),
+        _ => None,
+    })
+    .collect()
+}
+
 const NONE_40_BY_22: &str = "input { appearance: none; width: 40px; height: 22px }";
 
 #[test]
@@ -85,9 +97,11 @@ fn a_checked_checkbox_with_appearance_none_draws_no_mark() {
     let (mut checked, _) = page(style, false, &[("checked", "")]);
 
     // When
+    let checked_marks = marks(&mut checked);
     let (checked, unchecked) = (quads(&mut checked), quads(&mut unchecked));
 
     // Then: the user-agent box alone, no mark
+    assert_eq!(checked_marks, []);
     assert_eq!(checked, unchecked);
 }
 
@@ -107,13 +121,13 @@ fn a_type_written_in_capitals_keeps_its_parts_as_in_chromium() {
     capitals.set_attribute(input, "type", "Checkbox");
 
     // When
-    let (plain, capitals) = (quads(&mut plain), quads(&mut capitals));
+    let (plain, capitals) = (marks(&mut plain), marks(&mut capitals));
 
     // Then: its mark is drawn in the mark colour, as a lowercase type's is
     // (the user-agent border rule still matches `type` with regard to case,
-    // so the box and the mark's place differ, docs/appearance.md)
-    let mark = |quads: &[Quad]| quads.last().map(|q| q.background);
-    assert_eq!(mark(&capitals), mark(&plain), "{capitals:?}");
+    // so the box differs, docs/appearance.md)
+    assert_eq!(plain.len(), 1, "{plain:?}");
+    assert_eq!(capitals, plain);
 }
 
 #[test]
