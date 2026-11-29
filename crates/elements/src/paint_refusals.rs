@@ -36,6 +36,9 @@ pub(crate) struct Refused {
     pub(crate) long_chains: Vec<(usize, usize)>,
     /// The boxes a rounded clip refuses, and why (`clip_refusals.rs`).
     pub(crate) rounded: Vec<(usize, crate::clip_refusals::RoundedRefusal)>,
+    /// The checkboxes whose tick is too large to draw, with its square's
+    /// side in device px (`checkbox_tick_checks.rs`).
+    pub(crate) ticks: Vec<(vapors_dom::NodeId, f32)>,
 }
 
 impl Document {

@@ -5,13 +5,18 @@
 
 use vapors_dom::NodeId;
 use vapors_scene::Color;
-use vapors_shapes::{IconPath, Paint};
+use vapors_shapes::{IconPath, MAX_PX_PER_UNIT, Paint};
 
 use crate::checkbox_paint::{TICK_PATH, TICK_WIDTH, VIEW_BOX};
 use crate::layout::BoxRect;
 use crate::paint::PaintInput;
 use crate::painting::Painting;
 use crate::svg_shapes::{PaintedShape, item};
+
+/// The largest side, in device px, of the square a tick is drawn in:
+/// the shape cache's [`MAX_PX_PER_UNIT`] for each of the tick's 10
+/// units. A larger tick is refused (`checkbox_tick_checks.rs`).
+pub(crate) const MAX_SIDE_DEVICE_PX: f32 = MAX_PX_PER_UNIT * VIEW_BOX[2];
 
 /// What names the tick in the shape cache's messages.
 const SITE: &str = "a checked checkbox's tick (checkbox_tick_shape.rs)";
@@ -25,7 +30,8 @@ thread_local! {
 ///
 /// # Panics
 /// When the shape cache refuses the tick: only past its 4096 device px
-/// per unit, a box over 40960 device px.
+/// per unit, which `checkbox_paint` refuses before calling this
+/// ([`MAX_SIDE_DEVICE_PX`]), so a panic is a fault in this crate.
 pub(crate) fn paint(
     node: NodeId,
     border_box: BoxRect,

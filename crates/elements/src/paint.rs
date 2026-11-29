@@ -58,6 +58,11 @@ pub(crate) struct PaintInput<'a> {
     /// (`clip_refusals.rs` `in_frame`): refused by the update after
     /// paint, with the rounded clips' other refusals.
     pub(crate) frame_refused: Vec<(usize, crate::clip_refusals::RoundedRefusal)>,
+    /// The checked checkboxes whose tick is too large to draw, with
+    /// its square's side in device px: not drawn, then refused by the
+    /// update after paint (`checkbox_tick_checks.rs`). In a cell, as
+    /// paint sees its input shared.
+    pub(crate) refused_ticks: std::cell::RefCell<Vec<(NodeId, f32)>>,
 }
 
 impl<'a> PaintInput<'a> {
@@ -93,6 +98,7 @@ impl<'a> PaintInput<'a> {
             unresolvable: Vec::new(),
             long_chains: Vec::new(),
             frame_refused: Vec::new(),
+            refused_ticks: std::cell::RefCell::default(),
         }
     }
 

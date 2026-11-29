@@ -56,7 +56,8 @@ fn tick() -> Icon {
 
 /// Paints the mark of `layout_box` when it is a checked checkbox, over
 /// its border box `border_box`. A checkbox that draws no shape releases
-/// the one it drew before.
+/// the one it drew before; one whose tick is past the shape route's
+/// largest is not drawn, and the update refuses it after paint.
 pub(crate) fn paint(
     layout_box: &LayoutBox,
     border_box: BoxRect,
@@ -69,6 +70,10 @@ pub(crate) fn paint(
     let colour = ticked((layout_box, node), checked, border_box, input);
     let side = border_box.width.min(border_box.height) * input.scale;
     match colour {
+        Some(_) if side > crate::checkbox_tick_shape::MAX_SIDE_DEVICE_PX => {
+            input.shapes.borrow_mut().release(node);
+            input.refused_ticks.borrow_mut().push((node, side));
+        }
         Some(colour) if side > RASTER_MAX_DEVICE_PX => {
             crate::checkbox_tick_shape::paint(node, border_box, colour, input, out);
         }

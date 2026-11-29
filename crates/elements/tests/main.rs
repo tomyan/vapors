@@ -65,6 +65,7 @@ mod calc_failures;
 mod checkbox;
 mod checkbox_layout;
 mod checkbox_tick;
+mod checkbox_tick_limit;
 mod checkbox_tick_release;
 mod child_edits;
 mod child_edits_declined;

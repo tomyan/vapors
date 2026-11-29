@@ -70,6 +70,7 @@ impl Document {
                 painted.order.clips.refused(),
                 input.frame_refused,
             ),
+            ticks: input.refused_ticks.into_inner(),
         };
         (painted, refused)
     }
