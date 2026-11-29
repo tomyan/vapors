@@ -85,6 +85,14 @@ pub enum Call {
     HitsMoved {
         node: NodeId,
     },
+    SetSceneTransform {
+        node: NodeId,
+        value: crate::SceneTransform,
+    },
+    /// The sink is not kept: a recording holds no scene.
+    WatchSceneTransform {
+        node: NodeId,
+    },
     AddStyle {
         scope: String,
         css: String,

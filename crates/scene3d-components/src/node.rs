@@ -1,15 +1,17 @@
 //! What every node component does: an inert anchor element, a scene
-//! node under the parent's, a transform effect, and its children.
+//! node under the parent's, its transform set on the anchor
+//! (`transform.rs`), and its children.
 
 use crate::children::render_children;
 use crate::placement::{Placement, place, placement_of};
+use crate::transform::{follow_transform, transform_sink};
 use std::cell::RefCell;
 use std::fmt::Display;
 use std::rc::Rc;
 use vapors_app::{InvalidateError, Invalidated};
 use vapors_dom::{Dom, NodeId as ElementId, Root, Snippet, StyleKey};
 use vapors_scene3d::{NodeId, NodeKind, StoreError, Transform};
-use vapors_signals::{Effect, Owner, ReadSignal, on_cleanup};
+use vapors_signals::{Owner, ReadSignal, on_cleanup};
 
 /// A mounted node component: its owner, its one root (the anchor) and
 /// the scene node it holds.
@@ -37,7 +39,9 @@ pub(crate) fn anchor(
 
 /// Mounts a node of `kind` under the node whose anchor is `parent`,
 /// its anchor made from `key`, moved by `transform` from now on, with
-/// `children` in its anchor.
+/// `children` in its anchor. The anchor's transform is watched before
+/// the effect that sets it is made, so the first value reaches the
+/// sink as every later one does.
 pub(crate) fn mount_node(
     dom: &Rc<RefCell<dyn Dom>>,
     (parent, before): (ElementId, Option<ElementId>),
@@ -52,7 +56,9 @@ pub(crate) fn mount_node(
         let node = above.add(component, kind, transform.get_untracked());
         let placement = Placement { node, ..above };
         place(&mut *dom.borrow_mut(), anchor, placement.clone());
-        follow_transform(component, placement.clone(), transform);
+        let sink = transform_sink(component, placement.clone());
+        dom.borrow_mut().watch_scene_transform(anchor, sink);
+        follow_transform(dom, anchor, transform);
         remove_on_cleanup(component, placement.clone());
         render_children(dom, anchor, children, component);
         Mounted {
@@ -62,26 +68,6 @@ pub(crate) fn mount_node(
             placement,
         }
     })
-}
-
-/// Writes each value of `transform` to the node and invalidates its
-/// surface: the node's world matrix, and its uniform alone, change.
-fn follow_transform(
-    component: &'static str,
-    placement: Placement,
-    transform: ReadSignal<Transform>,
-) {
-    Effect::new(move || {
-        let local = transform.get();
-        let written = placement
-            .scene
-            .borrow_mut()
-            .set_transform(placement.node, local);
-        refuse(component, written);
-        placement.invalidate(component);
-        // what is under the pointer may have moved with it
-        placement.hits.moved();
-    });
 }
 
 /// Removes the node, with its subtree, when the component's owner is

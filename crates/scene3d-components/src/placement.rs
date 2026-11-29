@@ -42,6 +42,16 @@ pub(crate) fn place<D: Dom + ?Sized>(dom: &mut D, anchor: ElementId, placement: 
     });
 }
 
+/// The scene node the node component whose anchor is `anchor` holds;
+/// `None` for any other element. For checks that hold the store to the
+/// document (`tests/support/follows.rs`); it goes with this table when
+/// the document owns a node's existence (docs/plans/one-tree.md, D2).
+#[must_use]
+pub fn scene_node(dom: &dyn Dom, anchor: ElementId) -> Option<NodeId> {
+    let key = dom.current_attribute(anchor, KEY_ATTRIBUTE)?.parse().ok()?;
+    PLACED.with(|placed| Some(placed.borrow().get(&key)?.node))
+}
+
 /// The placement of the node whose anchor is `parent`.
 ///
 /// # Panics

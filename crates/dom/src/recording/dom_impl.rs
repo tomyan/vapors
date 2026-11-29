@@ -164,6 +164,15 @@ impl Dom for RecordingDom {
         self.calls.push(Call::HitsMoved { node: anchor });
     }
 
+    fn set_scene_transform(&mut self, anchor: NodeId, value: crate::SceneTransform) {
+        let node = anchor;
+        self.calls.push(Call::SetSceneTransform { node, value });
+    }
+
+    fn watch_scene_transform(&mut self, anchor: NodeId, _sink: crate::SceneTransformSink) {
+        self.calls.push(Call::WatchSceneTransform { node: anchor });
+    }
+
     fn add_style(&mut self, sheet: crate::CompiledSheet<'_>) {
         self.calls.push(Call::AddStyle {
             scope: sheet.name().into(),

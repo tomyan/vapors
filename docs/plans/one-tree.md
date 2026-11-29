@@ -81,6 +81,10 @@ Tom before it is built.
 | M-c | The painter draws scene nodes from the tree in the one pass with depth (flat-scene F8). `<Scene>` no longer needs `scene=` and `surface=`; a `<Scene>` is an element with a box | `Item::Surface` for application renderers | high: `passes` per frame, MSAA, materials, the racer's 60 s run all move; F8's acceptance applies |
 | M-d | The store's node tree is deleted; `Meshes` (geometry and material registry) stays | geometry and material handles | low once M-c holds |
 
+M-b is to be reached by D1 to D3 (section 7), one kind of node data
+moved at a time through per-node sinks, in place of a store built from
+the tree.
+
 Alternative to M-b: keep the store as the owner and make the anchors
 thinner. That leaves two trees, which Tom has decided against
 (roadmap, decision 1).
@@ -170,3 +174,63 @@ T2 can go ahead of the choice with `pointer-events: none` on its
 surface: the field and the annotation then take the pointer everywhere,
 inside the object's silhouette too, and the mesh's hit is added to
 T2's checks once a route is taken.
+
+## 7. D1: the document holds a scene node's local transform
+
+Built on `scene/e157-d1-document-transform`, from the direct-path
+assessment of 2026-11-29 and its independent review (entry 157). Each
+choice below is the option that assessment recommended.
+
+A node component (`<Group>`, `<Mesh>`, `<Camera>`, `<Light>`) sets each
+value of its `transform` signal on its anchor with
+`Dom::set_scene_transform`. The document holds the value
+(`crates/elements/src/scene_transforms.rs`) and, when its bits differ
+from the held one, calls the anchor's sink before the set returns. The
+sink, registered by `Dom::watch_scene_transform` at mount before the
+effect is made (`crates/scene3d-components/src/transform.rs`), is the
+only writer of the mounted node's transform in the store: it
+invalidates the surface and calls `Scene::set_transform`. A node the
+application adds to its own `Scene` has no anchor and stays the
+application's to write. Existence and parentage stay with the store and
+`placement.rs` until D2.
+
+- Both `Dom` methods are required; the recording `Dom` records them.
+- Refused, naming the element: a set or watch on any tag but `group`,
+  `mesh`, `camera`, `light`; a second watch. A set on a removed anchor
+  panics in the arena, as every other `Dom` call does.
+- A value set before the watch is kept and given to the watch once.
+- A set marks no update due. When the pointer is over the anchor's
+  watched scene, the hover is tested again at the next update
+  (`hits_moved_within`); `SceneHits` no longer holds the document.
+- A sink's `Err` (a refused value, a scene already borrowed, a closed
+  surface) is kept on the anchor once and fails the next update naming
+  the component. The document then holds no value, so an equal set
+  tries again.
+- Writes are counted across updates: `Document::take_scene_transform_writes`.
+- A removed subtree is walked once for every scene map
+  (`scene_removed.rs`), and not at all while the maps are empty
+  (`Document::take_scene_map_visits`).
+
+Held by `crates/elements/tests/scene_transform*`,
+`crates/scene3d-components/tests/scene_transforms.rs` and
+`scene_transform_borrows.rs`, and
+`crates/racer/src/app/world_writes_tests.rs`. Bounds: one of 100 meshes
+moved with the pointer away is 1 write, no update due, 1 world
+recomputed (B1); under the pointer, the update tests the hover once
+and restyles, lays out and checks nothing beside 100 or 1000 rows (B2);
+a frame of driving the racer is 2 writes (car and camera) and a paused
+frame 0 (B3); an equal set is 0 writes (B4); a group of 4 meshes moved
+is 1 write and 5 worlds (B5); a 999-row list removed beside a scene
+visits 1000 nodes, and 0 on a page with no scene (B6). The test-only
+`assert_store_follows` holds each anchored node's store transform to
+the document's after every step of the scene component tests.
+
+Not measured: the racer's CPU per frame with D1 (the assessment's 1%
+refutation), which needs a judged run coordinated with the parity
+owner.
+
+| # | Next | Retires |
+|---|---|---|
+| D2 | The document reports a scene element's insert, removal and move to its scene's sink; the store's `add`, `remove` and `reparent` are called only from there | `placement.rs`'s table, `data-scene3d-node`, `remove_on_cleanup` |
+| D3 | Geometry handle, material and shading held by the mesh element | the component's direct `set_material`, `set_shading` |
+| D4 | M-c (flat-scene F8): the painter draws mesh elements in the one pass; the store's node tree is deleted. T3 and T4 baselines first | the store's nodes, the scene texture |

@@ -29,8 +29,12 @@
 //! it, and a node component finds its parent scene node from the
 //! anchor it is placed in, at mount and at any later rebuild of a block.
 //!
-//! Each node is added to the scene at mount. `transform` is a signal,
-//! and a mesh's appearance follows its anchor's restyle: a change
+//! Each node is added to the scene at mount. `transform` is a signal
+//! whose values the document holds on the anchor
+//! (`Dom::set_scene_transform`, docs/plans/one-tree.md D1); the anchor's
+//! sink is the only writer of the mounted node's transform in the
+//! store, and an equal value writes nothing. A mesh's appearance
+//! follows its anchor's restyle. A change
 //! writes that node alone and invalidates the surface, so the next
 //! frame writes that node's uniform (80 bytes; a transform: its
 //! subtree's; a visibility change alone: none), uploads no geometry,
@@ -48,8 +52,8 @@
 //! through the group and scene anchors. A mesh whose anchor's
 //! `pointer-events` is `none` or which is hidden is passed over; a mesh
 //! the application added to the scene itself blocks the pointer, the
-//! surface being the target there. A transform change tells the
-//! document the hits moved.
+//! surface being the target there. The document tests the hover again
+//! after a transform change when the pointer is over the scene.
 //!
 //! Disposing a component's owner (an `{if}` hiding it, a `{for}`
 //! dropping its row, `unmount`) removes its node and the subtree under
@@ -67,9 +71,11 @@ mod node;
 mod own_keys;
 mod placement;
 mod scene;
+mod transform;
 
 pub use camera::{Camera, CameraProps};
 pub use group::{Group, GroupProps};
 pub use light::{Light, LightProps};
 pub use mesh::{Mesh, MeshProps};
+pub use placement::scene_node;
 pub use scene::{Scene, SceneProps};

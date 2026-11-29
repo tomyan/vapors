@@ -102,15 +102,15 @@ impl Scene {
 }
 
 /// The root node's placement, the scene's hits answered on `surface`
-/// from now on: watched before any child mounts, so each child's
-/// `hits_moved` finds the watch.
+/// from now on: watched before any child mounts, so the document finds
+/// the scene a child's moved transform is in.
 fn root_placement(
     dom: &Rc<RefCell<dyn Dom>>,
     anchor: ElementId,
     scene: Rc<RefCell<Store>>,
     surface: SurfaceHandle,
 ) -> Placement {
-    let hits = SceneHits::new(dom, anchor);
+    let hits = Rc::<SceneHits>::default();
     let source = hit_source(Rc::clone(&scene), Rc::clone(&hits));
     dom.borrow_mut().watch_hits(anchor, surface.name(), source);
     let node = scene.borrow().root();

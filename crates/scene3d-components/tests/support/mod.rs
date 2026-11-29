@@ -5,9 +5,11 @@
 
 include!(concat!(env!("OUT_DIR"), "/wisp.rs"));
 
+pub mod follows;
 pub mod hits;
 pub mod keyed;
 pub mod lights;
+pub mod many;
 pub mod rows;
 
 use scene_page::{ScenePage, ScenePageProps};
@@ -156,6 +158,13 @@ impl Rig {
             log,
             signals,
         }
+    }
+}
+
+impl Rig {
+    /// Holds the store to the document; how many nodes it compared.
+    pub fn follows(&self) -> usize {
+        follows::assert_store_follows(&self.doc.borrow(), &self.scene.borrow())
     }
 }
 

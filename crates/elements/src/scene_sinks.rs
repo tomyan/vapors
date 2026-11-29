@@ -1,11 +1,11 @@
 //! The appearance sinks of watched mesh anchors (`Dom::watch_appearance`,
 //! docs/plans/css-for-3d.md C3): each is called with its anchor's
 //! appearance at the first restyle and whenever a restyle changes it,
-//! and dropped when the anchor is removed.
+//! and dropped when the anchor is removed (`scene_removed`).
 
 use vapors_dom::{Appearance, AppearanceSink, NodeId};
 
-use crate::check::{describe, nodes};
+use crate::check::describe;
 use crate::document::Document;
 use crate::error::ElementError;
 use crate::style::{SceneUsed, refuse_translucent};
@@ -56,16 +56,6 @@ impl Document {
         let kept = self.kept.as_mut().expect("restyle sets it");
         kept.used.remove(&node);
         kept.refused.insert(node, Vec::new());
-    }
-
-    /// Drops the sinks in `node`'s subtree, which is being removed.
-    pub(crate) fn drop_sinks(&mut self, node: NodeId) {
-        if self.sinks.is_empty() {
-            return;
-        }
-        for node in nodes(&self.arena, node) {
-            self.sinks.remove(&node);
-        }
     }
 
     /// Calls `node`'s sink, if it has one, when `used` gives another
