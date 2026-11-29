@@ -32,9 +32,10 @@ pub struct HitAsk<'a> {
 }
 
 /// Answers the anchor under an [`HitAsk`]'s point: `Ok(None)` over no
-/// node, so the surface itself is the target (or, when the surface's
-/// `pointer-events` is `none`, what is painted below it; so in each case
-/// below that names the surface). The anchor must be in the
+/// node, so the surface itself is the target. Wherever this says the
+/// surface is the target, the target for a surface whose
+/// `pointer-events` is `none` is what is painted below it. The anchor
+/// must be in the
 /// watched scene anchor's subtree and take the pointer. An `Err` is
 /// refused: the surface is the target for that hit, and the next update
 /// fails naming the scene anchor and the message (once per message). It

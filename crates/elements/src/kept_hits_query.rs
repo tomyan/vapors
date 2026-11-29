@@ -60,6 +60,14 @@ impl KeptHits {
                  testing every hit finds {scanned:?}: Frames::meeting misses a frame holding a \
                  hit (frames_nested.rs, frames_lane.rs); reproduce with `cargo xtask test`"
             );
+            let top = self.hit_counted(point, frames, rounding).0;
+            assert_eq!(
+                found.first().copied(),
+                top,
+                "the first of the hits at {point:?}, last painted first, is not the hit test's \
+                 answer {top:?}: `last_painted_first` orders hits otherwise than `hit_counted` \
+                 takes the last (kept_hits_query.rs); reproduce with `cargo xtask test`"
+            );
         }
         found
     }

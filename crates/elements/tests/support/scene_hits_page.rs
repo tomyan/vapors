@@ -29,6 +29,27 @@ pub const SHEET: &str = "body { margin: 0; } \
     .side { height: 20px; } \
     .holder { position: absolute; left: 300px; top: 250px; width: 10px; height: 10px; }";
 
+/// What makes the page one whose surface passes the pointer on
+/// (`scene_hits_passing.rs`): the surface positioned, so it paints over
+/// `div.side`, with `pointer-events: none`, and `side` pulled up under
+/// it. `side` then spans y 54 to 74 across the page; the surface's
+/// content box is x 22 to 222, y 12 to 112, as before.
+pub const PASSING: &str = "gpu-surface { position: relative; pointer-events: none; } \
+    .side { margin-top: -60px; }";
+
+/// Over `a`'s half of the surface and over `side`.
+pub const A_OVER_SIDE: [f32; 2] = [72.0, 60.0];
+/// Over `b`'s half of the surface and over `side`.
+pub const B_OVER_SIDE: [f32; 2] = [172.0, 60.0];
+/// Over `a`'s half of the surface, above `side`: the body is below.
+pub const A_OVER_BODY: [f32; 2] = [72.0, 30.0];
+/// On the surface's left border (x 20 to 22) and over `side`.
+pub const BORDER_OVER_SIDE: [f32; 2] = [21.0, 60.0];
+
+pub fn passing(css: &str) -> Page {
+    page(&format!("{PASSING}\n{css}"))
+}
+
 /// Each ask's point and size.
 pub type Asks = Rc<RefCell<Vec<([f32; 2], [f32; 2])>>>;
 

@@ -219,6 +219,7 @@ mod scene_appearance;
 mod scene_hits;
 mod scene_hits_moved;
 mod scene_hits_passing;
+mod scene_hits_passing_events;
 mod scene_hits_refusals;
 mod scene_used;
 mod scoped_global;

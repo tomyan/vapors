@@ -35,28 +35,46 @@ impl Document {
     /// The target at `point` in `painted`, and the surfaces that passed
     /// the pointer on above it. The hits holding the point are asked
     /// from the last painted. One that takes the pointer is the target,
-    /// or the anchor its scene answers (`scene_hit`). A surface's that
-    /// does not take it (`Painted::takes_pointer`) is the target only as
-    /// the anchor its scene answers: where the scene answers none, over
-    /// its border and with no scene watched, it passes the pointer on
-    /// and the hit below is asked. A hit whose element has been removed
-    /// ends the test with no target.
+    /// or the anchor its scene answers (`scene_hit`); when its element
+    /// has been removed since, the test ends with no target. A surface's
+    /// that does not take it (`Painted::takes_pointer`) is the target only
+    /// as the anchor its scene answers: where the scene answers none, over
+    /// its border, with no scene watched and when it has been removed,
+    /// the hit below is asked.
     fn target_at(&self, painted: &Painted, point: Point) -> (Option<NodeId>, Vec<NodeId>) {
         let mut passed = Vec::new();
         for element in painted.held(point) {
-            if !self.contains(element) {
-                return (None, passed);
-            }
-            let anchor = self.scene_hit(painted, element, point);
+            let live = self.contains(element);
             if painted.takes_pointer(element) {
-                return (anchor.or(Some(element)), passed);
+                let anchor = live.then(|| self.scene_hit(painted, element, point));
+                return (anchor.map(|anchor| anchor.unwrap_or(element)), passed);
             }
+            if !live {
+                continue;
+            }
+            self.assert_passes_pointer(element);
+            let anchor = self.scene_hit(painted, element, point);
             if anchor.is_some() {
                 return (anchor, passed);
             }
             passed.push(element);
         }
         (None, passed)
+    }
+
+    /// Panics unless `element`, whose hit was painted with no cursor, is
+    /// a `gpu-surface`: only a surface that does not take the pointer
+    /// keeps such a hit (`paint_own.rs`). Any other element's would give
+    /// the pointer to what is below it without a word.
+    fn assert_passes_pointer(&self, element: NodeId) {
+        assert!(
+            crate::surfaces::is_surface(&self.arena, element),
+            "{} has a hit and painted no cursor, and is no gpu-surface: every element that \
+             takes the pointer paints its cursor with its hit (paint_own.rs, paint_inline.rs), \
+             and `Painted::takes_pointer` reads it; paint the cursor where this hit is \
+             pushed; reproduce with `cargo xtask test`",
+            crate::check::describe(&self.arena, element)
+        );
     }
 
     /// The pointer, at `point`, hovers what it hits in the last painted

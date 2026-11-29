@@ -4,37 +4,15 @@
 //! it, and everywhere else the pointer goes to what is painted below
 //! the surface. A 3D object in front of an HTML panel is hit where it
 //! is drawn, the panel where it is not (docs/plans/one-tree.md, slice
-//! T1).
-//!
-//! The page is `scene_hits_page`'s with the surface positioned, so it
-//! paints over `div.side`, and `side` pulled up under it: `side` spans
-//! y 54 to 74 across the page, the surface's content box x 22 to 222
-//! and y 12 to 112.
+//! T1). The page is `scene_hits_page::passing`'s; the events and the
+//! hover are in `scene_hits_passing_events.rs`.
 
 use crate::support;
 
-use std::cell::RefCell;
-use std::rc::Rc;
-use support::pointer::record;
-use support::scene_hits_page::{Answer, Page, page};
+use support::scene_hits_page::{
+    A_OVER_BODY, A_OVER_SIDE, Answer, B_OVER_SIDE, BORDER_OVER_SIDE, page, passing,
+};
 use vapors_dom::Dom;
-use vapors_elements::Document;
-
-const PASSING: &str = "gpu-surface { position: relative; pointer-events: none; } \
-    .side { margin-top: -60px; }";
-
-/// Over `a`'s half of the surface and over `side`.
-const A_OVER_SIDE: [f32; 2] = [72.0, 60.0];
-/// Over `b`'s half of the surface and over `side`.
-const B_OVER_SIDE: [f32; 2] = [172.0, 60.0];
-/// Over `a`'s half of the surface, above `side`: the body is below.
-const A_OVER_BODY: [f32; 2] = [72.0, 30.0];
-/// On the surface's left border (x 20 to 22) and over `side`.
-const BORDER_OVER_SIDE: [f32; 2] = [21.0, 60.0];
-
-fn passing(css: &str) -> Page {
-    page(&format!("{PASSING}\n{css}"))
-}
 
 #[test]
 fn the_surface_is_painted_over_side_so_one_that_takes_the_pointer_hides_it() {
@@ -144,7 +122,8 @@ fn a_failing_source_passes_the_pointer_below_and_refuses_the_next_update() {
     assert!(
         refusals
             .iter()
-            .any(|refusal| refusal.contains("the camera is gone")),
+            .any(|refusal| refusal.contains("the camera is gone")
+                && refusal.contains("answered as where the scene answers no node")),
         "{refusals:?}"
     );
 }
@@ -161,65 +140,34 @@ fn the_box_under_the_pointer_is_the_one_below_the_surface() {
 }
 
 #[test]
-fn a_click_reaches_the_mesh_where_it_is_and_the_element_below_elsewhere() {
-    // Given
+fn a_removed_surface_that_passed_the_pointer_still_passes_it() {
+    // Given: removed since the last update, so its hit is still kept
     let page = passing("");
-    let log = Rc::new(RefCell::new(Vec::new()));
-    for (node, label) in [
-        (page.a, "a"),
-        (page.side, "side"),
-        (page.surface, "surface"),
-    ] {
-        record(&page.doc, node, "click", label, &log);
-    }
-
-    // When: on the mesh, then with the mesh gone from under the point
-    Document::tapped(&page.doc, A_OVER_SIDE);
-    page.answer.set(Answer::Nothing);
-    Document::tapped(&page.doc, A_OVER_SIDE);
-
-    // Then: the surface is on neither path
-    assert_eq!(*log.borrow(), ["a click", "side click"]);
-}
-
-#[test]
-fn a_mesh_moving_under_a_resting_pointer_takes_the_hover_from_the_element_below() {
-    // Given: the pointer rests on side, no mesh under it; a shows its
-    // hover in its colour
-    let page = passing(".a { color: #000000; } .a:hover { color: #ff0000; }");
-    page.answer.set(Answer::Nothing);
-    Document::pointer_moved(&page.doc, A_OVER_SIDE);
-    page.update();
-    assert_eq!(page.a_red(), 0.0);
-
-    // When: the mesh moves under the pointer
-    page.answer.set(Answer::Halves);
-    page.doc.borrow_mut().hits_moved(page.scene);
-    page.update();
-    page.update();
-
-    // Then
-    assert_eq!(page.a_red(), 1.0);
-}
-
-#[test]
-fn a_mesh_moving_away_gives_the_hover_to_the_element_below() {
-    // Given: the pointer rests on a; side shows its hover
-    let page = passing(".side:hover { background-color: #ff0000; }");
-    Document::pointer_moved(&page.doc, A_OVER_SIDE);
-    page.update();
-    assert!(!side_is_red(&page));
 
     // When
-    page.answer.set(Answer::Nothing);
-    page.doc.borrow_mut().hits_moved(page.scene);
-    page.update();
-    page.update();
+    page.doc.borrow_mut().remove(page.surface);
 
-    // Then
-    assert!(side_is_red(&page));
+    // Then: as before it was removed where its scene answers nothing
+    assert_eq!(page.hit(A_OVER_SIDE), Some(page.side));
+    assert!(page.asks.borrow().is_empty());
 }
 
-fn side_is_red(page: &Page) -> bool {
-    support::pointer::quad_colours(&page.doc).contains(&[255, 0, 0, 255])
+#[test]
+fn a_surface_with_no_scene_over_one_with_a_mesh_passes_the_pointer_to_the_mesh() {
+    // Given: a second surface, painted over the first, no scene on it
+    let page = passing(".top { position: absolute; left: 0; top: 0; margin: 0; }");
+    {
+        let mut doc = page.doc.borrow_mut();
+        let body = doc.body();
+        let top = doc.create_element("gpu-surface");
+        doc.set_attribute(top, "name", "top");
+        doc.set_attribute(top, "class", "top");
+        doc.append(body, top);
+    }
+    page.update();
+
+    // Then: both pass it; the lower one's scene answers
+    assert_eq!(page.hit(A_OVER_SIDE), Some(page.a));
+    page.answer.set(Answer::Nothing);
+    assert_eq!(page.hit(A_OVER_SIDE), Some(page.side));
 }

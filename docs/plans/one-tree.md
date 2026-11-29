@@ -152,6 +152,12 @@ first, so T5 and T6 are refactors under fixed pixels, hits and counts.
   `Painted::hit` (boxes only; scrolling starts there) passes over such
   a surface, and is one scan as before when the top hit takes the
   pointer.
+- Guards: a hit painted with no cursor on anything but a `gpu-surface`
+  panics naming the painter to fix (`events_hit.rs`); a debug build
+  holds the first of `held` to the hit test's own answer. A passing
+  surface removed since the last update is passed over; a removed
+  element that takes the pointer ends the test with no target, as
+  before.
 - Cost: one hit entry per visible `pointer-events: none` surface; a
   hit test sorts the hits holding its point (the nesting depth at that
   point), where it took their maximum before.

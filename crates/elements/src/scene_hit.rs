@@ -35,7 +35,7 @@ impl Document {
         };
         let local = [point[0] - origin[0], point[1] - origin[1]];
         if !(0.0..=size[0]).contains(&local[0]) || !(0.0..=size[1]).contains(&local[1]) {
-            return None; // over the surface's border: the surface's hit
+            return None; // over the surface's border: the scene is not asked
         }
         self.ask_scene(scene, local, size)
     }
