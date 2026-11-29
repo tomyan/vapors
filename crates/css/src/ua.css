@@ -8,7 +8,7 @@ main, nav, aside, article, blockquote, figure, figcaption, gpu-surface {
   display: block;
 }
 
-html { font-family: Geist; }
+html { font-family: sans-serif; }
 
 body { margin: 8px; }
 

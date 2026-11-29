@@ -24,7 +24,8 @@ vapors-platform.workspace = true
 vapors-renderer.workspace = true
 vapors-scene.workspace = true
 vapors-scene3d-gpu.workspace = true
-vapors-text.workspace = true
+# its tests make the default (Geist) font system
+vapors-text = { workspace = true, features = ["geist"] }
 wgpu.workspace = true
 
 [lints]

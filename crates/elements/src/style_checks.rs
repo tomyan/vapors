@@ -106,8 +106,9 @@ impl Document {
         self.assert_calcs_kept();
     }
 
-    /// The refusals after styling of `nodes`: each one's used style and,
-    /// for an inline element, mixed metrics; then their media's.
+    /// The refusals after styling of `nodes`: each one's used style, for
+    /// an inline element mixed metrics, and a `monospace` the font system
+    /// does not bind; then their media's.
     fn styled_refusals(&self, nodes: &[NodeId], scale: f32) -> Vec<ElementError> {
         let kept = self.kept.as_ref().expect("restyle keeps the styles");
         let mut errors = Vec::new();
@@ -116,6 +117,7 @@ impl Document {
             if kept.used.get(&node).is_some_and(|style| style.inline) {
                 errors.extend(self.mixed_metrics(node, &kept.used, scale));
             }
+            errors.extend(self.unbound_monospace(node, &kept.used));
         }
         errors.extend(crate::media_checks::refusals(
             self, nodes, &kept.used, scale,

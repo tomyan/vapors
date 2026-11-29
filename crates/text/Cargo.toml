@@ -22,9 +22,15 @@ publish = false
 # 1668 KiB without). vapors has no check that the data stays out; the
 # guard is touché's page budget (check_dist, about 1.7 MB): turning the
 # feature back on there puts the page over it.
+# `geist` (default): the Geist and Geist Mono files compiled in, the
+# default bundle (FontBundle::geist, FontSystem::new) and Family::Geist
+# and GeistMono. Without it an app gives FontSystem::with_bundle both
+# generics' files (FontBundle::new), and the Geist files are not in the
+# binary; the comparison page, which is Geist's, is left out too.
 [features]
-default = ["complex-script-breaks"]
+default = ["complex-script-breaks", "geist"]
 complex-script-breaks = ["parley/complex-scripts"]
+geist = []
 
 [dependencies]
 tracing.workspace = true

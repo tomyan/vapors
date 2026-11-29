@@ -8,7 +8,7 @@
 //! bundled faces share their vertical metrics.
 
 use vapors_dom::NodeId;
-use vapors_text::{LineHeight, content_area};
+use vapors_text::{FontBundle, LineHeight, content_area_in};
 
 use crate::check::describe;
 use crate::document::Document;
@@ -32,7 +32,7 @@ impl Document {
             .into_iter()
             .skip(1)
             .find_map(|n| used.get(&n).filter(|u| !u.inline))?;
-        let (property, value) = difference(own, &block.text, scale)?;
+        let (property, value) = difference(own, &block.text, (self.fonts.bundle(), scale))?;
         Some(ElementError::Unhonoured {
             element: describe(&self.arena, node),
             property,
@@ -45,10 +45,14 @@ impl Document {
 
 /// The first of font-size and line-height in which `own` differs from
 /// `block`, with `own`'s value as CSS.
-fn difference(own: &TextStyle, block: &TextStyle, scale: f32) -> Option<(&'static str, String)> {
+fn difference(
+    own: &TextStyle,
+    block: &TextStyle,
+    (bundle, scale): (&FontBundle, f32),
+) -> Option<(&'static str, String)> {
     let area = |style: &TextStyle| {
         let layout = style.for_layout();
-        content_area(&layout.family, layout.size, scale)
+        content_area_in(bundle, &layout.family, layout.size, scale)
     };
     if own.size.to_bits() != block.size.to_bits() || area(own) != area(block) {
         return Some(("font-size", format!("{}px", own.size)));

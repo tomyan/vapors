@@ -37,21 +37,27 @@ impl Shaped {
         scale: f32,
         direction: BaseDirection,
     ) -> Self {
+        let bundle = system.bundle();
+        let rule = crate::baseline::baseline_rule_in(bundle, base, spans, scale);
+        let defaults = base.properties_in(bundle, scale);
+        let ranged: Vec<_> = (spans.iter())
+            .map(|span| (span.style.properties_in(bundle, scale), span.range.clone()))
+            .collect();
         let mut builder = system.ranged_builder(text, scale);
         builder.set_base_direction(direction);
-        for property in base.properties(scale) {
+        for property in defaults {
             builder.push_default(property);
         }
-        for span in spans {
-            for property in span.style.properties(scale) {
-                builder.push(property, span.range.clone());
+        for (properties, range) in ranged {
+            for property in properties {
+                builder.push(property, range.clone());
             }
         }
         Self {
             inner: builder.build(text),
             text: text.to_owned(),
             scale,
-            rule: crate::baseline::baseline_rule(base, spans, scale),
+            rule,
         }
     }
 

@@ -4,6 +4,8 @@
 //! size, `+` and `-` zoom about the centre) and draws through the
 //! renderer. The pixels it shows belong to whoever uploaded them.
 
+// It makes its FontSystem from the default (Geist) bundle.
+#[cfg(feature = "geist")]
 mod image_app;
 mod image_view;
 mod image_view_area;
@@ -17,6 +19,7 @@ mod png;
 #[cfg(test)]
 mod tap_tests;
 
+#[cfg(feature = "geist")]
 pub use image_app::ImageApp;
 pub use image_view::{ImageView, RgbaImage};
 pub use image_view_area::Insets;

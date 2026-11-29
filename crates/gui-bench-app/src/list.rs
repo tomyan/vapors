@@ -5,7 +5,6 @@ use crate::dashboard::list_order;
 use crate::list_app::{ListApp, ListAppProps};
 use std::{cell::RefCell, rc::Rc};
 use vapors_elements::Document;
-use vapors_text::FontSystem;
 
 /// The list's document, mounted.
 pub struct MountedList {
@@ -15,7 +14,7 @@ pub struct MountedList {
 
 /// Mounts the list of `count` orders into a fresh document.
 pub fn mount(count: usize) -> MountedList {
-    let document = Rc::new(RefCell::new(Document::new(FontSystem::new())));
+    let document = Rc::new(RefCell::new(Document::new(crate::fonts::system())));
     let body = document.borrow().body();
     let root = ListApp::mount(&document, body, ListAppProps { count });
     MountedList {

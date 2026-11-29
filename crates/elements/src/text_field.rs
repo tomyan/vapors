@@ -125,7 +125,7 @@ impl Document {
             );
         }
         let editor = self.editors.get_mut(&node).expect("inserted above");
-        editor.restyle(style);
+        editor.restyle(style, self.fonts.bundle());
         editor
     }
 
@@ -196,13 +196,13 @@ impl Document {
 impl Editor {
     /// Gives the editor `style` when it differs from the last it had,
     /// so its geometry is the painted text's.
-    fn restyle(&mut self, style: Option<TextStyle>) {
+    fn restyle(&mut self, style: Option<TextStyle>, bundle: &vapors_text::FontBundle) {
         let Some(style) = style.filter(|style| self.style != Some(*style)) else {
             return;
         };
         let styles = self.plain.edit_styles();
         styles.clear();
-        for property in style.for_layout().properties(1.0) {
+        for property in style.for_layout().properties_in(bundle, 1.0) {
             styles.insert(property);
         }
         self.style = Some(style);
