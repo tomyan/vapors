@@ -49,7 +49,7 @@ pub(crate) fn paint(
 /// default `xMidYMid meet`), from the content box's origin snapped to a
 /// device pixel, as Chromium places a replaced element's content (and
 /// the icon route snaps its rect).
-fn transform(view_box: [f32; 4], content: BoxRect, input: &PaintInput<'_>) -> [f32; 6] {
+pub(crate) fn transform(view_box: [f32; 4], content: BoxRect, input: &PaintInput<'_>) -> [f32; 6] {
     let [vx, vy, vw, vh] = view_box;
     let scale = input.scale;
     let per_unit = crate::svg_shapes::per_unit(view_box, content, scale);

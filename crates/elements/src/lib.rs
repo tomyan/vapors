@@ -42,6 +42,8 @@ mod check;
 mod check_inputs;
 mod checkbox;
 mod checkbox_paint;
+mod checkbox_tick_checks;
+mod checkbox_tick_shape;
 mod clip;
 mod clip_chain;
 mod clip_chain_frames;

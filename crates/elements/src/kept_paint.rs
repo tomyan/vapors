@@ -13,7 +13,7 @@ use crate::changed_slots::ChangedSlots;
 use crate::layout::{BoxRect, LayoutBox};
 use crate::paint::{PaintInput, paint};
 use crate::paint_partial::paint_partial;
-use crate::paint_refusals::NotPlaced;
+use crate::paint_refusals::{NotPlaced, TickRefusal};
 use crate::painted::Painted;
 use crate::placement::Placement;
 
@@ -99,7 +99,10 @@ fn fresh(boxes: &[LayoutBox], rects: &[BoxRect], input: &mut PaintInput<'_>) -> 
     let unresolvable = std::mem::take(&mut input.unresolvable);
     let long_chains = std::mem::take(&mut input.long_chains);
     let frame_refused = std::mem::take(&mut input.frame_refused);
+    let ticks = input.refused_ticks.take();
     let painted = paint(boxes, rects, input);
+    let fresh_ticks = input.refused_ticks.replace(ticks);
+    assert_same_ticks(&fresh_ticks, &input.refused_ticks.borrow());
     let found = (
         std::mem::replace(&mut input.unresolvable, unresolvable),
         std::mem::replace(&mut input.long_chains, long_chains),
@@ -116,6 +119,19 @@ fn fresh(boxes: &[LayoutBox], rects: &[BoxRect], input: &mut PaintInput<'_>) -> 
     );
     *input.cache = cache;
     painted
+}
+
+/// Panics, naming both lists, when the checkboxes whose tick a fresh
+/// paint refuses differ from the update's.
+fn assert_same_ticks(fresh: &[TickRefusal], update: &[TickRefusal]) {
+    let nodes = |list: &[TickRefusal]| sorted(list.iter().map(|t| t.0).collect());
+    assert_eq!(
+        nodes(fresh),
+        nodes(update),
+        "the checkboxes whose tick a fresh paint refuses differ from the update's (fresh first): \
+         a kept box hides a tick too large to draw (checkbox_paint.rs); reproduce with \
+         `cargo xtask test`"
+    );
 }
 
 /// Panics, naming both lists, when the boxes a fresh paint could not

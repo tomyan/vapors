@@ -1,5 +1,5 @@
-//! A checked checkbox's mark is placed from its content box by a
-//! fraction of its size, which a shift does not check, so a moved
+//! A checked checkbox's mark is placed from its box by a fraction of
+//! its size, which a shift does not check, so a moved
 //! checked checkbox is painted again; an unchecked one shifts
 //! (`kept_shift.rs`, IU3 3c-3e). A switch's knob is placed so too, so
 //! a moved switch is painted again either way.

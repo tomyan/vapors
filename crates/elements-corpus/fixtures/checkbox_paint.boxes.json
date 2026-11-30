@@ -1,0 +1,13 @@
+{"viewports": [
+{"viewport": [640,400], "scale": 1,
+"boxes": [
+{"height":240,"tag":"html","width":640,"x":0,"y":0},
+{"height":240,"tag":"body","width":640,"x":0,"y":0},
+{"height":13,"tag":"input","width":13,"x":20,"y":20},
+{"height":18,"tag":"input","width":18,"x":57,"y":20},
+{"height":20,"tag":"input","width":20,"x":99,"y":20},
+{"height":40,"tag":"input","width":40,"x":143,"y":20},
+{"height":100,"tag":"input","width":100,"x":207,"y":20},
+{"height":200,"tag":"input","width":200,"x":331,"y":20}
+]}
+]}

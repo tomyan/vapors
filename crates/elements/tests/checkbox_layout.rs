@@ -1,13 +1,12 @@
-//! A checkbox's box and mark (3-E3b): Chromium's 13 x 13 px with its
-//! margins, stretched across a flex line as Chromium's is; a mark in
-//! `--vapors-mark-color` when checked, inset a quarter of the box.
+//! A checkbox's box (3-E3b): Chromium's 13 x 13 px with its margins,
+//! stretched across a flex line as Chromium's is. Its tick is
+//! `checkbox_tick.rs`'s.
 
 use crate::support;
 
 use support::{document, element, viewport};
 use vapors_dom::Dom;
 use vapors_elements::Document;
-use vapors_scene::{Color, Item, Rect};
 
 /// A document with one checkbox in a flex row of `height`.
 fn row(height: &str, checked: bool, style: &str) -> (Document, vapors_dom::NodeId) {
@@ -50,38 +49,4 @@ fn a_checkbox_stretches_across_a_flex_line_as_chromiums_does() {
     // Then
     let r = painted.border_box(input).expect("a box");
     assert_eq!((r.width, r.height), (13.0, 34.0));
-}
-
-#[test]
-fn a_checked_box_draws_its_mark_inset_a_quarter_and_an_unchecked_none() {
-    // Given: a 20 px box (content 18), the mark colour from a token
-    let style =
-        "input { margin: 0; width: 20px; height: 20px; } body { --vapors-mark-color: #00ff00; }";
-    let (mut on, _) = row("20px", true, style);
-    let (mut off, _) = row("20px", false, style);
-
-    // When
-    let marks = |doc: &mut Document| {
-        let painted = doc.update(viewport(100.0, 100.0)).expect("updates");
-        painted
-            .scene()
-            .to_scene()
-            .items()
-            .iter()
-            .filter_map(|item| match item {
-                Item::Quad(q) if q.background == Color::from_rgba8(0, 255, 0, 255) => {
-                    Some((q.rect, q.radii))
-                }
-                _ => None,
-            })
-            .collect::<Vec<_>>()
-    };
-
-    // Then: content 1..19, inset 4.5: 5.5..14.5, snapped to 6..15 (14.5
-    // rounds to 14 in f32's round-half-away: 15)
-    assert_eq!(
-        marks(&mut on),
-        [(Rect::new(6.0, 6.0, 15.0, 15.0), [1.0; 4])]
-    );
-    assert_eq!(marks(&mut off), []);
 }

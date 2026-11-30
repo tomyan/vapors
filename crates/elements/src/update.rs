@@ -81,6 +81,7 @@ impl Document {
         let laid = (&slotted, &stackings);
         let from = self.painted_from(laid, viewport, (last.as_mut(), &written), &mut changed);
         self.svg_shape_refusals(&slotted, &from.placement.rects, viewport.scale)?;
+        self.release_unplaced_ticks(&slotted);
         drop(layout);
         let paint_span = tracing::trace_span!("update phase", phase = "paint").entered();
         let source = (&from, &slotted.lanes);
@@ -90,6 +91,7 @@ impl Document {
         self.refuse_unplaced(&refused.unplaced, &slotted, viewport.scale)?;
         self.refuse_long_chains(&refused.long_chains, &slotted)?;
         self.refuse_rounded(&refused.rounded, &slotted)?;
+        self.refuse_undrawn_ticks(&refused.ticks)?;
         self.ax.touch_slots(&changed, &slotted.slots);
         self.counts.boxes_kept = self.boxes.keep(slotted, viewport.scale, &changed.rebuilt);
         (painted.from, painted.stackings) = (from, stackings);

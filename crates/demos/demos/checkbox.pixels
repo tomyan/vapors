@@ -2,13 +2,17 @@
 # 1x. The card is at x 160..480, y 176..224; the first row y 176..200
 # with its 18 px box at x 180..198, y 179..197, checked from the start;
 # the second row y 200..224 with its box at y 203..221. A click on the
-# second checks it: its box turns blue with a white mark inset a
-# quarter (x 184.5..193.5, y 207.5..216.5), and its readout says true.
+# second checks it: its box turns blue with Chromium's white tick
+# (action 55), whose corner is at 0.4 of the box across and 0.7 down
+# (x 187.2; y 191.6 and 215.6), and its readout says true. A pixel
+# inside the old inset square but 3.4 px from the tick's right arm,
+# whose half-width is 1.44 px, is the fill.
 click 189 212
 pixel 4 4 #e9ecef          page, top left
 pixel 300 190 #ffffff      the card
-pixel 182 188 #3a7bd5      the first box's fill, checked from the start
-pixel 189 188 #ffffff      the first box's mark
-pixel 182 212 #3a7bd5      the second box's fill after the click
-pixel 189 212 #ffffff      the second box's mark
+pixel 195 194 #3a7bd5      the first box's fill, checked from the start
+pixel 187 191 #ffffff      the first box's tick, at its corner
+pixel 192 191 #3a7bd5      beside the first tick: fill, not a square mark
+pixel 195 218 #3a7bd5      the second box's fill after the click
+pixel 187 215 #ffffff      the second box's tick, at its corner
 ink 290 203 340 221 #ffffff the second readout is drawn

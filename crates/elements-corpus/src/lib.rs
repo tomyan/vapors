@@ -77,6 +77,7 @@ fixtures![
     capture::Capture,
     centred_panel::CentredPanel,
     checkbox::Checkbox,
+    checkbox_paint::CheckboxPaint,
     clicks::Clicks,
     clipping::Clipping,
     combobox::Combobox,

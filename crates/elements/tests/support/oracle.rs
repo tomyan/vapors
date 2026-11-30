@@ -128,8 +128,11 @@ fn items(painted: &Painted) -> Vec<String> {
         Item::Text { text, origin, .. } => {
             format!("text {} at {origin:?}", layout_detail(painted.text(*text)))
         }
-        // the icon's paths, so a stale svg differs
-        Item::Icon { icon, .. } => format!("{item:?} {:?}", painted.icon(*icon)),
+        // the icon's paths, so a stale svg differs; not its slab id, which
+        // a full update allocates afresh, as a text's
+        Item::Icon { icon, rect, colour } => {
+            format!("icon {:?} at {rect:?} in {colour:?}", painted.icon(*icon))
+        }
         other => format!("{other:?}"),
     };
     painted

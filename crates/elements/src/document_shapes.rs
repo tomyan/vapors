@@ -8,7 +8,7 @@ use vapors_dom::NodeId;
 use vapors_scene::RuntimeRef;
 use vapors_shapes::{CacheRef, IconPath, Paint, ShapeCache};
 
-use crate::node_map::NodeMap;
+use crate::node_map::{NodeMap, NodeSet};
 
 /// One shape an element paints: where it was written, its path, its
 /// paint, and the device pixels per unit it is drawn at.
@@ -23,6 +23,10 @@ pub(crate) struct DocumentShapes {
     /// shapes were last checked at after layout; `None` until they are,
     /// or after a change to it or a path (`svg_shape_checks`).
     pub(crate) svgs: NodeMap<Option<f32>>,
+    /// Each checkbox whose tick is a shape (`checkbox_tick_shape.rs`),
+    /// released after layout when it is left with no checkbox box
+    /// (`checkbox_tick_checks.rs`).
+    pub(crate) ticks: NodeSet,
 }
 
 impl DocumentShapes {
@@ -32,6 +36,7 @@ impl DocumentShapes {
             cache: ShapeCache::new(next_document()),
             uses: NodeMap::default(),
             svgs: NodeMap::default(),
+            ticks: NodeSet::default(),
         }
     }
 
@@ -67,10 +72,12 @@ impl DocumentShapes {
         Ok(refs)
     }
 
-    /// `node` paints no shapes (it left the tree, or is an svg that
-    /// left the shapes route or is hidden): its shapes are released.
+    /// `node` paints no shapes (it left the tree, is an svg that left
+    /// the shapes route or is hidden, or a checkbox drawing no shape
+    /// tick): its shapes are released.
     pub(crate) fn release(&mut self, node: NodeId) {
         self.svgs.remove(&node);
+        self.ticks.remove(&node);
         for at in self.uses.remove(&node).unwrap_or_default() {
             self.cache.release(at);
         }
