@@ -53,6 +53,24 @@ impl Transform {
         Self::new(translation, Quat::IDENTITY, Vec3::ONE)
     }
 
+    /// The translation.
+    #[must_use]
+    pub fn translation(&self) -> Vec3 {
+        self.translation
+    }
+
+    /// The rotation, a unit quaternion.
+    #[must_use]
+    pub fn rotation(&self) -> Quat {
+        self.rotation
+    }
+
+    /// The scale, no component zero.
+    #[must_use]
+    pub fn scale(&self) -> Vec3 {
+        self.scale
+    }
+
     /// The local matrix: scale, then rotation, then translation.
     #[must_use]
     pub fn matrix(&self) -> Mat4 {

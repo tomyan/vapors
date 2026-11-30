@@ -223,6 +223,7 @@ mod scene_hits;
 mod scene_hits_moved;
 mod scene_hits_passing;
 mod scene_hits_refusals;
+mod scene_transform;
 mod scene_used;
 mod scoped_global;
 mod scoped_styles;

@@ -233,6 +233,8 @@ mod input;
 mod input_tests;
 mod state;
 pub(crate) mod world;
+#[cfg(test)]
+mod world_writes_tests;
 
 mod inspection;
 #[cfg(test)]

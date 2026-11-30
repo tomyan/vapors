@@ -76,6 +76,11 @@ pub struct Document {
     pub(crate) sinks: crate::node_map::NodeMap<vapors_dom::AppearanceSink>,
     /// Each watched scene anchor's hit source (`scene_hits`).
     pub(crate) scene_hits: crate::scene_hits::SceneHits,
+    /// Each scene anchor's local transform and its sink
+    /// (`scene_transforms`).
+    pub(crate) scene_transforms: crate::scene_transforms::SceneTransforms,
+    /// The nodes removals visited for the scene maps (`scene_removed`).
+    pub(crate) scene_map_visits: usize,
     /// The run-time shapes its items name and which elements use them
     /// (one-scene S4a), shared with each `Painted` so the painter takes
     /// the slots that changed. Per document: S5b's process registry
@@ -128,6 +133,8 @@ impl Document {
             ax: crate::a11y_mirror_state::AxMirror::default(),
             sinks: crate::node_map::NodeMap::default(),
             scene_hits: crate::scene_hits::SceneHits::default(),
+            scene_transforms: crate::scene_transforms::SceneTransforms::default(),
+            scene_map_visits: 0,
             shapes: std::rc::Rc::new(std::cell::RefCell::new(
                 crate::document_shapes::DocumentShapes::new(),
             )),

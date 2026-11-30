@@ -1,34 +1,24 @@
 //! What a `<Scene>` tells the document about hits on its surface
 //! (docs/plans/css-for-3d.md C4): which mesh node each mesh anchor
-//! holds, so a picked node is answered as its anchor, and when a node
-//! moved, so the hover under a resting pointer is tested again
-//! (`Dom::hits_moved`). The document is held weakly: the source the
-//! document keeps holds this, and a strong hold would keep both alive.
+//! holds, so a picked node is answered as its anchor. A moved node
+//! needs no word from here: the document holds each transform and
+//! tests the hover again itself (`transform.rs`).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::rc::{Rc, Weak};
+use std::rc::Rc;
 
-use vapors_dom::{Dom, HitAsk, HitSource, NodeId as ElementId};
+use vapors_dom::{HitAsk, HitSource, NodeId as ElementId};
 use vapors_scene3d::{NodeId, PickAt, Scene, pick};
 use vapors_signals::on_cleanup;
 
-/// One scene's mesh anchors and the document they are in.
+/// One scene's mesh anchors.
+#[derive(Default)]
 pub(crate) struct SceneHits {
-    pub(crate) scene_anchor: ElementId,
-    dom: Weak<RefCell<dyn Dom>>,
     anchors: RefCell<HashMap<NodeId, ElementId>>,
 }
 
 impl SceneHits {
-    pub(crate) fn new(dom: &Rc<RefCell<dyn Dom>>, scene_anchor: ElementId) -> Rc<Self> {
-        Rc::new(Self {
-            scene_anchor,
-            dom: Rc::downgrade(dom),
-            anchors: RefCell::default(),
-        })
-    }
-
     /// Answers `node` as `anchor` until the current owner is disposed.
     pub(crate) fn name(self: &Rc<Self>, node: NodeId, anchor: ElementId) {
         self.anchors.borrow_mut().insert(node, anchor);
@@ -41,14 +31,6 @@ impl SceneHits {
     /// The anchor of `node`, when it is a mesh mounted by `<Mesh>`.
     pub(crate) fn anchor(&self, node: NodeId) -> Option<ElementId> {
         self.anchors.borrow().get(&node).copied()
-    }
-
-    /// Tells the document a node moved; nothing once the document is
-    /// gone, as nothing is hovered then.
-    pub(crate) fn moved(&self) {
-        if let Some(dom) = self.dom.upgrade() {
-            dom.borrow_mut().hits_moved(self.scene_anchor);
-        }
     }
 }
 

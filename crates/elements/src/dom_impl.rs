@@ -163,8 +163,7 @@ impl Dom for Document {
             self.boxes.note_removed(&self.arena, parent, node);
         }
         self.drop_focus_within(node);
-        self.drop_sinks(node);
-        self.drop_scene_hits(node);
+        self.drop_scene_entries(node);
         self.note_freed(node);
         self.forget_subtree(node);
         self.arena.detach(node);
@@ -185,6 +184,14 @@ impl Dom for Document {
 
     fn hits_moved(&mut self, anchor: NodeId) {
         self.scene_hits_moved(anchor);
+    }
+
+    fn set_scene_transform(&mut self, anchor: NodeId, value: vapors_dom::SceneTransform) {
+        self.set_transform(anchor, value);
+    }
+
+    fn watch_scene_transform(&mut self, anchor: NodeId, sink: vapors_dom::SceneTransformSink) {
+        self.watch_transform(anchor, sink);
     }
 
     fn listen(&mut self, node: NodeId, event: &str, handler: Handler) {

@@ -11,7 +11,7 @@ pub struct LightsRig {
     pub scene: Rc<RefCell<Scene>>,
     pub place: Signal<vapors_scene3d::Transform>,
     pub page: LightsPage,
-    _stage: Stage,
+    pub stage: Stage,
 }
 
 pub fn white() -> Colour {
@@ -46,7 +46,7 @@ impl LightsRig {
             scene: Rc::clone(&stage.scene),
             place,
             page,
-            _stage: stage,
+            stage,
         }
     }
 }

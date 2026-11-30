@@ -1,6 +1,6 @@
 //! The hit sources of watched scene anchors (`Dom::watch_hits`,
 //! docs/plans/css-for-3d.md C4): one per `scene` anchor and one per
-//! surface name, dropped when the anchor is removed. What a hit test
+//! surface name, dropped when the anchor is removed (`scene_removed`). What a hit test
 //! asks of them is in `scene_hit`.
 
 use std::cell::{Cell, RefCell};
@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use vapors_dom::{HitSource, NodeId};
 
-use crate::check::{describe, nodes};
+use crate::check::describe;
 use crate::document::Document;
 use crate::error::ElementError;
 
@@ -94,7 +94,7 @@ impl Document {
     /// Before `node` is removed: when it holds the hovered node and is in
     /// a watched scene (a mesh's `{if}` dropping it), the scene's hits
     /// moved; the anchor has no box, so no changed hit says so.
-    fn part_removed(&mut self, node: NodeId) {
+    pub(crate) fn part_removed(&mut self, node: NodeId) {
         let hovered = self
             .pointer
             .hovered
@@ -108,6 +108,12 @@ impl Document {
     /// scene's hits moved, when it is in a watched scene the pointer is
     /// over (a scene anchor has no box, so no changed hit says so).
     pub(crate) fn takes_changed(&mut self, node: NodeId) {
+        self.hits_moved_within(node);
+    }
+
+    /// Marks the hits moved, and an update due, when `node` is in a
+    /// watched scene the pointer is over; nothing otherwise.
+    pub(crate) fn hits_moved_within(&mut self, node: NodeId) {
         let chain = self.chain(node);
         let watched = chain.iter().find_map(|anchor| {
             let (surface, _) = self.scene_hits.sources.get(anchor)?;
@@ -128,19 +134,13 @@ impl Document {
             || self.chain(hovered).contains(&anchor)
     }
 
-    /// Drops the sources of the scenes in `node`'s subtree, which is
-    /// being removed.
-    pub(crate) fn drop_scene_hits(&mut self, node: NodeId) {
-        if self.scene_hits.sources.is_empty() {
-            return;
-        }
-        self.part_removed(node);
-        for node in nodes(&self.arena, node) {
-            if let Some((surface, _)) = self.scene_hits.sources.remove(&node) {
-                // the pointer resting on the scene is now on the surface
-                self.moved_if_pointed(node, &surface);
-                self.scene_hits.surfaces.remove(&surface);
-            }
+    /// Drops `node`'s source, if it is a watched scene: it is being
+    /// removed.
+    pub(crate) fn drop_hit_source(&mut self, node: NodeId) {
+        if let Some((surface, _)) = self.scene_hits.sources.remove(&node) {
+            // the pointer resting on the scene is now on the surface
+            self.moved_if_pointed(node, &surface);
+            self.scene_hits.surfaces.remove(&surface);
         }
     }
 
