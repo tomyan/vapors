@@ -72,13 +72,21 @@ walked, when all of these hold:
    containing block of an out-of-flow box.
    - R's enclosing context is therefore the root.
    - No thumb moves for R.
+   - Cost: each step reads the parent's child list, so a path through a
+     long list pays that list's length, for example a menu inside a row.
+     The menu's path runs through the top bar and the page's shell, a few
+     children each. A kept parent index would make it O(depth); that is
+     left until a workload shows the term.
    - The root is on the path too. It never scrolls (vapors refuses
      viewport scrolling, `html` or `body` with `overflow: scroll`), so no
      root thumb follows the layers.
 5. R's `z-index` is greater than that of every other layer of the root
    context. This is read from a kept list (section 5).
 
-**Then:** R's run goes at the end of the kept steps, in one edit. The new
+**Then:** R's run goes at the end of the kept steps, in one edit, after
+every other edit at that place. A plain run's outlines can also go at the
+end, when the owner's layer closes the order, and the root context paints
+its flow and z-index 0 layers before its positive layers. The new
 slots are added under their parents: R under O, and each box below R under
 its parent.
 

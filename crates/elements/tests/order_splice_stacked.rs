@@ -155,8 +155,14 @@ fn a_stacked_insert_outside_the_menu_case_is_declined_and_walked() {
 }
 
 /// The removal cases that decline.
-const REMOVAL_FALLBACKS: [Fallback; 6] = [
+const REMOVAL_FALLBACKS: [Fallback; 7] = [
     ("z-index auto", &[], "auto", ""),
+    (
+        "a stacking context on the path",
+        &[("bar", "context")],
+        "",
+        "",
+    ),
     ("relatively positioned", &[], "relative", ""),
     ("fixed", &[], "fixed", ""),
     ("scrolling", &[], "scrolling", ""),

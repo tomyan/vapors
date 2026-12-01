@@ -64,13 +64,14 @@ pub(crate) fn plan(
     let reshaped = owner((boxes, kept), stackings, changed)?;
     let children = Children::of(&boxes[reshaped.slot].children, reshaped);
     let mut splice = Splice::default();
+    let mut top_edit = None;
     for run in children.inserted_runs(boxes)? {
         let alone = (children.owner, &children.new[run.clone()]);
         if let Some(put) = top::put_in(boxes, stackings, alone, (kept, &changed.freed), place)? {
-            if splice.top.is_some() {
+            if top_edit.is_some() {
                 return Err(Declined::InsertedStacked);
             }
-            splice.edits.push(put.edit);
+            top_edit = Some(put.edit);
             splice.added.extend(put.added);
             splice.top = Some(put.layer);
             continue;
@@ -98,6 +99,10 @@ pub(crate) fn plan(
         splice.added.extend(below);
     }
     splice.edits.extend(removals(changed, place));
+    // last: a plain run's outlines can also go at the end of the steps,
+    // where the owner's layer closes the order, and they paint before
+    // the root context's layers; `spliced_steps` sorts stably
+    splice.edits.extend(top_edit);
     Ok(splice)
 }
 
@@ -116,16 +121,18 @@ fn owner<'a>(
     if changed.stackings.freed_stacked {
         return Err(Declined::FreedStacked);
     }
-    let [reshaped] = changed.reshaped.as_slice() else {
-        return Err(Declined::NotOneOwner);
+    let one = match changed.reshaped.as_slice() {
+        [reshaped] => Some(reshaped),
+        _ => None,
     };
     // a freed top context's steps are one run, taken out by place in
-    // `removals`, unless a thumb above it was moved after them
-    let clear = || crate::order_splice_path::clear(boxes, stackings, kept.up, reshaped.slot);
-    if changed.stackings.freed_tops && !clear() {
+    // `removals`, unless a thumb above it was moved after them; checked
+    // before the owner count, as every freed stacking was before
+    let clear = |slot| crate::order_splice_path::clear(boxes, stackings, kept.up, slot);
+    if changed.stackings.freed_tops && !one.is_some_and(|reshaped| clear(reshaped.slot)) {
         return Err(Declined::FreedStacked);
     }
-    Ok(reshaped)
+    one.ok_or(Declined::NotOneOwner)
 }
 
 /// The freed slots' box and outline steps taken out (after every decline
