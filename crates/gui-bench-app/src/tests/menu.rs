@@ -115,3 +115,27 @@ fn a_click_on_the_button_closes_the_open_menu() {
     // Then
     assert_eq!(menu_count(&mounted), 0);
 }
+
+#[test]
+fn opening_and_closing_the_menu_splices_paint_order() {
+    // Given (docs/plans/splice-d-stacked.md: the menu is absolutely
+    // positioned with z-index 1 under its anchor, its containing block)
+    let mounted = laid_out();
+    let order = |mounted: &Mounted| {
+        let counts = mounted.document.borrow().update_counts();
+        (
+            counts.order_walks,
+            counts.order_splices,
+            counts.splice_decline,
+        )
+    };
+
+    // When
+    open_menu(&mounted);
+    let opened = order(&mounted);
+    open_menu(&mounted);
+    let closed = order(&mounted);
+
+    // Then: spliced in and out, with no walk of the page
+    assert_eq!((opened, closed), ((0, 1, None), (0, 1, None)));
+}
