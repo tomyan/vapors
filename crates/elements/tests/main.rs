@@ -188,6 +188,7 @@ mod order_splice_anchors;
 mod order_splice_declined;
 mod order_splice_long;
 mod order_splice_moved;
+mod order_splice_stacked;
 mod outline;
 mod outline_scale;
 mod paint;
