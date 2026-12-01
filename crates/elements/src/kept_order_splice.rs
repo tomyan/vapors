@@ -36,6 +36,7 @@ impl KeptOrder {
             ..labelled.edits
         };
         let freed = || changed.freed.iter().map(|&(slot, _)| slot);
+        self.top_spliced(splice.top, &changed.freed);
         self.tree.spliced(boxes.len(), &splice.added, freed());
         self.clips.spliced(boxes.len(), freed());
         self.chains_spliced(boxes, &splice.added, &changed.freed);
@@ -45,6 +46,14 @@ impl KeptOrder {
         order.walks.relabel_all = usize::from(edits.all);
         order.splice_edits = edits;
         order
+    }
+
+    /// `top` without the `freed` slots, then with the top context
+    /// `put_in`, if any, last: it is placed above every kept one.
+    fn top_spliced(&mut self, put_in: Option<(usize, i32)>, freed: &[(usize, Key)]) {
+        self.top
+            .retain(|&(slot, _)| !freed.iter().any(|&(gone, _)| gone == slot));
+        self.top.extend(put_in);
     }
 
     /// Each `freed` element left its scroll chain; each `added`

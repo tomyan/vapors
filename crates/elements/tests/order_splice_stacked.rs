@@ -89,8 +89,17 @@ fn opening_and_closing_a_menu_over_many_rows_splices_both() {
     assert_eq!((order(&opened), order(&closed)), (SPLICED, SPLICED));
 }
 
-/// The insert cases that decline: (case, classes on the page, menu class, item class).
-const INSERT_FALLBACKS: [(&str, &[(&str, &str)], &str, &str); 12] = [
+/// A case that declines: its name, the classes on the page (target,
+/// class), the menu's class and its items' class.
+type Fallback = (
+    &'static str,
+    &'static [(&'static str, &'static str)],
+    &'static str,
+    &'static str,
+);
+
+/// The insert cases that decline.
+const INSERT_FALLBACKS: [Fallback; 12] = [
     ("z-index 0", &[], "flat", ""),
     ("relatively positioned", &[], "relative", ""),
     ("z-index auto", &[], "auto", ""),
@@ -145,8 +154,8 @@ fn a_stacked_insert_outside_the_menu_case_is_declined_and_walked() {
     }
 }
 
-/// The removal cases that decline: (case, classes on the page, menu class, item class).
-const REMOVAL_FALLBACKS: [(&str, &[(&str, &str)], &str, &str); 6] = [
+/// The removal cases that decline.
+const REMOVAL_FALLBACKS: [Fallback; 6] = [
     ("z-index auto", &[], "auto", ""),
     ("relatively positioned", &[], "relative", ""),
     ("fixed", &[], "fixed", ""),

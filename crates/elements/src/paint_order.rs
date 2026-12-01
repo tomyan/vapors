@@ -46,30 +46,37 @@ impl Step {
 /// container's thumb.
 #[cfg(test)]
 pub(crate) fn paint_steps(boxes: &[LayoutBox], stacking: &dyn Fn(usize) -> Stacking) -> Vec<Step> {
-    steps(boxes, stacking, false)
+    steps(boxes, stacking, false).0
 }
 
 /// [`paint_steps`] with each stacking context's outlines after it: what
-/// the painter walks.
-pub(crate) fn paint_steps_with_outlines(
+/// the painter walks; and the root context's layers with a positive
+/// z-index, each with it, in paint order (`KeptOrder::top`).
+pub(crate) fn paint_steps_and_top(
     boxes: &[LayoutBox],
     stacking: &dyn Fn(usize) -> Stacking,
-) -> Vec<Step> {
+) -> (Vec<Step>, Vec<(usize, i32)>) {
     steps(boxes, stacking, true)
 }
 
-fn steps(boxes: &[LayoutBox], stacking: &dyn Fn(usize) -> Stacking, outlines: bool) -> Vec<Step> {
+fn steps(
+    boxes: &[LayoutBox],
+    stacking: &dyn Fn(usize) -> Stacking,
+    outlines: bool,
+) -> (Vec<Step>, Vec<(usize, i32)>) {
     let mut walk = Walk {
         boxes,
         stacking,
         out: Vec::with_capacity(boxes.len()),
         outlines: outlines.then(Vec::new),
+        top: Vec::new(),
     };
     // No boxes (html `display: none`): nothing to paint.
     if !boxes.is_empty() {
         walk.context(0);
     }
-    crate::thumb_order::thumbs_after_descendants(&walk.out, boxes)
+    let steps = crate::thumb_order::thumbs_after_descendants(&walk.out, boxes);
+    (steps, walk.top)
 }
 
 struct Walk<'a> {
@@ -79,6 +86,8 @@ struct Walk<'a> {
     /// When outlines are wanted: the boxes painted so far in each open
     /// stacking context, innermost last.
     outlines: Option<Vec<Vec<usize>>>,
+    /// The root context's layers with a positive z-index, with it.
+    top: Vec<(usize, i32)>,
 }
 
 impl Walk<'_> {
@@ -93,6 +102,9 @@ impl Walk<'_> {
         }
         self.boxed(root);
         let layers = self.layers(root);
+        if root == 0 {
+            self.top = self.positive(&layers);
+        }
         let negative = layers.partition_point(|&layer| self.z(layer) < 0);
         for &layer in &layers[..negative] {
             self.layer(layer);
@@ -134,6 +146,13 @@ impl Walk<'_> {
         }
         layers.sort_by_key(|&layer| self.z(layer));
         layers
+    }
+
+    /// Those of `layers`, sorted by z-index, whose z-index is positive,
+    /// each with it.
+    fn positive(&self, layers: &[usize]) -> Vec<(usize, i32)> {
+        let z = |&layer: &usize| (layer, self.z(layer));
+        layers.iter().map(z).filter(|&(_, z)| z > 0).collect()
     }
 
     fn z(&self, index: usize) -> i32 {
