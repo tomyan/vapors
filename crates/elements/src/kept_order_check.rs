@@ -22,6 +22,12 @@ pub(crate) fn differing(kept: &KeptOrder, fresh: &KeptOrder) -> Vec<String> {
     if kept.chains != fresh.chains {
         parts.push("scroll chains".into());
     }
+    if kept.top != fresh.top {
+        parts.push(format!(
+            "top layers: kept {:?}, fresh {:?}",
+            kept.top, fresh.top
+        ));
+    }
     parts
 }
 

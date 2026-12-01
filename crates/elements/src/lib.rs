@@ -123,6 +123,7 @@ mod number_shown_tests;
 mod number_text;
 mod number_validity;
 mod order_splice;
+mod order_splice_path;
 mod paint;
 mod paint_cause;
 mod paint_chain_refusals;

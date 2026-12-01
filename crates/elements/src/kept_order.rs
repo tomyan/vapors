@@ -14,7 +14,7 @@ use crate::kept_clips::{ClipInputs, Clips};
 use crate::layout::{BoxRect, LayoutBox};
 use crate::paint::PaintInput;
 use crate::paint_labels::Label;
-use crate::paint_order::{Step, paint_steps_with_outlines};
+use crate::paint_order::{Step, paint_steps_and_top};
 use crate::scroll_chains::Chains;
 pub(crate) use labels::LabelOf;
 pub(crate) use walks::OrderWalks;
@@ -42,6 +42,10 @@ pub(crate) struct KeptOrder {
     pub(crate) chains: Chains,
     /// The scroll containers, each with a thumb step.
     pub(crate) thumbs: Vec<usize>,
+    /// The root context's layers with a positive z-index, each with it,
+    /// in paint order: what a stacked insert is placed after
+    /// (`order_splice_top.rs`, `docs/plans/splice-d-stacked.md`).
+    pub(crate) top: Vec<(usize, i32)>,
     /// The slots whose clips the update that made this redid.
     pub(crate) redone: Vec<usize>,
     /// What the update that made this walked, for `UpdateCounts`.
@@ -60,8 +64,9 @@ impl KeptOrder {
                 input,
             },
         );
-        let steps = paint_steps_with_outlines(boxes, &|index| input.stackings.get(index));
+        let (steps, top) = paint_steps_and_top(boxes, &|index| input.stackings.get(index));
         Self {
+            top,
             thumbs: thumbs(&steps),
             labels: crate::paint_labels::afresh(steps.len()),
             spacing: crate::paint_labels::spacing(steps.len()),
@@ -111,14 +116,20 @@ impl KeptOrder {
         label_of: LabelOf<'_>,
     ) -> Self {
         let place = |step| label_of(step).map(|label| self.position_of(label));
-        let splice = match crate::order_splice::plan(boxes, input.stackings, changed, &place) {
-            Ok(splice) => splice,
-            Err(reason) => {
-                let mut walked = Self::of(boxes, rects, input);
-                walked.walks.declined = Some(reason);
-                return walked;
-            }
+        let kept = crate::order_splice::Kept {
+            up: &input.placement.up,
+            top: &self.top,
+            steps: self.steps.len(),
         };
+        let splice =
+            match crate::order_splice::plan((boxes, &kept), input.stackings, changed, &place) {
+                Ok(splice) => splice,
+                Err(reason) => {
+                    let mut walked = Self::of(boxes, rects, input);
+                    walked.walks.declined = Some(reason);
+                    return walked;
+                }
+            };
         self.spliced(splice, (boxes, rects), input, changed)
     }
 

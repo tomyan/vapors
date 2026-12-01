@@ -94,6 +94,7 @@ fn patched_or_made(
     let every = Patched {
         restacked: true,
         freed_stacked: true,
+        freed_tops: true,
     };
     (made, every, held)
 }
