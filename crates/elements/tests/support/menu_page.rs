@@ -22,6 +22,7 @@ const CSS: &str = ".bar { position: relative; height: 40px; } \
     .menu.auto { z-index: auto; } \
     .menu.below { z-index: -1; } \
     .menu.fixed { position: fixed; } \
+    .menu.relative { position: relative; } \
     .menu.scrolling { overflow: scroll; height: 30px; } \
     .item { height: 20px; } \
     .item.positioned { position: relative; } \

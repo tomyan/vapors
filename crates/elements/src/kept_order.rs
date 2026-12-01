@@ -111,7 +111,12 @@ impl KeptOrder {
         label_of: LabelOf<'_>,
     ) -> Self {
         let place = |step| label_of(step).map(|label| self.position_of(label));
-        let splice = match crate::order_splice::plan(boxes, input.stackings, changed, &place) {
+        let splice = match crate::order_splice::plan(
+            (boxes, &input.placement.up),
+            input.stackings,
+            changed,
+            &place,
+        ) {
             Ok(splice) => splice,
             Err(reason) => {
                 let mut walked = Self::of(boxes, rects, input);

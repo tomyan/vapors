@@ -56,8 +56,11 @@ From `paint_order.rs`:
 
 A run of exactly one new slot R under the reshaped owner O is spliced, not
 walked, when all of these hold:
-1. R's stacking is "a top context": positioned, `z-index` > 0, not fixed,
-   not scrolling (`Stacking::top_context`).
+1. R's stacking is "a top context": absolutely positioned (out of flow,
+   not fixed), `z-index` > 0, not scrolling (`Stacking::top_context`). A
+   relatively positioned box with a `z-index`, as W6's rows are
+   (`docs/perf/w6-positioned-2026-11-17.md`), is left out, so its pinned
+   declines stay.
 2. Every box below R has the default stacking, and none has a place in the
    kept order (the checks `in_flow_subtrees` already makes for a plain run).
 3. R is hoisted by O (`LayoutBox::hoisted`): O is R's containing block.
@@ -150,7 +153,7 @@ PositionedStackedInsert` as `Insert`).
 
 **Fallback cases**, each declining with today's reason:
 - the box with `z-index` 0, with `z-index: auto`, with negative `z-index`;
-- the box fixed, or scrolling;
+- the box relatively positioned, fixed, or scrolling;
 - a positioned box below it;
 - its containing block not its parent;
 - a scroll container on the path;

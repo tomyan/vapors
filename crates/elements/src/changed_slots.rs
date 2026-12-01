@@ -98,6 +98,7 @@ impl ChangedSlots {
             stackings: Patched {
                 restacked: true,
                 freed_stacked: true,
+                freed_tops: true,
             },
         }
     }

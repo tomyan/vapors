@@ -16,6 +16,7 @@
 use crate::changed_slots::ChangedSlots;
 use crate::layout::LayoutBox;
 use crate::paint_order::{Stacking, Stackings, Step};
+use crate::slot_list::SlotList;
 use crate::splice_decline::SpliceDecline;
 
 /// Where a step is in the kept order, before the splice.
@@ -42,9 +43,10 @@ pub(crate) struct Splice {
 /// walked.
 pub(crate) type Declined = SpliceDecline;
 
-/// The splice of the `changed` slots of `boxes`, or `Declined`.
+/// The splice of the `changed` slots of `boxes`, or `Declined`; `up`
+/// is each slot's placement container (`Placement::up`).
 pub(crate) fn plan(
-    boxes: &[LayoutBox],
+    (boxes, up): (&[LayoutBox], &SlotList<usize>),
     stackings: &Stackings,
     changed: &ChangedSlots,
     place: Place<'_>,
@@ -58,6 +60,13 @@ pub(crate) fn plan(
     let [reshaped] = changed.reshaped.as_slice() else {
         return Err(Declined::NotOneOwner);
     };
+    // a freed top context's steps are one run, taken out by place below,
+    // unless a thumb above it was moved after them
+    if changed.stackings.freed_tops
+        && !crate::order_splice_path::clear(boxes, stackings, up, reshaped.slot)
+    {
+        return Err(Declined::FreedStacked);
+    }
     let children = Children::of(&boxes[reshaped.slot].children, reshaped);
     let mut splice = Splice::default();
     for run in children.inserted_runs(boxes)? {

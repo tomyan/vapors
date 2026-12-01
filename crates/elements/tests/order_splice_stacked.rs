@@ -13,7 +13,11 @@ use support::splice_page::{DECLINED_WALK, SPLICED, many_rows, matches_full, orde
 use vapors_elements::SpliceDecline;
 
 /// A page with a menu opened under `classes`, updated.
-fn opened(classes: &[(&str, &str)], menu_class: &str, item_class: &str) -> (MenuPage, vapors_dom::NodeId) {
+fn opened(
+    classes: &[(&str, &str)],
+    menu_class: &str,
+    item_class: &str,
+) -> (MenuPage, vapors_dom::NodeId) {
     let page = menu_page(8, classes);
     let menu = page.open(menu_class, item_class);
     updated(&page.rows);
@@ -33,7 +37,11 @@ fn opening_a_menu_above_the_page_splices_it_in() {
     assert_eq!(order(&counts), SPLICED);
     let doc = page.rows.doc.borrow();
     let hit = doc.painted().expect("painted").hit(ITEM_POINT);
-    assert_eq!(hit.and_then(|node| doc.parent(node)).and_then(|node| doc.parent(node)), Some(page.anchor));
+    assert_eq!(
+        hit.and_then(|node| doc.parent(node))
+            .and_then(|node| doc.parent(node)),
+        Some(page.anchor)
+    );
     drop(doc);
     matches_full(&page.rows, "menu opened");
 }
@@ -82,17 +90,38 @@ fn opening_and_closing_a_menu_over_many_rows_splices_both() {
 }
 
 /// The insert cases that decline: (case, classes on the page, menu class, item class).
-const INSERT_FALLBACKS: [(&str, &[(&str, &str)], &str, &str); 11] = [
+const INSERT_FALLBACKS: [(&str, &[(&str, &str)], &str, &str); 12] = [
     ("z-index 0", &[], "flat", ""),
+    ("relatively positioned", &[], "relative", ""),
     ("z-index auto", &[], "auto", ""),
     ("negative z-index", &[], "below", ""),
     ("fixed", &[], "fixed", ""),
     ("scrolling", &[], "scrolling", ""),
     ("a positioned item", &[], "", "positioned"),
-    ("containing block not its parent", &[("anchor", "static")], "", ""),
-    ("a scroll container on the path", &[("bar", "scroller")], "", ""),
-    ("a stacking context on the path", &[("bar", "context")], "", ""),
-    ("an equal z-index later in the tree", &[("3", "equal")], "", ""),
+    (
+        "containing block not its parent",
+        &[("anchor", "static")],
+        "",
+        "",
+    ),
+    (
+        "a scroll container on the path",
+        &[("bar", "scroller")],
+        "",
+        "",
+    ),
+    (
+        "a stacking context on the path",
+        &[("bar", "context")],
+        "",
+        "",
+    ),
+    (
+        "an equal z-index later in the tree",
+        &[("3", "equal")],
+        "",
+        "",
+    ),
     ("a higher z-index", &[("3", "higher")], "", ""),
 ];
 
@@ -117,12 +146,18 @@ fn a_stacked_insert_outside_the_menu_case_is_declined_and_walked() {
 }
 
 /// The removal cases that decline: (case, classes on the page, menu class, item class).
-const REMOVAL_FALLBACKS: [(&str, &[(&str, &str)], &str, &str); 5] = [
+const REMOVAL_FALLBACKS: [(&str, &[(&str, &str)], &str, &str); 6] = [
     ("z-index auto", &[], "auto", ""),
+    ("relatively positioned", &[], "relative", ""),
     ("fixed", &[], "fixed", ""),
     ("scrolling", &[], "scrolling", ""),
     ("a positioned item", &[], "", "positioned"),
-    ("a scroll container on the path", &[("bar", "scroller")], "", ""),
+    (
+        "a scroll container on the path",
+        &[("bar", "scroller")],
+        "",
+        "",
+    ),
 ];
 
 #[test]
@@ -152,7 +187,10 @@ fn an_unstacked_box_is_still_spliced() {
     page.rows
         .doc
         .borrow_mut()
-        .add_stylesheet("plain.css", ".menu.plain { position: static; z-index: auto; }")
+        .add_stylesheet(
+            "plain.css",
+            ".menu.plain { position: static; z-index: auto; }",
+        )
         .expect("parses");
     updated(&page.rows);
 

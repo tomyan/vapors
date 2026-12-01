@@ -58,6 +58,18 @@ impl Stacking {
     pub(crate) fn roots_context(self) -> bool {
         self.positioned && (self.z.is_some() || self.fixed)
     }
+
+    /// Whether the box roots a stacking context painted above its
+    /// enclosing context's flow and its z-index 0 layers, and paints
+    /// nothing of its own outside its steps: absolutely positioned (out
+    /// of flow, not fixed), a positive z-index, not scrolling. The order
+    /// splice puts such a box in or takes it out whole
+    /// (`docs/plans/splice-d-stacked.md`); a relative one, as W6's rows
+    /// are, still declines.
+    pub(crate) fn top_context(self) -> bool {
+        let absolute = self.placement.out_of_flow && !self.fixed;
+        absolute && !self.scrolls && self.z.is_some_and(|z| z > 0)
+    }
 }
 
 /// Each slot's stacking, so paint order and scroll chains read a slot
@@ -104,12 +116,13 @@ impl Stackings {
     ) -> (Self, Patched) {
         self.0.resize(boxes.len(), None);
         let restacked = self.make_again(boxes, used, &rebuilt.slots);
-        let freed_stacked = self.clear_freed(boxes, &rebuilt.freed);
+        let (freed_stacked, freed_tops) = self.clear_freed(boxes, &rebuilt.freed);
         (
             self,
             Patched {
                 restacked,
                 freed_stacked,
+                freed_tops,
             },
         )
     }
@@ -127,15 +140,21 @@ impl Stackings {
     }
 
     /// Clears each `freed` slot that no box took again; whether one
-    /// held a stacking other than the default.
-    fn clear_freed(&mut self, boxes: &[LayoutBox], freed: &[(usize, Key)]) -> bool {
-        let mut stacked = false;
+    /// held a stacking other than the default and other than a top
+    /// context, and whether one held a top context.
+    fn clear_freed(&mut self, boxes: &[LayoutBox], freed: &[(usize, Key)]) -> (bool, bool) {
+        let (mut stacked, mut tops) = (false, false);
         for &(slot, _) in freed {
-            if matches!(boxes[slot].content, Content::Vacant) {
-                stacked |= self.0[slot].take() != Some(Stacking::default());
+            if !matches!(boxes[slot].content, Content::Vacant) {
+                continue;
+            }
+            match self.0[slot].take() {
+                Some(held) if held == Stacking::default() => {}
+                Some(held) if held.top_context() => tops = true,
+                _ => stacked = true,
             }
         }
-        stacked
+        (stacked, tops)
     }
 
     /// How many slots hold a stacking.
@@ -182,9 +201,14 @@ impl Stackings {
 pub(crate) struct Patched {
     /// A rebuilt slot's stacking differs from the one it held.
     pub(crate) restacked: bool,
-    /// A freed slot held a stacking other than the default, so its
-    /// steps were not in its parent's flow run.
+    /// A freed slot held a stacking other than the default and other
+    /// than a top context, so its steps were not in its parent's flow
+    /// run and are not one run of its own.
     pub(crate) freed_stacked: bool,
+    /// A freed slot held a top context (`Stacking::top_context`), whose
+    /// steps are one run the splice takes out when nothing above it
+    /// moved a thumb after them (`order_splice_path.rs`).
+    pub(crate) freed_tops: bool,
 }
 
 /// A box's stacking, from its element's used style; `None` when vacant.
