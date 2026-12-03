@@ -13,6 +13,7 @@ publish = false
 # given (material_check.rs), not when a renderer builds it.
 naga.workspace = true
 glam.workspace = true
+vapors-scene3d-model.workspace = true
 
 [lints]
 workspace = true

@@ -105,6 +105,9 @@ impl Projection {
     /// [`SceneError::AspectNotPositive`], [`SceneError::NonFinite`] or
     /// [`SceneError::MatrixNotFinite`] (an aspect so extreme the matrix
     /// overflows).
+    // Inline: scene3d calls it from another crate since the split, and
+    // the release profile has no LTO.
+    #[inline]
     pub fn matrix(&self, aspect: f32) -> Result<Mat4, SceneError> {
         finite_scalar("the viewport aspect ratio", aspect)?;
         if aspect <= 0.0 {

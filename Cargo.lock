@@ -3292,6 +3292,7 @@ version = "0.0.0"
 dependencies = [
  "glam",
  "naga",
+ "vapors-scene3d-model",
 ]
 
 [[package]]
@@ -3323,6 +3324,13 @@ dependencies = [
  "vapors-renderer",
  "vapors-scene3d",
  "wgpu",
+]
+
+[[package]]
+name = "vapors-scene3d-model"
+version = "0.0.0"
+dependencies = [
+ "glam",
 ]
 
 [[package]]

@@ -35,6 +35,7 @@ png = "0.18"
 vapors-scene = { path = "crates/scene" }
 vapors-shapes = { path = "crates/shapes" }
 vapors-scene3d = { path = "crates/scene3d" }
+vapors-scene3d-model = { path = "crates/scene3d-model" }
 vapors-scene3d-gpu = { path = "crates/scene3d-gpu" }
 vapors-scene3d-components = { path = "crates/scene3d-components" }
 vapors-one-scene = { path = "crates/one-scene" }

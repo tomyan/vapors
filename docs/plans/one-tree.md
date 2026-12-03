@@ -240,3 +240,23 @@ owner.
 | D2 | The document reports a scene element's insert, removal and move to its scene's sink; the store's `add`, `remove` and `reparent` are called only from there | `placement.rs`'s table, `data-scene3d-node`, `remove_on_cleanup` |
 | D3 | Geometry handle, material and shading held by the mesh element | the component's direct `set_material`, `set_shading` |
 | D4 | M-c (flat-scene F8): the painter draws mesh elements in the one pass; the store's node tree is deleted. T3 and T4 baselines first | the store's nodes, the scene texture |
+
+D3 needs the document to hold typed scene data, and `vapors-dom` is not
+to depend on `vapors-scene3d`, which builds naga for the material check.
+Tom chose (Q40, 2026-12-03) to split the value types into a glam-only
+crate that `vapors-dom` can depend on, over the alternatives: plain
+mirror types in `vapors-dom` (as D1's `SceneTransform`) that the
+component converts, `vapors-dom` depending on `vapors-scene3d` and so on
+naga, or an untyped `Rc<dyn Any>` per anchor. Its first slice,
+entry 213, moves the value types into `vapors-scene3d-model`, which
+depends on glam alone: `Colour`, `Transform`, `View`, `Projection` with
+`project` and `view_projection`, `SceneError`, `Shading`, `Light`,
+`Ambient`, `MAX_LIGHTS` and `CameraHandle`. `vapors-scene3d` re-exports
+each at its old path, so its public API is unchanged. `GeometryHandle`,
+`Geometry`, `GeometryId`, `MaterialId` and `NodeId` stay in
+`vapors-scene3d`, which builds them through crate-private paths. Rust has
+no friend crates, so moving them would add public constructors.
+`GeometryHandle` and `MaterialId` would be decided at D3's mesh slice,
+and `NodeId` would not need to move, since D3 would not name store nodes. The
+next slice would let the mesh element hold its geometry handle, material
+and shading, as the row above says.

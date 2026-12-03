@@ -33,8 +33,6 @@
 mod appearance;
 mod camera;
 mod camera_error;
-mod colour;
-mod error;
 mod geometry_handle;
 mod handle;
 mod light;
@@ -48,24 +46,18 @@ mod normals_error;
 mod pick;
 mod pick_error;
 mod pick_ray;
-mod projection;
 mod shading;
 mod store;
 mod store_error;
-mod transform;
-mod view;
 mod world;
 
 #[cfg(test)]
 mod test_support;
 
 pub use camera_error::CameraError;
-pub use colour::Colour;
-pub use error::SceneError;
 pub use geometry_handle::GeometryHandle;
 pub use glam::{Mat4, Quat, Vec3};
-pub use handle::{CameraHandle, NodeId};
-pub use light::{Ambient, Light, MAX_LIGHTS};
+pub use handle::NodeId;
 pub use material::{MATERIAL_WGSL, Material, MaterialId};
 pub use material_check::{MaterialError, RESERVED_NAMES};
 pub use mesh_error::{MeshError, VERTEX_BYTES};
@@ -75,9 +67,11 @@ pub use normals::{FlatShaded, NORMAL_BYTES, flat_shaded};
 pub use normals_error::NormalError;
 pub use pick::{PickAt, pick};
 pub use pick_error::PickError;
-pub use projection::{Projection, project, view_projection};
-pub use shading::Shading;
 pub use store::Scene;
 pub use store_error::StoreError;
-pub use transform::Transform;
-pub use view::View;
+// The value types live in vapors-scene3d-model (glam only) so vapors-dom can
+// hold them (docs/plans/one-tree.md, D3); every path here is unchanged.
+pub use vapors_scene3d_model::{
+    Ambient, CameraHandle, Colour, Light, MAX_LIGHTS, Projection, SceneError, Shading, Transform,
+    View, project, view_projection,
+};

@@ -73,7 +73,7 @@ Sections:
   scene size (property 1's shape; a transform change writes one
   80-byte uniform, #252).
 - **Every failure loud**: refused, naming the node, field and fix, as
-  `Transform::new` (`crates/scene3d/src/transform.rs:35`) and
+  `Transform::new` (`crates/scene3d-model/src/transform.rs:35`) and
   `Scene::add` with a stale parent (`store.rs:74`) refuse today.
 - **The threading rule** (`docs/design/02-scheduler-frame-threading.md`,
   "Threading"; `docs/design/ARCHITECTURE.md`, invariant 6): the UI

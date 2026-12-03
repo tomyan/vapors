@@ -1,0 +1,15 @@
+[package]
+name = "vapors-scene3d-model"
+description = "The 3D scene's value types, glam only, so a crate that cannot take naga can hold them (docs/plans/one-tree.md, D3)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+glam.workspace = true
+
+[lints]
+workspace = true
