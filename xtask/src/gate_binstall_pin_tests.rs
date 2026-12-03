@@ -1,7 +1,9 @@
 //! The cargo-binstall action's `version` input against the tag its SHA
-//! is commented with. Without `version` the action installs binstall's
-//! latest release whatever the SHA; Dependabot moves the SHA and its
-//! comment but not the input, so this fails such a bump until both agree.
+//! is commented with. Without `version` the action (1.29.0) installs its
+//! own checkout's release, and the latest release when that download
+//! fails; with `version` it downloads only that release, so a failed
+//! download fails the step. Dependabot moves the SHA and its comment but
+//! not the input, so this fails such a bump until both agree.
 
 use std::path::Path;
 
