@@ -1,6 +1,8 @@
 //! The cargo-binstall action's `version` input against the tag its SHA
-//! is commented with. Without `version` the action installs binstall's
-//! latest release whatever the SHA; Dependabot moves the SHA and its
+//! is commented with. Without `version` the action (1.29.0) installs its
+//! own checkout's release, and the latest release when that version can't
+//! be read or downloaded; with `version` it downloads only that release, so
+//! a failed download fails the step. Dependabot moves the SHA and its
 //! comment but not the input, so this fails such a bump until both agree.
 
 use std::path::Path;
@@ -63,7 +65,9 @@ fn check(file: &str, workflow: &str) -> Result<(), String> {
     for (line, tag, version) in uses {
         let tag = tag.ok_or(format!("{file}:{line}: the SHA has no `# vX.Y.Z` comment"))?;
         if version.as_deref() != Some(tag.as_str()) {
-            let installs = version.unwrap_or("binstall's latest release (no version input)".into());
+            let installs = version.unwrap_or(
+                "its own checkout's release, or the latest release (no version input)".into(),
+            );
             return Err(format!(
                 "{file}:{line}: the action is commented v{tag} but installs {installs}; \
                  fix: set `with: version: {tag}`"
