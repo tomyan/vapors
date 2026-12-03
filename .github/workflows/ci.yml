@@ -85,8 +85,9 @@ jobs:
           cache-on-failure: true
       - uses: cargo-bins/cargo-binstall@4d49f1d1ac88532b821c23d8f99c7ead3753d536 # v1.29.0
         # Without version the action installs its own checkout's release,
-        # and the latest release when that download fails. With version it
-        # downloads only that release, so a failed download fails the step.
+        # and the latest release when that version can't be read or
+        # downloaded. With version it downloads only that release, so a
+        # failed download fails the step.
         # It must name the tag in the comment, and a bump of the SHA must
         # move it too (gate_binstall_pin_tests.rs).
         with:
@@ -179,8 +180,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: cargo-bins/cargo-binstall@4d49f1d1ac88532b821c23d8f99c7ead3753d536 # v1.29.0
         # Without version the action installs its own checkout's release,
-        # and the latest release when that download fails. With version it
-        # downloads only that release, so a failed download fails the step.
+        # and the latest release when that version can't be read or
+        # downloaded. With version it downloads only that release, so a
+        # failed download fails the step.
         # It must name the tag in the comment, and a bump of the SHA must
         # move it too (gate_binstall_pin_tests.rs).
         with:
@@ -283,8 +285,9 @@ jobs:
           cache-on-failure: true
       - uses: cargo-bins/cargo-binstall@4d49f1d1ac88532b821c23d8f99c7ead3753d536 # v1.29.0
         # Without version the action installs its own checkout's release,
-        # and the latest release when that download fails. With version it
-        # downloads only that release, so a failed download fails the step.
+        # and the latest release when that version can't be read or
+        # downloaded. With version it downloads only that release, so a
+        # failed download fails the step.
         # It must name the tag in the comment, and a bump of the SHA must
         # move it too (gate_binstall_pin_tests.rs).
         with:
@@ -381,8 +384,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: cargo-bins/cargo-binstall@4d49f1d1ac88532b821c23d8f99c7ead3753d536 # v1.29.0
         # Without version the action installs its own checkout's release,
-        # and the latest release when that download fails. With version it
-        # downloads only that release, so a failed download fails the step.
+        # and the latest release when that version can't be read or
+        # downloaded. With version it downloads only that release, so a
+        # failed download fails the step.
         # It must name the tag in the comment, and a bump of the SHA must
         # move it too (gate_binstall_pin_tests.rs).
         with:
