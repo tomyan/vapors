@@ -103,9 +103,9 @@ chain_hops = "3"
 # `[layers.forbid]` maps a crate to crates it must never depend on,
 # directly or through others, by normal dependencies; build and dev
 # dependencies are not linked into the crate (xtask/src/layers_graph.rs)
-# (`cargo xtask check-layers`, the `layers` step of lint and ci). vapors
-# sets none; touche keeps its document, engine and runtime clear of UI
-# crates.
+# (`cargo xtask check-layers`, the `layers` step of lint and ci). Each
+# entry below gives its reason; touche keeps its document, engine and
+# runtime clear of UI crates.
 [layers.forbid]
 # vapors-components: any `Dom` mounts them, so they reach the tree only
 # through vapors-dom (doc 03, "A component's own events").
@@ -113,6 +113,11 @@ chain_hops = "3"
 # vapors-shapes: no GPU and no text dependency (docs/plans/one-scene.md
 # 1.1), so the compiler can take it without building wgpu or the fonts.
 "vapors-shapes" = "vapors-text, vapors-renderer, vapors-gpu, vapors-scene, vapors-platform, vapors-app, vapors-canvas, vapors-elements, wgpu, parley, fontique, skrifa"
+# vapors-scene3d-model: free of naga and wgpu, so vapors-dom (and through
+# it the compiler) can hold the scene's value types without them
+# (docs/plans/one-tree.md, D3). A dependency back on vapors-scene3d would
+# be a cycle, which cargo refuses, so it is not listed.
+"vapors-scene3d-model" = "naga, wgpu"
 
 # `[gate] twin` names a sibling checkout whose xtask must equal this
 # one's (xtask/src/gate_twin.rs). vapors sets none: xtask changes land

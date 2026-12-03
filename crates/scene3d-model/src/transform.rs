@@ -72,6 +72,9 @@ impl Transform {
     }
 
     /// The local matrix: scale, then rotation, then translation.
+    // Inline: scene3d calls it per changed world matrix, from another
+    // crate since the split, and the release profile has no LTO.
+    #[inline]
     #[must_use]
     pub fn matrix(&self) -> Mat4 {
         Mat4::from_scale_rotation_translation(self.scale, self.rotation, self.translation)

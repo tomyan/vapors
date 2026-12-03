@@ -48,7 +48,7 @@ Sections:
   change, and what one change costs.
 - **Every failure is loud**: refused, naming the file, line, node or
   field and the fix, as `Transform::new` and `Meshes::geometry` refuse
-  today (`crates/scene3d/src/transform.rs:33`,
+  today (`crates/scene3d-model/src/transform.rs:33`,
   `crates/scene3d/src/meshes.rs:84`). Nothing is clamped, skipped or
   approximated. A limit is a fixed number raised with a measurement
   (`docs/plans/particles.md`, decision P3).
