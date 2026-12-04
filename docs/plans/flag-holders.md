@@ -72,8 +72,8 @@ the crate (`src/flag_holders_tests.rs`), which can read it.
 
 | # | Slice | Accepted when | Status |
 |---|---|---|---|
-| F1 | The count, on the scan as it is, and the tests | The count tests fail on the scan: visits at 1,000 rows are not those at 10. The semantics tests pass | written, not run |
-| F2 | The holders | The count tests pass: a hover move, a scroll under the pointer, a click, a focus move and a pointer leaving visit the same number of elements at 10 and at 1,000 rows, 40 at most. Every existing pointer, focus and capture test passes. Each new check is seen failing with what it guards broken | written, not run |
+| F1 | The count, on the scan as it is, and the tests | The count tests fail on the scan: visits at 1,000 rows are not those at 10. The semantics tests pass | done, see Evidence |
+| F2 | The holders | The count tests pass: a hover move, a scroll under the pointer, a click, a focus move and a pointer leaving visit the same number of elements at 10 and at 1,000 rows, 40 at most. Every existing pointer, focus and capture test passes. Each new check is seen failing with what it guards broken | done, see Evidence |
 | F3 | Timing before and after | gui-bench's hover and menu phases at 3000 rows (`results/entry-143/measure.sh`, as entry 214's A/B), main against this branch, three rounds; and a scroll phase if the lead wants one | not started |
 
 ## 5. Tests
@@ -97,5 +97,41 @@ the semantics.
 
 ## 7. Evidence
 
-Nothing has been built or run yet: the machine is in use, and builds
-wait for the lead's slot.
+2026-12-04, debug build, `VAPORS_TEST_TIER=unit cargo nextest run -p
+vapors-elements`, on dd7f1eb4 plus this branch.
+
+- **Red, at the F1 commit** (the count on the scan as it is): the five
+  count tests failed, 7 others passed, exit 100. Visits at 10 rows
+  against 1,000: hover move, scroll under the pointer and pointer
+  leaving 13 against 1,003 each; a click 104 against 8,024; a focus move
+  156 against 12,036 (26 against 2,006 where the action moved two
+  flags).
+- **Before that**, two faults in the new tests themselves: an empty
+  array whose type could not be inferred (a compile error), and a page
+  of two `<input>`s that layout refused (not flex items, no width). Both
+  fixed in the F1 commit.
+- **Green, at F2:** the 12 flag tests pass. The whole tier: 2,007 of
+  2,007, 22 s, exit 0, with the debug scan assertion running on every
+  flag change of every pointer and focus test.
+- **Broken once each** and restored with `git checkout` and `touch`,
+  the whole tier each time, exit 100 each:
+
+  | Broken | Tests that failed |
+  |---|---|
+  | A stale holder not skipped | 26: the three removed-holder tests here, and `focus_review`, `listener_removal*` and `incremental_random` tests |
+  | Holders outside the new chain not cleared | 288, the five count tests among them; the debug scan assertion fires |
+  | The new chain not listed | 288, the same |
+  | `set_flag_on` takes a target not under the root | `an_element_not_under_the_root_takes_no_flag_alone` |
+  | `set_flag_chain` takes a chain not under the root | `a_chain_not_under_the_root_takes_no_flag` |
+  | A text node kept among the takers | `a_text_node_gives_its_ancestors_the_flag_and_takes_none` |
+
+  The last three passed every test at first: nothing reached those
+  guards. The three unit tests named were added for them and each then
+  failed on its break.
+- **Restored:** 2,010 of 2,010, 21 s, exit 0. `cargo clippy -p
+  vapors-elements --all-targets -- -D warnings` exit 0; `cargo fmt
+  --check` exit 0.
+- **The debug scan's cost:** the count tests at 1,000 rows take 0.07 to
+  0.12 s each in a debug build.
+- **Not run yet:** `cargo xtask ci`; the timing of F3; any release
+  build.

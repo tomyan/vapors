@@ -5,6 +5,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use vapors_css::tree::States;
 use vapors_dom::{Dom, NodeId};
 use vapors_text::FontSystem;
 
@@ -132,4 +133,55 @@ fn a_pointer_moved_within_its_row_visits_nothing() {
 
     // Then
     assert_eq!(take_visits(&page.doc), 0);
+}
+
+/// Whether `node`, an element, has `flag` set.
+fn holds(doc: &Document, node: NodeId, flag: States) -> bool {
+    let element = doc.arena.get(node, "holds").element().expect("an element");
+    element.states.contains(flag)
+}
+
+#[test]
+fn an_element_not_under_the_root_takes_no_flag_alone() {
+    // Given: an element made and placed nowhere
+    let mut doc = Document::new(FontSystem::bundle_only());
+    let apart = doc.create_element("div");
+
+    // When
+    doc.set_flag_on(States::FOCUS, Some(apart));
+
+    // Then
+    assert!(!holds(&doc, apart, States::FOCUS));
+    assert_eq!(doc.flags.visits, 0);
+}
+
+#[test]
+fn a_chain_not_under_the_root_takes_no_flag() {
+    // Given: an element in a parent that is placed nowhere
+    let mut doc = Document::new(FontSystem::bundle_only());
+    let (parent, child) = (doc.create_element("div"), doc.create_element("div"));
+    doc.append(parent, child);
+
+    // When
+    doc.set_flag_chain(States::HOVER, Some(child));
+
+    // Then
+    assert!(!holds(&doc, child, States::HOVER) && !holds(&doc, parent, States::HOVER));
+    assert_eq!(doc.flags.visits, 0);
+}
+
+#[test]
+fn a_text_node_gives_its_ancestors_the_flag_and_takes_none() {
+    // Given
+    let mut doc = Document::new(FontSystem::bundle_only());
+    let body = doc.body();
+    let text = doc.create_text("text");
+    doc.append(body, text);
+
+    // When
+    doc.set_flag_chain(States::HOVER, Some(text));
+
+    // Then: body and html, the two elements of the chain
+    assert!(holds(&doc, body, States::HOVER));
+    assert_eq!(doc.flags.visits, 2);
 }
