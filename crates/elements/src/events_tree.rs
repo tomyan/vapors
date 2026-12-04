@@ -38,6 +38,7 @@ impl Document {
     /// other, marking the document changed when any flag moved.
     fn set_flag_only(&mut self, flag: States, chain: &[NodeId]) {
         for node in self.elements() {
+            self.flags.visited();
             let Kind::Element(element) = &mut self.arena.get_mut(node, "set_flag_chain").kind
             else {
                 continue;

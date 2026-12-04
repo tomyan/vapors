@@ -79,6 +79,9 @@ pub struct Document {
     /// Each scene anchor's local transform and its sink
     /// (`scene_transforms`).
     pub(crate) scene_transforms: crate::scene_transforms::SceneTransforms,
+    /// The elements holding each flag the pointer or focus moves
+    /// (`flag_holders`).
+    pub(crate) flags: crate::flag_holders::FlagHolders,
     /// The nodes removals visited for the scene maps (`scene_removed`).
     pub(crate) scene_map_visits: usize,
     /// The run-time shapes its items name and which elements use them
@@ -134,6 +137,7 @@ impl Document {
             sinks: crate::node_map::NodeMap::default(),
             scene_hits: crate::scene_hits::SceneHits::default(),
             scene_transforms: crate::scene_transforms::SceneTransforms::default(),
+            flags: crate::flag_holders::FlagHolders::default(),
             scene_map_visits: 0,
             shapes: std::rc::Rc::new(std::cell::RefCell::new(
                 crate::document_shapes::DocumentShapes::new(),
