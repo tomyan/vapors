@@ -3090,6 +3090,7 @@ dependencies = [
 name = "vapors-dom"
 version = "0.0.0"
 dependencies = [
+ "vapors-scene3d-model",
  "vapors-signals",
 ]
 
@@ -3097,6 +3098,7 @@ dependencies = [
 name = "vapors-elements"
 version = "0.0.0"
 dependencies = [
+ "glam",
  "rustc-hash 2.1.3",
  "serde",
  "serde_json",
@@ -3107,6 +3109,7 @@ dependencies = [
  "vapors-css",
  "vapors-dom",
  "vapors-scene",
+ "vapors-scene3d-model",
  "vapors-shapes",
  "vapors-signals",
  "vapors-text",

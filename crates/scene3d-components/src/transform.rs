@@ -13,8 +13,8 @@ use crate::placement::Placement;
 use std::cell::RefCell;
 use std::fmt::Display;
 use std::rc::Rc;
-use vapors_dom::{Dom, NodeId as ElementId, SceneTransform, SceneTransformSink};
-use vapors_scene3d::{Quat, SceneError, Transform, Vec3};
+use vapors_dom::{Dom, NodeId as ElementId, SceneTransformSink};
+use vapors_scene3d::Transform;
 use vapors_signals::{Effect, ReadSignal};
 
 /// Sets each value of `transform` on `anchor`, whose sink
@@ -28,7 +28,7 @@ pub(crate) fn follow_transform(
 ) {
     let dom = Rc::downgrade(dom);
     Effect::new(move || {
-        let value = value_of(&transform.get());
+        let value = transform.get();
         if let Some(dom) = dom.upgrade() {
             dom.borrow_mut().set_scene_transform(anchor, value);
         }
@@ -42,9 +42,8 @@ pub(crate) fn follow_transform(
 /// it never panics and never touches the document: a scene borrowed
 /// already (a render or a pick in progress) is an error too.
 pub(crate) fn transform_sink(component: &'static str, placement: Placement) -> SceneTransformSink {
-    Box::new(move |value| {
+    Box::new(move |local| {
         let failed = |error: &dyn Display| format!("<{component}>: {error}");
-        let local = transform_of(value).map_err(|e| failed(&e))?;
         let mut scene = placement
             .scene
             .try_borrow_mut()
@@ -57,25 +56,3 @@ pub(crate) fn transform_sink(component: &'static str, placement: Placement) -> S
 }
 
 const BORROWED: &str = "its transform was set while the scene is borrowed (its renderer or a hit test is reading it); set the transform signal from an event handler, a task or an effect, not from inside the scene's render";
-
-/// `local` as the plain value the document holds.
-pub(crate) fn value_of(local: &Transform) -> SceneTransform {
-    SceneTransform {
-        translation: local.translation().to_array(),
-        rotation: local.rotation().to_array(),
-        scale: local.scale().to_array(),
-    }
-}
-
-/// `value` as the store's transform.
-///
-/// # Errors
-///
-/// What `Transform::new` refuses. A value made by [`value_of`] is not.
-fn transform_of(value: SceneTransform) -> Result<Transform, SceneError> {
-    Transform::new(
-        Vec3::from_array(value.translation),
-        Quat::from_array(value.rotation),
-        Vec3::from_array(value.scale),
-    )
-}

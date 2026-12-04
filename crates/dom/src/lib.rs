@@ -50,7 +50,7 @@ pub use modifiers::Modifiers;
 pub use required::Required;
 pub use roots::{BlockNodes, Root, current_nodes};
 pub use scene_hits::{HitAsk, HitSource};
-pub use scene_transform::{SceneTransform, SceneTransformSink};
+pub use scene_transform::SceneTransformSink;
 pub use snippet::{Args, DynDom, Renderable, Snippet};
 pub use style_key::{MAX_TOGGLES, StyleKey};
 pub use style_key_refusals::PRESENTATION as PRESENTATION_ATTRIBUTES;
@@ -182,14 +182,15 @@ pub trait Dom: Listeners {
     fn hits_moved(&mut self, anchor: NodeId);
     /// Sets the local transform of `anchor`, a 3D scene component's
     /// `group`, `mesh`, `camera` or `light` anchor, which the tree holds
-    /// from here on. When `value` has other bits than the held one
-    /// ([`SceneTransform::same_bits`]) the anchor's sink is called with
-    /// it before this returns; an anchor not watched yet keeps the value
-    /// for its watch. Nothing else in the tree changes, so no update is
-    /// due, unless the pointer is over the anchor's watched scene
-    /// ([`Dom::watch_hits`]): its hover is then tested again at the next
-    /// update. Refused on any other node.
-    fn set_scene_transform(&mut self, anchor: NodeId, value: SceneTransform);
+    /// from here on. When `value` has other bits than the held one (each
+    /// float compared by `to_bits`: `0.0` and `-0.0` differ, and so do a
+    /// rotation `q` and `-q`, which turn alike) the anchor's sink is
+    /// called with it before this returns; an anchor not watched yet
+    /// keeps the value for its watch. Nothing else in the tree changes,
+    /// so no update is due, unless the pointer is over the anchor's
+    /// watched scene ([`Dom::watch_hits`]): its hover is then tested
+    /// again at the next update. Refused on any other node.
+    fn set_scene_transform(&mut self, anchor: NodeId, value: vapors_scene3d_model::Transform);
     /// Calls `sink` with each transform set on `anchor` that differs
     /// from the held one, until `anchor` leaves the tree
     /// ([`SceneTransformSink`]); a value set before the watch is given

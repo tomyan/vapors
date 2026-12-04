@@ -164,7 +164,7 @@ impl Dom for RecordingDom {
         self.calls.push(Call::HitsMoved { node: anchor });
     }
 
-    fn set_scene_transform(&mut self, anchor: NodeId, value: crate::SceneTransform) {
+    fn set_scene_transform(&mut self, anchor: NodeId, value: vapors_scene3d_model::Transform) {
         let node = anchor;
         self.calls.push(Call::SetSceneTransform { node, value });
     }

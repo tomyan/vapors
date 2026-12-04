@@ -197,6 +197,15 @@ application's to write. Existence and parentage stay with the store and
 `placement.rs` until D2.
 
 - Both `Dom` methods are required; the recording `Dom` records them.
+- The value is the scene's `Transform` from `vapors-scene3d-model`
+  (action 67, after D3's first slice). D1 first used `SceneTransform`, a
+  mirror of plain arrays in `vapors-dom` that the sink converted with
+  `Transform::new`; until the watch the document held it unchecked. A
+  `Transform` is checked when it is made, so the document holds no
+  non-finite field, zero scale or rotation that is not unit. The
+  document compares by bits in a private function in
+  `scene_transforms.rs`. `vapors-dom` may not depend on naga, wgpu or
+  `vapors-scene3d` (`[layers.forbid]`).
 - Refused, naming the element: a set or watch on any tag but `group`,
   `mesh`, `camera`, `light`; a second watch. A set on a removed anchor
   panics in the arena, as every other `Dom` call does.
@@ -204,7 +213,7 @@ application's to write. Existence and parentage stay with the store and
 - A set marks no update due. When the pointer is over the anchor's
   watched scene, the hover is tested again at the next update
   (`hits_moved_within`); `SceneHits` no longer holds the document.
-- A sink's `Err` (a refused value, a scene already borrowed, a closed
+- A sink's `Err` (a stale scene node, a scene already borrowed, a closed
   surface) is kept on the anchor once and fails every update, naming
   the component, while the anchor is in the tree, as any refusal kept
   on an element does; a later successful write does not clear it. The
@@ -245,7 +254,7 @@ D3 needs the document to hold typed scene data, and `vapors-dom` is not
 to depend on `vapors-scene3d`, which builds naga for the material check.
 Tom chose (Q40, 2026-12-03) to split the value types into a glam-only
 crate that `vapors-dom` can depend on, over the alternatives: plain
-mirror types in `vapors-dom` (as D1's `SceneTransform`) that the
+mirror types in `vapors-dom` (as D1's `SceneTransform` was) that the
 component converts, `vapors-dom` depending on `vapors-scene3d` and so on
 naga, or an untyped `Rc<dyn Any>` per anchor. Its first slice,
 entry 213, moves the value types into `vapors-scene3d-model`, which

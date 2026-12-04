@@ -87,7 +87,7 @@ pub enum Call {
     },
     SetSceneTransform {
         node: NodeId,
-        value: crate::SceneTransform,
+        value: vapors_scene3d_model::Transform,
     },
     /// The sink is not kept: a recording holds no scene.
     WatchSceneTransform {

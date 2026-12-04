@@ -118,6 +118,11 @@ chain_hops = "3"
 # (docs/plans/one-tree.md, D3). A dependency back on vapors-scene3d would
 # be a cycle, which cargo refuses, so it is not listed.
 "vapors-scene3d-model" = "naga, wgpu"
+# vapors-dom: the compiler and every component crate depend on it, and
+# it holds the scene's value types from vapors-scene3d-model only, never
+# the store, which builds naga for the material check, or the GPU
+# (docs/plans/one-tree.md, D3).
+"vapors-dom" = "naga, wgpu, vapors-scene3d"
 
 # `[gate] twin` names a sibling checkout whose xtask must equal this
 # one's (xtask/src/gate_twin.rs). vapors sets none: xtask changes land
