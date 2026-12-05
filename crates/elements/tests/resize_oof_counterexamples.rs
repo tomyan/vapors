@@ -1,10 +1,9 @@
 //! The two documents the second review of #674 gave against the
 //! max-content probe (docs/plans/resize-keeps-styles.md, 7.5). Written
-//! from the review when the pull request was closed and never compiled
-//! or run: they are a record of the counterexamples, in the form a
-//! later attempt would start from, and are not listed in `main.rs`.
-//! Each is expected to panic in the debug check's fresh layout at
-//! b20b2b32.
+//! from the review when the pull request was closed: a record of the
+//! counterexamples, in the form a later attempt would start from. The
+//! test is ignored, since the branch it is on is closed and holds the
+//! rule it breaks; `cargo nextest run --run-ignored only` runs it.
 
 use crate::support;
 
@@ -15,6 +14,7 @@ use support::oof_page::{Made, made};
 /// longest 100, plus 40 of padding: 140) and content contributions at
 /// max-content (0 + 100 + 40: 140).
 #[test]
+#[ignore = "the counterexample to the rule on this closed branch (#674): expected to fail here"]
 fn a_wrapped_row_with_a_flex_basis_over_its_content_is_one_line_with_room() {
     // Given: first shown with 160 px available
     let css = ".cell { flex-wrap: wrap; height: auto; padding: 0 20px; } \

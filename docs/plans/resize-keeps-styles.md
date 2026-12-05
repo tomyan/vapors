@@ -455,9 +455,11 @@ Against the probe (the answer equals the max-content answer, with room):
   while its width stays at max-content. Comparing heights as well does
   not save the rule: narrowing back reuses the answer of the wider width.
 
-These were read in Taffy 0.15.1's source by the reviewer and not run;
-`tests/resize_oof_counterexamples.rs` holds the first as an unlisted,
-uncompiled test and describes the second.
+These were read in Taffy 0.15.1's source by the reviewer.
+`tests/resize_oof_counterexamples.rs` holds the first as an ignored test:
+run at b20b2b32's code it panics in the debug check, the cell 140 by 20 px
+where a fresh layout has it 240 by 10, as the reviewer computed. The
+second is described there and was not run.
 
 What this shows: for arbitrary content, what a box answered at one
 available width does not determine what it answers at another, even with

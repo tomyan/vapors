@@ -222,6 +222,7 @@ mod resize_event;
 mod resize_keeps_styles;
 mod resize_kept_edges;
 mod resize_keyed_styles;
+mod resize_oof_counterexamples;
 mod resize_oof_fallback;
 mod resize_oof_reuse;
 mod resize_oof_widen;
