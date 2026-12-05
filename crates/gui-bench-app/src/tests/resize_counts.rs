@@ -3,7 +3,9 @@
 //! viewport, so a resize restyles no element and builds no box, and the
 //! orders are where a dashboard first shown at that size has them. Each step
 //! prints its whole `UpdateCounts` (`--no-capture` shows them), which is
-//! the instrumented resize the entry asked for.
+//! the instrumented resize the entry asked for. A width change lays out
+//! each order row and none of its cells while every cell fits its row
+//! (slice 2 of the same plan).
 #![allow(clippy::float_cmp)] // whole pixels, compared exactly
 use super::support::{by_class, rect, with_rows};
 use crate::app::{Mounted, mount};
@@ -116,4 +118,32 @@ fn a_row_follows_the_width_and_its_amount_cell_keeps_its_place() {
     let after = order_boxes(&mounted);
     assert_eq!(after[0][2], before[0][2] - 351.0);
     assert_eq!(after[2], before[2]);
+}
+
+/// The boxes a dashboard of `rows` orders, first shown 1280 wide, lays
+/// out when the window becomes 1100 wide: every order row is 812 px
+/// then, wider than its last column's cell reaches (720 px).
+fn laid_out_narrowing_to_1100(rows: usize) -> usize {
+    let mounted = with_rows(rows);
+    let counts = update_at(&mounted, 1100.0, 800.0);
+    eprintln!("resize_counts rows={rows} 1280 to 1100 wide: {counts:#?}");
+    assert_eq!(
+        order_boxes(&mounted),
+        order_boxes(&first_shown_at(rows, 1100.0, 800.0)),
+        "{rows} rows: the orders against a dashboard first shown 1100 wide"
+    );
+    counts.boxes_laid_out
+}
+
+#[test]
+fn a_width_change_lays_out_one_box_for_each_order_row_more() {
+    // Given, When
+    let (few, many) = (
+        laid_out_narrowing_to_1100(30),
+        laid_out_narrowing_to_1100(300),
+    );
+
+    // Then: 270 rows more, and of each its own box: not its five cells
+    // or what is in them, which was 11 boxes a row (plan, 5.1)
+    assert_eq!(many - few, 270, "{few} at 30 rows, {many} at 300");
 }

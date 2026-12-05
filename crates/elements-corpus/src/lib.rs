@@ -100,6 +100,7 @@ fixtures![
     outline_paint::OutlinePaint,
     paint_boxes::PaintBoxes,
     positioned::Positioned,
+    positioned_cells::PositionedCells,
     progress_fill::ProgressFill,
     range::Range,
     roles::Roles,

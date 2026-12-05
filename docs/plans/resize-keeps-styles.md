@@ -221,7 +221,7 @@ built at each step at both row counts, the whole `UpdateCounts` of each step
 printed, and the first and last row and a cell against a dashboard first
 shown at that size. Its red run at 300 and 3000 rows was the instrumented
 resize entry 224 proposed; the 3000-row run is not kept as a test (22 s),
-and a test in that file calling `storm(3000, ..)` reproduces it.
+and adding a test to that file that calls `storm(3000, ..)` reproduces it.
 
 Not tested: a resize over a compiled key with analysed winners
 (`Winners::Compiled`), `position: fixed`, aspect-ratio at the elements
@@ -273,15 +273,120 @@ benchmark.
    the viewport. Value: the dashboard's resize no longer restyles or
    rebuilds (5.1); in entry 224's profile restyle, style checks and box
    rebuild were 46% of the frame and paint 30%.
-2. Layout of a width change. The counts in 5.1 leave it the largest part:
-   a width change still makes about 150,000 layout calls and lays out
-   33,000 boxes, 11 per row, where one box per row changes width; 33,000
-   lanes decline. Paint is already one box per row. The first step is to
-   read `lane_decline` for those rows.
+2. Layout of a width change, out-of-flow boxes (section 7; entry 236).
+   Before it a width change made about 150,000 layout calls and laid out
+   33,000 boxes, 11 per row, where one box per row changes width.
 3. Later: a size change that a style did read restyles only the elements
    that read it; a condition whose answer is the same at both sizes is not
    a reason to restyle.
+4. Not started, layout: on a width change the `.orders` lane builds its
+   tree again leaf by leaf though no leaf changes (7.6% of the main
+   thread's samples in entry 235's profile), and a row with no in-flow
+   child runs Taffy's block algorithm (10.1%).
+5. Not started, platform, and not layout: `vapors_platform` configures
+   its surface on every size (`crates/platform/src/surface.rs`), and
+   wgpu-hal's Vulkan swapchain release waits for the device to be idle.
+   In entry 233's 3000-row trace the main thread is off the CPU for a
+   median 10.5 ms after each commit, until the GPU has finished the frame
+   before; at 300 rows that wait takes a 10.8 ms frame past the 16.7 ms
+   between configures. Evidence:
+   `~/projects/gui-bench/results/entry-235-width-profile/README.md`,
+   section 3. No slice here edits the platform.
 
 The one-tree work (`one-tree.md`) is not touched: the change is in the
 restyle freshness test, and `Kept.scene` is kept or replaced with the rest
 of `Kept` as today.
+
+## 7. Slice 2: an out-of-flow box keeps its answer across a width change
+
+### 7.1 What is missed
+
+Entry 235 (`~/projects/gui-bench/results/entry-235-width-profile/`): in
+the 3000-row profile after slice 1, 37.8% of the main thread's samples are
+Taffy's out-of-flow layout of each order row's five absolute cells. A row
+changes width with the window. Taffy asks each cell with the row's padding
+box as `parent_size` and the row's width less the cell's `left` as the
+available width, and its cache key holds both, so every cell misses and
+asks its children with a new available width in turn. A cell at a px
+`left` with content narrower than its row answers the same at any such
+width.
+
+### 7.2 The rule
+
+In `BoxTree::lay_out`, before Taffy's cache is read. An ask is answered as
+an earlier ask of the same box (`LayoutBox::asked`, which already records
+each way a box was asked since its cache was cleared, and what it answered
+a size query) when all of these hold:
+
+1. The box is `position: absolute` or `fixed`, has no natural size and no
+   `aspect-ratio`, and exactly one of its `left` and `right` is set, in px.
+2. Its `width`, `height`, `min-*`, `max-*`, `padding`, `border` and
+   `margin` hold no percentage and no calc, and no box below it holds one
+   in those, its insets, its gap or its `flex-basis`.
+3. The earlier ask differs from this one in the available width and the
+   parent width only, and both available widths are definite.
+4. The earlier ask is evidence for this one:
+   - a layout (both dimensions known): no more is needed, as a box of a
+     known size is laid out without reading the available width;
+   - a size query: the two available widths are equal, or the width the
+     box answered is less than both. A box narrower than the space it was
+     given is at its max-content width, and stays there at any width that
+     is still greater.
+
+Anything else is asked as before: a percentage or calc anywhere in 1 or 2,
+both insets or neither, a replaced box, a box that filled or overflowed
+the width it was given (it may have wrapped or been clamped), an
+indefinite available width, a box asked more ways than it records
+(`asked_overflowed`), and a height that changed (the key's other axis is
+left alone). A box asked this way notes nothing new: its record stays the
+earlier ask.
+
+No public item changes and Taffy is not patched. The rule is off in the
+debug check's fresh layout (`layout_check.rs`), as lanes are, so every
+debug update compares a layout that used it with Taffy asked plainly.
+
+### 7.3 What it rests on
+
+Two properties of Taffy 0.15.1, read in its source and held by the tests,
+not proven:
+
+- a size query at a definite available width answers the same at every
+  width greater than its answer (`compute/flexbox.rs`
+  `determine_container_main_size`, the definite branch: one line's items
+  at their flex bases; a leaf's text at its max-content width);
+- a layout with both dimensions known reads the available width and the
+  parent size only to resolve the box's own percentages.
+
+The reverse does not hold and is not used: a flex row wider than the space
+it was given can still change as that space shrinks, since each item is
+measured against the whole of it.
+
+### 7.4 Tests
+
+Written before the change. Red before it:
+
+- `crates/elements/tests/resize_oof_reuse.rs`: a width change lays out one
+  box per row more (the row), counted as the difference between pages of
+  12 and 4 rows, for a cell at a px left, at a px right, of a px width, of
+  text, and a fixed one; through a drag of five widths; and a part changed
+  after a kept width change is laid out. Each is held against the same
+  document updated from scratch (`oracle.rs`).
+- `crates/gui-bench-app/src/tests/resize_counts.rs`: the dashboard
+  narrowed from 1280 to 1100 px lays out 270 boxes more at 300 rows than
+  at 30.
+
+Guards, green before and after:
+
+- `crates/elements/tests/resize_oof_fallback.rs`: each fallback of 7.2 lays
+  out more than the row and matches a fresh update; a cell that does not
+  fit wraps as a fresh layout does, narrowing and widening.
+- `crates/elements-corpus/fixtures/positioned_cells.wisp`, against
+  Chromium's boxes at four widths (`tests/corpus.rs`), and
+  `tests/corpus_resized.rs`: one document taken through every viewport of
+  each fixture that has several, in order and back, against Chromium's
+  boxes at each.
+
+On the dashboard the rule does not cover a cell while its row is narrower
+than the cell reaches: the status cell (left 440 px) and the progress cell
+(left 600 px) are laid out again while the window is under about 808 and
+1,008 px wide.
