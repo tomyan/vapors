@@ -85,7 +85,11 @@ impl Rows {
 fn a_row_removed_leaves_the_rows_that_read_the_lists_height_as_a_fresh_update_has_them() {
     // Given: every row at least half the list, its second part 40 px
     let page = rows(|_| true);
-    assert_eq!(page.height(page.seconds[0]), 40.0, "50 px less the first part");
+    assert_eq!(
+        page.height(page.seconds[0]),
+        40.0,
+        "50 px less the first part"
+    );
 
     // When
     page.remove_one();

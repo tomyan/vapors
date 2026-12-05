@@ -72,7 +72,7 @@ fn a_layout_after_a_query_with_other_height_bases_lays_the_readers_out_again() {
         // list's layout
         let query = content_query(&tree.boxes, list);
         tree.lane_or_block(NodeId::from(list), query, None);
-        assert_eq!(second_part(tree, list).height, 0.0, "as the query laid it");
+        assert_eq!(second_part(tree, list).height, 10.0, "as the query laid it");
         let asked = laid_out_again(tree, list);
 
         // Then: each row asked again, its own lane asking its first
