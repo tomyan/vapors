@@ -191,6 +191,28 @@ vapors-elements`, on dd7f1eb4 plus this branch.
 - **`cargo xtask ci`** at 4f1b2fb4: 16 of 16 steps, exit 0, 668 s (unit
   521 s, gpu 30 s).
 
+### After the review, on main 0137007b
+
+2026-12-05. The independent review read 2e65bfff (the head then) and
+found nothing blocking; its two findings and four of its five notes are
+taken (one check of "under the root", `set_flag_only` private, the
+panic's reproducing command, two more tests, this plan's status), and
+the branch was rebased onto main 0137007b.
+
+- The whole tier: 2,014 of 2,014, 21 s, exit 0; clippy and fmt exit 0.
+- Broken once each and restored, the whole tier each time, exit 100:
+
+  | Broken | Tests that failed |
+  |---|---|
+  | A holder out from under the root keeps its flag, as on main | the three of `flag_detached_tests.rs` |
+  | Every element visited again | the seven count tests, the new one among them, and two guard tests that count |
+  | `set_flag_on` takes a target not under the root (now through `attached`) | `an_element_not_under_the_root_takes_no_flag_alone` |
+  | `set_flag_chain` takes a chain not under the root | `a_chain_not_under_the_root_takes_no_flag` |
+
+- The timing below was taken at 4f1b2fb4 on dd7f1eb4, before the
+  review's changes and the rebase; neither changes what a flag move
+  visits, and it was not taken again.
+
 ### F3: timing
 
 2026-12-05, gui-bench `results/entry-222-ab/README.md`: main dd7f1eb4
