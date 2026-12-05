@@ -142,8 +142,9 @@ fn a_width_change_asks_each_order_row_once() {
     // column's two height queries of the orders card. The second is
     // answered from the first, and the card's layout takes the lane
     // the query filled: no order row reads the card's height. Each row
-    // is laid out once, with its five cells and what is in them, where
-    // it was laid out a second time for the layout (11 boxes a row).
+    // is laid out once, 10 boxes with its five cells and what is in
+    // them; the layout laid the row itself out again before, its cells
+    // answering from their caches (11 boxes a row).
     let asked = many.lane_children_asked - few.lane_children_asked;
     let laid_out = many.boxes_laid_out - few.boxes_laid_out;
     assert_eq!(

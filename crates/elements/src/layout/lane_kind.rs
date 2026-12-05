@@ -63,6 +63,7 @@ pub(crate) trait LaneKind: Sized + Debug {
     fn reads_heights(style: &taffy::Style) -> bool;
     /// This kind's lanes.
     fn lanes(lanes: &mut Lanes) -> &mut FxHashMap<usize, Lane<Self>>;
-    /// This kind's totals of lanes made aside (`lane_aside.rs`).
+    /// This kind's lanes kept from size queries answered aside
+    /// (`lane_aside.rs`).
     fn asides(asides: &mut Asides) -> &mut FxHashMap<usize, AsideLane<Self>>;
 }

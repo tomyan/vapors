@@ -73,6 +73,11 @@ impl BoxTree<'_> {
         {
             return Ok(kept.lane.tree.total());
         }
+        // dropped before the fill, not after it: the fill lays children
+        // out at this ask's share, and may decline part way, after
+        // which a lane kept from another share no longer holds what is
+        // below its children
+        K::asides(&mut self.asides).remove(&slot);
         let mut lane = Lane::<K>::new(K::gap(c));
         lane.share = Some(K::share(c));
         lane.heights = Some(heights);
@@ -124,9 +129,7 @@ pub(crate) struct AsideLane<K: LaneKind> {
 impl<K: LaneKind> AsideLane<K> {
     /// Whether the lane's leaves were made with `share` and `gap`.
     fn made_from(&self, share: &K::Share, gap: f64) -> bool {
-        #[allow(clippy::float_cmp)] // the same gap, not one near it
-        let same_gap = self.lane.tree.gap == gap;
-        same_gap && self.lane.share.as_ref() == Some(share)
+        self.lane.made_with(share, gap)
     }
 }
 
@@ -154,3 +157,7 @@ mod tests;
 #[cfg(test)]
 #[path = "lane_aside_total_tests.rs"]
 mod total_tests;
+
+#[cfg(test)]
+#[path = "lane_aside_taken_tests.rs"]
+mod taken_tests;

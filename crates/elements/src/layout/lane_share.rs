@@ -30,7 +30,8 @@ impl LaneKind for BlockLane {
     type Heights = Heights;
 
     /// A block child is asked with its container's height only as
-    /// `parent_size.height`, which its own percentages alone read.
+    /// `parent_size.height` and, for its own percentage height, as
+    /// `known_dimensions.height`: its own percentages alone read it.
     const LAYOUT_TAKES_ASIDE: bool = true;
 
     fn share(c: &Container) -> Share {
