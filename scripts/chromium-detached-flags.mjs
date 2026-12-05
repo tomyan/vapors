@@ -78,7 +78,8 @@ async function connect(page) {
     const sent = ++id;
     const late = setTimeout(() => { waiting.delete(sent); fail(new Error(`${method}: no answer in ${CALL_MS} ms`)); }, CALL_MS);
     waiting.set(sent, d => { clearTimeout(late); d.error ? fail(new Error(`${method}: ${d.error.message}`)) : ok(d.result); });
-    ws.send(JSON.stringify({id: sent, method, params}));
+    try { ws.send(JSON.stringify({id: sent, method, params})); }
+    catch (error) { clearTimeout(late); waiting.delete(sent); fail(new Error(`${method}: ${error.message}`)); }
   });
   return {ws, send};
 }
@@ -174,20 +175,24 @@ function refuseFlag(name, log, flag) {
 }
 
 const dir = await mkdtemp(join(tmpdir(), 'detached-flags-'));
-let browser;
+let browser, socket;
 try {
+  // a case renamed without its check would be read unchecked
+  for (const name of Object.keys(GONE)) if (!CASES[name]) throw new Error(`GONE names "${name}", which is no case`);
   const started = await launch(dir);
   browser = started.browser;
   const {ws, send} = await connect(started.page);
+  socket = ws;
   await send('Page.enable');
   await send('Emulation.setFocusEmulationEnabled', {enabled: true});
   console.log((await send('Browser.getVersion')).product + '\n');
   for (const [name, steps] of Object.entries(CASES)) console.log(await run(send, name, steps) + '\n');
-  ws.close();
 } catch (error) {
   console.error(`chromium-detached-flags: ${error.message}; rerun: node scripts/chromium-detached-flags.mjs`);
   process.exitCode = 1;
 } finally {
+  // open, it would keep node alive after a failure
+  socket?.close();
   // it may have gone already; the profile is removed either way
   try { if (browser?.pid) process.kill(-browser.pid); } catch {}
   // the killed Chromium may still be writing its profile
