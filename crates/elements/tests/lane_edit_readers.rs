@@ -110,10 +110,8 @@ fn only_the_rows_that_read_the_lists_height_are_laid_out_again() {
     // Then: 3 rows more, each asked by the list once more, its own
     // lane asking its first part before it declines at the growing
     // second: 2 asks a reader. Each reader is then laid out by Taffy,
-    // which counts 8 boxes laid out for it: the row, and its two parts
-    // asked their sizes and their layouts at the row's new height, each
-    // a miss (observed; I derived 3, counting one layout a box, and
-    // have not derived the 7 for the parts ask by ask).
+    // which counts 8 boxes laid out for it, its parts' size queries
+    // that miss included (observed, not derived).
     assert_eq!(some.lane_children_asked - none.lane_children_asked, 3 * 2);
     assert_eq!(some.boxes_laid_out - none.boxes_laid_out, 3 * 8);
     assert_eq!(three.height(three.seconds[0]), 40.0);

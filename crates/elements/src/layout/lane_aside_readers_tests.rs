@@ -1,6 +1,6 @@
 //! After a size query answered aside at the written lane's share with
 //! other height bases, a block lane takes the height bases its leaves
-//! were made with for unknown (`lane_answer`), so its next fill lays
+//! were made with for unknown (`Lane::heights_unknown_after_aside_at`), so its next fill lays
 //! out again the children that read them. The document this comes from
 //! is in `tests/lane_edit_readers.rs`.
 #![allow(clippy::float_cmp)] // whole pixels, compared exactly
@@ -72,6 +72,7 @@ fn a_layout_after_a_query_with_other_height_bases_lays_the_readers_out_again() {
         // list's layout
         let query = content_query(&tree.boxes, list);
         tree.lane_or_block(NodeId::from(list), query, None);
+        // 10 px is what was observed, not derived
         assert_eq!(second_part(tree, list).height, 10.0, "as the query laid it");
         let asked = laid_out_again(tree, list);
 

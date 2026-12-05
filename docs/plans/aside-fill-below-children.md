@@ -24,7 +24,8 @@ that follows finds the lane unchanged.
 ## 2. Slice 1 (action 80): the height bases only, block lanes
 
 When `lane_answer` answers a block lane's size query aside at the written
-lane's share, the written lane's `heights`, the height bases its leaves
+lane's share (`Lane::heights_unknown_after_aside_at`), the written lane's
+`heights`, the height bases its leaves
 were made with, is set to unknown, whatever the aside fill returns. The
 next fill of that lane then lays out again the children in
 `height_readers` and no other, by `fill_changed`, as it does whenever a
@@ -50,6 +51,9 @@ read the height and rows that do not) and
 `layout/lane_aside_readers_tests.rs`.
 
 ## 3. Open, each tracked and none fixed by slice 1
+
+The bundles named below are outside this repository, in the directory
+above; nothing in the tree reproduces those rows.
 
 | path | test | what it needs |
 |---|---|---|

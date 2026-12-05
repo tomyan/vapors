@@ -143,7 +143,7 @@ impl BoxTree<'_> {
         let mut lane = held.unwrap_or_else(|| Lane::new(K::gap(c)));
         let aside = self.answers_aside(c, &lane);
         let run = if aside {
-            lane.readers_asked_otherwise(&K::share(c));
+            lane.heights_unknown_after_aside_at(&K::share(c));
             self.fill_aside::<K>(slot, c)
         } else {
             // the lane a size query filled for this layout, or the
@@ -154,7 +154,9 @@ impl BoxTree<'_> {
             }
             self.fill(slot, c, &mut lane)
         };
-        // a lane answered aside is as written, even when the ask declines;
+        // a lane answered aside is as written, but for the height bases
+        // it holds (`heights_unknown_after_aside_at`), even when the ask
+        // declines;
         // one dropped puts its written children's starts back, as the
         // container's next layout may come from Taffy's cache
         if run.is_ok() || aside {
