@@ -10,6 +10,7 @@ use rustc_hash::FxHashMap;
 use taffy::{Layout, LayoutOutput};
 
 use super::lane::Lane;
+use super::lane_aside::{AsideTotal, Asides};
 use super::lane_set::Lanes;
 use super::lane_tree::Summary;
 use super::tree::BoxTree;
@@ -57,4 +58,6 @@ pub(crate) trait LaneKind: Sized + Debug {
     fn reads_heights(style: &taffy::Style) -> bool;
     /// This kind's lanes.
     fn lanes(lanes: &mut Lanes) -> &mut FxHashMap<usize, Lane<Self>>;
+    /// This kind's totals of lanes made aside (`lane_aside.rs`).
+    fn asides(asides: &mut Asides) -> &mut FxHashMap<usize, AsideTotal<Self>>;
 }

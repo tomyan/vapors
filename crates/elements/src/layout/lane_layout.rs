@@ -142,6 +142,12 @@ impl BoxTree<'_> {
         let run = if aside {
             self.fill_aside::<K>(slot, c)
         } else {
+            // No test reaches a stale total here: the lane fills
+            // itself because a child changed, which keeps it off the
+            // aside path for the rest of the layout, or to write at a
+            // share and heights a total is keyed by. Dropped all the
+            // same (`lane_aside.rs`).
+            self.forget_aside::<K>(slot);
             self.fill(slot, c, &mut lane)
         };
         // a lane answered aside is as written, even when the ask declines;

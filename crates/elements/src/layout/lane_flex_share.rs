@@ -9,6 +9,7 @@ use taffy::{
 };
 
 use super::lane::Lane;
+use super::lane_aside::{AsideTotal, Asides};
 use super::lane_flex::Column;
 use super::lane_flex_answer::lane_flex_answer;
 use super::lane_flex_summary::FlexSummary;
@@ -125,5 +126,9 @@ impl LaneKind for FlexLane {
 
     fn lanes(lanes: &mut Lanes) -> &mut FxHashMap<usize, Lane<Self>> {
         &mut lanes.flex
+    }
+
+    fn asides(asides: &mut Asides) -> &mut FxHashMap<usize, AsideTotal<Self>> {
+        &mut asides.flex
     }
 }

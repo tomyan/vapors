@@ -1,9 +1,11 @@
 //! How many times a width change asks each row of a list whose
 //! container, a flex column, asks the list its height before laying it
 //! out (entry 238). The column asks twice, under max-content and under
-//! min-content space along it, with the same width, and the list's
-//! lane, written at the old width, fills a lane aside for each; then
-//! the layout fills the written lane.
+//! min-content space along it, with the same width. The list's lane,
+//! written at the old width, fills a lane aside for the first and
+//! answers the second from the first one's total (`lane_aside.rs`);
+//! then the layout fills the written lane. Before entry 238 each query
+//! filled a lane: three asks of every row (commit 08a275f7 pins that).
 #![allow(clippy::float_cmp)] // whole pixels, compared exactly
 
 use crate::support;
@@ -34,14 +36,33 @@ fn both_containers_are_laid_out_by_lanes() {
 }
 
 #[test]
-fn a_width_change_asks_each_row_three_times_and_lays_it_out_twice() {
+fn a_width_change_asks_each_row_twice_and_lays_it_out_twice() {
     // Given, When
     let (asked, laid_out) = (per_row("", WIDER, asked), per_row("", WIDER, laid_out));
 
-    // Then: the two height queries and the layout each ask every row.
-    // The second query asks what the first asked, so the row answers
-    // from its cache: of three asks, two lay it out.
-    assert_eq!((asked, laid_out), (3, 2));
+    // Then: the first height query and the layout each ask every row.
+    // The second query, with the first one's width and height bases,
+    // is answered from the first one's total and asks none. It was a
+    // third ask that laid nothing out: every row answered it from its
+    // cache, having been asked the same.
+    assert_eq!((asked, laid_out), (2, 2));
+}
+
+#[test]
+fn a_child_that_reads_the_height_bases_is_as_a_fresh_layout_has_it() {
+    // Given: the list's height is the column's 300 px, so a row of
+    // half the list is asked with a height base
+    let css = ".list { flex: 1 1 0px; } .row:first-child { height: 50%; }";
+    let page = column_list(4, css, WIDER.0);
+    assert_eq!(page.rect(page.rows[0]), [0.0, 0.0, 400.0, 150.0]);
+
+    // When
+    page.update_at(WIDER.1);
+
+    // Then
+    assert_eq!(page.rect(page.rows[0]), [0.0, 0.0, 600.0, 150.0]);
+    assert_eq!(page.rect(page.rows[1]), [0.0, 150.0, 600.0, 20.0]);
+    page.assert_fresh_at(WIDER.1, "wider, a row of half the list");
 }
 
 #[test]

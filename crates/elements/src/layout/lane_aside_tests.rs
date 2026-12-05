@@ -22,7 +22,7 @@ fn laid_out(css: &str, rows: usize) -> Document {
 
 /// `ask` run on the box tree `doc` laid out, its lanes on, with the
 /// slot of the lane container holding `rows` children.
-fn asked(doc: &mut Document, rows: usize, ask: impl FnOnce(&mut BoxTree<'_>, usize)) {
+pub(super) fn asked(doc: &mut Document, rows: usize, ask: impl FnOnce(&mut BoxTree<'_>, usize)) {
     let kept = doc.kept.as_ref().expect("updated");
     let placed = std::mem::take(&mut doc.boxes.placed);
     let mut lanes = placed.lanes.borrow_mut();
@@ -40,12 +40,13 @@ fn asked(doc: &mut Document, rows: usize, ask: impl FnOnce(&mut BoxTree<'_>, usi
         lanes_enabled: true,
         stale: rustc_hash::FxHashSet::default(),
         lane_counts: crate::layout::lane_layout::LaneCounts::default(),
+        asides: crate::layout::lane_aside::Asides::default(),
     };
     ask(&mut tree, list);
 }
 
 /// The content-size query the list was asked before its layout.
-fn content_query(boxes: &[LayoutBox], slot: usize) -> LayoutInput {
+pub(super) fn content_query(boxes: &[LayoutBox], slot: usize) -> LayoutInput {
     let asked = boxes[slot].asked.iter().map(|ask| ask.input);
     asked
         .filter(|input| input.run_mode == RunMode::ComputeSize)

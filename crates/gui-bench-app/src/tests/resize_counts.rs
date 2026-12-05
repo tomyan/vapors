@@ -134,12 +134,15 @@ fn narrowed_to_1100(rows: usize) -> UpdateCounts {
 }
 
 #[test]
-fn a_width_change_asks_each_order_row_five_times() {
+fn a_width_change_asks_each_order_row_twice() {
     // Given, When
     let (few, many) = (narrowed_to_1100(30), narrowed_to_1100(300));
 
-    // Then: for each of the 270 rows more, the content column's four
-    // height queries of the orders card and its layout
+    // Then: for each of the 270 rows more, the first of the content
+    // column's two height queries of the orders card, and its layout.
+    // The second query has the first one's width and height bases and
+    // is answered from its total; it asked every row before (3 asks a
+    // row).
     let asked = many.lane_children_asked - few.lane_children_asked;
-    assert_eq!(asked, 5 * 270, "{few:#?} at 30 rows, {many:#?} at 300");
+    assert_eq!(asked, 2 * 270, "{few:#?} at 30 rows, {many:#?} at 300");
 }
