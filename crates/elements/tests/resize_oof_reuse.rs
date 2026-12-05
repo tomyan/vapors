@@ -113,6 +113,17 @@ fn every_width_of_a_drag_lays_out_one_box_a_row_more() {
 }
 
 #[test]
+fn a_cell_is_not_laid_out_when_its_row_has_room_again() {
+    // Given: room at 400 and 500 px, none at 40 px, where the cell is
+    // laid out as Taffy asks it
+
+    // When, Then: at 600 px its size is the one it answered with room,
+    // and its layout the one of its size it was first given, which
+    // stood at 40 px too
+    assert_eq!(laid_out_per_row("", None, &[400.0, 500.0, 40.0, 600.0]), 1);
+}
+
+#[test]
 fn a_part_changed_after_a_kept_width_change_is_laid_out() {
     // Given: a width change that left the cells as they were
     let page = page(3, "");

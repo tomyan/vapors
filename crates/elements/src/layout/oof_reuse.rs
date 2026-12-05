@@ -62,9 +62,10 @@ impl BoxTree<'_> {
         self.standing(id, &earlier, &inputs).unwrap_or(inputs)
     }
 
-    /// The input of the first of `earlier`, asks alike `inputs`, that
-    /// is evidence for them. A layout is asked with both dimensions
-    /// known and reads neither width. A size query needs the available
+    /// The input of one of `earlier`, asks alike `inputs`, that is
+    /// evidence for them. A layout is asked with both dimensions known
+    /// and reads neither width: the first alike stands for every
+    /// later one, so Taffy's cache, which keeps one layout, holds it. A size query needs the available
     /// widths equal, or the box's max-content width answered then and
     /// fitting both widths.
     fn standing(

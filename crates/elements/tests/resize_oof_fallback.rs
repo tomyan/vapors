@@ -122,12 +122,16 @@ fn a_cell_that_wrapped_is_laid_out_again_when_the_row_has_room() {
 }
 
 #[test]
-fn a_cell_that_overflowed_its_row_is_laid_out_again_when_the_row_has_room() {
+fn what_a_cell_answered_without_room_is_no_evidence_when_the_row_has_room() {
     // Given: 60 px of parts that do not wrap, in 32 px and then 36 px:
     // the cell answered its max-content width both times, without room
+    let widths = [40.0, 44.0, 400.0, 500.0];
 
-    // When, Then: an answer given without room is no evidence
-    assert!(laid_out_per_row("", None, &[40.0, 44.0, 400.0]) > 1);
+    // When, Then: at 400 px it is asked as Taffy asks it, with no
+    // record to hold against its max-content width, so that width is
+    // first asked for at 500 px: the row and the cell
+    assert_eq!(laid_out_per_row("", None, &widths[..3]), 2);
+    assert_eq!(laid_out_per_row("", None, &widths), 2);
 }
 
 #[test]
