@@ -97,6 +97,35 @@ impl<K: LaneKind> Lane<K> {
         }
     }
 
+    /// Notes that a size query at `share` is about to be answered by a
+    /// lane made aside (`lane_aside.rs`), which lays every child out at
+    /// the query's height bases. At this lane's own share, a kind whose
+    /// children are asked the same whatever the height bases unless
+    /// their styles read them (`LaneKind::LAYOUT_TAKES_ASIDE`) then has
+    /// its readers, below themselves, as for the query, and no other
+    /// child changed: the bases this lane's leaves were made with are
+    /// taken for unknown, so its next fill lays the readers out again
+    /// (`fill`, `fill_changed`) and no other child. Unknown and not the
+    /// query's bases: a fill at those would skip the readers, whose
+    /// layouts for them were in the lane made aside. `written` is left
+    /// alone: the leaves and starts are still the written ones.
+    ///
+    /// At another share every child is asked otherwise, and for the
+    /// other kind every item: neither is put right here
+    /// (docs/plans/aside-fill-below-children.md, section 3).
+    ///
+    /// No test fails without the two conditions, or with the query's
+    /// bases in place of unknown. Each keeps this to the case that was
+    /// reviewed: unknown at another share, or for a flex lane, would
+    /// only ask readers once more; and no fill that writes has been
+    /// found at a size query's bases, which is where the query's bases
+    /// in place of unknown would go wrong.
+    pub(super) fn readers_asked_otherwise(&mut self, share: &K::Share) {
+        if K::LAYOUT_TAKES_ASIDE && self.share.as_ref() == Some(share) {
+            self.heights = None;
+        }
+    }
+
     /// Whether the lane's leaves were made with `share` and sit `gap`
     /// apart.
     pub(super) fn made_with(&self, share: &K::Share, gap: f64) -> bool {

@@ -143,6 +143,7 @@ impl BoxTree<'_> {
         let mut lane = held.unwrap_or_else(|| Lane::new(K::gap(c)));
         let aside = self.answers_aside(c, &lane);
         let run = if aside {
+            lane.readers_asked_otherwise(&K::share(c));
             self.fill_aside::<K>(slot, c)
         } else {
             // the lane a size query filled for this layout, or the
