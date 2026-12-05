@@ -93,6 +93,7 @@ impl BoxTree<'_> {
         c: &K::Container,
         lane: &mut Lane<K>,
     ) -> Result<K::Summary, LaneDecline> {
+        self.lane_counts.children_asked += 1;
         let (leaf, layout) = K::lay_out_child(self, slot, c)?;
         // as paint asks it (`UsedStyle::scrolls`): `overflow: hidden`
         // clips but makes no scroll frame, so it does not decline

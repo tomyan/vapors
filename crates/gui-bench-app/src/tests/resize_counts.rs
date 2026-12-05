@@ -3,7 +3,8 @@
 //! viewport, so a resize restyles no element and builds no box, and the
 //! orders are where a dashboard first shown at that size has them. Each step
 //! prints its whole `UpdateCounts` (`--no-capture` shows them), which is
-//! the instrumented resize the entry asked for.
+//! the instrumented resize the entry asked for. The last test counts how
+//! many times a width change asks each order row (entry 238).
 #![allow(clippy::float_cmp)] // whole pixels, compared exactly
 use super::support::{by_class, rect, with_rows};
 use crate::app::{Mounted, mount};
@@ -116,4 +117,29 @@ fn a_row_follows_the_width_and_its_amount_cell_keeps_its_place() {
     let after = order_boxes(&mounted);
     assert_eq!(after[0][2], before[0][2] - 351.0);
     assert_eq!(after[2], before[2]);
+}
+
+/// The counts of a dashboard of `rows` orders, first shown 1280 wide,
+/// when the window becomes 1100 wide.
+fn narrowed_to_1100(rows: usize) -> UpdateCounts {
+    let mounted = with_rows(rows);
+    let counts = update_at(&mounted, 1100.0, 800.0);
+    eprintln!("resize_counts rows={rows} 1280 to 1100 wide: {counts:#?}");
+    assert_eq!(
+        order_boxes(&mounted),
+        order_boxes(&first_shown_at(rows, 1100.0, 800.0)),
+        "{rows} rows: the orders against a dashboard first shown 1100 wide"
+    );
+    counts
+}
+
+#[test]
+fn a_width_change_asks_each_order_row_five_times() {
+    // Given, When
+    let (few, many) = (narrowed_to_1100(30), narrowed_to_1100(300));
+
+    // Then: for each of the 270 rows more, the content column's four
+    // height queries of the orders card and its layout
+    let asked = many.lane_children_asked - few.lane_children_asked;
+    assert_eq!(asked, 5 * 270, "{few:#?} at 30 rows, {many:#?} at 300");
 }

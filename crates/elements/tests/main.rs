@@ -163,6 +163,7 @@ mod lane_ink_spliced;
 mod lane_lend;
 mod lane_scrollers;
 mod lane_shapes;
+mod lane_size_queries;
 mod lane_starts;
 mod listener_removal;
 mod listener_removal_more;

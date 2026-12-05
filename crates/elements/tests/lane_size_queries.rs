@@ -1,0 +1,87 @@
+//! How many times a width change asks each row of a list whose
+//! container, a flex column, asks the list its height before laying it
+//! out (entry 238). The column asks twice, under max-content and under
+//! min-content space along it, with the same width, and the list's
+//! lane, written at the old width, fills a lane aside for each; then
+//! the layout fills the written lane.
+#![allow(clippy::float_cmp)] // whole pixels, compared exactly
+
+use crate::support;
+
+use support::column_list_page::{column_list, per_row};
+use vapors_elements::UpdateCounts;
+
+const WIDER: (f32, f32) = (400.0, 600.0);
+
+fn asked(counts: &UpdateCounts) -> usize {
+    counts.lane_children_asked
+}
+
+fn laid_out(counts: &UpdateCounts) -> usize {
+    counts.boxes_laid_out
+}
+
+#[test]
+fn both_containers_are_laid_out_by_lanes() {
+    // Given, When
+    let page = column_list(4, "", WIDER.0);
+    let counts = page.update_at(WIDER.1);
+
+    // Then: the column and the list, and nothing handed to Taffy
+    assert!(counts.lanes >= 2, "{counts:#?}");
+    assert_eq!(counts.lanes_declined, 0, "{counts:#?}");
+    assert_eq!(page.rect(page.rows[3]), [0.0, 60.0, 600.0, 20.0]);
+}
+
+#[test]
+fn a_width_change_asks_each_row_three_times_and_lays_it_out_twice() {
+    // Given, When
+    let (asked, laid_out) = (per_row("", WIDER, asked), per_row("", WIDER, laid_out));
+
+    // Then: the two height queries and the layout each ask every row.
+    // The second query asks what the first asked, so the row answers
+    // from its cache: of three asks, two lay it out.
+    assert_eq!((asked, laid_out), (3, 2));
+}
+
+#[test]
+fn a_first_layout_asks_each_row_three_times_too() {
+    // Given, When: nothing written yet, so no ask is answered aside:
+    // the lane itself answers each, and asks every row built in this
+    // update again each time
+    let first = |rows: usize| column_list(rows, "", 400.0).doc.borrow().update_counts();
+    let (few, many) = (first(4), first(12));
+
+    // Then: per row more, three asks and two layouts
+    let asked = many.lane_children_asked - few.lane_children_asked;
+    let laid_out = many.boxes_laid_out - few.boxes_laid_out;
+    assert_eq!((asked, laid_out), (3 * 8, 2 * 8));
+}
+
+#[test]
+fn a_row_changed_with_the_width_is_as_a_fresh_layout_has_it() {
+    // Given
+    let page = column_list(6, "", WIDER.0);
+
+    // When: the third row is 10 px taller, and the window wider
+    page.set_class(page.rows[2], "row tall");
+    page.update_at(WIDER.1);
+
+    // Then
+    assert_eq!(page.rect(page.rows[2]), [0.0, 40.0, 600.0, 30.0]);
+    assert_eq!(page.rect(page.rows[3]), [0.0, 70.0, 600.0, 20.0]);
+    page.assert_fresh_at(WIDER.1, "a taller row, then wider");
+}
+
+#[test]
+fn a_drag_of_widths_is_as_a_fresh_layout_has_it_at_each() {
+    // Given
+    let page = column_list(6, "", WIDER.0);
+
+    // When, Then: each width on the kept document, before the
+    // comparison forgets what it kept
+    for width in [450.0, 600.0, 320.0, 610.0, 400.0] {
+        page.update_at(width + 7.0);
+        page.assert_fresh_at(width, &format!("at {width}"));
+    }
+}

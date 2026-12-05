@@ -114,6 +114,10 @@ pub struct UpdateCounts {
     /// The condition that declined the first of those, when
     /// `lanes_declined` is above 0, else `None`.
     pub lane_decline: Option<LaneDecline>,
+    /// Times a lane asked one of its children for its layout, a child
+    /// answering from its cache included: a lane filled for a size
+    /// query and again for the layout asks each child twice.
+    pub lane_children_asked: usize,
     /// Lane containers whose children are frames of their own after this
     /// update (`docs/plans/splice-layout.md`, section 11): those placed
     /// framed and those kept framed.

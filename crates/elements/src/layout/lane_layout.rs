@@ -25,12 +25,14 @@ use super::tree::BoxTree;
 use crate::lane_decline::LaneDecline;
 
 /// How many containers a lane laid out this layout, how many were
-/// declined, and the first decline.
+/// declined, the first decline, and how many times a lane asked a
+/// child for its layout.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct LaneCounts {
     pub(crate) lanes: usize,
     pub(crate) declined: usize,
     pub(crate) decline: Option<LaneDecline>,
+    pub(crate) children_asked: usize,
 }
 
 impl LaneCounts {
