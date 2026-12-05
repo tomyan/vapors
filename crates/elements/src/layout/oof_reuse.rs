@@ -91,10 +91,14 @@ fn plain(style: &Style) -> bool {
         style.gap.width.into_raw(),
         style.gap.height.into_raw(),
     ];
-    let margins = [margin.left, margin.right, margin.top, margin.bottom].map(|v| v.into_raw());
+    let margins = [margin.left, margin.right, margin.top, margin.bottom]
+        .map(taffy::LengthPercentageAuto::into_raw);
     let insides = [padding.left, padding.right, padding.top, padding.bottom];
     let borders = [border.left, border.right, border.top, border.bottom];
-    let edges = insides.into_iter().chain(borders).map(|v| v.into_raw());
+    let edges = insides
+        .into_iter()
+        .chain(borders)
+        .map(taffy::LengthPercentage::into_raw);
     let all = sizes.into_iter().chain(least).chain(most).chain(own);
     !all.chain(margins).chain(edges).any(relative)
 }
