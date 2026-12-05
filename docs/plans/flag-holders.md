@@ -74,7 +74,7 @@ the crate (`src/flag_holders_tests.rs`), which can read it.
 |---|---|---|---|
 | F1 | The count, on the scan as it is, and the tests | The count tests fail on the scan: visits at 1,000 rows are not those at 10. The semantics tests pass | done, see Evidence |
 | F2 | The holders | The count tests pass: a hover move, a scroll under the pointer, a click, a focus move and a pointer leaving visit the same number of elements at 10 and at 1,000 rows, 40 at most. Every existing pointer, focus and capture test passes. Each new check is seen failing with what it guards broken | done, see Evidence |
-| F3 | Timing before and after | gui-bench's hover and menu phases at 3000 rows (`results/entry-143/measure.sh`, as entry 214's A/B), main against this branch, three rounds; and a scroll phase if the lead wants one | not started |
+| F3 | Timing before and after | gui-bench's hover and menu phases at 3000 rows (`results/entry-143/measure.sh`, as entry 214's A/B), main against this branch, three rounds, with a scroll phase | done, see Evidence |
 
 ## 5. Tests
 
@@ -133,5 +133,31 @@ vapors-elements`, on dd7f1eb4 plus this branch.
   --check` exit 0.
 - **The debug scan's cost:** the count tests at 1,000 rows take 0.07 to
   0.12 s each in a debug build.
-- **Not run yet:** `cargo xtask ci`; the timing of F3; any release
-  build.
+- **`cargo xtask ci`** at 4f1b2fb4: 16 of 16 steps, exit 0, 668 s (unit
+  521 s, gpu 30 s).
+
+### F3: timing
+
+2026-12-05, gui-bench `results/entry-222-ab/README.md`: main dd7f1eb4
+against 4f1b2fb4, release builds, 3000 rows, fakeland at 1280x800@144,
+three rounds in a quiet slot, all nine runs valid. Pooled medians:
+
+| | main | branch | zgui |
+|---|---|---|---|
+| hover, input to commit | 6.45 ms | 2.37 ms | 3.58 ms |
+| hover, response | 29.03 ms | 24.57 ms | 11.05 ms |
+| menu click, input to commit | 5.63 ms | 1.90 ms | 4.12 ms |
+| menu click, response | 28.23 ms | 23.98 ms | 9.78 ms |
+| commit to ready (hover) | 17.66 ms | 17.78 ms | 2.90 ms |
+| scroll, fps: median, lowest glide | 137.0, 100.0 | 141.0, 138.0 | 128.1, 125.0 |
+
+- Every round agrees: hover's input to commit is 6.35 to 6.52 ms on
+  main and 2.34 to 2.39 ms on the branch.
+- `set_flag_only` is 50 to 51% of the main thread's samples while
+  scrolling on main and under 1% on the branch; in the menu phase 77 to
+  79% and 1 to 5%.
+- Scroll's caveat: main's median here is 137 fps, not the runner's 98,
+  because fakeland's `ctl scroll` sends 120 axis events a second where
+  the runner sends 4 per refresh. So this shows the slow glides going
+  away, not a 98 to 141 gain; the runner's own scroll cell was not rerun.
+- Commit to ready is unchanged, as expected.
