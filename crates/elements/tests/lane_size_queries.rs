@@ -57,6 +57,26 @@ fn a_row_that_reads_the_height_bases_is_asked_again_at_the_layout() {
 }
 
 #[test]
+fn a_reader_whose_height_changes_with_the_width_follows_it() {
+    // Given: the column's top padding is a tenth of its width, so the
+    // list, which takes the rest of 300 px, and the row of half of it
+    // are shorter in a wider window
+    let css = "body { box-sizing: border-box; padding-top: 10%; } \
+               .list { flex: 1 1 0px; } .row:first-child { height: 50%; }";
+    let page = column_list(4, css, WIDER.0);
+    assert_eq!(page.rect(page.rows[0]), [0.0, 40.0, 400.0, 130.0]);
+
+    // When
+    let counts = page.update_at(WIDER.1);
+
+    // Then: half of 240 px, and the next row after it
+    assert_eq!(page.rect(page.rows[0]), [0.0, 60.0, 600.0, 120.0]);
+    assert_eq!(page.rect(page.rows[1]), [0.0, 180.0, 600.0, 20.0]);
+    assert_eq!(counts.lanes_declined, 0, "{counts:#?}");
+    page.assert_fresh_at(WIDER.1, "wider, the list shorter");
+}
+
+#[test]
 fn a_flex_column_list_is_asked_as_before() {
     // Given, When: the list a flex column, whose items are asked with
     // the column's height at the layout, readers of it or not
