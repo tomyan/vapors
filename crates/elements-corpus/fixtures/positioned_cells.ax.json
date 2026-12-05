@@ -78,10 +78,14 @@
     {
       "depth": 2,
       "role": "generic"
+    },
+    {
+      "depth": 2,
+      "role": "generic"
     }
   ],
   "viewport": [
-    640,
+    300,
     400
   ]
 }

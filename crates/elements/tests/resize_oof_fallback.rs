@@ -11,7 +11,9 @@ use crate::support;
 
 use support::oof_page::{Made, laid_out_per_row, made};
 
-const WIDER: (f32, f32) = (400.0, 600.0);
+/// A first width and two changes; the second is counted, since the
+/// first asks a cell the rule covers for its max-content width.
+const WIDER: [f32; 3] = [400.0, 500.0, 600.0];
 
 #[test]
 fn a_cell_whose_own_style_reads_the_rows_width_is_laid_out_again() {
@@ -25,7 +27,7 @@ fn a_cell_whose_own_style_reads_the_rows_width_is_laid_out_again() {
     ];
     for (case, css) in cases {
         // Given, When
-        let per_row = laid_out_per_row(css, None, WIDER);
+        let per_row = laid_out_per_row(css, None, &WIDER);
 
         // Then
         assert!(per_row > 1, "{case}: {per_row} laid out per row");
@@ -43,7 +45,7 @@ fn a_cell_whose_insets_do_not_fix_one_edge_in_px_is_laid_out_again() {
     ];
     for (case, css) in cases {
         // Given, When
-        let per_row = laid_out_per_row(css, None, WIDER);
+        let per_row = laid_out_per_row(css, None, &WIDER);
 
         // Then
         assert!(per_row > 1, "{case}: {per_row} laid out per row");
@@ -55,7 +57,7 @@ fn a_cell_in_the_flow_is_laid_out_again() {
     // Given, When: a flex item moved 4 px by `left`, its row the flex
     // container; its parent asks it, not Taffy's out-of-flow layout
     let css = ".row { display: flex; } .cell { position: relative; left: 4px; }";
-    let per_row = laid_out_per_row(css, None, WIDER);
+    let per_row = laid_out_per_row(css, None, &WIDER);
 
     // Then
     assert!(per_row > 1, "{per_row} laid out per row");
@@ -64,7 +66,7 @@ fn a_cell_in_the_flow_is_laid_out_again() {
 #[test]
 fn a_cell_with_an_aspect_ratio_is_laid_out_again() {
     // Given, When
-    let per_row = laid_out_per_row(".cell { aspect-ratio: 4 / 1; }", None, WIDER);
+    let per_row = laid_out_per_row(".cell { aspect-ratio: 4 / 1; }", None, &WIDER);
 
     // Then
     assert!(per_row > 1, "{per_row} laid out per row");
@@ -79,7 +81,7 @@ fn a_cell_with_a_descendant_that_holds_a_percentage_is_laid_out_again() {
     ];
     for (case, css) in cases {
         // Given, When
-        let per_row = laid_out_per_row(css, None, WIDER);
+        let per_row = laid_out_per_row(css, None, &WIDER);
 
         // Then
         assert!(per_row > 1, "{case}: {per_row} laid out per row");
@@ -107,16 +109,25 @@ fn a_cell_that_does_not_fit_the_narrower_row_wraps_as_a_fresh_layout_does() {
     assert_eq!(page.rect(page.cells[0]), [8.0, 0.0, 40.0, 20.0]);
     assert_eq!(page.rect(page.parts[1]), [8.0, 10.0, 30.0, 10.0]);
     page.assert_fresh_at(48.0, "narrower than the parts");
-    assert!(laid_out_per_row(css, None, (400.0, 48.0)) > 1);
+    assert!(laid_out_per_row(css, None, &[400.0, 50.0, 48.0]) > 1);
 }
 
 #[test]
 fn a_cell_that_wrapped_is_laid_out_again_when_the_row_has_room() {
-    // Given: wrapped at 48 px
+    // Given: wrapped at 60 px and at 48 px
     let css = ".cell { flex-wrap: wrap; height: auto; }";
 
-    // When, Then: what it answered at 48 px is no evidence at 400 px
-    assert!(laid_out_per_row(css, None, (48.0, 400.0)) > 1);
+    // When, Then: what it answered wrapped is no evidence at 400 px
+    assert!(laid_out_per_row(css, None, &[60.0, 48.0, 400.0]) > 1);
+}
+
+#[test]
+fn a_cell_that_overflowed_its_row_is_laid_out_again_when_the_row_has_room() {
+    // Given: 60 px of parts that do not wrap, in 32 px and then 36 px:
+    // the cell answered its max-content width both times, without room
+
+    // When, Then: an answer given without room is no evidence
+    assert!(laid_out_per_row("", None, &[40.0, 44.0, 400.0]) > 1);
 }
 
 #[test]
@@ -132,7 +143,8 @@ fn a_cell_narrowed_below_its_parts_and_widened_again_is_as_fresh_each_time() {
         400.0,
     );
 
-    // When, Then: each width follows another on the kept document
+    // When, Then: each width follows the one 100 px wider on a kept
+    // document; the comparison forgets what the document kept
     for width in [600.0, 48.0, 90.0, 400.0, 70.0, 601.0] {
         page.laid_out_at(width);
         page.assert_fresh_at(width, &format!("at {width}"));

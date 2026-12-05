@@ -120,13 +120,15 @@ fn a_row_follows_the_width_and_its_amount_cell_keeps_its_place() {
     assert_eq!(after[2], before[2]);
 }
 
-/// The boxes a dashboard of `rows` orders, first shown 1280 wide, lays
-/// out when the window becomes 1100 wide: every order row is 812 px
-/// then, wider than its last column's cell reaches (720 px).
+/// The boxes a dashboard of `rows` orders lays out when the window
+/// becomes 1100 wide, after 1280 and 1200: every order row is 812 px
+/// then, and its cells reach 720 px but for the amount's, which has a
+/// px width. The change to 1200 asks each cell its max-content width.
 fn laid_out_narrowing_to_1100(rows: usize) -> usize {
     let mounted = with_rows(rows);
+    update_at(&mounted, 1200.0, 800.0);
     let counts = update_at(&mounted, 1100.0, 800.0);
-    eprintln!("resize_counts rows={rows} 1280 to 1100 wide: {counts:#?}");
+    eprintln!("resize_counts rows={rows} 1200 to 1100 wide: {counts:#?}");
     assert_eq!(
         order_boxes(&mounted),
         order_boxes(&first_shown_at(rows, 1100.0, 800.0)),

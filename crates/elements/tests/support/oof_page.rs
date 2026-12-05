@@ -96,15 +96,22 @@ impl OofPage {
     }
 }
 
-/// The boxes a width change from `from` to `to` lays out for each row
-/// more: the count on a page of 12 rows less that on one of 4, over
-/// the 8 rows between, so the boxes outside the rows cancel. Both
-/// pages are also held against a fresh update at `to`.
-pub fn laid_out_per_row(css: &str, text: Option<&str>, (from, to): (f32, f32)) -> usize {
+/// The boxes the last width change of `widths` lays out for each row
+/// more, on a page first shown at the first of them and taken through
+/// the rest: the count on a page of 12 rows less that on one of 4,
+/// over the 8 rows between, so the boxes outside the rows cancel. Both
+/// pages are also held against a fresh update at the last width.
+pub fn laid_out_per_row(css: &str, text: Option<&str>, widths: &[f32]) -> usize {
+    let [first, between @ .., last] = widths else {
+        panic!("{widths:?}: a first width and a last");
+    };
     let count = |rows: usize| {
-        let page = made(Made { rows, css, text }, from);
-        let laid_out = page.laid_out_at(to);
-        page.assert_fresh_at(to, &format!("{rows} rows, {from} to {to}, `{css}`"));
+        let page = made(Made { rows, css, text }, *first);
+        for width in between {
+            page.laid_out_at(*width);
+        }
+        let laid_out = page.laid_out_at(*last);
+        page.assert_fresh_at(*last, &format!("{rows} rows, {widths:?}, `{css}`"));
         laid_out
     };
     let (few, many) = (count(4), count(12));

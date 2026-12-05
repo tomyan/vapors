@@ -1,13 +1,15 @@
 <style>
-/* viewport 640x400 400x400 300x400 900x400 */
+/* viewport 300x400 640x400 400x400 900x400 */
 /* Absolute cells in rows that follow the window's width (entry 236):
-   each cell is laid out against its row at four widths, which the
+   each cell is laid out against its row at four widths, the narrowest
+   first, which the
    corpus also takes one document through in order and back
    (`tests/corpus_resized.rs`), so a cell kept from another width is
    held to Chromium's box at this one. Cells at a px left or right, of a
    px width, of percentage width, padding and left, stretched between
    both edges, at their static place, with a part of percentage width,
-   and of parts that wrap when the row is narrower than they are. No
+   and of parts that wrap when the row is narrower than they are, with
+   padding and without. No
    text: every box is whole pixels or a percentage of them. */
 body { margin: 8px; }
 .row { position: relative; height: 40px; border-bottom: 1px solid #ccc; }
@@ -27,6 +29,7 @@ body { margin: 8px; }
 .wraps { left: 260px; flex-wrap: wrap; }
 .grows { left: 24px; top: 20px; }
 .grows > .part { flex: 1 1 30px; }
+.padded-wraps { left: 150px; top: 20px; flex-wrap: wrap; padding: 0 20px; }
 </style>
 
 <div class="row"><div class="cell left"><div class="part"></div><div class="part"></div></div><div class="cell far"><div class="part"></div><div class="part"></div></div></div>
@@ -34,4 +37,4 @@ body { margin: 8px; }
 <div class="row"><div class="cell percent"><div class="part"></div></div><div class="cell padded"><div class="part"></div></div><div class="cell percent-left"><div class="part"></div></div></div>
 <div class="row"><div class="cell stretched"><div class="part"></div></div><div class="cell static-spot"><div class="part"></div></div></div>
 <div class="row"><div class="cell half-part"><div class="part"></div><div class="part"></div></div><div class="cell wraps"><div class="part"></div><div class="part"></div><div class="part"></div></div></div>
-<div class="row"><div class="cell grows"><div class="part"></div><div class="part"></div></div></div>
+<div class="row"><div class="cell grows"><div class="part"></div><div class="part"></div></div><div class="cell padded-wraps"><div class="part"></div><div class="part"></div><div class="part"></div></div></div>

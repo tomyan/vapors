@@ -325,26 +325,46 @@ a size query) when all of these hold:
 
 1. The box is `position: absolute` or `fixed`, has no natural size and no
    `aspect-ratio`, and exactly one of its `left` and `right` is set, in px.
-2. Its `width`, `height`, `min-*`, `max-*`, `padding`, `border` and
-   `margin` hold no percentage and no calc, and no box below it holds one
-   in those, its insets, its gap or its `flex-basis`.
+2. Its `width`, `height`, `min-*`, `max-*`, `padding`, `border`, `margin`,
+   gap and `flex-basis` hold no percentage and no calc, and no box below
+   it holds one in those or in its insets.
 3. The earlier ask differs from this one in the available width and the
    parent width only, and both available widths are definite.
 4. The earlier ask is evidence for this one:
    - a layout (both dimensions known): no more is needed, as a box of a
      known size is laid out without reading the available width;
-   - a size query: the two available widths are equal, or the width the
-     box answered is less than both. A box narrower than the space it was
-     given is at its max-content width, and stays there at any width that
-     is still greater.
+   - a size query: the two available widths are equal, or the earlier
+     answer is the box's max-content width and that width fits both
+     available widths.
+
+The max-content width is asked for, once: the same query at a max-content
+available width and no parent width (the probe), which is the same at
+every width of the containing block, so Taffy's cache keeps it and the box
+records it like any ask. It is made only when a record could be evidence,
+so a box laid out once is never probed. The first width change after a
+box's cache is cleared therefore lays the box out once more (2 boxes per
+row on the test page, 1 from the next change on).
+
+An earlier design took "the answer was narrower than the width given" as
+evidence, with no probe. The review of #674 disproved it: text that
+wrapped answers its widest line, and a wrapping flex row with padding its
+longest line plus the padding, both under the width they were given, so a
+cell first shown narrow stayed wrapped when its row widened
+(`tests/resize_oof_widen.rs`).
 
 Anything else is asked as before: a percentage or calc anywhere in 1 or 2,
-both insets or neither, a replaced box, a box that filled or overflowed
-the width it was given (it may have wrapped or been clamped), an
-indefinite available width, a box asked more ways than it records
+both insets or neither, a replaced box, a box whose answer is not its
+max-content width or was given without room for it, an indefinite
+available width, a box asked more ways than it records
 (`asked_overflowed`), and a height that changed (the key's other axis is
 left alone). A box asked this way notes nothing new: its record stays the
 earlier ask.
+
+A limit that persists: a box asked without evidence records each new
+width (a size query and a layout), and after 16 records it records
+nothing until its cache is cleared (`tree_cache.rs` `ASKED_LIMIT`), so
+the rule stops covering it. A cell that does not fit its row through 8
+widths of a drag is then laid out on every later width, with room or not.
 
 No public item changes and Taffy is not patched. The rule is off in the
 debug check's fresh layout (`layout_check.rs`), as lanes are, so every
@@ -355,32 +375,38 @@ debug update compares a layout that used it with Taffy asked plainly.
 Two properties of Taffy 0.15.1, read in its source and held by the tests,
 not proven:
 
-- a size query at a definite available width answers the same at every
-  width greater than its answer (`compute/flexbox.rs`
-  `determine_container_main_size`, the definite branch: one line's items
-  at their flex bases; a leaf's text at its max-content width);
+- a box that answered its max-content width at one definite available
+  width, with room for it, answers it at any other with room
+  (`compute/flexbox.rs` `determine_container_main_size`, the definite
+  branch; `compute/block.rs`; a leaf's text);
 - a layout with both dimensions known reads the available width and the
   parent size only to resolve the box's own percentages.
 
-The reverse does not hold and is not used: a flex row wider than the space
-it was given can still change as that space shrinks, since each item is
-measured against the whole of it.
+`the_rule_was_read_against_this_taffy` fails when the workspace no longer
+pins Taffy 0.15.1, and names both.
 
 ### 7.4 Tests
 
-Written before the change. Red before it:
+Red before the change (b66a829f):
 
 - `crates/elements/tests/resize_oof_reuse.rs`: a width change lays out one
   box per row more (the row), counted as the difference between pages of
   12 and 4 rows, for a cell at a px left, at a px right, of a px width, of
-  text, and a fixed one; through a drag of five widths; and a part changed
-  after a kept width change is laid out. Each is held against the same
-  document updated from scratch (`oracle.rs`).
+  text, and a fixed one; through a drag; the first change lays out 2; and
+  a part changed after a kept width change is laid out. Each is held
+  against the same document updated from scratch (`oracle.rs`).
 - `crates/gui-bench-app/src/tests/resize_counts.rs`: the dashboard
-  narrowed from 1280 to 1100 px lays out 540 boxes more at 300 rows than
-  at 30, where it was 2,970: each row twice and no cell. The test was
-  first written to want 270; the green run showed the row itself laid out
-  twice in one update (slice 4), and the test now says so.
+  narrowed from 1200 to 1100 px lays out 540 boxes more at 300 rows than
+  at 30, where a width change made it 2,970: each row twice and no cell.
+  The test was first written to want 270; the green run showed the row
+  itself laid out twice in one update (slice 4), and the test now says so.
+
+Red against the first design (115c46f7), from the review:
+
+- `crates/elements/tests/resize_oof_widen.rs`: a block cell of wrapped
+  text, a wrapping flex cell with padding and a column cell of wrapped
+  text, each first shown 100 px wide and widened, and one widened step by
+  step; each against a fresh update.
 
 Guards, green before and after:
 
@@ -388,10 +414,10 @@ Guards, green before and after:
   out more than the row and matches a fresh update; a cell that does not
   fit wraps as a fresh layout does, narrowing and widening.
 - `crates/elements-corpus/fixtures/positioned_cells.wisp`, against
-  Chromium's boxes at four widths (`tests/corpus.rs`), and
-  `tests/corpus_resized.rs`: one document taken through every viewport of
-  each fixture that has several, in order and back, against Chromium's
-  boxes at each.
+  Chromium's boxes at four widths, the narrowest first
+  (`tests/corpus.rs`), and `tests/corpus_resized.rs`: one document taken
+  through every viewport of each fixture that has several, in order and
+  back, against Chromium's boxes at each.
 
 On the dashboard the rule does not cover a cell while its row is narrower
 than the cell reaches: the status cell (left 440 px) and the progress cell

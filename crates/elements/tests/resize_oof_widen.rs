@@ -36,10 +36,11 @@ fn a_block_cell_of_wrapped_text_is_one_line_when_its_row_has_room() {
 
 #[test]
 fn a_wrapped_flex_cell_with_padding_is_one_line_when_its_row_has_room() {
-    // Given: 52 px inside 20 px of padding each side; one 30 px part a line
+    // Given: 52 px inside 20 px of padding each side; one 30 px part a
+    // line, and the cell its longest line and padding wide
     let css = ".cell { flex-wrap: wrap; height: auto; padding: 0 20px; }";
     let page = narrow(css, None);
-    assert_eq!(page.rect(page.cells[0]), [8.0, 0.0, 92.0, 20.0]);
+    assert_eq!(page.rect(page.cells[0]), [8.0, 0.0, 70.0, 20.0]);
 
     // When
     page.laid_out_at(400.0);
