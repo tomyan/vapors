@@ -124,40 +124,73 @@ fn text_offered_more_than_its_unbroken_width_measures_the_unbroken_width() {
     }
 }
 
-#[test]
-#[should_panic(expected = "a forced line break reached measured_width")]
-fn text_with_a_forced_break_is_refused_where_every_break_is_taken_for_a_wrap() {
-    // Given: a newline no run holds today (`white-space: normal`
-    // collapses it before a run is built)
-    let run = run("Maria\nGonzalez");
+/// How many lines `run` is on at `available` CSS pixels at scale 1.
+fn lines(run: &InlineRun, available: f32) -> usize {
+    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::default());
+    let layout = cache.layout(&mut fonts, 1.0, run, Some(available));
+    layout.lines().count()
+}
 
-    // When: offered more than either line
-    let _ = measured(&run, 1.0, AvailableSpace::Definite(400.0));
-
-    // Then: refused, not measured as wrapped at 400
+/// `text` with the bytes in `tight` at `letter_spacing`.
+fn spaced(text: &str, tight: std::ops::Range<usize>, letter_spacing: f32) -> InlineRun {
+    let mut run = run(text);
+    run.spans.push(crate::layout::inline::InlineSpan {
+        node: vapors_dom::NodeId(1),
+        range: tight,
+        style: TextStyle {
+            letter_spacing,
+            ..run.style
+        },
+        visible: true,
+    });
+    run
 }
 
 #[test]
-fn text_a_negative_spacing_wraps_short_of_its_own_width_measures_no_more_than_unbroken() {
-    // Given: "cc" takes x back 30 px a letter, so the run ends under a
-    // width that "bbbbbbbb" passed on the way
-    let mut run = run("a bbbbbbbb cc");
-    let tight = TextStyle {
-        letter_spacing: -30.0,
-        ..run.style
-    };
-    run.spans.push(crate::layout::inline::InlineSpan {
-        node: vapors_dom::NodeId(1),
-        range: 11..13,
-        style: tight,
-        visible: true,
-    });
-    let unbroken = measured(&run, 1.0, AvailableSpace::MaxContent);
-    let offered = unbroken + 12.0;
+fn lines_a_forced_break_made_measure_the_longest_of_them() {
+    // Given: a line separator, which no collapse removes, and a width
+    // past either line
+    let run = run("Maria\u{2028}Gonzalez");
+    let longest = measured(&run, 1.0, AvailableSpace::MaxContent);
+    let offered = longest + 300.0;
+    assert_eq!(lines(&run, offered), 2);
 
     // When
     let width = measured(&run, 1.0, AvailableSpace::Definite(offered));
 
-    // Then: its unbroken width, not the width that wrapped it
+    // Then: not the width offered, which wrapped nothing
+    assert_eq!(width.to_bits(), longest.to_bits());
+}
+
+#[test]
+fn text_a_negative_spacing_ends_under_its_first_line_measures_its_unbroken_width() {
+    // Given: "cc" takes x back 60 px a letter, so the text ends short
+    // of the line "bbbbbbbb" was wrapped off
+    let tight = spaced("aaaaaaaaaa bbbbbbbb cc", 20..22, -60.0);
+    let first_line = measured(&run("aaaaaaaaaa"), 1.0, AvailableSpace::MaxContent);
+    let unbroken = measured(&tight, 1.0, AvailableSpace::MaxContent);
+    let offered = first_line + 2.0;
+    assert!(unbroken < first_line, "{unbroken} {first_line}");
+    assert_eq!(lines(&tight, offered), 2);
+
+    // When
+    let width = measured(&tight, 1.0, AvailableSpace::Definite(offered));
+
+    // Then: max-content, not its wider first line nor the width
     assert_eq!(width.to_bits(), unbroken.to_bits(), "offered {offered}");
+}
+
+#[test]
+fn wrapped_text_with_negative_spacing_wider_unbroken_measures_the_width_offered() {
+    // Given: a spacing that narrows the text and takes no x back
+    let run = spaced("Maria Gonzalez", 0..14, -0.5);
+    let (widest_word, unbroken) = intrinsic_widths(&run, 1.0);
+    let offered = f32::midpoint(widest_word, unbroken);
+    assert_eq!(lines(&run, offered), 2);
+
+    // When
+    let width = measured(&run, 1.0, AvailableSpace::Definite(offered));
+
+    // Then
+    assert_eq!(width.to_bits(), offered.to_bits());
 }

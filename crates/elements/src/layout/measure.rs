@@ -23,67 +23,54 @@ pub(crate) fn measure_text(
         AvailableSpace::MaxContent => None,
     });
     let layout = cache.layout(fonts, scale, run, width);
-    // asked only of wrapped text whose unbroken width the wrap does not tell
-    let unbroken = || {
-        let unknown = !run.advances_forward();
-        unknown.then(|| cache.layout(fonts, scale, run, None).width() / scale)
-    };
+    let unbroken = || cache.layout(fonts, scale, run, None).width() / scale;
+    let measured = || measured_width(run, &layout, scale, width, unbroken);
     Size {
-        width: known
-            .width
-            .unwrap_or_else(|| measured_width(&layout, scale, width, unbroken)),
+        width: known.width.unwrap_or_else(measured),
         height: known.height.unwrap_or(layout.height() / scale),
     }
 }
 
-/// `layout`'s width in CSS pixels. Offered a definite `width`, it is
-/// the fit-content width, min(max-content, max(min-content, `width`))
-/// (CSS Sizing 3, 5.1), which is what Taffy's containers expect of a
-/// leaf, and how Chromium sizes a shrink-to-fit box: wrapped text
-/// measures the width, not its widest line. A line within the fit
-/// slack of the width (`vapors_text::fits`) measures the width, not up
-/// to 1/(64 * scale) px more.
-///
-/// Wrapped text whose x only grows along a line is wider unbroken than
-/// the width, so its answer is the width and `unbroken` gives `None`
-/// without a layout. Text a negative letter spacing can wrap short of
-/// its own width gives its unbroken width, and the answer is no more
-/// than that.
+/// `layout`'s width in CSS pixels. Offered a definite `width` its
+/// lines fit (`vapors_text::fits`), it is the fit-content width,
+/// min(max-content, `width`) there (CSS Sizing 3, 5.1), which is what
+/// Taffy's containers expect of a leaf and how Chromium sizes a
+/// shrink-to-fit box: wrapped text measures the width, not its widest
+/// line. A line within the fit slack of the width measures the width,
+/// not up to 1/(64 * scale) px more.
 fn measured_width(
+    run: &InlineRun,
     layout: &Layout,
     scale: f32,
     width: Option<f32>,
-    unbroken: impl FnOnce() -> Option<f32>,
+    unbroken: impl FnOnce() -> f32,
 ) -> f32 {
     let widest_line = layout.width() / scale;
     match width {
         Some(width) if fits(layout.width(), width * scale) => {
-            if wrapped(layout) {
-                unbroken().map_or(width, |unbroken| widest_line.max(unbroken).min(width))
+            let one_line = layout.lines().nth(1).is_none();
+            let max_content = if one_line {
+                widest_line
+            } else if wrap_proves_wider(run, layout) {
+                return width;
             } else {
-                widest_line.min(width)
-            }
+                unbroken()
+            };
+            max_content.min(width)
         }
         _ => widest_line,
     }
 }
 
-/// Whether `layout` is on more than one line, which today only the
-/// width it was offered can cause. A layout on more than one line with
-/// a forced break is refused: lines a break forced could all be
-/// narrower than the width, and the fit-content width would then be
-/// the longest of them, which this does not measure (`br` arrives in
-/// F2d, `tags.rs`; the work that lets a forced break in decides this
-/// case). One line ending at a forced break is not refused: its width
-/// is its own.
-fn wrapped(layout: &Layout) -> bool {
-    let wrapped = layout.lines().nth(1).is_some();
-    assert!(
-        !(wrapped && layout.has_forced_break()),
-        "a forced line break reached measured_width, which takes every break for a wrap: \
-         measure the longest forced line (crates/elements/src/layout/measure.rs)"
-    );
-    wrapped
+/// Whether `layout`, on more than one line that fit the width it was
+/// offered, is wider unbroken than that width, so its unbroken layout
+/// need not be built to learn so. It is when the width caused the
+/// break: no break is one the text forces, whose lines could all be
+/// narrower than the width, and the running x only grows along a line
+/// (`InlineRun::advances_forward`), so the text that passed the width
+/// does not end under it.
+fn wrap_proves_wider(run: &InlineRun, layout: &Layout) -> bool {
+    run.advances_forward() && !layout.has_forced_break()
 }
 
 /// `run` laid out at `width` CSS pixels (`None` never wraps): shaped
