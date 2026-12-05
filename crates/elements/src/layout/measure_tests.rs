@@ -123,3 +123,16 @@ fn text_offered_more_than_its_unbroken_width_measures_the_unbroken_width() {
         assert_eq!(width.to_bits(), unbroken.to_bits(), "at {scale}");
     }
 }
+
+#[test]
+#[should_panic(expected = "a forced line break reached measured_width")]
+fn text_with_a_forced_break_is_refused_where_every_break_is_taken_for_a_wrap() {
+    // Given: a newline no run holds today (`white-space: normal`
+    // collapses it before a run is built)
+    let run = run("Maria\nGonzalez");
+
+    // When: offered more than either line
+    let _ = measured(&run, 1.0, AvailableSpace::Definite(400.0));
+
+    // Then: refused, not measured as wrapped at 400
+}

@@ -23,41 +23,48 @@ pub(crate) fn measure_text(
         AvailableSpace::MaxContent => None,
     });
     let layout = cache.layout(fonts, scale, run, width);
-    let unbroken = || cache.layout(fonts, scale, run, None).width() / scale;
     Size {
         width: known
             .width
-            .unwrap_or_else(|| measured_width(&layout, scale, width, unbroken)),
+            .unwrap_or_else(|| measured_width(&layout, scale, width)),
         height: known.height.unwrap_or(layout.height() / scale),
     }
 }
 
 /// `layout`'s width in CSS pixels. Offered a definite `width`, it is
-/// the fit-content width, min(max-content, max(min-content, `width`))
-/// (CSS Sizing 3, 5.1), which is what Taffy's containers expect of a
-/// leaf: wrapped text short of the width it was offered measures that
-/// width, as Chromium sizes a shrink-to-fit box. A line within the fit
-/// slack of the width (`vapors_text::fits`) measures the width, not up
-/// to 1/(64 * scale) px more. `unbroken` is the max-content width,
-/// asked only of text on more than one line.
-fn measured_width(
-    layout: &Layout,
-    scale: f32,
-    width: Option<f32>,
-    unbroken: impl FnOnce() -> f32,
-) -> f32 {
+/// the fit-content width (CSS Sizing 3, 5.1), which is what Taffy's
+/// containers expect of a leaf: text the width wrapped measures that
+/// width, as Chromium sizes a shrink-to-fit box, not its widest line. A
+/// line within the fit slack of the width (`vapors_text::fits`)
+/// measures the width, not up to 1/(64 * scale) px more.
+fn measured_width(layout: &Layout, scale: f32, width: Option<f32>) -> f32 {
     let widest_line = layout.width() / scale;
     match width {
         Some(width) if fits(layout.width(), width * scale) => {
-            let wrapped = widest_line < width && layout.lines().nth(1).is_some();
-            if wrapped {
-                widest_line.max(width.min(unbroken()))
+            if wrapped(layout) {
+                width
             } else {
                 widest_line.min(width)
             }
         }
         _ => widest_line,
     }
+}
+
+/// Whether `layout` is on more than one line, which today only the
+/// width it was offered can cause, so its unbroken width is more than
+/// that width and is not laid out to learn so. Refuses a forced break:
+/// lines a break forced could all be narrower than the width, and the
+/// fit-content width would then be the longest of them (`br` arrives in
+/// F2d, `tags.rs`; the work that lets one in decides this case).
+fn wrapped(layout: &Layout) -> bool {
+    let wrapped = layout.lines().nth(1).is_some();
+    assert!(
+        !(wrapped && layout.has_forced_break()),
+        "a forced line break reached measured_width, which takes every break for a wrap: \
+         measure the longest forced line (crates/elements/src/layout/measure.rs)"
+    );
+    wrapped
 }
 
 /// `run` laid out at `width` CSS pixels (`None` never wraps): shaped

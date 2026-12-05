@@ -100,6 +100,15 @@ impl Layout {
         self.ink
     }
 
+    /// Whether a line ends at a break the text forces (a newline Parley
+    /// keeps), not one the width caused.
+    #[must_use]
+    pub fn has_forced_break(&self) -> bool {
+        self.inner
+            .lines()
+            .any(|line| line.break_reason() == parley::BreakReason::Explicit)
+    }
+
     /// The lines, top to bottom.
     pub fn lines(&self) -> impl Iterator<Item = LineInfo> + '_ {
         self.inner.lines().map(|line| LineInfo {
