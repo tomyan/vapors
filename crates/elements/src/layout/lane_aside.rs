@@ -179,3 +179,7 @@ mod total_tests;
 #[cfg(test)]
 #[path = "lane_aside_taken_tests.rs"]
 mod taken_tests;
+
+#[cfg(test)]
+#[path = "lane_aside_readers_tests.rs"]
+mod readers_tests;
