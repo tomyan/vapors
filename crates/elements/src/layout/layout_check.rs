@@ -58,6 +58,12 @@ fn fresh_layout(source: &Source<'_>, root: NodeId, layout: Inputs<'_>) -> Placed
         changed: Vec::new(),
         built: Vec::new(),
         lanes: false,
+        // RELAXED: no test shows this switch matters. A freshly built
+        // box has no recorded ask for `oof_reuse.rs` to answer from, so
+        // with the rule on this layout differs only for a box asked at
+        // two widths within the one layout, and no test's document
+        // does that and comes out otherwise. A document that does
+        // retires this comment: it would fail with `reuse` on here.
         reuse: false,
     };
     let laid = lay_out(fresh, texts, viewport.scale, size, layout.calcs, settling);

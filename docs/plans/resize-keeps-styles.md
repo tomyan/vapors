@@ -274,6 +274,7 @@ benchmark.
    rebuilds (5.1); in entry 224's profile restyle, style checks and box
    rebuild were 46% of the frame and paint 30%.
 2. Layout of a width change, out-of-flow boxes (section 7; entry 236).
+   Closed unmerged on 2026-12-05 (#674, Tom, entry 237): 7.5.
    Before it a width change made about 150,000 layout calls and laid out
    33,000 boxes, 11 per row, where one box per row changes width.
 3. Later: a size change that a style did read restyles only the elements
@@ -392,8 +393,10 @@ Red before the change (b66a829f):
 - `crates/elements/tests/resize_oof_reuse.rs`: a width change lays out one
   box per row more (the row), counted as the difference between pages of
   12 and 4 rows, for a cell at a px left, at a px right, of a px width, of
-  text, and a fixed one; through a drag; the first change lays out 2; and
-  a part changed after a kept width change is laid out. Each is held
+  text, and a fixed one; through a drag; and a part changed after a kept
+  width change is laid out. Added with the probe (fc160e03, b20b2b32),
+  not red at b66a829f: the first change lays out 2, and a cell is not
+  laid out when its row has room again. Each is held
   against the same document updated from scratch (`oracle.rs`).
 - `crates/gui-bench-app/src/tests/resize_counts.rs`: the dashboard
   narrowed from 1200 to 1100 px lays out 540 boxes more at 300 rows than
@@ -423,3 +426,48 @@ On the dashboard the rule does not cover a cell while its row is narrower
 than the cell reaches: the status cell (left 440 px) and the progress cell
 (left 600 px) are laid out again while the window is under about 808 and
 1,008 px wide.
+
+### 7.5 Why it was closed
+
+#674 was closed unmerged at b20b2b32; the branch
+`elements/e236-oof-width-reuse` is kept. Two independent reviews each
+found documents for which the rule gives a layout Taffy asked plainly does
+not. Debug builds panic in the fresh-layout check; release builds would
+show the wrong layout.
+
+Against the first design (the answer was narrower than the width given):
+
+- a block cell of wrapped text answers its widest line, under the width
+  it was given, and stayed wrapped when its row widened;
+- a wrapping flex row with padding answers its longest line plus the
+  padding, likewise.
+
+Both are tests in `tests/resize_oof_widen.rs`, red at 115c46f7.
+
+Against the probe (the answer equals the max-content answer, with room):
+
+- a wrapping flex row whose item has a flex basis over its content: Taffy
+  sums flex bases at a definite width and content contributions at
+  max-content, so the wrapped answer can equal the probe's with room;
+- a column flex box with a stretched child that is itself a flex row of
+  growing items: Taffy measures the child at the available width, not at
+  the box's final width, so the box's height follows the available width
+  while its width stays at max-content. Comparing heights as well does
+  not save the rule: narrowing back reuses the answer of the wider width.
+
+These were read in Taffy 0.15.1's source by the reviewer and not run;
+`tests/resize_oof_counterexamples.rs` holds the first as an unlisted,
+uncompiled test and describes the second.
+
+What this shows: for arbitrary content, what a box answered at one
+available width does not determine what it answers at another, even with
+room for its max-content width at both. A rule of this kind needs a limit
+on what the box may contain (text, childless boxes, block containers,
+non-wrapping row flex containers), argued shape by shape and reviewed as
+a design before any code. That is not started. The part both reviews
+found sound, and which could stand alone, is the layout reuse: a box
+asked for its layout with both dimensions known reads neither width.
+
+What is kept from the slice: the counts and the mechanism in 7.1, which
+hold; `corpus_resized.rs` and the `positioned_cells` fixture, which are
+on the branch only and would serve any later width-change work.

@@ -29,7 +29,9 @@
 //! own percentages. The guards are the debug check's fresh layout,
 //! which asks Taffy plainly (`layout_check.rs`, `Settling::reuse` off)
 //! on every debug update, and the Chromium corpus taken through its
-//! viewports (`elements-corpus/tests/corpus_resized.rs`). A Taffy
+//! viewports (`elements-corpus/tests/corpus_resized.rs`). Both run in
+//! debug builds and tests only: a release build has no guard, and a
+//! wrong answer there is a wrong layout on screen. A Taffy
 //! upgrade is the time to read both properties again:
 //! `the_rule_was_read_against_this_taffy` fails until someone has.
 
@@ -115,7 +117,8 @@ impl BoxTree<'_> {
     fn below_are_plain(&self, node: &LayoutBox) -> bool {
         node.children.iter().all(|&child| {
             let child = &self.boxes[child];
-            plain(&child.style) && plain_insets(&child.style) && self.below_are_plain(child)
+            let style = &child.style;
+            !grid(style) && plain(style) && plain_insets(style) && self.below_are_plain(child)
         })
     }
 }
@@ -157,7 +160,17 @@ fn fixes_one_edge(node: &LayoutBox) -> bool {
     let px = |raw: CompactLength| raw.tag() == CompactLength::LENGTH_TAG;
     let (left, right) = (style.inset.left.into_raw(), style.inset.right.into_raw());
     let one_edge = px(left) && right.is_auto() || left.is_auto() && px(right);
-    out_of_flow && one_edge && node.natural.is_none() && style.aspect_ratio.is_none()
+    let read = !grid(style) && node.natural.is_none() && style.aspect_ratio.is_none();
+    out_of_flow && one_edge && read
+}
+
+/// Whether `style` is a grid container's: its tracks are sized from
+/// the available width, and section 7.3 reads no grid code.
+fn grid(style: &Style) -> bool {
+    !matches!(
+        style.display,
+        taffy::Display::Block | taffy::Display::Flex | taffy::Display::None
+    )
 }
 
 fn relative(raw: CompactLength) -> bool {
