@@ -39,40 +39,53 @@ fn a_width_change_asks_each_row_once_and_lays_it_out_once() {
     assert_eq!((per_row.asked, per_row.laid_out), (1, 1));
 }
 
+/// A list as tall as the column, which its layout knows and the
+/// column's height query of it does not. The column hands itself to
+/// Taffy for the growing list (`FlexGrow`); the list keeps its lane.
+const TALL: &str = ".list { flex: 1 1 0px; }";
+
+/// The lane's asks of its rows in a width change of a page of 6 rows
+/// under `css`, held against a fresh update.
+fn asked_of_six(css: &str) -> usize {
+    let page = column_list(6, css, WIDER.0);
+    let counts = page.update_at(WIDER.1);
+    page.assert_fresh_at(WIDER.1, css);
+    counts.lane_children_asked
+}
+
 #[test]
 fn a_row_that_reads_the_height_bases_is_asked_again_at_the_layout() {
-    // Given: a list as tall as the column, which the layout knows and
-    // the height query does not; with and without a row of half of it
-    let list = ".list { flex: 1 1 0px; }";
-    let half = format!("{list} .row:first-child {{ height: 50%; }}");
-    let asked = |css: &str| {
-        let page = column_list(6, css, WIDER.0);
-        let counts = page.update_at(WIDER.1);
-        page.assert_fresh_at(WIDER.1, css);
-        counts.lane_children_asked
-    };
+    // Given, When: no reader, then one row of at least half the list,
+    // then also one moved down a tenth of it
+    let none = asked_of_six(TALL);
+    let one = asked_of_six(&format!("{TALL} .row:first-child {{ min-height: 50%; }}"));
+    let nudged = ".row:last-child { position: relative; top: 10%; }";
+    let two = asked_of_six(&format!(
+        "{TALL} .row:first-child {{ min-height: 50%; }} {nudged}"
+    ));
 
-    // When, Then: one ask more, of the one row that reads the height
-    assert_eq!(asked(&half), asked(list) + 1);
+    // Then: every row once, and each reader once more
+    assert_eq!((none, one, two), (6, 7, 8));
 }
 
 #[test]
 fn a_reader_whose_height_changes_with_the_width_follows_it() {
-    // Given: the column's top padding is a tenth of its width, so the
-    // list, which takes the rest of 300 px, and the row of half of it
-    // are shorter in a wider window
-    let css = "body { box-sizing: border-box; padding-top: 10%; } \
-               .list { flex: 1 1 0px; } .row:first-child { height: 50%; }";
-    let page = column_list(4, css, WIDER.0);
+    // Given: the list's top margin is a tenth of the column's width, so
+    // the list, which takes the rest of 300 px, and its row of at least
+    // half of it are shorter in a wider window
+    let css =
+        format!("{TALL} .list {{ margin-top: 10%; }} .row:first-child {{ min-height: 50%; }}");
+    let page = column_list(4, &css, WIDER.0);
     assert_eq!(page.rect(page.rows[0]), [0.0, 40.0, 400.0, 130.0]);
 
     // When
     let counts = page.update_at(WIDER.1);
 
-    // Then: half of 240 px, and the next row after it
+    // Then: half of 240 px, the next row after it, and the lane's
+    // four rows asked once with the reader once more
     assert_eq!(page.rect(page.rows[0]), [0.0, 60.0, 600.0, 120.0]);
     assert_eq!(page.rect(page.rows[1]), [0.0, 180.0, 600.0, 20.0]);
-    assert_eq!(counts.lanes_declined, 0, "{counts:#?}");
+    assert_eq!(counts.lane_children_asked, 4 + 1, "{counts:#?}");
     page.assert_fresh_at(WIDER.1, "wider, the list shorter");
 }
 

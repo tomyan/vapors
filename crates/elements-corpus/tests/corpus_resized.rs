@@ -70,24 +70,34 @@ fn a_fixture_resized_through_its_viewports_lays_out_as_chromium_does() {
     );
 }
 
-#[test]
-fn resized_list_is_laid_out_by_its_lanes_at_each_width() {
-    // Given: the fixture whose boxes hold what a lane keeps between
-    // widths; a lane that declined would give the same boxes by Taffy
-    let fixture = all().into_iter().find(|f| f.name == "resized_list");
-    let fixture = fixture.expect("resized_list is a fixture");
+/// The lane children asked by each change of viewport after the
+/// first, on one document of `fixture`.
+fn asked_at_each_change(name: &str) -> Vec<(String, usize)> {
+    let fixture = all().into_iter().find(|f| f.name == name);
+    let fixture = fixture.unwrap_or_else(|| panic!("{name} is a fixture"));
     let doc = mounted(&fixture);
-    let widths = chromium_boxes(fixture.name);
-    boxes_at(&doc, fixture.name, widths[0].0);
-
-    for (viewport, _) in &widths[1..] {
-        // When
+    let viewports = chromium_boxes(fixture.name);
+    boxes_at(&doc, fixture.name, viewports[0].0);
+    let asked = |(viewport, _): &(_, Vec<_>)| {
         boxes_at(&doc, fixture.name, *viewport);
         let counts = doc.borrow().update_counts();
+        (size(*viewport), counts.lane_children_asked)
+    };
+    viewports[1..].iter().map(asked).collect()
+}
+
+#[test]
+fn the_resized_fixtures_are_laid_out_by_their_lanes_at_each_width() {
+    // Given: the fixtures whose boxes hold what a lane keeps between
+    // widths; a lane that declined would give the same boxes by Taffy
+    for (name, wanted) in [("resized_list", LIST), ("resized_readers", READERS)] {
+        // When
+        let asked = asked_at_each_change(name);
 
         // Then
-        let at = size(*viewport);
-        assert_eq!(counts.lane_children_asked, ASKED, "at {at}: {counts:#?}");
+        for (at, asked) in asked {
+            assert_eq!(asked, wanted, "{name} at {at}");
+        }
     }
 }
 
@@ -98,4 +108,12 @@ fn resized_list_is_laid_out_by_its_lanes_at_each_width() {
 /// no row reads the list's height. The column's lane asks each of its
 /// 3 items once, for its own layout. A lane that declined as a whole
 /// would ask none of its children.
-const ASKED: usize = 4 + 3;
+const LIST: usize = 4 + 3;
+
+/// The asks of one change of `resized_readers`. The list's lane asks
+/// each of its 5 rows once for the first height query, and at the
+/// layout, which knows the list's height, asks again the 3 that read
+/// it: the two of percentage `min-height` and the one of percentage
+/// `top`. The column asks none: it hands itself to Taffy for its
+/// growing list.
+const READERS: usize = 5 + 3;
