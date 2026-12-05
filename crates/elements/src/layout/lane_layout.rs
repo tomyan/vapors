@@ -86,7 +86,7 @@ impl BoxTree<'_> {
 
     /// The container's answer counted as a lane's, or its decline
     /// counted: then `None`, for Taffy to lay it out. A declined layout
-    /// drops the lane, since Taffy writes every child; a declined size
+    /// drops the lane and any kept for it, since Taffy writes every child; a declined size
     /// query writes none, so the lane is kept as written.
     fn counted(
         &mut self,

@@ -35,9 +35,9 @@
 //! `BoxTree::clear` clears a box's cache, when its container's lane is
 //! filled, and when the container is handed to Taffy. No test fails
 //! without the last three within one update: a changed child already
-//! keeps its lane off this path. The height bases are compared for a size query and no test
-//! has two queries that differ in them: a block lane's are unknown in
-//! every size query.
+//! keeps its lane off this path. The height bases are compared for a
+//! size query and no test has two queries that differ in them: a block
+//! lane's are unknown in every size query.
 
 use rustc_hash::FxHashMap;
 
@@ -91,10 +91,14 @@ impl BoxTree<'_> {
 
     /// Drops the lane kept for the container at `id`, of either kind:
     /// the container is handed to Taffy, which lays its children out.
-    /// No test reaches a kept lane here: a layout declines before its
-    /// lane is read only for a width it was not given
-    /// (`WidthUnknown`), and no parent lays one box out both with a
-    /// width and without in one layout.
+    /// No test reaches a kept lane here. A layout that declines after
+    /// its lane is read has already taken or dropped the kept one
+    /// (`take_aside`). One that declines before does so for its style,
+    /// which declines every ask of the layout, so no lane was made
+    /// aside for it, or for how it was asked (a width it was not
+    /// given, a relative gap with no height to resolve it), and no
+    /// parent is known to ask one box for its layout both ways in one
+    /// layout.
     pub(super) fn forget_aside(&mut self, id: taffy::NodeId) {
         let slot = usize::from(id);
         self.asides.block.remove(&slot);
