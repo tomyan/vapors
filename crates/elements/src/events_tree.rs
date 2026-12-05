@@ -1,11 +1,10 @@
 //! The tree walks pointer input needs: the chain from a node to the
-//! root, the flags set along it, the nearest common ancestor, and the
-//! dispatch itself.
+//! root, the nearest common ancestor, and the dispatch itself. The
+//! flags set along a chain are in `flag_holders.rs`.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use vapors_css::tree::States;
 use vapors_dom::{Capture, Event, NodeId};
 
 use crate::document::Document;
@@ -19,40 +18,6 @@ impl Document {
             chain.push(parent);
         }
         chain
-    }
-
-    /// Sets `flag` on `target` and its ancestors and clears it on every
-    /// other element, marking the document changed when any flag moved.
-    pub(crate) fn set_flag_chain(&mut self, flag: States, target: Option<NodeId>) {
-        let chain = target.map(|node| self.chain(node)).unwrap_or_default();
-        self.set_flag_only(flag, &chain);
-    }
-
-    /// Sets `flag` on `target` alone and clears it on every other element
-    /// (`:focus`, which its ancestors do not share).
-    pub(crate) fn set_flag_on(&mut self, flag: States, target: Option<NodeId>) {
-        self.set_flag_only(flag, &target.into_iter().collect::<Vec<_>>());
-    }
-
-    /// Sets `flag` on the elements of `chain` and clears it on every
-    /// other, marking the document changed when any flag moved.
-    fn set_flag_only(&mut self, flag: States, chain: &[NodeId]) {
-        for node in self.elements() {
-            let Kind::Element(element) = &mut self.arena.get_mut(node, "set_flag_chain").kind
-            else {
-                continue;
-            };
-            let wanted = chain.contains(&node);
-            if element.states.contains(flag) != wanted {
-                element.states = if wanted {
-                    element.states.union(flag)
-                } else {
-                    element.states.without(flag)
-                };
-                self.note_change();
-                self.mark_flag(node, flag);
-            }
-        }
     }
 
     /// `node` when it is still in the document after a dispatch, whose
