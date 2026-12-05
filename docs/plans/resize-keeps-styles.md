@@ -285,12 +285,10 @@ benchmark.
    a reason to restyle.
 4. The lane's size queries (section 7; entry 238): a width change asked
    every order row three times; the second ask repeated the first.
-5. Not started: the layout that follows a size query fills the written
-   lane again, though the lane made aside for the query held the same
-   leaves for every child that reads no height base (the third ask). It
-   needs its own design: what the lane holds between asks. Also not
-   started: a first layout asks each row three times, since a lane asks
-   every child built in the update again at each ask
+5. The layout takes the lane its size query filled (section 8; action
+   70): the second ask of every row that reads no height base.
+   Not started: a first layout asks each row three times, since a lane
+   asks every child built in the update again at each ask
    (`a_first_layout_asks_each_row_three_times_too`).
 6. Not started, platform, and not layout: `vapors_platform` configures
    its surface on every size, and wgpu-hal's Vulkan swapchain release
@@ -339,3 +337,64 @@ The counter counts a child once it has answered. An order row's own lane
 declines at its first absolute cell and Taffy lays the row out; counted
 before the answer, that added one ask per row layout, and the dashboard
 read 5 asks per row where the lane of the orders card makes 3.
+
+## 8. Slice 5: the layout takes the lane its size query filled
+
+After slice 4 a width change asked each order row twice: for the content
+column's first height query of the orders card, answered by a lane filled
+aside, and for the card's layout, where the written lane's share had
+changed and `fill_all` built the same lane again. Both laid the row out:
+Taffy keeps one layout per box and the two asks differ in one input. In
+entry 238's profile at 3000 rows the second ask is 17 of 52.9 layout
+samples per frame, of 79.6 samples a frame.
+
+### 8.1 The two asks' inputs
+
+A block lane's child is asked (`lane_block_child.rs`) with constants, the
+child's own style, the share (`known_dimensions.width`, `parent_size.width`,
+the available width, the block context) and the height bases
+(`parent_size.height`, and `known_dimensions.height` for a percentage
+height). At one share the two asks differ in the height bases alone. A
+child whose style reads none (`reads_heights`: no percentage or calc in
+`height`, `min-height`, `max-height`, nor in `top` or `bottom` when
+`position: relative`) has the same leaf and the same layout from both.
+
+The lane already relies on this: when the height bases change and the
+share does not, `fill_changed` lays out again only the children in
+`height_readers`. A height-only window change is that path.
+
+### 8.2 The rule
+
+`fill_aside` keeps the lane it filled, not only its total. In
+`lane_answer`, an ask that writes, of a block lane whose share is not the
+ask's, takes a lane kept for the container at the ask's share and gap in
+place of the written one. `fill` then finds the share equal and the height
+bases changed: it lays out again the children that read them, asks no
+other, and writes every child from the lane's pending layouts, as after
+`fill_all`. What the taken lane replaces is what `fill_all` replaces: the
+tree, the handles, the pending layouts and the facts are new either way.
+
+Asked as before: no lane kept, or kept at another share or gap; a size
+query; a flex lane; a declined aside fill; a lane with a changed or
+inserted child (never answered aside). A flex lane is left out because an
+item's layout takes the column's height as its available height and as
+whether its own height is definite (`lane_flex_child.rs`), for every item
+and not only the readers; that an item reading no height base is laid out
+the same either way is not established.
+
+The kept lane has slice 4's lifetime: a field of the layout's `BoxTree`.
+
+### 8.3 Tests
+
+Red before: `a_width_change_asks_each_row_once_and_lays_it_out_once`
+((2, 2) for (1, 1)); the dashboard, 1 ask and 10 boxes laid out per order
+row for 2 and 11; `a_block_lists_layout_at_the_querys_width_asks_no_row_again`;
+the `resized_list` fixture's asks, 7 for 11.
+
+Guards: a row that reads the height bases is asked once more than the
+rest and matches a fresh update; a flex-column list is asked as before, in
+a document and asked directly; a block list's layout at another width than
+the query's asks every row. Chromium: `resized_readers`, a list as tall
+as its column leaves, with rows of percentage height, minimum height and
+`top`, at four sizes with other heights, narrowest first, taken through
+them and back.

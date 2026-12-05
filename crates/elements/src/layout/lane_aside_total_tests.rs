@@ -1,10 +1,11 @@
-//! The total kept from a lane made aside (`AsideTotal`): a size query
-//! is answered from it only when made from the same share and height
-//! bases, for a lane of each kind. The documents' counts are in
+//! The lane kept from a size query answered aside: a later size query
+//! is answered from its total only when made from the same share and
+//! height bases, for a lane of each kind, and a block list's layout
+//! takes it for its own only at the same share. The documents' counts are in
 //! `tests/lane_size_queries.rs`.
 #![allow(clippy::float_cmp)] // whole pixels, compared exactly
 
-use taffy::{AvailableSpace, LayoutInput, NodeId};
+use taffy::{AvailableSpace, LayoutInput, NodeId, RunMode};
 use vapors_text::FontSystem;
 
 use super::tests::{asked, content_query};
@@ -111,4 +112,82 @@ fn a_query_at_another_width_is_not_answered_from_the_kept_total() {
             tree.lanes.assert_starts_written();
         });
     }
+}
+
+/// The layout the column gave the list, at `width` in place of the
+/// width the list was laid out at.
+fn layout_at(tree: &BoxTree<'_>, list: usize, width: f32) -> LayoutInput {
+    let asked = tree.boxes[list].asked.iter().map(|ask| ask.input);
+    let mut layout = asked
+        .filter(|input| input.run_mode == RunMode::PerformLayout)
+        .last()
+        .expect("the column laid the list out");
+    layout.known_dimensions.width = Some(width);
+    layout.parent_size.width = Some(width);
+    layout.available_space.width = AvailableSpace::Definite(width);
+    layout
+}
+
+/// The width of the first row's box, as last written.
+fn first_row_width(tree: &BoxTree<'_>, list: usize) -> f32 {
+    tree.boxes[tree.boxes[list].children[0]].layout.size.width
+}
+
+#[test]
+fn a_block_lists_layout_at_the_querys_width_asks_no_row_again() {
+    let mut doc = wrapping_rows("");
+    asked(&mut doc, ROWS, |tree, list| {
+        // Given: a query at 100 px, which fills a lane aside
+        let query = query_at(tree, list, 100.0);
+        assert_eq!(block(tree, list, query), 600.0);
+        assert_eq!(tree.lane_counts.children_asked, ROWS);
+
+        // When: the list laid out at 100 px
+        let layout = layout_at(tree, list, 100.0);
+        tree.lane_or_block(NodeId::from(list), layout, None);
+
+        // Then: the rows are written 100 px wide where the lane has
+        // them, and none was asked again
+        assert_eq!(tree.lane_counts.children_asked, ROWS);
+        assert_eq!(first_row_width(tree, list), 100.0);
+        tree.lanes.assert_starts_written();
+    });
+}
+
+#[test]
+fn a_block_lists_layout_at_another_width_asks_every_row() {
+    let mut doc = wrapping_rows("");
+    asked(&mut doc, ROWS, |tree, list| {
+        // Given: a query at 100 px
+        let query = query_at(tree, list, 100.0);
+        assert_eq!(block(tree, list, query), 600.0);
+
+        // When: the list laid out at 150 px, another share
+        let layout = layout_at(tree, list, 150.0);
+        tree.lane_or_block(NodeId::from(list), layout, None);
+
+        // Then: the lane the query filled is not the layout's
+        assert_eq!(tree.lane_counts.children_asked, 2 * ROWS);
+        assert_eq!(first_row_width(tree, list), 150.0);
+        tree.lanes.assert_starts_written();
+    });
+}
+
+#[test]
+fn a_flex_lists_layout_at_the_querys_width_asks_every_row() {
+    let mut doc = wrapping_rows("display: flex; flex-direction: column;");
+    asked(&mut doc, ROWS, |tree, list| {
+        // Given: a query at 100 px
+        let query = query_at(tree, list, 100.0);
+        assert_eq!(flex(tree, list, query), 600.0);
+
+        // When: the list laid out at 100 px
+        let layout = layout_at(tree, list, 100.0);
+        tree.lane_or_flex(NodeId::from(list), layout);
+
+        // Then: a flex lane fills itself, as before
+        assert_eq!(tree.lane_counts.children_asked, 2 * ROWS);
+        assert_eq!(first_row_width(tree, list), 100.0);
+        tree.lanes.assert_starts_written();
+    });
 }

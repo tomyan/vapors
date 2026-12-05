@@ -134,15 +134,21 @@ fn narrowed_to_1100(rows: usize) -> UpdateCounts {
 }
 
 #[test]
-fn a_width_change_asks_each_order_row_twice() {
+fn a_width_change_asks_each_order_row_once() {
     // Given, When
     let (few, many) = (narrowed_to_1100(30), narrowed_to_1100(300));
 
     // Then: for each of the 270 rows more, the first of the content
-    // column's two height queries of the orders card, and its layout.
-    // The second query has the first one's width and height bases and
-    // is answered from its total; it asked every row before (3 asks a
-    // row).
+    // column's two height queries of the orders card. The second is
+    // answered from the first, and the card's layout takes the lane
+    // the query filled: no order row reads the card's height. Each row
+    // is laid out once, with its five cells and what is in them, where
+    // it was laid out a second time for the layout (11 boxes a row).
     let asked = many.lane_children_asked - few.lane_children_asked;
-    assert_eq!(asked, 2 * 270, "{few:#?} at 30 rows, {many:#?} at 300");
+    let laid_out = many.boxes_laid_out - few.boxes_laid_out;
+    assert_eq!(
+        (asked, laid_out),
+        (270, 10 * 270),
+        "{few:#?} at 30 rows, {many:#?} at 300"
+    );
 }

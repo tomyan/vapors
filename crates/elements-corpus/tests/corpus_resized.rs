@@ -92,9 +92,10 @@ fn resized_list_is_laid_out_by_its_lanes_at_each_width() {
 }
 
 /// The asks of one width change of `resized_list`. The list's lane
-/// asks each of its 4 rows twice: for the column's first height query
-/// of the list, answered aside, and for the list's layout (the second
-/// height query is answered from the first one's total). The column's
-/// lane asks each of its 3 items once, for its own layout. A lane that
-/// declined would ask none of its children.
-const ASKED: usize = 2 * 4 + 3;
+/// asks each of its 4 rows once, for the column's first height query
+/// of the list, answered aside; the second query is answered from the
+/// first, and the list's layout takes the lane the query filled, since
+/// no row reads the list's height. The column's lane asks each of its
+/// 3 items once, for its own layout. A lane that declined as a whole
+/// would ask none of its children.
+const ASKED: usize = 4 + 3;
