@@ -84,17 +84,20 @@ fn a_row_whose_text_grows_moves_the_rows_after_it() {
 }
 
 #[test]
-fn a_resize_places_every_box_again() {
-    // Given
+fn a_resize_builds_no_box_and_places_seven_of_the_twelve() {
+    // Given: no style reads the viewport, so a resize builds no box
+    // (`resize_keeps_styles.rs`); before entry 224 it built and placed
+    // all twelve
     let (mut doc, _) = rows();
-    let boxes = 2 + 2 * ROWS;
 
-    // When: the viewport narrows; every element is restyled on a
-    // resize, so every box is built again
+    // When: the viewport narrows
     let counts = updated(&mut doc, 150.0);
 
-    // Then
-    assert_eq!(counts.boxes_placed, boxes);
+    // Then: body follows the width; two boxes and one per row are
+    // placed, the count measured on 2026-12-05
+    assert_eq!((counts.boxes_built, counts.boxes_placed), (0, 2 + ROWS));
+    let body = doc.painted().and_then(|p| p.border_box(doc.body()));
+    assert_eq!(body.map(|b| b.width), Some(150.0));
 }
 
 #[test]

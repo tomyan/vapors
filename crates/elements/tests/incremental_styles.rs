@@ -10,7 +10,7 @@ use std::rc::Rc;
 use support::column_page::{ALL, Page, page, restyled_after};
 use support::viewport;
 use vapors_dom::{Dom, NodeId};
-use vapors_elements::Document;
+use vapors_elements::{Document, Viewport};
 
 fn set_class(page: &mut Page, node: NodeId, class: &str) {
     page.doc.set_attribute(node, "class", class);
@@ -94,19 +94,25 @@ fn an_inserted_element_is_restyled_alone_and_a_removal_restyles_nothing() {
 }
 
 #[test]
-fn a_new_sheet_or_another_viewport_restyles_everything() {
+fn a_new_sheet_or_another_scale_restyles_everything() {
     // Given
     let mut page = page(".cell { color: red; }");
 
-    // When
+    // When: the page's size at 2x. Another size at the same scale
+    // restyles by what the styles read (`resize_keeps_styles.rs`,
+    // `resize_viewport_styles.rs`).
     let sheet = restyled_after(&mut page, |p| {
         p.doc.add_stylesheet("more.css", ".row {}").expect("parses");
     });
-    page.doc.update(viewport(390.0, 600.0)).expect("updates");
-    let resized = page.doc.elements_restyled();
+    let scaled = Viewport {
+        scale: 2.0,
+        ..viewport(400.0, 600.0)
+    };
+    page.doc.update(scaled).expect("updates");
+    let rescaled = page.doc.elements_restyled();
 
     // Then
-    assert_eq!((sheet, resized), (ALL, ALL));
+    assert_eq!((sheet, rescaled), (ALL, ALL));
 }
 
 #[test]

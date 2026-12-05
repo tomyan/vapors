@@ -39,7 +39,7 @@ fn an_earlier_child_unmoved_is_clipped_again_when_its_clipping_container_grows()
 
 /// img and svg refuse % padding; a range reads its content box too.
 /// Its container is sized by a sibling's text, as a restyle of the
-/// container or a viewport change would build the range again.
+/// container would build the range again.
 #[test]
 fn a_range_whose_percent_padding_follows_its_container_paints_its_track_again() {
     // Given: a fixed border box whose padding is 10% of its container's

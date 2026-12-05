@@ -1,7 +1,8 @@
 //! Restyle (F2c S7): each element's computed and used style is kept
 //! between updates, and an update restyles only what the changes since
-//! the last one marked (`restyle_pass`). A sheet added, a viewport other
-//! than the last, or a failed restyle restyles everything.
+//! the last one marked (`restyle_pass`). A sheet added, another scale, a
+//! size change after a kept style read the viewport size
+//! (`Kept::stale_at`), or a failed restyle restyles everything.
 
 use crate::node_map::{NodeMap, NodeSet};
 
@@ -68,6 +69,14 @@ pub(crate) struct Kept {
     pub(crate) calcs: crate::layout::Calcs,
     /// The styles keyed elements share (`restyle_share`).
     pub(crate) shared: crate::style::Shared,
+    /// A restyle since these styles were started read the viewport
+    /// size (`vapors_css::cascade::tracking_viewport_reads`): a
+    /// `@media` size, aspect-ratio or orientation feature, whatever it
+    /// answered, or a `vw` or `vh` length. Set by any restyle and
+    /// cleared by none, so an element that no longer reads it still
+    /// costs the next resize a fresh restyle
+    /// (docs/plans/resize-keeps-styles.md, 4.2).
+    pub(crate) read_viewport_size: bool,
 }
 
 impl Kept {
@@ -77,6 +86,18 @@ impl Kept {
     /// O(elements) per edit (docs/plans/perf-finish-line.md, property 1).
     pub(crate) fn forget_restyled(&mut self) {
         self.restyled_nodes = NodeSet::default();
+    }
+
+    /// Whether these styles cannot be kept for `viewport`: its scale
+    /// differs, or its size does and a kept style read the size.
+    pub(crate) fn stale_at(&self, viewport: Viewport) -> bool {
+        let scaled = !same(self.viewport.scale, viewport.scale);
+        scaled || (self.read_viewport_size && self.resized_to(viewport))
+    }
+
+    /// Whether `viewport`'s size is another than these styles'.
+    pub(crate) fn resized_to(&self, viewport: Viewport) -> bool {
+        !same(self.viewport.width, viewport.width) || !same(self.viewport.height, viewport.height)
     }
 
     /// Whether `node`'s box may take the last update's layout: not when
@@ -90,6 +111,13 @@ impl Kept {
                     .any(|(_, value)| matches!(value, vapors_css::value::Value::Calc(_)))
             })
     }
+}
+
+/// Whether two viewport numbers are the same: by bits, as
+/// `KeptBoxes::rebuild` compares the scale, so a NaN equals itself and
+/// does not make every update a fresh one.
+fn same(a: f32, b: f32) -> bool {
+    a.to_bits() == b.to_bits()
 }
 
 impl Document {

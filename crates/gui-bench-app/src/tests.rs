@@ -27,6 +27,7 @@ mod orders_behaviour;
 mod orders_clip;
 mod pages;
 mod progress_fill;
+mod resize_counts;
 mod search_hint;
 mod support;
 mod switch_keys;

@@ -2,7 +2,8 @@
 //! writes, and a caret or selection change in the focused field marks
 //! that field, so the update after it matches a full update. Each case
 //! fails without its mark. Each page is updated at the viewport it was
-//! built at, since a viewport change marks everything.
+//! built at, since a scale change, or a size change a style read, marks
+//! everything.
 
 use crate::support;
 
