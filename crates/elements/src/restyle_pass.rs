@@ -6,48 +6,55 @@ use std::collections::HashSet;
 use crate::node_map::{NodeMap, NodeSet};
 use crate::style::UsedMap;
 
+use vapors_css::cascade::tracking_viewport_reads;
 use vapors_dom::NodeId;
 
 use crate::check::elements;
 use crate::document::Document;
 use crate::error::ElementError;
 use crate::restyle::{Dirty, Kept};
+use crate::restyle_check::Checked;
 use crate::style::Styles;
 use crate::update::{Viewport, environment};
 
 impl Document {
-    /// Restyles what is marked, or everything when the viewport or the
-    /// sheets changed; keeps the result and how many were restyled.
+    /// Restyles what is marked, or everything when the sheets changed
+    /// or the kept styles are stale at `viewport` (`Kept::stale_at`: a
+    /// scale change, or a size change after a kept style read the
+    /// viewport size); keeps the result, how many were restyled, and
+    /// whether this restyle read the viewport size.
     ///
     /// # Errors
     /// A computed style that does not compute (an unresolved `var()`);
     /// the next update then restyles everything.
     pub(crate) fn restyle(&mut self, viewport: Viewport) -> Result<(), Vec<ElementError>> {
-        let fresh = self.dirty.all || self.kept.as_ref().is_none_or(|k| k.viewport != viewport);
-        let (roots, singles) = if fresh {
-            self.kept = Some(self.fresh_kept(viewport));
-            (vec![self.root()], Vec::new())
-        } else {
-            self.dirty_roots()
-        };
-        // Debug builds restyle the whole document again after an element
-        // insert or remove and compare it with the narrowed result
-        // (`restyle_check.rs`): O(elements) there, though
+        let fresh = self.dirty.all || self.kept.as_ref().is_none_or(|k| k.stale_at(viewport));
+        // Debug builds restyle the whole document again and compare it
+        // with the kept styles (`restyle_check.rs`) after an element
+        // insert or remove narrowed the restyle, and after a size
+        // change kept the styles: O(elements) there, though
         // `elements_restyled` still counts the narrowed set. Release
-        // builds skip it.
-        let check_narrowed = cfg!(debug_assertions) && self.dirty.narrowed && !fresh;
-        self.dirty = Dirty::default();
-        self.kept
-            .as_mut()
-            .expect("set above or by an earlier update")
-            .forget_restyled();
-        match self.restyle_all(&roots, &singles, viewport) {
+        // builds skip it. It runs outside the tracking below: its reads
+        // are not the kept styles'.
+        // RELAXED: in a release build nothing checks that a style kept
+        // across a size change read no viewport size; the reason and
+        // what retires it are in `vapors_css`'s `viewport_reads.rs`.
+        let resized = |k: &Kept| k.resized_to(viewport).then_some(k.viewport);
+        let why = Checked {
+            narrowed: self.dirty.narrowed,
+            resized_from: self.kept.as_ref().and_then(resized),
+        };
+        let check = cfg!(debug_assertions) && !fresh && why.any();
+        let (restyled, read) = tracking_viewport_reads(|| self.restyle_marked(fresh, viewport));
+        match restyled {
             Ok(count) => {
                 self.counts.elements_restyled = count;
-                if check_narrowed {
-                    self.check_narrowed_restyle(viewport);
+                let kept = self.kept.as_mut().expect("restyle_marked sets it");
+                kept.read_viewport_size |= read;
+                if check {
+                    self.check_kept_styles(viewport, why);
                 }
-                let kept = self.kept.as_mut().expect("set above");
+                let kept = self.kept.as_mut().expect("restyle_marked sets it");
                 kept.shared.sweep();
                 self.counts.styles_live = kept.styles.live();
                 Ok(())
@@ -58,6 +65,24 @@ impl Document {
                 Err(vec![error])
             }
         }
+    }
+
+    /// Starts the kept styles afresh at `viewport`, or moves them to
+    /// it, and restyles what is marked; how many elements.
+    fn restyle_marked(&mut self, fresh: bool, viewport: Viewport) -> Result<usize, ElementError> {
+        let (roots, singles) = if fresh {
+            self.kept = Some(self.fresh_kept(viewport));
+            (vec![self.root()], Vec::new())
+        } else {
+            self.kept.as_mut().expect("not fresh").viewport = viewport;
+            self.dirty_roots()
+        };
+        self.dirty = Dirty::default();
+        self.kept
+            .as_mut()
+            .expect("set above or by an earlier update")
+            .forget_restyled();
+        self.restyle_all(&roots, &singles, viewport)
     }
 
     fn restyle_all(
@@ -87,6 +112,7 @@ impl Document {
             restyled_nodes: NodeSet::default(),
             calcs: crate::layout::Calcs::default(),
             shared: crate::style::Shared::default(),
+            read_viewport_size: false,
         }
     }
 

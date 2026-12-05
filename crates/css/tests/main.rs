@@ -45,6 +45,7 @@ mod cascade_presentation;
 mod cascade_restyle;
 mod cascade_sheets;
 mod cascade_supports;
+mod cascade_viewport_reads;
 mod parse_at_rules;
 mod parse_declarations;
 mod parse_keyframes;

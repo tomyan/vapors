@@ -80,13 +80,20 @@ impl Length {
             LengthUnit::Px => 1.0,
             LengthUnit::Em => ctx.font_size,
             LengthUnit::Rem => ctx.root_font_size,
-            LengthUnit::Vw => ctx.viewport_width / 100.0,
-            LengthUnit::Vh => ctx.viewport_height / 100.0,
+            LengthUnit::Vw => hundredth_of_viewport(ctx.viewport_width),
+            LengthUnit::Vh => hundredth_of_viewport(ctx.viewport_height),
             LengthUnit::Ch => ctx.zero_advance,
             LengthUnit::Percent => ctx.percent_base.ok_or(EvalError::NoPercentBase)? / 100.0,
         };
         Ok(self.value * scale)
     }
+}
+
+/// A hundredth of `side`, a side of the viewport: a read of the
+/// viewport size (`viewport_reads.rs`).
+fn hundredth_of_viewport(side: f64) -> f64 {
+    crate::viewport_reads::note();
+    side / 100.0
 }
 
 fn unit_of(unit: &str, at: crate::Position) -> Result<LengthUnit> {

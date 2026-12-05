@@ -16,11 +16,17 @@ pub(crate) struct Sizes {
     hover: bool,
     /// What feature lengths resolve against.
     ctx: Context,
+    /// The width and height are the viewport's, so a feature that
+    /// compares them reads the viewport size (`viewport_reads.rs`).
+    of_viewport: bool,
 }
 
 impl Sizes {
     pub(crate) fn viewport(env: &Environment) -> Self {
-        Self::container(env.viewport_width, env.viewport_height, env)
+        Self {
+            of_viewport: true,
+            ..Self::container(env.viewport_width, env.viewport_height, env)
+        }
     }
 
     #[allow(clippy::cast_possible_truncation)] // f64 holds any f32 exactly
@@ -45,12 +51,16 @@ impl Sizes {
                 zero_advance: env.root_font_size * env.zero_advance_em,
                 percent_base: None,
             },
+            of_viewport: false,
         }
     }
 }
 
 impl Feature {
     pub(crate) fn holds(&self, sizes: &Sizes) -> bool {
+        if sizes.of_viewport && self.compares_size() {
+            crate::viewport_reads::note();
+        }
         match self {
             Self::Size(axis, tests) => {
                 let actual = match axis {
@@ -70,6 +80,19 @@ impl Feature {
                 .all(|(op, v)| op.holds(sizes.width / sizes.height, *v)),
             Self::Pointer(p) => sizes.pointer == *p,
             Self::Hover(h) => sizes.hover == *h,
+        }
+    }
+
+    /// Whether the feature compares the width or the height it is
+    /// given: the answer can change when they do.
+    fn compares_size(&self) -> bool {
+        match self {
+            Self::Size(..) | Self::Orientation { .. } | Self::AspectRatio(_) => true,
+            Self::Resolution(_)
+            | Self::ColorScheme(_)
+            | Self::ReducedMotion(_)
+            | Self::Pointer(_)
+            | Self::Hover(_) => false,
         }
     }
 }

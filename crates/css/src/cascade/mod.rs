@@ -40,6 +40,8 @@ pub use {
 pub(crate) use {font_weight::is_parent_relative, inline::INLINE_SPECIFICITY};
 pub use {inline::INLINE_SHEET, restyle::RestyleScope};
 
+pub use crate::viewport_reads::tracking_viewport_reads;
+
 use crate::Result;
 use crate::ast::{Keyframes, Rule, Stylesheet};
 use crate::selector::Element;

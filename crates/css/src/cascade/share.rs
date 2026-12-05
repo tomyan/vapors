@@ -13,8 +13,11 @@
 //! `@media` and `@supports` conditions are frame-wide: they read the
 //! [`super::Environment`] (viewport, resolution, root font size, colour
 //! scheme, reduced motion), the same for every element, so they do not
-//! block sharing; the tree must clear its share table whenever the
-//! environment changes: the viewport, scale or font size among it. `@container` conditions read the nearest container's
+//! block sharing; the tree must clear its share table whenever a part of
+//! the environment a shared style read changes. The elements crate
+//! clears it with its kept styles: on a scale change, and on a viewport
+//! size change once a style has read the size
+//! (`tracking_viewport_reads`). `@container` conditions read the nearest container's
 //! laid-out size, which no share-key input carries, so they block it.
 
 use super::Cascade;
