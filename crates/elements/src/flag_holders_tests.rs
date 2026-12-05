@@ -124,6 +124,14 @@ fn a_pointer_leaving_the_window_visits_the_hovered_chain() {
 }
 
 #[test]
+fn a_pointer_leaving_the_window_while_pressed_visits_the_two_chains() {
+    assert_bounded(|page| {
+        Document::pointer_pressed(&page.doc, [5.0, 5.0]);
+        Document::pointer_left(&page.doc);
+    });
+}
+
+#[test]
 fn a_pointer_moved_within_its_row_visits_nothing() {
     // Given
     let page = page(10);
@@ -182,6 +190,6 @@ fn a_text_node_gives_its_ancestors_the_flag_and_takes_none() {
     doc.set_flag_chain(States::HOVER, Some(text));
 
     // Then: body and html, the two elements of the chain
-    assert!(holds(&doc, body, States::HOVER));
+    assert!(holds(&doc, body, States::HOVER) && holds(&doc, doc.root(), States::HOVER));
     assert_eq!(doc.flags.visits, 2);
 }

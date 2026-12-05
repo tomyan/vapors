@@ -1,6 +1,6 @@
 # Flag holders: a pointer or focus flag change visits its chains, not the document
 
-Status: in progress, 2026-12-04 (entry 222). Branch
+Status: built, 2026-12-05 (entry 222). Branch
 `elements/e222-flag-holders` from main dd7f1eb4. Merge is held for the
 lead.
 
@@ -52,6 +52,59 @@ What stays as it is:
   the root.
 - **Text nodes.** A chain's text node takes no flag.
 
+One thing differs from main, on purpose, and matches Chromium:
+
+- **A holder moved out from under the root and still alive** (put under
+  a parent that is placed nowhere). Main's scan did not reach it, so it
+  kept the flag while the flag moved on, and came back with it if it was
+  placed under the root again before that flag's next change. Here it is
+  a listed holder and loses the flag at the flag's next move, in the
+  document or out of it. Tom's condition (2026-12-05) was that this
+  match Chromium, and it does: section 2a. Matching main instead would
+  mean listing such holders apart until they return or are removed.
+
+## 2a. Chromium on an element that leaves and returns
+
+`node scripts/chromium-detached-flags.mjs`, Chromium 157.0.8103.0,
+2026-12-05, exit 0. `#a` in `#p1` holds the flag, is appended to a
+`<div>` in no document, and is appended to `#p1` again, with the flag
+moving on (the pointer moves or comes up, `#b` takes focus) either while
+it is out or after it is back. Six cases, flags read at each step and
+two frames later.
+
+**What this change is held to** (`src/flag_detached_tests.rs`): in the
+three cases where the flag moves while `#a` is out, `#a` and `#p1` hold
+no such flag once `#a` is back (`#a put back: a[-] p1[-]`), for
+`:hover`, `:active` and `:focus` with `:focus-within`. Main gives `#a`
+the flag back in each.
+
+**Where Vapors and Chromium differ, on main and on this branch alike.**
+None is changed here; each is about the moment the element leaves, which
+this change does not touch:
+
+1. Chromium takes every flag off `#a` and off `#p1` in the same task as
+   the move out (`#a moved out: a[-] p1[-]`). Vapors leaves them until
+   that flag next moves. For `:hover` the next update's hit test moves
+   it, one update later. For `:active` it stays on `#p1` until the
+   button comes up.
+2. Chromium ends focus when the focused element leaves
+   (`active=BODY`), and putting it back does not return focus. Vapors
+   does so for a removed element (`drop_focus_within`) and not for one
+   moved under a parent that is placed nowhere: `active_element` still
+   answers it, and `#p1` and `body` keep `:focus-within` until focus
+   next moves.
+3. While the button is down and `#a` is out, Chromium shows `:active`
+   on what is now under the pointer (`p2[hover active] b[hover active]`
+   two frames on). Vapors has no such transfer.
+4. With `#a` put back before the flag moves: Chromium's `#a` has lost
+   `:active` and `:focus` for good, and takes `:hover` again two frames
+   on because the pointer is over it. Vapors' `#a` still holds all
+   three, never having lost them (1 and 2).
+
+Closing 1, 2 and 4 would be one change: what `remove` does for focus,
+done for all five flags and for a move out from under the root as well.
+It is not part of this entry; the lead has raised it as entry 229.
+
 The holders are at most one chain long per flag, and a removed holder
 stays listed only until that flag next moves.
 
@@ -78,14 +131,16 @@ the crate (`src/flag_holders_tests.rs`), which can read it.
 
 ## 5. Tests
 
-`crates/elements/src/flag_holders_tests.rs` (counts, inside the crate)
-and `tests/flag_holders.rs` (a holder removed or moved before the flag
+`crates/elements/src/flag_holders_tests.rs` (counts, inside the crate),
+`src/flag_detached_tests.rs` (section 2a's cases, held to Chromium) and `tests/flag_holders.rs` (a holder removed or moved before the flag
 next moves, through the public API). The existing `pointer_states`, `pointer_capture*`,
 `rehover_changed`, `focus*` and `touch_pointers*` tests hold the rest of
 the semantics.
 
 ## 6. Noticed, not changed
 
+- Where Vapors and Chromium differ when a holder leaves the document:
+  section 2a.
 - After a hovered element moves to another parent and stays under the
   pointer, the update's hit test finds the same element, so no flag
   moves: the parent it had keeps `:hover` and the one it has does not

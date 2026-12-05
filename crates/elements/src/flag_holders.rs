@@ -33,17 +33,37 @@ impl FlagHolders {
     fn of(&mut self, flag: States) -> &mut Vec<NodeId> {
         let at = MOVED.iter().position(|moved| *moved == flag);
         let at = at.unwrap_or_else(|| {
-            panic!("set_flag: {flag:?} is not a flag the pointer or focus moves ({MOVED:?}); add it to MOVED in flag_holders.rs, or set it where the other states are computed (css_element.rs)")
+            panic!("set_flag: {flag:?} is not a flag the pointer or focus moves ({MOVED:?}); add it to MOVED in flag_holders.rs, or set it where the other states are computed (css_element.rs). Reproduce with the failing test under `cargo nextest run -p vapors-elements`")
         });
         &mut self.held[at]
     }
 }
 
 impl Document {
-    /// Sets `flag` on the elements of `chain` and clears it on every
-    /// other, marking the document changed when any flag moved. The
-    /// callers give a chain that is under the root, or none.
-    pub(crate) fn set_flag_only(&mut self, flag: States, chain: &[NodeId]) {
+    /// Sets `flag` on `target` and its ancestors and clears it on every
+    /// other element, marking the document changed when any flag moved.
+    /// A target that is not under the root takes none, nor do its
+    /// ancestors.
+    pub(crate) fn set_flag_chain(&mut self, flag: States, target: Option<NodeId>) {
+        let chain = target.map(|node| self.chain(node)).unwrap_or_default();
+        // `Document::attached`, without walking the chain a second time
+        let attached = chain.last() == Some(&self.root());
+        self.set_flag_only(flag, if attached { &chain } else { &[] });
+    }
+
+    /// Sets `flag` on `target` alone and clears it on every other element
+    /// (`:focus`, which its ancestors do not share). A target that is
+    /// not under the root takes none.
+    pub(crate) fn set_flag_on(&mut self, flag: States, target: Option<NodeId>) {
+        let target = target.filter(|node| self.attached(*node));
+        self.set_flag_only(flag, target.as_slice());
+    }
+
+    /// Sets `flag` on the elements of `chain`, which is under the root
+    /// or empty (the two callers above see to it), and clears it on
+    /// every other holder, marking the document changed when any flag
+    /// moved.
+    fn set_flag_only(&mut self, flag: States, chain: &[NodeId]) {
         let takers: Vec<NodeId> = chain
             .iter()
             .copied()
@@ -51,7 +71,9 @@ impl Document {
             .collect();
         let held = std::mem::take(self.flags.of(flag));
         for node in held {
-            // a removed holder's id is stale, and it is in no document
+            // a removed holder's id is stale, and it is in no document; one
+            // moved out from under the root is still an element, and
+            // loses the flag here
             if !takers.contains(&node) && self.arena.contains(node) {
                 self.put_flag(node, flag, false);
             }
@@ -82,12 +104,6 @@ impl Document {
         self.mark_flag(node, flag);
     }
 
-    /// Whether `node` is in the document and under its root: only such
-    /// an element takes a flag.
-    pub(crate) fn under_root(&self, node: NodeId) -> bool {
-        self.arena.contains(node) && self.chain(node).last() == Some(&self.root())
-    }
-
     /// The flag bits and the holder list answer one question: the
     /// elements under the root with `flag` set are `listed`. This walks
     /// every element, the cost the list removes, so it runs in debug
@@ -113,3 +129,7 @@ impl Document {
 #[cfg(test)]
 #[path = "flag_holders_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "flag_detached_tests.rs"]
+mod detached_tests;
