@@ -7,6 +7,7 @@ pub mod basics;
 pub mod block_page;
 pub mod changes;
 pub mod checkbox_page;
+pub mod column_list_page;
 pub mod column_page;
 pub mod drive;
 pub mod fixup;

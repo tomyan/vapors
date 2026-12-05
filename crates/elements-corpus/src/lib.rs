@@ -102,6 +102,7 @@ fixtures![
     positioned::Positioned,
     progress_fill::ProgressFill,
     range::Range,
+    resized_list::ResizedList,
     roles::Roles,
     rounded_box::RoundedBox,
     rounded_clip::RoundedClip,

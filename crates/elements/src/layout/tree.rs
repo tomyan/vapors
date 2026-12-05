@@ -44,6 +44,8 @@ pub(crate) struct BoxTree<'f> {
     /// (`lane_layout.rs`).
     pub(crate) stale: FxHashSet<usize>,
     pub(crate) lane_counts: LaneCounts,
+    /// The totals of lanes made aside in this layout (`lane_aside.rs`).
+    pub(crate) asides: super::lane_aside::Asides,
 }
 
 impl BoxTree<'_> {

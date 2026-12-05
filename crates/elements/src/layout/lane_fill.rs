@@ -94,6 +94,8 @@ impl BoxTree<'_> {
         lane: &mut Lane<K>,
     ) -> Result<K::Summary, LaneDecline> {
         let (leaf, layout) = K::lay_out_child(self, slot, c)?;
+        // counted once laid out: a child that declines its lane is not one
+        self.lane_counts.children_asked += 1;
         // as paint asks it (`UsedStyle::scrolls`): `overflow: hidden`
         // clips but makes no scroll frame, so it does not decline
         let scrolls = self.boxes[slot].style.overflow.x == taffy::Overflow::Scroll;

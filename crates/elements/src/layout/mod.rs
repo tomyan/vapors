@@ -141,6 +141,7 @@ pub(crate) fn lay_out(
         lanes_enabled: settling.lanes,
         stale: settling.built.into_iter().collect(),
         lane_counts: LaneCounts::default(),
+        asides: lane_aside::Asides::default(),
     };
     let changed = settling.changed;
     let available = Size {

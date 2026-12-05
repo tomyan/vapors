@@ -25,12 +25,14 @@ use super::tree::BoxTree;
 use crate::lane_decline::LaneDecline;
 
 /// How many containers a lane laid out this layout, how many were
-/// declined, and the first decline.
+/// declined, the first decline, and how many times a lane asked a
+/// child for its layout.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct LaneCounts {
     pub(crate) lanes: usize,
     pub(crate) declined: usize,
     pub(crate) decline: Option<LaneDecline>,
+    pub(crate) children_asked: usize,
 }
 
 impl LaneCounts {
@@ -140,6 +142,12 @@ impl BoxTree<'_> {
         let run = if aside {
             self.fill_aside::<K>(slot, c)
         } else {
+            // No test reaches a stale total here: the lane fills
+            // itself because a child changed, which keeps it off the
+            // aside path for the rest of the layout, or to write at a
+            // share and heights a total is keyed by. Dropped all the
+            // same (`lane_aside.rs`).
+            self.forget_aside::<K>(slot);
             self.fill(slot, c, &mut lane)
         };
         // a lane answered aside is as written, even when the ask declines;

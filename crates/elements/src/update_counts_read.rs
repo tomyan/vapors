@@ -17,6 +17,7 @@ impl UpdateCounts {
         self.size_answers_disowned = work.disowned;
         (self.lanes, self.lanes_declined) = (work.lanes.lanes, work.lanes.declined);
         self.lane_decline = work.lanes.decline;
+        self.lane_children_asked = work.lanes.children_asked;
         let settled = work.settled;
         (
             self.owners_isolated,

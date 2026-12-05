@@ -10,6 +10,7 @@ use taffy::{
 };
 
 use super::lane::Lane;
+use super::lane_aside::{AsideTotal, Asides};
 use super::lane_block::Container;
 use super::lane_block_answer::lane_answer;
 use super::lane_block_summary::BlockSummary;
@@ -76,6 +77,10 @@ impl LaneKind for BlockLane {
 
     fn lanes(lanes: &mut Lanes) -> &mut FxHashMap<usize, Lane<Self>> {
         &mut lanes.block
+    }
+
+    fn asides(asides: &mut Asides) -> &mut FxHashMap<usize, AsideTotal<Self>> {
+        &mut asides.block
     }
 }
 

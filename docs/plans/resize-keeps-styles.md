@@ -221,7 +221,7 @@ built at each step at both row counts, the whole `UpdateCounts` of each step
 printed, and the first and last row and a cell against a dashboard first
 shown at that size. Its red run at 300 and 3000 rows was the instrumented
 resize entry 224 proposed; the 3000-row run is not kept as a test (22 s),
-and a test in that file calling `storm(3000, ..)` reproduces it.
+and adding a test to that file that calls `storm(3000, ..)` reproduces it.
 
 Not tested: a resize over a compiled key with analysed winners
 (`Winners::Compiled`), `position: fixed`, aspect-ratio at the elements
@@ -273,15 +273,69 @@ benchmark.
    the viewport. Value: the dashboard's resize no longer restyles or
    rebuilds (5.1); in entry 224's profile restyle, style checks and box
    rebuild were 46% of the frame and paint 30%.
-2. Layout of a width change. The counts in 5.1 leave it the largest part:
-   a width change still makes about 150,000 layout calls and lays out
-   33,000 boxes, 11 per row, where one box per row changes width; 33,000
-   lanes decline. Paint is already one box per row. The first step is to
-   read `lane_decline` for those rows.
+2. Layout of a width change, tried from the out-of-flow boxes (entry
+   236, #674) and closed unmerged on 2026-12-05: two reviews each found
+   documents for which answering a box as it was asked at another width
+   gives a layout Taffy does not. The analysis, the counterexamples and
+   the tests are on the branch `elements/e236-oof-width-reuse` (the plan's
+   section 7 there). The counts stand: a width change lays out 11 boxes
+   per order row where one changes width.
 3. Later: a size change that a style did read restyles only the elements
    that read it; a condition whose answer is the same at both sizes is not
    a reason to restyle.
+4. The lane's size queries (section 7; entry 238): a width change asked
+   every order row three times; the second ask repeated the first.
+5. Not started: the layout that follows a size query fills the written
+   lane again, though the lane made aside for the query held the same
+   leaves for every child that reads no height base (the third ask). It
+   needs its own design: what the lane holds between asks. Also not
+   started: a first layout asks each row three times, since a lane asks
+   every child built in the update again at each ask
+   (`a_first_layout_asks_each_row_three_times_too`).
+6. Not started, platform, and not layout: `vapors_platform` configures
+   its surface on every size, and wgpu-hal's Vulkan swapchain release
+   waits for the device to be idle: a median 10.5 ms per frame off the
+   CPU in entry 233's 3000-row trace. Evidence:
+   `~/projects/gui-bench/results/entry-235-width-profile/README.md`,
+   section 3.
 
 The one-tree work (`one-tree.md`) is not touched: the change is in the
 restyle freshness test, and `Kept.scene` is kept or replaced with the rest
 of `Kept` as today.
+
+## 7. Slice 4: a size query repeated at one width is answered once
+
+Measured with `UpdateCounts::lane_children_asked`, the times a lane asked
+a child and had its answer (entry 238, #675):
+
+| per row, on a width change | before | after |
+|---|---|---|
+| asks, a list in a flex column (`tests/lane_size_queries.rs`) | 3 | 2 |
+| boxes laid out, the same page | 2 | 2 |
+| asks, the dashboard's order rows (`resize_counts.rs`) | 3 | 2 |
+
+The content column is a flex column laid out by a lane. It asks the
+orders card its height under max-content space along the column and again
+under min-content space (`lane_flex_base.rs`), with one width. The card's
+lane was written at the old width, so each query was answered by filling a
+lane aside over every row (`lane_aside.rs`); the layout then filled the
+written lane. The second query's rows were asked what the first asked:
+three asks laid a row out twice, so one answered from the row's cache.
+
+Now the total of the last lane made aside is kept for the rest of the
+layout with what it was made from (the share, the height bases, the gap),
+and a query made from the same is answered from it. The share is, as the
+lane already relies on, all a child's leaf reads of its container; the
+children are unchanged because a lane with a changed child is not
+answered aside. Nothing is kept past the update.
+
+No layout changes. Checked against a fresh update at each width, and
+against Chromium: `fixtures/resized_list.wisp`, a list in a column at four
+widths, the narrowest first, and `tests/corpus_resized.rs`, which takes
+one document through every viewport of each fixture that has several, and
+back.
+
+The counter counts a child once it has answered. An order row's own lane
+declines at its first absolute cell and Taffy lays the row out; counted
+before the answer, that added one ask per row layout, and the dashboard
+read 5 asks per row where the lane of the orders card makes 3.
