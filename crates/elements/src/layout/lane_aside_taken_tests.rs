@@ -98,6 +98,7 @@ fn a_query_that_declines_part_way_leaves_no_lane_for_the_layout_to_take() {
                 .row:nth-child(2) > .part { display: none; }";
     let mut doc = styled_rows("", more);
     asked(&mut doc, ROWS, |tree, list| {
+        // and a query at 150 px, answered aside, its lane kept
         let wide = query_at(tree, list, 150.0);
         block(tree, list, wide);
         assert_eq!(tree.lane_counts.children_asked, ROWS);

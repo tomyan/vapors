@@ -30,10 +30,12 @@
 //! The children are unchanged in either case: `answers_aside` requires
 //! it of the lane that made the kept one. The kept lane is in the
 //! layout's `BoxTree`, so it does not outlive the update, and is
-//! dropped when `BoxTree::clear` clears a box's cache or its
-//! container's lane is filled. No test fails without those two drops
-//! within one update: a changed child already keeps its lane off this
-//! path. The height bases are compared for a size query and no test
+//! dropped when another lane is made aside for its container (that
+//! fill lays children out, and may decline part way), when
+//! `BoxTree::clear` clears a box's cache, when its container's lane is
+//! filled, and when the container is handed to Taffy. No test fails
+//! without the last three within one update: a changed child already
+//! keeps its lane off this path. The height bases are compared for a size query and no test
 //! has two queries that differ in them: a block lane's are unknown in
 //! every size query.
 
@@ -85,6 +87,18 @@ impl BoxTree<'_> {
         let total = lane.tree.total();
         K::asides(&mut self.asides).insert(slot, AsideLane { lane });
         Ok(total)
+    }
+
+    /// Drops the lane kept for the container at `id`, of either kind:
+    /// the container is handed to Taffy, which lays its children out.
+    /// No test reaches a kept lane here: a layout declines before its
+    /// lane is read only for a width it was not given
+    /// (`WidthUnknown`), and no parent lays one box out both with a
+    /// width and without in one layout.
+    pub(super) fn forget_aside(&mut self, id: taffy::NodeId) {
+        let slot = usize::from(id);
+        self.asides.block.remove(&slot);
+        self.asides.flex.remove(&slot);
     }
 
     /// The lane kept for the container in `slot`, for this ask, as `c`,

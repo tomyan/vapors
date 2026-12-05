@@ -102,6 +102,9 @@ impl BoxTree<'_> {
                 self.lane_counts.decline(decline);
                 if inputs.run_mode == RunMode::PerformLayout {
                     self.lanes.remove(usize::from(id), &mut self.boxes);
+                    // Taffy lays every child out next, so a lane kept
+                    // from a size query no longer holds their layouts
+                    self.forget_aside(id);
                 }
                 None
             }

@@ -345,8 +345,8 @@ column's first height query of the orders card, answered by a lane filled
 aside, and for the card's layout, where the written lane's share had
 changed and `fill_all` built the same lane again. Both laid the row out:
 Taffy keeps one layout per box and the two asks differ in one input. In
-entry 238's profile at 3000 rows the second ask is 17 of 52.9 layout
-samples per frame, of 79.6 samples a frame
+entry 238's profile at 3000 rows the second ask is 17.0 samples per
+frame, of 52.9 ms of layout and 79.6 samples a frame
 (`~/projects/gui-bench/results/entry-238-lane/README.md`).
 
 ### 8.1 The two asks' inputs
@@ -396,6 +396,7 @@ the `resized_list` fixture's asks, 7 for 11.
 Guards: a row that reads the height bases is asked once more than the
 rest and matches a fresh update; a flex-column list is asked as before, in
 a document and asked directly; a block list's layout at another width than
-the query's asks every row. Chromium: `resized_readers`, a list as tall
+the query's asks every row, as does one after a query at another width
+that declined part way. Chromium: `resized_readers`, a list as tall
 as its column leaves, with rows of percentage minimum height and `top`, at four sizes with other heights, narrowest first, taken through
 them and back.
