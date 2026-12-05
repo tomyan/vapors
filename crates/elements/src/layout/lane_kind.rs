@@ -10,7 +10,7 @@ use rustc_hash::FxHashMap;
 use taffy::{Layout, LayoutOutput};
 
 use super::lane::Lane;
-use super::lane_aside::{AsideTotal, Asides};
+use super::lane_aside::{AsideLane, Asides};
 use super::lane_set::Lanes;
 use super::lane_tree::Summary;
 use super::tree::BoxTree;
@@ -27,6 +27,11 @@ pub(crate) trait LaneKind: Sized + Debug {
     /// query and its layout; only children whose styles read them
     /// (`lane_share::reads_heights`) are laid out again for them.
     type Heights: Copy + Debug + PartialEq;
+
+    /// Whether this kind's layout may take the lane a size query at
+    /// its share filled (`lane_aside.rs`): whether a child that reads no
+    /// height base is asked the same whatever they are.
+    const LAYOUT_TAKES_ASIDE: bool;
 
     fn share(c: &Self::Container) -> Self::Share;
     fn heights(c: &Self::Container) -> Self::Heights;
@@ -58,6 +63,7 @@ pub(crate) trait LaneKind: Sized + Debug {
     fn reads_heights(style: &taffy::Style) -> bool;
     /// This kind's lanes.
     fn lanes(lanes: &mut Lanes) -> &mut FxHashMap<usize, Lane<Self>>;
-    /// This kind's totals of lanes made aside (`lane_aside.rs`).
-    fn asides(asides: &mut Asides) -> &mut FxHashMap<usize, AsideTotal<Self>>;
+    /// This kind's lanes kept from size queries answered aside
+    /// (`lane_aside.rs`).
+    fn asides(asides: &mut Asides) -> &mut FxHashMap<usize, AsideLane<Self>>;
 }

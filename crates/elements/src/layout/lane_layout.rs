@@ -86,7 +86,7 @@ impl BoxTree<'_> {
 
     /// The container's answer counted as a lane's, or its decline
     /// counted: then `None`, for Taffy to lay it out. A declined layout
-    /// drops the lane, since Taffy writes every child; a declined size
+    /// drops the lane and any kept for it, since Taffy writes every child; a declined size
     /// query writes none, so the lane is kept as written.
     fn counted(
         &mut self,
@@ -102,6 +102,9 @@ impl BoxTree<'_> {
                 self.lane_counts.decline(decline);
                 if inputs.run_mode == RunMode::PerformLayout {
                     self.lanes.remove(usize::from(id), &mut self.boxes);
+                    // Taffy lays every child out next, so a lane kept
+                    // from a size query no longer holds their layouts
+                    self.forget_aside(id);
                 }
                 None
             }
@@ -142,12 +145,12 @@ impl BoxTree<'_> {
         let run = if aside {
             self.fill_aside::<K>(slot, c)
         } else {
-            // No test reaches a stale total here: the lane fills
-            // itself because a child changed, which keeps it off the
-            // aside path for the rest of the layout, or to write at a
-            // share and heights a total is keyed by. Dropped all the
-            // same (`lane_aside.rs`).
-            self.forget_aside::<K>(slot);
+            // the lane a size query filled for this layout, or the
+            // written one; either way none stays kept for the container
+            // (no test fails if one did: `lane_aside.rs`)
+            if let Some(kept) = self.take_aside(slot, c, &lane) {
+                lane = kept;
+            }
             self.fill(slot, c, &mut lane)
         };
         // a lane answered aside is as written, even when the ask declines;

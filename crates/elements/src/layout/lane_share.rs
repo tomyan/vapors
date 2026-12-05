@@ -10,7 +10,7 @@ use taffy::{
 };
 
 use super::lane::Lane;
-use super::lane_aside::{AsideTotal, Asides};
+use super::lane_aside::{AsideLane, Asides};
 use super::lane_block::Container;
 use super::lane_block_answer::lane_answer;
 use super::lane_block_summary::BlockSummary;
@@ -28,6 +28,11 @@ impl LaneKind for BlockLane {
     type Container = Container;
     type Share = Share;
     type Heights = Heights;
+
+    /// A block child is asked with its container's height only as
+    /// `parent_size.height` and, for its own percentage height, as
+    /// `known_dimensions.height`: its own percentages alone read it.
+    const LAYOUT_TAKES_ASIDE: bool = true;
 
     fn share(c: &Container) -> Share {
         c.share()
@@ -79,7 +84,7 @@ impl LaneKind for BlockLane {
         &mut lanes.block
     }
 
-    fn asides(asides: &mut Asides) -> &mut FxHashMap<usize, AsideTotal<Self>> {
+    fn asides(asides: &mut Asides) -> &mut FxHashMap<usize, AsideLane<Self>> {
         &mut asides.block
     }
 }

@@ -1,6 +1,7 @@
-//! The total kept from a lane made aside (`AsideTotal`): a size query
-//! is answered from it only when made from the same share and height
-//! bases, for a lane of each kind. The documents' counts are in
+//! The lane kept from a size query answered aside: a later size query
+//! is answered from its total only when made from the same share and
+//! height bases, for a lane of each kind. A layout taking the kept
+//! lane is in `lane_aside_taken_tests.rs`. The documents' counts are in
 //! `tests/lane_size_queries.rs`.
 #![allow(clippy::float_cmp)] // whole pixels, compared exactly
 
@@ -12,17 +13,22 @@ use crate::document::Document;
 use crate::layout::lane_page::{VIEWPORT, element};
 use crate::layout::tree::BoxTree;
 
-const ROWS: usize = 30;
+pub(super) const ROWS: usize = 30;
 
 /// A list of [`ROWS`] rows in a flex column, the list styled `list`
 /// too; each row two 60 px parts that wrap: 10 px high where 120 px
 /// fit, else 20 px.
-fn wrapping_rows(list: &str) -> Document {
+pub(super) fn wrapping_rows(list: &str) -> Document {
+    styled_rows(list, "")
+}
+
+/// [`wrapping_rows`] with `more` CSS after the page's.
+pub(super) fn styled_rows(list: &str, more: &str) -> Document {
     let css = format!(
         "body {{ margin: 0; display: flex; flex-direction: column; height: 200px; }} \
          .list {{ flex: none; {list} }} \
          .row {{ flex: none; display: flex; flex-wrap: wrap; }} \
-         .part {{ flex: none; width: 60px; height: 10px; }}"
+         .part {{ flex: none; width: 60px; height: 10px; }} {more}"
     );
     let mut doc = Document::new(FontSystem::bundle_only());
     let body = doc.body();
@@ -50,18 +56,18 @@ const KINDS: [(&str, &str, Ask); 2] = [
 
 type Ask = fn(&mut BoxTree<'_>, usize, LayoutInput) -> f32;
 
-fn block(tree: &mut BoxTree<'_>, list: usize, query: LayoutInput) -> f32 {
+pub(super) fn block(tree: &mut BoxTree<'_>, list: usize, query: LayoutInput) -> f32 {
     let output = tree.lane_or_block(NodeId::from(list), query, None);
     output.size.height
 }
 
-fn flex(tree: &mut BoxTree<'_>, list: usize, query: LayoutInput) -> f32 {
+pub(super) fn flex(tree: &mut BoxTree<'_>, list: usize, query: LayoutInput) -> f32 {
     tree.lane_or_flex(NodeId::from(list), query).size.height
 }
 
 /// The column's height query of the list, at `width` in place of the
 /// width the list was laid out at.
-fn query_at(tree: &BoxTree<'_>, list: usize, width: f32) -> LayoutInput {
+pub(super) fn query_at(tree: &BoxTree<'_>, list: usize, width: f32) -> LayoutInput {
     let mut query = content_query(&tree.boxes, list);
     query.known_dimensions.width = Some(width);
     query.parent_size.width = Some(width);

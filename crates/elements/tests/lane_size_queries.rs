@@ -1,11 +1,13 @@
 //! How many times a width change asks each row of a list whose
 //! container, a flex column, asks the list its height before laying it
-//! out (entry 238). The column asks twice, under max-content and under
-//! min-content space along it, with the same width. The list's lane,
-//! written at the old width, fills a lane aside for the first and
-//! answers the second from the first one's total (`lane_aside.rs`);
-//! then the layout fills the written lane. Before entry 238 each query
-//! filled a lane: three asks of every row (#675 has the counts).
+//! out (entry 238, action 70). The column asks twice, under max-content
+//! and under min-content space along it, with the same width. The
+//! list's lane, written at the old width, fills a lane aside for the
+//! first and answers the second from it (`lane_aside.rs`). The layout
+//! that follows takes that lane for its own where the list is a block
+//! container, and asks again only the rows that read the height bases,
+//! which the query did not have. Three asks of every row before #675,
+//! two after it, one now.
 #![allow(clippy::float_cmp)] // whole pixels, compared exactly
 
 use crate::support;
@@ -27,16 +29,74 @@ fn both_containers_are_laid_out_by_lanes() {
 }
 
 #[test]
-fn a_width_change_asks_each_row_twice_and_lays_it_out_twice() {
+fn a_width_change_asks_each_row_once_and_lays_it_out_once() {
     // Given, When
     let per_row = per_row("", WIDER);
 
-    // Then: the first height query and the layout each ask every row.
-    // The second query, with the first one's width and height bases,
-    // is answered from the first one's total and asks none. It was a
-    // third ask that laid nothing out: every row answered it from its
-    // cache, having been asked the same.
-    assert_eq!((per_row.asked, per_row.laid_out), (2, 2));
+    // Then: the first height query asks every row; the second is
+    // answered from the first; the layout takes the lane the query
+    // filled and asks no row again
+    assert_eq!((per_row.asked, per_row.laid_out), (1, 1));
+}
+
+/// A list as tall as the column, which its layout knows and the
+/// column's height query of it does not. The column hands itself to
+/// Taffy for the growing list (`FlexGrow`); the list keeps its lane.
+const TALL: &str = ".list { flex: 1 1 0px; }";
+
+/// The lane's asks of its rows in a width change of a page of 6 rows
+/// under `css`, held against a fresh update.
+fn asked_of_six(css: &str) -> usize {
+    let page = column_list(6, css, WIDER.0);
+    let counts = page.update_at(WIDER.1);
+    page.assert_fresh_at(WIDER.1, css);
+    counts.lane_children_asked
+}
+
+#[test]
+fn a_row_that_reads_the_height_bases_is_asked_again_at_the_layout() {
+    // Given, When: no reader, then one row of at least half the list,
+    // then also one moved down a tenth of it
+    let none = asked_of_six(TALL);
+    let one = asked_of_six(&format!("{TALL} .row:first-child {{ min-height: 50%; }}"));
+    let nudged = ".row:last-child { position: relative; top: 10%; }";
+    let two = asked_of_six(&format!(
+        "{TALL} .row:first-child {{ min-height: 50%; }} {nudged}"
+    ));
+
+    // Then: every row once, and each reader once more
+    assert_eq!((none, one, two), (6, 7, 8));
+}
+
+#[test]
+fn a_reader_whose_height_changes_with_the_width_follows_it() {
+    // Given: the list's top margin is a tenth of the column's width, so
+    // the list, which takes the rest of 300 px, and its row of at least
+    // half of it are shorter in a wider window
+    let css =
+        format!("{TALL} .list {{ margin-top: 10%; }} .row:first-child {{ min-height: 50%; }}");
+    let page = column_list(4, &css, WIDER.0);
+    assert_eq!(page.rect(page.rows[0]), [0.0, 40.0, 400.0, 130.0]);
+
+    // When
+    let counts = page.update_at(WIDER.1);
+
+    // Then: half of 240 px, the next row after it, and the lane's
+    // four rows asked once with the reader once more
+    assert_eq!(page.rect(page.rows[0]), [0.0, 60.0, 600.0, 120.0]);
+    assert_eq!(page.rect(page.rows[1]), [0.0, 180.0, 600.0, 20.0]);
+    assert_eq!(counts.lane_children_asked, 4 + 1, "{counts:#?}");
+    page.assert_fresh_at(WIDER.1, "wider, the list shorter");
+}
+
+#[test]
+fn a_flex_column_list_is_asked_as_before() {
+    // Given, When: the list a flex column, whose items are asked with
+    // the column's height at the layout, readers of it or not
+    let per_row = per_row(".list { display: flex; flex-direction: column; }", WIDER);
+
+    // Then: the query and the layout each ask every row
+    assert_eq!(per_row.asked, 2);
 }
 
 #[test]

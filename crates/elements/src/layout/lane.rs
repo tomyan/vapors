@@ -97,6 +97,14 @@ impl<K: LaneKind> Lane<K> {
         }
     }
 
+    /// Whether the lane's leaves were made with `share` and sit `gap`
+    /// apart.
+    pub(super) fn made_with(&self, share: &K::Share, gap: f64) -> bool {
+        #[allow(clippy::float_cmp)] // the same gap, not one near it
+        let same_gap = self.tree.gap == gap;
+        same_gap && self.share.as_ref() == Some(share)
+    }
+
     /// Notes the child in `slot` put in after the child in `after`'s
     /// slot, or first; its leaf is made at the next layout.
     pub(crate) fn child_inserted(&mut self, slot: usize, after: Option<usize>) {

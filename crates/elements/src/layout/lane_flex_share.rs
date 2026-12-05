@@ -9,7 +9,7 @@ use taffy::{
 };
 
 use super::lane::Lane;
-use super::lane_aside::{AsideTotal, Asides};
+use super::lane_aside::{AsideLane, Asides};
 use super::lane_flex::Column;
 use super::lane_flex_answer::lane_flex_answer;
 use super::lane_flex_summary::FlexSummary;
@@ -62,6 +62,10 @@ impl LaneKind for FlexLane {
     type Container = Column;
     type Share = FlexShare;
     type Heights = FlexHeights;
+
+    /// An item is asked with the column's height as its available
+    /// height and as whether its own is definite, reader or not.
+    const LAYOUT_TAKES_ASIDE: bool = false;
 
     fn share(c: &Column) -> FlexShare {
         FlexShare {
@@ -128,7 +132,7 @@ impl LaneKind for FlexLane {
         &mut lanes.flex
     }
 
-    fn asides(asides: &mut Asides) -> &mut FxHashMap<usize, AsideTotal<Self>> {
+    fn asides(asides: &mut Asides) -> &mut FxHashMap<usize, AsideLane<Self>> {
         &mut asides.flex
     }
 }
