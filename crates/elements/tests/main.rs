@@ -224,6 +224,7 @@ mod resize_kept_edges;
 mod resize_keyed_styles;
 mod resize_oof_fallback;
 mod resize_oof_reuse;
+mod resize_oof_widen;
 mod resize_style_evidence;
 mod resize_viewport_styles;
 mod same_value_writes;
