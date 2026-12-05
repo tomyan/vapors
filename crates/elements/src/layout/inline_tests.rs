@@ -133,3 +133,23 @@ fn a_no_break_space_is_kept() {
     // Then
     assert_eq!(run.text, "a\u{a0}\u{a0}b");
 }
+
+#[test]
+fn a_run_advances_forward_unless_a_spacing_is_negative_or_not_a_number() {
+    for (spacing, forward) in [(0.0, true), (2.0, true), (-0.5, false), (f32::NAN, false)] {
+        // Given: the spacing on the run, and on a span of it
+        let tight = TextStyle {
+            letter_spacing: spacing,
+            ..style(400.0)
+        };
+        let mut on_run = collect(&[Piece::Text("ab")]).expect("a run");
+        on_run.style = tight;
+        let mut on_span =
+            collect(&[Piece::Open, Piece::Text("ab"), Piece::Close(1)]).expect("a run");
+        on_span.spans[0].style = tight;
+
+        // Then
+        assert_eq!(on_run.advances_forward(), forward, "{spacing} on the run");
+        assert_eq!(on_span.advances_forward(), forward, "{spacing} on a span");
+    }
+}

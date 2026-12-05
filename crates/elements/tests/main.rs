@@ -118,6 +118,7 @@ mod incremental_scroll;
 mod incremental_styles;
 mod incremental_text;
 mod incremental_text_widths;
+mod incremental_text_wrapped;
 mod inline;
 mod inline_baseline;
 mod inline_hits;

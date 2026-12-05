@@ -53,7 +53,6 @@ use super::measure::text_shaped;
 use super::text_kept::Kept;
 pub(crate) use super::text_key::Key;
 use super::text_key::ShapeKey;
-use crate::style::TextStyle;
 
 /// The layouts kept, and the shaped runs they were broken from.
 #[derive(Clone, Default)]
@@ -152,14 +151,12 @@ impl TextCache {
 }
 
 /// Whether a max-content layout of `run` can stand in for one at a
-/// width: it is start-aligned and no letter spacing, its own or a
-/// span's, is negative or NaN (a negative one can make the running x
-/// non-monotonic, so a position mid-line can pass the final width).
+/// width: it is start-aligned, so its lines do not move within the
+/// width, and its x only grows along a line
+/// (`InlineRun::advances_forward`), so no position mid-line passes a
+/// width its final width fits.
 fn reusable(run: &InlineRun) -> bool {
-    let spacing = |style: &TextStyle| style.letter_spacing >= 0.0;
-    matches!(run.style.align, Align::Start)
-        && spacing(&run.style)
-        && run.spans.iter().all(|span| spacing(&span.style))
+    matches!(run.style.align, Align::Start) && run.advances_forward()
 }
 
 #[cfg(test)]

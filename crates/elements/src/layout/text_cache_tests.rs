@@ -4,6 +4,7 @@ use vapors_text::LineHeight;
 use super::super::inline::InlineSpan;
 use super::*;
 use crate::style::Face;
+use crate::style::TextStyle;
 
 fn style(align: Align, letter_spacing: f32) -> TextStyle {
     TextStyle {

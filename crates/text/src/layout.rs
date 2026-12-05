@@ -100,6 +100,16 @@ impl Layout {
         self.ink
     }
 
+    /// Whether a line ends at a break the text forces (Parley's
+    /// explicit break: a line feed, carriage return, U+2028 or U+2029),
+    /// not one the width caused.
+    #[must_use]
+    pub fn has_forced_break(&self) -> bool {
+        self.inner
+            .lines()
+            .any(|line| line.break_reason() == parley::BreakReason::Explicit)
+    }
+
     /// The lines, top to bottom.
     pub fn lines(&self) -> impl Iterator<Item = LineInfo> + '_ {
         self.inner.lines().map(|line| LineInfo {
@@ -182,3 +192,7 @@ mod breaks_tests;
 #[cfg(test)]
 #[path = "fallback_tests.rs"]
 mod fallback_tests;
+
+#[cfg(test)]
+#[path = "layout_forced_break_tests.rs"]
+mod forced_break_tests;

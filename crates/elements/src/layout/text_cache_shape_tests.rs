@@ -9,6 +9,7 @@ use super::super::inline::InlineSpan;
 use super::tests::run;
 use super::*;
 use crate::style::Face;
+use crate::style::TextStyle;
 
 /// "Edit words" with a span over "Edit" held by `node`.
 fn spanned(node: u64) -> InlineRun {
