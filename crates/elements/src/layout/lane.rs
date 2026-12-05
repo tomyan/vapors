@@ -41,6 +41,9 @@ pub(crate) struct Lane<K: LaneKind> {
     /// whose styles read them; only those are made again when the
     /// bases change, as they do between a flex parent's size query and
     /// its layout.
+    /// `None`: not known, before the first fill or after a size query
+    /// answered aside at this lane's share
+    /// (`heights_unknown_after_aside_at`).
     pub(super) heights: Option<K::Heights>,
     pub(super) height_readers: FxHashSet<usize>,
     /// Children put in since the last layout, each after the child in
@@ -94,6 +97,37 @@ impl<K: LaneKind> Lane<K> {
             written_starts: FxHashMap::default(),
             facts: FrameFacts::default(),
             born: Vec::new(),
+        }
+    }
+
+    /// Takes the height bases this lane's leaves were made with for
+    /// unknown, for a size query at `share` that is answered by a lane
+    /// made aside (`lane_aside.rs`). That fill lays every child out at
+    /// the query's height bases. At this lane's own share, and for a
+    /// kind whose children are asked the same whatever the height bases
+    /// unless their styles read them (`LaneKind::LAYOUT_TAKES_ASIDE`),
+    /// the children that read the height bases are then left, with
+    /// everything below them, as the query laid them out; no other
+    /// child differs. With the bases unknown, the lane's next fill lays
+    /// those children out again (`fill`, `fill_changed`) and no other.
+    /// Unknown and not the query's bases: a fill at those would skip
+    /// the readers, whose layouts for them were in the lane made aside.
+    /// `written` is left alone: the leaves and starts are still the
+    /// written ones.
+    ///
+    /// At another share every child is asked otherwise, and for the
+    /// other kind every item: neither is put right here
+    /// (docs/plans/aside-fill-below-children.md, section 3).
+    ///
+    /// No test fails without the two conditions, or with the query's
+    /// bases in place of unknown. Each keeps this to the case that was
+    /// reviewed: unknown at another share, or for a flex lane, would
+    /// only ask readers once more; and no fill has been found at a size
+    /// query's bases after one answered aside, which is where the
+    /// query's bases in place of unknown would go wrong.
+    pub(super) fn heights_unknown_after_aside_at(&mut self, share: &K::Share) {
+        if K::LAYOUT_TAKES_ASIDE && self.share.as_ref() == Some(share) {
+            self.heights = None;
         }
     }
 

@@ -62,7 +62,8 @@ impl BoxTree<'_> {
     }
 
     /// The run of the children of the container in `slot`, as `c`,
-    /// from a lane made aside: the container's lane is not touched.
+    /// from a lane made aside: the container's lane is not touched
+    /// here (`lane_answer` has it forget its height bases first).
     pub(super) fn fill_aside<K: LaneKind>(
         &mut self,
         slot: usize,
@@ -179,3 +180,7 @@ mod total_tests;
 #[cfg(test)]
 #[path = "lane_aside_taken_tests.rs"]
 mod taken_tests;
+
+#[cfg(test)]
+#[path = "lane_aside_readers_tests.rs"]
+mod readers_tests;

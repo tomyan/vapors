@@ -155,6 +155,7 @@ mod lane_block_stale;
 mod lane_chain;
 mod lane_children;
 mod lane_drift;
+mod lane_edit_readers;
 mod lane_flex;
 mod lane_flex_heights;
 mod lane_frame_declines;
