@@ -136,3 +136,28 @@ fn text_with_a_forced_break_is_refused_where_every_break_is_taken_for_a_wrap() {
 
     // Then: refused, not measured as wrapped at 400
 }
+
+#[test]
+fn text_a_negative_spacing_wraps_short_of_its_own_width_measures_no_more_than_unbroken() {
+    // Given: "cc" takes x back 30 px a letter, so the run ends under a
+    // width that "bbbbbbbb" passed on the way
+    let mut run = run("a bbbbbbbb cc");
+    let tight = TextStyle {
+        letter_spacing: -30.0,
+        ..run.style
+    };
+    run.spans.push(crate::layout::inline::InlineSpan {
+        node: vapors_dom::NodeId(1),
+        range: 11..13,
+        style: tight,
+        visible: true,
+    });
+    let unbroken = measured(&run, 1.0, AvailableSpace::MaxContent);
+    let offered = unbroken + 12.0;
+
+    // When
+    let width = measured(&run, 1.0, AvailableSpace::Definite(offered));
+
+    // Then: its unbroken width, not the width that wrapped it
+    assert_eq!(width.to_bits(), unbroken.to_bits(), "offered {offered}");
+}

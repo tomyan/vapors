@@ -100,8 +100,9 @@ impl Layout {
         self.ink
     }
 
-    /// Whether a line ends at a break the text forces (a newline Parley
-    /// keeps), not one the width caused.
+    /// Whether a line ends at a break the text forces (a line feed or
+    /// carriage return, Parley's explicit break), not one the width
+    /// caused.
     #[must_use]
     pub fn has_forced_break(&self) -> bool {
         self.inner

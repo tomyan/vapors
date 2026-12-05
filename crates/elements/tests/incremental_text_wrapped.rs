@@ -10,7 +10,7 @@ use support::{document, element, text};
 use vapors_dom::Dom;
 use vapors_elements::Viewport;
 
-const CSS: &str = ".column { width: 200px; }";
+const CSS: &str = ".column { width: 200px; } .tight { letter-spacing: -1px; }";
 
 const VIEW: Viewport = Viewport {
     width: 640.0,
@@ -25,28 +25,49 @@ const VIEW: Viewport = Viewport {
 /// the text out unbroken, which would be a second layout.
 const WRAPPED_PARAGRAPH_LAYOUTS: usize = 1;
 
-#[test]
-fn a_wrapped_paragraph_whose_text_changes_is_laid_out_at_its_width_only() {
-    // Given: a paragraph on several lines
+/// With a negative letter spacing: that layout and the unbroken one.
+/// A line of such text can pass the width and end under it, so the
+/// wrap does not tell that the unbroken text is wider, and
+/// `measure_text` lays it out unbroken to learn its fit-content width.
+const TIGHT_PARAGRAPH_LAYOUTS: usize = 2;
+
+/// A document holding one paragraph of `class` on several lines, and
+/// then other words in it, still on several lines.
+fn rewrapped(class: &str) -> vapors_elements::Document {
     let mut doc = document();
     doc.add_stylesheet("column.css", CSS).expect("parses");
     let body = doc.body();
-    let column = element(&mut doc, body, "div", "column");
+    let column = element(&mut doc, body, "div", class);
     let words = text(
         &mut doc,
         column,
         "one two three four five six seven eight nine ten",
     );
     doc.update(VIEW).expect("updates");
-
-    // When: other words, still on several lines
     doc.set_text(
         words,
         "ten nine eight seven six five four three two one zero",
     );
     doc.update(VIEW).expect("updates");
+    doc
+}
+
+#[test]
+fn a_wrapped_paragraph_whose_text_changes_is_laid_out_at_its_width_only() {
+    // Given, When
+    let doc = rewrapped("column");
 
     // Then
     assert_eq!(doc.text_layouts_built(), WRAPPED_PARAGRAPH_LAYOUTS);
+    assert_matches_full(&Rc::new(RefCell::new(doc)), VIEW, "after the words change");
+}
+
+#[test]
+fn a_wrapped_paragraph_with_negative_spacing_is_also_laid_out_unbroken() {
+    // Given, When
+    let doc = rewrapped("column tight");
+
+    // Then
+    assert_eq!(doc.text_layouts_built(), TIGHT_PARAGRAPH_LAYOUTS);
     assert_matches_full(&Rc::new(RefCell::new(doc)), VIEW, "after the words change");
 }
