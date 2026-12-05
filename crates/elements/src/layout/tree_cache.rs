@@ -13,7 +13,7 @@ impl BoxTree<'_> {
         // No test fails without this drop: a cleared box makes its
         // lane's child stale, and a lane with a stale child is not
         // answered aside for the rest of the layout (`answers_aside`).
-        // Dropped all the same, so a kept total never rests on that
+        // Dropped all the same, so a kept lane never rests on that
         // alone.
         self.asides.clear();
         for &slot in slots {

@@ -114,6 +114,6 @@ const LIST: usize = 4 + 3;
 /// each of its 5 rows once for the first height query, and at the
 /// layout, which knows the list's height, asks again the 3 that read
 /// it: the two of percentage `min-height` and the one of percentage
-/// `top`. The column asks none: it hands itself to Taffy for its
-/// growing list.
-const READERS: usize = 5 + 3;
+/// `top`. The column's lane asks its head, then meets its growing list
+/// and hands the column to Taffy (`FlexGrow`): 1 ask.
+const READERS: usize = 5 + 3 + 1;

@@ -117,10 +117,9 @@ fn a_query_at_another_width_is_not_answered_from_the_kept_total() {
 /// The layout the column gave the list, at `width` in place of the
 /// width the list was laid out at.
 fn layout_at(tree: &BoxTree<'_>, list: usize, width: f32) -> LayoutInput {
-    let asked = tree.boxes[list].asked.iter().map(|ask| ask.input);
+    let mut asked = tree.boxes[list].asked.iter().map(|ask| ask.input);
     let mut layout = asked
-        .filter(|input| input.run_mode == RunMode::PerformLayout)
-        .last()
+        .rfind(|input| input.run_mode == RunMode::PerformLayout)
         .expect("the column laid the list out");
     layout.known_dimensions.width = Some(width);
     layout.parent_size.width = Some(width);
