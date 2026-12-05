@@ -5,23 +5,14 @@
 //! written at the old width, fills a lane aside for the first and
 //! answers the second from the first one's total (`lane_aside.rs`);
 //! then the layout fills the written lane. Before entry 238 each query
-//! filled a lane: three asks of every row (commit 08a275f7 pins that).
+//! filled a lane: three asks of every row (#675 has the counts).
 #![allow(clippy::float_cmp)] // whole pixels, compared exactly
 
 use crate::support;
 
 use support::column_list_page::{column_list, per_row};
-use vapors_elements::UpdateCounts;
 
 const WIDER: (f32, f32) = (400.0, 600.0);
-
-fn asked(counts: &UpdateCounts) -> usize {
-    counts.lane_children_asked
-}
-
-fn laid_out(counts: &UpdateCounts) -> usize {
-    counts.boxes_laid_out
-}
 
 #[test]
 fn both_containers_are_laid_out_by_lanes() {
@@ -38,14 +29,14 @@ fn both_containers_are_laid_out_by_lanes() {
 #[test]
 fn a_width_change_asks_each_row_twice_and_lays_it_out_twice() {
     // Given, When
-    let (asked, laid_out) = (per_row("", WIDER, asked), per_row("", WIDER, laid_out));
+    let per_row = per_row("", WIDER);
 
     // Then: the first height query and the layout each ask every row.
     // The second query, with the first one's width and height bases,
     // is answered from the first one's total and asks none. It was a
     // third ask that laid nothing out: every row answered it from its
     // cache, having been asked the same.
-    assert_eq!((asked, laid_out), (2, 2));
+    assert_eq!((per_row.asked, per_row.laid_out), (2, 2));
 }
 
 #[test]

@@ -306,7 +306,7 @@ of `Kept` as today.
 ## 7. Slice 4: a size query repeated at one width is answered once
 
 Measured with `UpdateCounts::lane_children_asked`, the times a lane asked
-a child and had its answer (entry 238; 08a275f7 pins the state before):
+a child and had its answer (entry 238, #675):
 
 | per row, on a width change | before | after |
 |---|---|---|
@@ -335,8 +335,7 @@ widths, the narrowest first, and `tests/corpus_resized.rs`, which takes
 one document through every viewport of each fixture that has several, and
 back.
 
-08a275f7's message says the dashboard asked each row 5 times, from four
-height queries. That was the counter's error: it counted a row's own lane
-asking its first cell before declining (an order row has absolute cells),
-twice per row. The counter now counts a child once it has answered, and
-the dashboard is 3 before and 2 after, as the test page.
+The counter counts a child once it has answered. An order row's own lane
+declines at its first absolute cell and Taffy lays the row out; counted
+before the answer, that added one ask per row layout, and the dashboard
+read 5 asks per row where the lane of the orders card makes 3.

@@ -77,19 +77,32 @@ impl ColumnList {
     }
 }
 
+/// What a width change counts for each row more.
+pub struct PerRow {
+    /// Times a lane asked the row (`lane_children_asked`).
+    pub asked: usize,
+    /// Times the row was laid out (`boxes_laid_out`).
+    pub laid_out: usize,
+}
+
 /// What a width change from `from` to `to` counts for each row more:
-/// `count` of the update on a page of 12 rows less that on one of 4,
-/// over the 8 rows between, so what is outside the rows cancels. Both
-/// pages are also held against a fresh update at `to`.
-pub fn per_row(css: &str, (from, to): (f32, f32), count: fn(&UpdateCounts) -> usize) -> usize {
+/// the counts of the update on a page of 12 rows less those on one of
+/// 4, over the 8 rows between, so what is outside the rows cancels.
+/// Both pages are also held against a fresh update at `to`.
+pub fn per_row(css: &str, (from, to): (f32, f32)) -> PerRow {
     let counted = |rows: usize| {
         let page = column_list(rows, css, from);
         let counts = page.update_at(to);
         page.assert_fresh_at(to, &format!("{rows} rows, {from} to {to}, `{css}`"));
-        count(&counts)
+        counts
     };
     let (few, many) = (counted(4), counted(12));
-    let more = many.checked_sub(few).expect("more rows count no less");
-    assert_eq!(more % 8, 0, "{more} more for 8 rows more, `{css}`");
-    more / 8
+    let each = |more: usize| {
+        assert_eq!(more % 8, 0, "{more} more for 8 rows more, `{css}`");
+        more / 8
+    };
+    PerRow {
+        asked: each(many.lane_children_asked - few.lane_children_asked),
+        laid_out: each(many.boxes_laid_out - few.boxes_laid_out),
+    }
 }

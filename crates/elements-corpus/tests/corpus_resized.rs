@@ -69,3 +69,32 @@ fn a_fixture_resized_through_its_viewports_lays_out_as_chromium_does() {
         failures.join("\n")
     );
 }
+
+#[test]
+fn resized_list_is_laid_out_by_its_lanes_at_each_width() {
+    // Given: the fixture whose boxes hold what a lane keeps between
+    // widths; a lane that declined would give the same boxes by Taffy
+    let fixture = all().into_iter().find(|f| f.name == "resized_list");
+    let fixture = fixture.expect("resized_list is a fixture");
+    let doc = mounted(&fixture);
+    let widths = chromium_boxes(fixture.name);
+    boxes_at(&doc, fixture.name, widths[0].0);
+
+    for (viewport, _) in &widths[1..] {
+        // When
+        boxes_at(&doc, fixture.name, *viewport);
+        let counts = doc.borrow().update_counts();
+
+        // Then
+        let at = size(*viewport);
+        assert_eq!(counts.lane_children_asked, ASKED, "at {at}: {counts:#?}");
+    }
+}
+
+/// The asks of one width change of `resized_list`. The list's lane
+/// asks each of its 4 rows twice: for the column's first height query
+/// of the list, answered aside, and for the list's layout (the second
+/// height query is answered from the first one's total). The column's
+/// lane asks each of its 3 items once, for its own layout. A lane that
+/// declined would ask none of its children.
+const ASKED: usize = 2 * 4 + 3;

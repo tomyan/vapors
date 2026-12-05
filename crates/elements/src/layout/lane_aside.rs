@@ -15,14 +15,15 @@
 //! lane made aside is kept, with what it was made from (`AsideTotal`),
 //! and a query made from the same is answered from it. What a total is
 //! made from is the share, the height bases and the gap, which are all
-//! a child's leaf reads of its container (`lane_share.rs`), and the
-//! children, which `answers_aside` requires unchanged. The total is
-//! kept in the layout's `BoxTree`, so it does not outlive the update,
-//! and is dropped when any box's cache is cleared or its container's
-//! lane is filled (`forget_aside`). Those two drops are not reached by
-//! any test: a changed child already keeps its lane off this path. The
-//! height bases are in the key and no test has two queries that differ
-//! in them: a block lane's are unknown in every size query.
+//! a child's leaf reads of its container (`lane_share.rs`,
+//! `lane_flex_share.rs`), and the children, which `answers_aside`
+//! requires unchanged. The total is kept in the layout's `BoxTree`, so
+//! it does not outlive the update, and is dropped when `BoxTree::clear`
+//! clears a box's cache or its container's lane is filled
+//! (`forget_aside`). No test fails without those two drops: a changed
+//! child already keeps its lane off this path. The height bases are in
+//! the key and no test has two queries that differ in them: a block
+//! lane's are unknown in every size query.
 
 use rustc_hash::FxHashMap;
 
@@ -68,8 +69,8 @@ impl BoxTree<'_> {
         Ok(total)
     }
 
-    /// Drops the total kept for the container in `slot`: its lane is
-    /// being filled, so its children are asked and may change.
+    /// Drops the total kept for the container in `slot`, whose lane is
+    /// being filled: a defence, as its call says, not a need.
     pub(super) fn forget_aside<K: LaneKind>(&mut self, slot: usize) {
         K::asides(&mut self.asides).remove(&slot);
     }
