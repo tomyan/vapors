@@ -1,7 +1,8 @@
 # Flag holders: a pointer or focus flag change visits its chains, not the document
 
 Status: built, 2026-12-05 (entry 222). Branch
-`elements/e222-flag-holders` from main dd7f1eb4. Merge is held for the
+`elements/e222-flag-holders`, begun on main dd7f1eb4 and rebased onto
+0137007b; pull request #672. Merge is held for the
 lead.
 
 ## 1. What was measured
@@ -188,8 +189,8 @@ vapors-elements`, on dd7f1eb4 plus this branch.
   --check` exit 0.
 - **The debug scan's cost:** the count tests at 1,000 rows take 0.07 to
   0.12 s each in a debug build.
-- **`cargo xtask ci`** at 4f1b2fb4: 16 of 16 steps, exit 0, 668 s (unit
-  521 s, gpu 30 s).
+- **`cargo xtask ci`** at 4f1b2fb4, on dd7f1eb4 before the rebase: 16 of
+  16 steps, exit 0, 668 s (unit 521 s, gpu 30 s).
 
 ### After the review, on main 0137007b
 
@@ -205,10 +206,19 @@ the branch was rebased onto main 0137007b.
   | Broken | Tests that failed |
   |---|---|
   | A holder out from under the root keeps its flag, as on main | the three of `flag_detached_tests.rs` |
-  | Every element visited again | the seven count tests, the new one among them, and two guard tests that count |
+  | Every element visited again | 9: the six count tests that compare two sizes, the new one among them, and the three guard tests, which count too |
   | `set_flag_on` takes a target not under the root (now through `attached`) | `an_element_not_under_the_root_takes_no_flag_alone` |
   | `set_flag_chain` takes a chain not under the root | `a_chain_not_under_the_root_takes_no_flag` |
 
+- `cargo xtask ci` at 0dd15336, the head pushed as #672: 16 of 16
+  steps, exit 0, 304 s (unit 224 s, gpu 31 s).
+- The independent review's second read, of 0dd15336: nothing blocking.
+  Taken from it: the Chromium script gives each protocol call a
+  deadline, fails what waits when the socket closes, and exits 1 when
+  `#a` or `#p1` shows the flag once `#a` is back in the three cases the
+  tests cite. Seen failing: with the check pointed at the case where
+  Chromium does hover `#a` again, exit 1 naming the line; with the
+  deadline at 1 ms, exit 1 naming the call.
 - The timing below was taken at 4f1b2fb4 on dd7f1eb4, before the
   review's changes and the rebase; neither changes what a flag move
   visits, and it was not taken again.

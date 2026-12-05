@@ -1,6 +1,6 @@
 //! The tree walks pointer input needs: the chain from a node to the
-//! root, the flags set along it, the nearest common ancestor, and the
-//! dispatch itself.
+//! root, the nearest common ancestor, and the dispatch itself. The
+//! flags set along a chain are in `flag_holders.rs`.
 
 use std::cell::RefCell;
 use std::rc::Rc;
