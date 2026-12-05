@@ -86,7 +86,11 @@ fn plain(style: &Style) -> bool {
     let sizes = [size.width.into_raw(), size.height.into_raw()];
     let least = [min.width.into_raw(), min.height.into_raw()];
     let most = [max.width.into_raw(), max.height.into_raw()];
-    let own = [style.flex_basis.into_raw(), style.gap.width.into_raw(), style.gap.height.into_raw()];
+    let own = [
+        style.flex_basis.into_raw(),
+        style.gap.width.into_raw(),
+        style.gap.height.into_raw(),
+    ];
     let margins = [margin.left, margin.right, margin.top, margin.bottom].map(|v| v.into_raw());
     let insides = [padding.left, padding.right, padding.top, padding.bottom];
     let borders = [border.left, border.right, border.top, border.bottom];
@@ -109,9 +113,10 @@ fn plain_insets(style: &Style) -> bool {
 /// query needs the widths equal, or the box's answer narrower than
 /// both: it was at its max-content width, and is at any greater.
 fn stands_for(earlier: &Asked, inputs: &LayoutInput) -> bool {
-    let (AvailableSpace::Definite(was), AvailableSpace::Definite(now)) =
-        (earlier.input.available_space.width, inputs.available_space.width)
-    else {
+    let (AvailableSpace::Definite(was), AvailableSpace::Definite(now)) = (
+        earlier.input.available_space.width,
+        inputs.available_space.width,
+    ) else {
         return false;
     };
     let mut same = earlier.input;
@@ -127,7 +132,10 @@ fn stands_for(earlier: &Asked, inputs: &LayoutInput) -> bool {
             let narrower = |width: f32| width < was && width < now;
             #[allow(clippy::float_cmp)] // the same width, not one near it
             let equal = was == now;
-            equal || earlier.answered.is_some_and(|answer| narrower(answer.width()))
+            equal
+                || earlier
+                    .answered
+                    .is_some_and(|answer| narrower(answer.width()))
         }
         RunMode::PerformHiddenLayout => false,
     }
