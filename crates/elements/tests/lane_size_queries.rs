@@ -106,3 +106,24 @@ fn a_drag_of_widths_is_as_a_fresh_layout_has_it_at_each() {
         page.assert_fresh_at(width, &format!("at {width}"));
     }
 }
+
+#[test]
+fn a_total_is_not_kept_from_one_update_to_the_next() {
+    // Given: a width change to 600 px, whose height query of the list
+    // keeps a total of six rows of 20 px
+    let page = column_list(6, "", 400.0);
+    page.update_at(600.0);
+    assert_eq!(page.rect(page.list)[3], 120.0);
+
+    // When: a row grows 10 px as the window narrows, in one update,
+    // and the window is 600 px again in the next, with no row changed:
+    // a height query made from what the first one was made from
+    page.set_class(page.rows[2], "row tall");
+    page.update_at(500.0);
+    page.update_at(600.0);
+
+    // Then: the list is as tall as its rows are now
+    assert_eq!(page.rect(page.list), [0.0, 0.0, 600.0, 130.0]);
+    assert_eq!(page.rect(page.rows[5]), [0.0, 110.0, 600.0, 20.0]);
+    page.assert_fresh_at(600.0, "wide, narrow with a taller row, wide");
+}
