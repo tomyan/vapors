@@ -4,21 +4,19 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use vapors_dom::{Dom, NodeId, SceneTransform};
+use glam::Vec3;
+use vapors_dom::{Dom, NodeId};
+use vapors_scene3d_model::Transform;
 
 use super::element;
 use super::scene_hits_page::Page;
 
 /// Each value a sink was called with.
-pub type Seen = Rc<RefCell<Vec<SceneTransform>>>;
+pub type Seen = Rc<RefCell<Vec<Transform>>>;
 
 /// No rotation, unit scale, `x` along the x axis.
-pub fn at(x: f32) -> SceneTransform {
-    SceneTransform {
-        translation: [x, 0.0, 0.0],
-        rotation: [0.0, 0.0, 0.0, 1.0],
-        scale: [1.0; 3],
-    }
+pub fn at(x: f32) -> Transform {
+    Transform::from_translation(Vec3::new(x, 0.0, 0.0)).expect("a finite translation")
 }
 
 impl Page {
@@ -65,7 +63,7 @@ impl Page {
             .collect()
     }
 
-    pub fn set(&self, anchor: NodeId, value: SceneTransform) {
+    pub fn set(&self, anchor: NodeId, value: Transform) {
         self.doc.borrow_mut().set_scene_transform(anchor, value);
     }
 

@@ -6,7 +6,8 @@
 //! transform set from a prop does not depend on the cascade. Only the
 //! hover under a pointer over the anchor's scene is tested again.
 
-use vapors_dom::{NodeId, SceneTransform, SceneTransformSink};
+use vapors_dom::{NodeId, SceneTransformSink};
+use vapors_scene3d_model::Transform;
 
 use crate::check::describe;
 use crate::document::Document;
@@ -21,7 +22,7 @@ const NO_SCENE_NODE: &str = "only a 3D scene `group`, `mesh`, `camera` or `light
 #[derive(Default)]
 struct Entry {
     /// What the sink last took; before the watch, what was last set.
-    held: Option<SceneTransform>,
+    held: Option<Transform>,
     sink: Option<SceneTransformSink>,
 }
 
@@ -50,12 +51,12 @@ impl Document {
     /// Holds `value` for `anchor` and calls its sink when the bits
     /// differ from the held one; before the watch, keeps it for the
     /// watch. Refused on any node but a scene node's anchor.
-    pub(crate) fn set_transform(&mut self, anchor: NodeId, value: SceneTransform) {
+    pub(crate) fn set_transform(&mut self, anchor: NodeId, value: Transform) {
         if !self.holds_transform(anchor, "set_scene_transform") {
             return self.refuse_transform(anchor, "set_scene_transform", NO_SCENE_NODE);
         }
         let entry = self.scene_transforms.entries.entry(anchor).or_default();
-        if entry.held.is_some_and(|held| held.same_bits(&value)) {
+        if entry.held.is_some_and(|held| same_bits(&held, &value)) {
             return;
         }
         if entry.sink.is_none() {
@@ -83,7 +84,7 @@ impl Document {
     /// took, or, before the watch, the last set. `None` for a node with
     /// none, and after a sink's error until a set succeeds.
     #[must_use]
-    pub fn scene_transform(&self, anchor: NodeId) -> Option<SceneTransform> {
+    pub fn scene_transform(&self, anchor: NodeId) -> Option<Transform> {
         self.scene_transforms.entries.get(&anchor)?.held
     }
 
@@ -100,7 +101,7 @@ impl Document {
     /// anchor's scene. Refused, the document holds nothing for the
     /// anchor, so an equal set tries again, and every update fails while
     /// the anchor is in the tree, as for any refusal kept on it.
-    fn write_transform(&mut self, anchor: NodeId, value: SceneTransform) {
+    fn write_transform(&mut self, anchor: NodeId, value: Transform) {
         let transforms = &mut self.scene_transforms;
         let entry = (transforms.entries.get_mut(&anchor)).expect("the caller made the entry");
         let sink = entry.sink.as_mut().expect("the caller found the sink");
@@ -148,4 +149,19 @@ impl Document {
             self.refuse(anchor, refusal);
         }
     }
+}
+
+/// Whether `a` and `b` have the same bits: what the document compares to
+/// decide that a set changes nothing. `0.0` and `-0.0` differ, and so do
+/// a rotation `q` and `-q`, which turn alike: setting one over the other
+/// is one write that draws the same.
+fn same_bits(a: &Transform, b: &Transform) -> bool {
+    bits(a) == bits(b)
+}
+
+fn bits(transform: &Transform) -> [u32; 10] {
+    let [tx, ty, tz] = transform.translation().to_array();
+    let [rx, ry, rz, rw] = transform.rotation().to_array();
+    let [sx, sy, sz] = transform.scale().to_array();
+    [tx, ty, tz, rx, ry, rz, rw, sx, sy, sz].map(f32::to_bits)
 }

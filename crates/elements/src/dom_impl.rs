@@ -186,7 +186,7 @@ impl Dom for Document {
         self.scene_hits_moved(anchor);
     }
 
-    fn set_scene_transform(&mut self, anchor: NodeId, value: vapors_dom::SceneTransform) {
+    fn set_scene_transform(&mut self, anchor: NodeId, value: vapors_scene3d_model::Transform) {
         self.set_transform(anchor, value);
     }
 

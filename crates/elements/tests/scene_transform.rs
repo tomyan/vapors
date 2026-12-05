@@ -11,9 +11,11 @@ use std::rc::Rc;
 
 use crate::support;
 
+use glam::{Quat, Vec3};
 use support::scene_hits_page::page;
 use support::scene_transforms::at;
-use vapors_dom::{Dom, SceneTransform};
+use vapors_dom::Dom;
+use vapors_scene3d_model::Transform;
 
 #[test]
 fn a_transform_set_on_each_kind_of_scene_node_reaches_its_sink_once() {
@@ -70,9 +72,9 @@ fn a_rotation_and_its_negative_are_one_write_each() {
     // Given: q and -q turn alike and differ in bits
     let page = page("");
     let seen = page.watch_transform(page.a);
-    let turned = |sign: f32| SceneTransform {
-        rotation: [0.0, sign, 0.0, 0.0],
-        ..at(0.0)
+    let turned = |sign: f32| {
+        let half_turn = Quat::from_xyzw(0.0, sign, 0.0, 0.0);
+        Transform::new(Vec3::ZERO, half_turn, Vec3::ONE).expect("a unit rotation")
     };
     page.set(page.a, turned(1.0));
 

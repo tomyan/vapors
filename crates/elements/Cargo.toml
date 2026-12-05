@@ -33,6 +33,7 @@ vapors-signals.workspace = true
 vapors-a11y.workspace = true
 vapors-css.workspace = true
 vapors-scene.workspace = true
+vapors-scene3d-model.workspace = true
 vapors-shapes.workspace = true
 vapors-text.workspace = true
 taffy.workspace = true
@@ -42,6 +43,7 @@ serde_json.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+glam.workspace = true
 vapors-compiler-examples.workspace = true
 vapors-dom = { workspace = true, features = ["test-support"] }
 serde_json.workspace = true
