@@ -55,6 +55,11 @@ pub(crate) struct SizeAnswer {
 }
 
 impl SizeAnswer {
+    /// The width answered.
+    pub(crate) fn width(&self) -> f32 {
+        self.size.width
+    }
+
     /// What a parent reads from `output`; none when it bubbles an
     /// out-of-flow box up, which the parent places.
     pub(crate) fn of(output: &LayoutOutput) -> Option<Self> {

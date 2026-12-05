@@ -19,11 +19,14 @@ pub(crate) struct LayoutWork {
 }
 
 /// What a layout settles besides the boxes: the changed owners, the
-/// slots built this update, and whether lanes lay containers out.
+/// slots built this update, whether lanes lay containers out, and
+/// whether an out-of-flow box may be answered as it was asked before
+/// (`oof_reuse.rs`).
 pub(crate) struct Settling {
     pub(crate) changed: Vec<Changed>,
     pub(crate) built: Vec<usize>,
     pub(crate) lanes: bool,
+    pub(crate) reuse: bool,
 }
 
 impl Settling {
@@ -34,6 +37,7 @@ impl Settling {
             changed,
             built: Vec::new(),
             lanes: true,
+            reuse: true,
         }
     }
 }

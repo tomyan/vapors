@@ -42,7 +42,8 @@ pub(crate) fn check_layout_against_fresh(
 }
 
 /// `root`'s boxes built and laid out with no cache and no lane, so a
-/// lane's layout is compared with Taffy's block layout.
+/// lane's layout is compared with Taffy's block layout, and with no
+/// ask answered as an earlier one (`oof_reuse.rs`).
 fn fresh_layout(source: &Source<'_>, root: NodeId, layout: Inputs<'_>) -> Placed {
     let fresh = Placed {
         boxes: build(source, root).into(),
@@ -57,6 +58,7 @@ fn fresh_layout(source: &Source<'_>, root: NodeId, layout: Inputs<'_>) -> Placed
         changed: Vec::new(),
         built: Vec::new(),
         lanes: false,
+        reuse: false,
     };
     let laid = lay_out(fresh, texts, viewport.scale, size, layout.calcs, settling);
     laid.unwrap_or_else(|failed| panic!("a fresh layout failed: {}", failed.0))

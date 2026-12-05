@@ -54,6 +54,7 @@ mod layout_box;
 pub(crate) mod layout_check;
 mod marks;
 mod measure;
+mod oof_reuse;
 mod owners;
 mod rebuild;
 #[cfg(debug_assertions)]
@@ -139,6 +140,7 @@ pub(crate) fn lay_out(
         disowned: 0,
         lanes: &mut lanes,
         lanes_enabled: settling.lanes,
+        reuse: settling.reuse,
         stale: settling.built.into_iter().collect(),
         lane_counts: LaneCounts::default(),
     };

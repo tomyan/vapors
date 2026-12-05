@@ -72,6 +72,7 @@ pub(crate) fn compare_each(
         disowned: 0,
         lanes: &mut lanes,
         lanes_enabled: false,
+        reuse: false,
         stale: rustc_hash::FxHashSet::default(),
         lane_counts: crate::layout::lane_layout::LaneCounts::default(),
     };

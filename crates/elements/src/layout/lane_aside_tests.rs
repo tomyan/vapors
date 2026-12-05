@@ -38,6 +38,7 @@ fn asked(doc: &mut Document, rows: usize, ask: impl FnOnce(&mut BoxTree<'_>, usi
         disowned: 0,
         lanes: &mut lanes,
         lanes_enabled: true,
+        reuse: true,
         stale: rustc_hash::FxHashSet::default(),
         lane_counts: crate::layout::lane_layout::LaneCounts::default(),
     };

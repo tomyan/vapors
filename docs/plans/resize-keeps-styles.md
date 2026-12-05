@@ -282,7 +282,12 @@ benchmark.
 4. Not started, layout: on a width change the `.orders` lane builds its
    tree again leaf by leaf though no leaf changes (7.6% of the main
    thread's samples in entry 235's profile), and a row with no in-flow
-   child runs Taffy's block algorithm (10.1%).
+   child runs Taffy's block algorithm (10.1%). It also lays every row
+   out twice in one update: the container's size query finds the lane
+   written with another share and answers aside, on a lane it throws
+   away (`lane_aside.rs`), and the layout that follows fills the lane
+   again, with another parent height, so Taffy's one kept layout per box
+   misses both times (seen in entry 236: 2 boxes laid out per row).
 5. Not started, platform, and not layout: `vapors_platform` configures
    its surface on every size (`crates/platform/src/surface.rs`), and
    wgpu-hal's Vulkan swapchain release waits for the device to be idle.
@@ -372,8 +377,10 @@ Written before the change. Red before it:
   after a kept width change is laid out. Each is held against the same
   document updated from scratch (`oracle.rs`).
 - `crates/gui-bench-app/src/tests/resize_counts.rs`: the dashboard
-  narrowed from 1280 to 1100 px lays out 270 boxes more at 300 rows than
-  at 30.
+  narrowed from 1280 to 1100 px lays out 540 boxes more at 300 rows than
+  at 30, where it was 2,970: each row twice and no cell. The test was
+  first written to want 270; the green run showed the row itself laid out
+  twice in one update (slice 4), and the test now says so.
 
 Guards, green before and after:
 

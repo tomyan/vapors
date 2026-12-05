@@ -31,6 +31,7 @@ impl Document {
             changed: std::mem::take(&mut built.changed),
             built: built.slots.clone(),
             lanes,
+            reuse: true,
         };
         let laid_out = lay_out(boxes, texts, viewport.scale, size, &kept.calcs, settling);
         let work = match &laid_out {

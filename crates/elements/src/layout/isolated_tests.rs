@@ -52,6 +52,7 @@ impl Texts {
             changed,
             built,
             lanes: true,
+            reuse: true,
         };
         lay_out(
             placed,

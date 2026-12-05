@@ -39,6 +39,10 @@ pub(crate) struct BoxTree<'f> {
     /// fresh layout, which compares a lane with Taffy.
     pub(crate) lanes: &'f mut Lanes,
     pub(crate) lanes_enabled: bool,
+    /// Whether an out-of-flow box may be answered as it was asked
+    /// before (`oof_reuse.rs`): not in the debug check's fresh layout,
+    /// which asks Taffy plainly.
+    pub(crate) reuse: bool,
     /// Slots built this update or whose cache this layout cleared, each
     /// once: a lane child among them is laid out again
     /// (`lane_layout.rs`).
@@ -68,6 +72,11 @@ impl BoxTree<'_> {
             return compute_hidden_layout(self, id);
         }
         let in_block = block.is_some();
+        let inputs = if in_block {
+            inputs
+        } else {
+            self.as_asked_before(id, inputs)
+        };
         compute_cached_layout(self, id, inputs, |tree, id, inputs| {
             let mut output = tree.dispatch(id, inputs, block);
             if inputs.run_mode == RunMode::PerformLayout {

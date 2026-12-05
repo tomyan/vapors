@@ -1,8 +1,8 @@
 //! Where an absolutely positioned cell is laid out again on a width
 //! change, as before slice 2 (docs/plans/resize-keeps-styles.md): its
 //! style or a descendant's holds a percentage, its insets do not fix
-//! one edge in px, it has a size of its own to keep in proportion, or
-//! it does not fit the row at one of the two widths. Each case is held
+//! one edge in px, it has a size of its own to keep in proportion, it is
+//! in the flow, or it does not fit the row at one of the two widths. Each case is held
 //! against a fresh update's result, and the count shows the cell was
 //! asked as Taffy asks it: more than the row laid out per row.
 #![allow(clippy::float_cmp)] // whole pixels, compared exactly
@@ -48,6 +48,17 @@ fn a_cell_whose_insets_do_not_fix_one_edge_in_px_is_laid_out_again() {
         // Then
         assert!(per_row > 1, "{case}: {per_row} laid out per row");
     }
+}
+
+#[test]
+fn a_cell_in_the_flow_is_laid_out_again() {
+    // Given, When: a flex item moved 4 px by `left`, its row the flex
+    // container; its parent asks it, not Taffy's out-of-flow layout
+    let css = ".row { display: flex; } .cell { position: relative; left: 4px; }";
+    let per_row = laid_out_per_row(css, None, WIDER);
+
+    // Then
+    assert!(per_row > 1, "{per_row} laid out per row");
 }
 
 #[test]

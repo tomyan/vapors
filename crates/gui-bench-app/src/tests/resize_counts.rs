@@ -4,7 +4,7 @@
 //! orders are where a dashboard first shown at that size has them. Each step
 //! prints its whole `UpdateCounts` (`--no-capture` shows them), which is
 //! the instrumented resize the entry asked for. A width change lays out
-//! each order row and none of its cells while every cell fits its row
+//! each order row, twice, and none of its cells while every cell fits its row
 //! (slice 2 of the same plan).
 #![allow(clippy::float_cmp)] // whole pixels, compared exactly
 use super::support::{by_class, rect, with_rows};
@@ -136,14 +136,17 @@ fn laid_out_narrowing_to_1100(rows: usize) -> usize {
 }
 
 #[test]
-fn a_width_change_lays_out_one_box_for_each_order_row_more() {
+fn a_width_change_lays_out_each_order_row_and_none_of_its_cells() {
     // Given, When
     let (few, many) = (
         laid_out_narrowing_to_1100(30),
         laid_out_narrowing_to_1100(300),
     );
 
-    // Then: 270 rows more, and of each its own box: not its five cells
-    // or what is in them, which was 11 boxes a row (plan, 5.1)
-    assert_eq!(many - few, 270, "{few} at 30 rows, {many} at 300");
+    // Then: for each of the 270 rows more, the row's own box, twice:
+    // the orders' lane answers its container's size query aside and
+    // then lays out, each time asking every row (`lane_aside.rs`; the
+    // plan's slice 4). None of its five cells or what is in them,
+    // which made it 11 boxes a row (plan, 5.1).
+    assert_eq!(many - few, 2 * 270, "{few} at 30 rows, {many} at 300");
 }
