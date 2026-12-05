@@ -1,0 +1,15 @@
+{"viewports": [
+{"viewport": [640,240], "scale": 1,
+"boxes": [
+{"height":204,"tag":"html","width":640,"x":0,"y":0},
+{"height":188,"tag":"body","width":624,"x":8,"y":8},
+{"height":44,"tag":"div","width":150,"x":8,"y":8},
+{"height":40,"tag":"div","width":59.25,"x":148,"y":8},
+{"height":44,"tag":"div","width":200,"x":8,"y":56},
+{"height":40,"tag":"div","width":60,"x":148,"y":56},
+{"height":44,"tag":"div","width":240,"x":8,"y":104},
+{"height":20,"tag":"div","width":98.421875,"x":148,"y":104},
+{"height":44,"tag":"div","width":400,"x":8,"y":152},
+{"height":20,"tag":"div","width":98.421875,"x":148,"y":152}
+]}
+]}

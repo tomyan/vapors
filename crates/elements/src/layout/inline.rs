@@ -33,6 +33,17 @@ pub(crate) struct InlineRun {
     pub(crate) spans: Vec<InlineSpan>,
 }
 
+impl InlineRun {
+    /// Whether the running x only grows along a line: no letter
+    /// spacing, the run's or a span's, is negative or NaN. A negative
+    /// one can take x back, so a position mid-line can pass a width the
+    /// whole line ends under.
+    pub(crate) fn advances_forward(&self) -> bool {
+        let forward = |style: &TextStyle| style.letter_spacing >= 0.0;
+        forward(&self.style) && self.spans.iter().all(|span| forward(&span.style))
+    }
+}
+
 /// Builds a run piece by piece.
 pub(crate) struct Collector {
     run: InlineRun,
