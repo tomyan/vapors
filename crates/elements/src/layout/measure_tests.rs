@@ -1,5 +1,6 @@
 //! A text box offered a width its lines fit within the slack measures
-//! that width, not the slack past it.
+//! that width, not the slack past it; offered any definite width it
+//! measures its fit-content width.
 
 use taffy::{AvailableSpace, Size};
 use vapors_text::{Align, FontSystem, LineHeight};
@@ -67,4 +68,58 @@ fn text_wider_than_the_slack_past_its_width_measures_its_own_width() {
 
     // Then: the widest word, not clamped to 0
     assert!(width > 10.0, "{width}");
+}
+
+/// The two words' min-content and max-content widths at `scale`.
+fn intrinsic_widths(run: &InlineRun, scale: f32) -> (f32, f32) {
+    let widest_word = measured(run, scale, AvailableSpace::MinContent);
+    let unbroken = measured(run, scale, AvailableSpace::MaxContent);
+    assert!(widest_word + 8.0 < unbroken, "{widest_word} {unbroken}");
+    (widest_word, unbroken)
+}
+
+#[test]
+fn wrapped_text_offered_more_than_its_widest_word_measures_the_width_offered() {
+    for scale in [1.0, 2.0] {
+        // Given: a width that holds the widest word and not both
+        let run = run("Maria Gonzalez");
+        let (widest_word, unbroken) = intrinsic_widths(&run, scale);
+        let offered = f32::midpoint(widest_word, unbroken);
+
+        // When
+        let width = measured(&run, scale, AvailableSpace::Definite(offered));
+
+        // Then: fit-content, not the widest wrapped line
+        assert_eq!(width.to_bits(), offered.to_bits(), "at {scale}");
+    }
+}
+
+#[test]
+fn text_offered_less_than_its_widest_word_measures_the_widest_word() {
+    for scale in [1.0, 2.0] {
+        // Given
+        let run = run("Maria Gonzalez");
+        let (widest_word, _) = intrinsic_widths(&run, scale);
+
+        // When
+        let width = measured(&run, scale, AvailableSpace::Definite(widest_word / 2.0));
+
+        // Then
+        assert_eq!(width.to_bits(), widest_word.to_bits(), "at {scale}");
+    }
+}
+
+#[test]
+fn text_offered_more_than_its_unbroken_width_measures_the_unbroken_width() {
+    for scale in [1.0, 2.0] {
+        // Given
+        let run = run("Maria Gonzalez");
+        let (_, unbroken) = intrinsic_widths(&run, scale);
+
+        // When
+        let width = measured(&run, scale, AvailableSpace::Definite(unbroken + 20.0));
+
+        // Then
+        assert_eq!(width.to_bits(), unbroken.to_bits(), "at {scale}");
+    }
 }

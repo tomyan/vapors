@@ -70,6 +70,7 @@ macro_rules! fixtures {
 }
 
 fixtures![
+    abs_block_fit_content::AbsBlockFitContent,
     appearance::Appearance,
     block_margins::BlockMargins,
     borders::Borders,

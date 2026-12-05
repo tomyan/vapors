@@ -7,8 +7,9 @@ use vapors_text::{FontSystem, Layout, Shaped, Span, Style, fits};
 
 use super::inline::InlineRun;
 
-/// The size of `run`: its width is the widest line, its height the sum
-/// of its lines.
+/// The size of `run`: its width is the widest line, or the fit-content
+/// width when a definite width is offered (`measured_width`); its
+/// height the sum of its lines.
 pub(crate) fn measure_text(
     (fonts, cache): (&mut FontSystem, &mut super::TextCache),
     scale: f32,
@@ -22,23 +23,40 @@ pub(crate) fn measure_text(
         AvailableSpace::MaxContent => None,
     });
     let layout = cache.layout(fonts, scale, run, width);
+    let unbroken = || cache.layout(fonts, scale, run, None).width() / scale;
     Size {
         width: known
             .width
-            .unwrap_or_else(|| measured_width(&layout, scale, width)),
+            .unwrap_or_else(|| measured_width(&layout, scale, width, unbroken)),
         height: known.height.unwrap_or(layout.height() / scale),
     }
 }
 
-/// `layout`'s width in CSS pixels, no wider than a definite `width`
-/// its lines fit (`vapors_text::fits`): a line within the fit slack of
-/// the width it was offered measures that width, not up to
-/// 1/(64 * scale) px more.
-fn measured_width(layout: &Layout, scale: f32, width: Option<f32>) -> f32 {
-    let measured = layout.width() / scale;
+/// `layout`'s width in CSS pixels. Offered a definite `width`, it is
+/// the fit-content width, min(max-content, max(min-content, `width`))
+/// (CSS Sizing 3, 5.1), which is what Taffy's containers expect of a
+/// leaf: wrapped text short of the width it was offered measures that
+/// width, as Chromium sizes a shrink-to-fit box. A line within the fit
+/// slack of the width (`vapors_text::fits`) measures the width, not up
+/// to 1/(64 * scale) px more. `unbroken` is the max-content width,
+/// asked only of text on more than one line.
+fn measured_width(
+    layout: &Layout,
+    scale: f32,
+    width: Option<f32>,
+    unbroken: impl FnOnce() -> f32,
+) -> f32 {
+    let widest_line = layout.width() / scale;
     match width {
-        Some(width) if fits(layout.width(), width * scale) => measured.min(width),
-        _ => measured,
+        Some(width) if fits(layout.width(), width * scale) => {
+            let wrapped = widest_line < width && layout.lines().nth(1).is_some();
+            if wrapped {
+                widest_line.max(width.min(unbroken()))
+            } else {
+                widest_line.min(width)
+            }
+        }
+        _ => widest_line,
     }
 }
 
