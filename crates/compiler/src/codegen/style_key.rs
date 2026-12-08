@@ -76,9 +76,16 @@ impl Emitter<'_> {
         var: &str,
     ) -> Result<(), CompileError> {
         let name = self.key_static(&Keyed::element(element), var)?;
-        self.line(format!(
-            "let {var} = dom.borrow_mut().create_keyed_element(&{name});"
-        ));
+        let fixed = matches!(element.children.as_slice(), [crate::ast::Node::Text(_)])
+            && self
+                .winners
+                .is_some_and(|w| w.fixed_flex(self.source.position(element.offset)));
+        let create = if fixed {
+            "create_fixed_text_element"
+        } else {
+            "create_keyed_element"
+        };
+        self.line(format!("let {var} = dom.borrow_mut().{create}(&{name});"));
         Ok(())
     }
 

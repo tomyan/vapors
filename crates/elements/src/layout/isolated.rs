@@ -63,12 +63,14 @@ pub(crate) struct Before {
     pub(crate) asked: Vec<Asked>,
     pub(crate) style: Style,
     pub(crate) natural: Option<[f32; 2]>,
+    fixed_text: bool,
 }
 
 impl Before {
     /// What `old`, the box replaced, held.
     pub(crate) fn of(old: LayoutBox) -> Self {
         Self {
+            fixed_text: old.fixed_text && old.hoisted.is_empty(),
             cache: old.cache,
             layout: old.layout,
             asked: old.asked,
@@ -143,7 +145,10 @@ impl BoxTree<'_> {
             .asked
             .sort_by_key(|asked| asked.input.run_mode == RunMode::PerformLayout);
         for asked in &before.asked {
-            let Some(old) = Answer::of(asked, &mut before.cache) else {
+            let mut cached = *asked;
+            cached.input =
+                super::fixed_text::cache_key(before.fixed_text, &before.style, &asked.input);
+            let Some(old) = Answer::of(&cached, &mut before.cache) else {
                 return Isolation::Unknown;
             };
             let new = self.ask(id, asked);
@@ -162,7 +167,11 @@ impl BoxTree<'_> {
     /// boxes only on a cache miss, when never asked, or when hoisted
     /// from above; `Differs` when styled otherwise.
     fn not_comparable(&self, slot: usize, at_root: bool, before: &Before) -> Option<Isolation> {
-        if at_root || before.asked.is_empty() || self.hoisted_from_above(slot) {
+        if at_root
+            || before.asked.is_empty()
+            || self.hoisted_from_above(slot)
+            || before.fixed_text != self.boxes[slot].fixed_text
+        {
             return Some(Isolation::Unknown);
         }
         self.styled_otherwise(slot, before)

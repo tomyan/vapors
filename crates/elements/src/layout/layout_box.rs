@@ -72,6 +72,7 @@ pub(crate) struct LayoutBox {
     /// in this one: only a kept box's kept paint may stay in place
     /// (`kept_box.rs`).
     pub(crate) kept: bool,
+    pub(crate) fixed_text: bool,
 }
 
 impl LayoutBox {
@@ -98,6 +99,7 @@ impl LayoutBox {
             run_of_field: None,
             text_marks: None,
             kept: false,
+            fixed_text: false,
         }
     }
 

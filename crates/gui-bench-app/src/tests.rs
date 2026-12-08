@@ -9,6 +9,7 @@ mod controls_behaviour;
 mod data_colours;
 mod data_colours_oracle;
 mod filter_rows;
+mod fixed_text;
 mod layout;
 mod list_behaviour;
 mod list_layout;

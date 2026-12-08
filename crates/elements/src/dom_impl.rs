@@ -27,6 +27,16 @@ impl Dom for Document {
         node
     }
 
+    fn create_fixed_text_element(&mut self, key: &'static StyleKey) -> NodeId {
+        let node = self.create_keyed_element(key);
+        self.arena
+            .get_mut(node, "create_fixed_text_element")
+            .element_mut()
+            .expect("created element")
+            .fixed_text_site = true;
+        node
+    }
+
     fn toggle_classes(&mut self, node: NodeId, toggles: &[(&str, bool)]) {
         match self.toggled_class(node, toggles) {
             Ok(Some(class)) => self.write_attribute(node, "class", &class),

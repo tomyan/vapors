@@ -201,6 +201,7 @@ impl Lender<'_> {
             && before.children == children
             && keepable
             && before.style == boxes[at].style
+            && before.fixed_text == boxes[at].fixed_text
             && before.content == boxes[at].content
             && before.natural == boxes[at].natural)
         {
