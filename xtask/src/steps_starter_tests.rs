@@ -29,25 +29,61 @@ fn the_starters_deny_config_is_a_file_with_the_two_step_procedure() {
 }
 
 #[test]
+fn the_starters_manifest_is_a_file_the_workspace_excludes() {
+    // Given
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let starter = STARTER_MANIFEST.trim_end_matches("/Cargo.toml");
+
+    // When
+    let workspace = std::fs::read_to_string(root.join("Cargo.toml")).expect("the root manifest");
+
+    // Then: cargo refuses a manifest under a workspace that neither lists nor excludes it
+    assert!(root.join(STARTER_MANIFEST).is_file(), "{STARTER_MANIFEST}");
+    assert!(
+        workspace.contains(&format!("exclude = [\"{starter}\"]")),
+        "the root Cargo.toml must exclude {starter}"
+    );
+}
+
+#[test]
 fn the_starters_config_refuses_yanked_versions_and_every_ignore_says_what_waits() {
     // When: the file as committed. Its ignore list is empty except while
-    // a pin move is open (the procedure's step 1), one entry to a line.
+    // a pin move is open (the procedure's step 1).
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let config = std::fs::read_to_string(root.join(STARTER_DENY)).expect(STARTER_DENY);
     let settings: Vec<&str> = config
         .lines()
-        .filter(|line| !line.trim_start().starts_with('#'))
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .collect();
 
     // Then
     assert!(settings.contains(&"yanked = \"deny\""), "{settings:?}");
-    assert!(settings.iter().any(|line| line.starts_with("ignore = [")));
-    for entry in settings.iter().filter(|line| line.contains("RUSTSEC")) {
+    for entry in ignore_entries(&settings) {
         assert!(
-            entry.contains("id = \"RUSTSEC-") && entry.contains("reason = \"starter pin follows"),
-            "an ignore names its advisory and what waits: {entry}"
+            entry.starts_with("{ id = \"RUSTSEC-")
+                && entry.matches('{').count() == 1
+                && entry.contains(", reason = \"starter pin follows: ")
+                && entry.ends_with("\" },"),
+            "an ignore is one line naming its advisory and what waits: {entry}"
         );
     }
+}
+
+/// The lines between `ignore = [` and its `]`: none for `ignore = []`.
+/// Any other spelling of the list's opening line is refused.
+fn ignore_entries<'a>(settings: &[&'a str]) -> Vec<&'a str> {
+    if settings.contains(&"ignore = []") {
+        return Vec::new();
+    }
+    let open = settings.iter().position(|line| *line == "ignore = [");
+    let open = open.expect("`ignore = []`, or `ignore = [` with one entry to a line");
+    let rest = &settings[open + 1..];
+    let close = rest
+        .iter()
+        .position(|line| *line == "]")
+        .expect("the list's `]`");
+    rest[..close].to_vec()
 }
 
 #[test]
