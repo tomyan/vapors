@@ -1,0 +1,18 @@
+# cargo-deny for the skill starter's lock, advisories only: the
+# `deny starter` step (xtask/src/steps_starter.rs) reads this file and
+# not deny.toml, so an exception here never weakens the workspace's check.
+#
+# The starter can pin only a vapors rev already on main. So an advisory on
+# a crate the workspace pins exactly is fixed in two pull requests:
+#   1. the workspace fix, with the advisory added to `ignore` below as
+#      { id = "RUSTSEC-…", reason = "starter pin follows: <what waits>" };
+#   2. the starter's pin moved to a rev holding that fix, its lock
+#      updated, and the entry removed.
+# An entry here with no open pull request moving the pin was left behind.
+
+[graph]
+all-features = true
+
+[advisories]
+ignore = []
+yanked = "deny"

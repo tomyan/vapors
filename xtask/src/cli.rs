@@ -194,7 +194,8 @@ pub enum Command {
         #[arg(required = true, num_args = 1..=3)]
         target: Vec<String>,
     },
-    /// Check dependencies with cargo-deny: advisories, bans, licences, sources.
+    /// Check dependencies with cargo-deny: advisories, bans, licences, sources;
+    /// then the skill starter's own lock, advisories only.
     Deny,
     /// Fail naming each file where ./xtask differs from <sibling>/xtask.
     CheckXtaskTwin {

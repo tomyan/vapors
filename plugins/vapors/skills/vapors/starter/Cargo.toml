@@ -8,7 +8,8 @@ publish = false
 # Default features are off: complex-script-breaks (line breaking for
 # Thai, Khmer and the like) added 3 MB to the release wasm when measured
 # at an earlier rev (8.5 to 5.5 MB); at this rev the release wasm is
-# 6.3 MB without it. `geist` is the bundled font FontSystem::new() needs.
+# 6.3 MB without it. `geist` (the bundled font FontSystem::new() needs)
+# and `grid` are the other defaults, turned back on.
 [dependencies]
 vapors-app = { git = "https://github.com/tomyan/vapors", rev = "f5ab1e71c925a6e39849d9c502cb6f4868a80d23", default-features = false, features = ["geist", "grid"] }
 vapors-elements = { git = "https://github.com/tomyan/vapors", rev = "f5ab1e71c925a6e39849d9c502cb6f4868a80d23", default-features = false, features = ["geist", "grid"] }

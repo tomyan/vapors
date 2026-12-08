@@ -4,6 +4,11 @@
 //! outside the workspace that people copy, lock included. The workspace's
 //! deny step never read that lock: it kept `serde_json` 1.0.154 after two
 //! advisories covered it and #679 had moved the workspace (entry 310).
+//!
+//! The check reads `.config/deny-starter.toml`, not `deny.toml`. The
+//! starter can pin only a rev already on main, so the pull request that
+//! fixes an advisory in the workspace cannot also move the starter: that
+//! file holds the two-step procedure and the ignore that covers the gap.
 
 use crate::step::Step;
 use crate::steps::DENY_OFFLINE;
@@ -15,42 +20,50 @@ pub const STARTER_MANIFEST: &str = "plugins/vapors/skills/vapors/starter/Cargo.t
 /// still says so.
 const NOT_CHECKED: &str = "deny starter (not checked: offline)";
 
-/// The starter's advisory check for [`DENY_OFFLINE`] as the environment
-/// has it.
-pub fn deny_starter() -> Step {
-    deny_starter_with(std::env::var_os(DENY_OFFLINE).as_deref())
-}
+/// The starter's own cargo-deny config, from the workspace root.
+pub const STARTER_DENY: &str = ".config/deny-starter.toml";
 
-/// cargo-deny's advisories for the starter's lock, by the workspace's
-/// deny.toml. Advisories only: the starter's vapors crates are git
+/// cargo-deny's advisories for the starter's lock, by [`STARTER_DENY`],
+/// for [`DENY_OFFLINE`]'s value, read as the deny step reads it: unset
+/// checks, `1` does not ([`not_checked_offline`]), anything else is
+/// refused. Advisories only: the starter's vapors crates are git
 /// dependencies, which the sources check refuses, and its bans and
-/// licences are the workspace's crates' again. cargo fetches the
+/// licences are the workspace's crates' again. `--locked`: a rev moved
+/// without its lock fails here, where cargo would otherwise re-resolve
+/// and the check would pass on a lock nobody committed. cargo fetches the
 /// starter's vapors rev and crates to read its manifest; from an empty
 /// cargo home that and the check took 7.6 s here, 1.3 s with them
 /// fetched (2026-12-08), so 60 s, as the deny step's own fetch.
 pub(crate) fn deny_starter_with(offline: Option<&std::ffi::OsStr>) -> Step {
-    if offline.is_some() {
-        return not_checked_offline();
+    match offline.map(|value| value.to_str()) {
+        None => {}
+        Some(Some("1")) => return not_checked_offline(),
+        Some(_) => {
+            let mut refused = super::refused_deny(offline.unwrap_or_default());
+            "deny starter".clone_into(&mut refused.name);
+            return refused;
+        }
     }
     let mut step = Step::new(
         "deny starter",
         "cargo",
         &[
             "deny",
+            "--locked",
             "--manifest-path",
             STARTER_MANIFEST,
             "--config",
-            "deny.toml",
+            STARTER_DENY,
             "check",
             "advisories",
         ],
-        "move the starter's vapors rev (its Cargo.toml) to one whose dependencies are patched and update its Cargo.lock, or record a reasoned exception in deny.toml; if the advisory database or the rev could not be fetched (offline), connect and rerun `cargo xtask deny`",
+        "move the starter's vapors rev (its Cargo.toml) to one whose dependencies are patched and update its Cargo.lock; if that rev is not on main yet, follow the two steps in .config/deny-starter.toml; if the advisory database or the rev could not be fetched (offline), connect and rerun `cargo xtask deny`",
     );
     step.deadline = Some(std::time::Duration::from_secs(60));
     step
 }
 
-/// Relaxed guard, declared: with [`DENY_OFFLINE`] set (the API builder's
+/// Relaxed guard, declared: with [`DENY_OFFLINE`] set to `1` (the API builder's
 /// sandbox, which has no network and no cargo git checkouts bound) the
 /// starter's rev cannot be fetched, so its lock is not checked there and
 /// the step's name in the report says so. The gate refuses to run while the variable is set
