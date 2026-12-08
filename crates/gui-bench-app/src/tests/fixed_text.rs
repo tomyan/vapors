@@ -1,6 +1,35 @@
 //! Compare incremental fixed flex text metrics and ink with a fresh document.
 use super::support::*;
 use crate::dashboard::MESSAGES_ITEM;
+fn snapshot(m: &crate::app::Mounted) -> impl PartialEq + std::fmt::Debug + use<> {
+    let doc = m.document.borrow();
+    let paint = doc.painted().unwrap();
+    let rects = [
+        "message",
+        "message-avatar",
+        "message-text",
+        "message-head",
+        "body",
+    ]
+    .map(|c| rect(&doc, by_class(&doc, c)[0]));
+    let texts = paint
+        .scene()
+        .items()
+        .filter_map(|(item, _)| {
+            let vapors_scene::Item::Text { text, origin, ink } = item else {
+                return None;
+            };
+            let layout = paint.text(text);
+            let lines: Vec<_> = layout
+                .lines()
+                .map(|l| (l.text_range, l.baseline, l.advance))
+                .collect();
+            Some((layout.text().to_string(), origin, ink, lines))
+        })
+        .collect::<Vec<_>>();
+    (rects, texts)
+}
+
 #[test]
 fn fixed_text_baselines_and_ink_match_after_resize_edits_and_foreign_css() {
     use vapors_dom::Dom as _;
@@ -17,34 +46,6 @@ fn fixed_text_baselines_and_ink_match_after_resize_edits_and_foreign_css() {
         if foreign {
             doc.add_global_style(vapors_dom::CompiledSheet::for_tests("changed-avatar", ".message > .message-avatar { width: 48px !important; height: 52px !important; padding-left: 5% !important; }"));
         }
-    };
-    let snapshot = |m: &crate::app::Mounted| {
-        let doc = m.document.borrow();
-        let paint = doc.painted().unwrap();
-        let rects = [
-            "message",
-            "message-avatar",
-            "message-text",
-            "message-head",
-            "body",
-        ]
-        .map(|c| rect(&doc, by_class(&doc, c)[0]));
-        let texts = paint
-            .scene()
-            .items()
-            .filter_map(|(item, _)| {
-                let vapors_scene::Item::Text { text, origin, ink } = item else {
-                    return None;
-                };
-                let layout = paint.text(text);
-                let lines: Vec<_> = layout
-                    .lines()
-                    .map(|l| (l.text_range, l.baseline, l.advance))
-                    .collect();
-                Some((layout.text().to_string(), origin, ink, lines))
-            })
-            .collect::<Vec<_>>();
-        (rects, texts)
     };
     // Given
     let candidate = app();

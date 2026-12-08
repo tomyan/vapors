@@ -83,47 +83,26 @@ fn a_final_answer_requires_two_definite_imposed_dimensions_matching_the_style() 
     };
     // When / Then
     assert_eq!(cache_key(true, &style, &input).parent_size, Size::NONE);
-    for changed in [
-        LayoutInput {
-            known_dimensions: Size {
-                width: None,
-                ..known
-            },
-            ..input
-        },
-        LayoutInput {
-            known_dimensions: Size {
-                height: None,
-                ..known
-            },
-            ..input
-        },
-        LayoutInput {
-            known_dimensions: Size {
-                height: Some(35.),
-                ..known
-            },
-            ..input
-        },
-        LayoutInput {
-            known_dimensions_are_definite: Size {
-                width: false,
-                height: true,
-            },
-            ..input
-        },
-        LayoutInput {
-            known_dimensions_are_definite: Size {
-                width: true,
-                height: false,
-            },
-            ..input
-        },
-        LayoutInput {
-            run_mode: RunMode::ComputeSize,
-            ..input
-        },
+    for (width, height, definite_width, definite_height) in [
+        (None, Some(36.), true, true),
+        (Some(36.), None, true, true),
+        (Some(36.), Some(35.), true, true),
+        (Some(36.), Some(36.), false, true),
+        (Some(36.), Some(36.), true, false),
     ] {
+        let changed = LayoutInput {
+            known_dimensions: Size { width, height },
+            known_dimensions_are_definite: Size {
+                width: definite_width,
+                height: definite_height,
+            },
+            ..input
+        };
         assert_eq!(cache_key(true, &style, &changed), changed);
     }
+    let measure = LayoutInput {
+        run_mode: RunMode::ComputeSize,
+        ..input
+    };
+    assert_eq!(cache_key(true, &style, &measure), measure);
 }
