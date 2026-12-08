@@ -221,3 +221,39 @@ fn the_rows_argument_reaches_the_mounted_feed() {
     // Then
     assert_eq!(count(&mounted, "message"), 7);
 }
+
+#[test]
+fn message_time_aligns_to_author_first_line_after_wrapping() {
+    use vapors_dom::Dom as _;
+    let mount = || {
+        let mounted = crate::app::mount(1);
+        mounted.active.set(MESSAGES_ITEM);
+        mounted
+    };
+    let incremental = mount();
+    for author in ["Liam Nguyen", "A", "Lee Zhang", "Liam Nguyen Lee"] {
+        for width in [1280., 640., 420.] {
+            let fresh = mount();
+            for m in [&incremental, &fresh] {
+                refresh_at(m, width);
+                let mut d = m.document.borrow_mut();
+                let author_id = by_class(&d, "author")[0];
+                let t = d.children(author_id)[0];
+                d.set_text(t, author);
+                drop(d);
+                refresh_at(m, width);
+            }
+            let geometry = |m: &crate::app::Mounted| {
+                let d = m.document.borrow();
+                let head = rect(&d, by_class(&d, "message-head")[0]);
+                ["message-head", "author", "time", "body"].map(|class| {
+                    let [x, y, w, h] = rect(&d, by_class(&d, class)[0]);
+                    [x - head[0], y - head[1], w, h]
+                })
+            };
+            let boxes = geometry(&incremental);
+            assert_eq!(boxes, geometry(&fresh));
+            assert_eq!(boxes[2][1], 1.0, "{author}, width {width}");
+        }
+    }
+}

@@ -119,12 +119,18 @@ impl BoxTree<'_> {
         let (fonts, cache, scale, calcs) =
             (&mut *self.fonts, &mut *self.cache, self.scale, self.calcs);
         let node = &self.boxes[usize::from(id)];
-        compute_leaf_layout(
+        let mut first_baseline = None;
+        let mut output = compute_leaf_layout(
             inputs,
             &node.style,
             |handle, basis| calcs.resolve(handle, basis),
             |known, available| match &node.content {
-                Content::Text(run) => measure_text((fonts, cache), scale, run, known, available),
+                Content::Text(run) => {
+                    let (size, baseline) =
+                        measure_text((fonts, cache), scale, run, known, available);
+                    first_baseline = baseline;
+                    size
+                }
                 Content::Vacant => unreachable!("a vacant slot is no box's child"),
                 Content::Element(_) => node.natural.map_or(taffy::Size::ZERO, |natural| {
                     if node.style.item_is_replaced {
@@ -134,7 +140,9 @@ impl BoxTree<'_> {
                     }
                 }),
             },
-        )
+        );
+        output.baselines.first = first_baseline;
+        output
     }
 }
 
