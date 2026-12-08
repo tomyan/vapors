@@ -123,6 +123,16 @@ pub(super) fn element_box(source: &Source<'_>, node: NodeId) -> (LayoutBox, Opti
         (natural, source.images.of(source.arena, node).cloned()),
         checked.is_some(),
     );
+    let entry = source.arena.get(node, "fixed text");
+    own.fixed_text = entry.element().is_some_and(|e| e.fixed_text_site)
+        && entry.first_child == entry.last_child
+        && entry.first_child.is_some_and(|child| {
+            matches!(
+                source.arena.get(child, "fixed text child").kind,
+                Kind::Text(_)
+            )
+        })
+        && super::fixed_text::independent(&own.style);
     own.icon = crate::svg_paint::icon(source.arena, source.used, node);
     own.svg_shapes = crate::svg_shapes::of(source.arena, source.used, node);
     own.surface = crate::surfaces::name(source.arena, node).map(Into::into);

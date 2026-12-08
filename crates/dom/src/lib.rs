@@ -108,6 +108,13 @@ pub trait Dom: Listeners {
     /// it from every update while the element is in the tree, and
     /// `RecordingDom` records it as a call. Neither panics.
     fn create_keyed_element(&mut self, key: &'static StyleKey) -> NodeId;
+
+    /// Creates a keyed element whose template contains one text run and whose
+    /// stylesheet supplies fixed flex dimensions. Layout checks the used style
+    /// and current children before reusing a final layout across parent resizes.
+    fn create_fixed_text_element(&mut self, key: &'static StyleKey) -> NodeId {
+        self.create_keyed_element(key)
+    }
     /// Turns each named `class:` directive of a keyed element on or
     /// off, and sets its `class` to [`StyleKey::class_attribute`].
     /// Refuses a name the key does not list, and an element created

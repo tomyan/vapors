@@ -64,6 +64,31 @@ impl<'a> Winners<'a> {
         Some(self.literal_of(element))
     }
 
+    /// True when the stylesheet fixes the flex box's two axes in CSS pixels.
+    pub(super) fn fixed_flex(&self, position: (usize, usize)) -> bool {
+        use vapors_css::{
+            ast::ComponentValue,
+            property::longhands::{DISPLAY, HEIGHT, WIDTH},
+            token::TokenKind,
+        };
+        let Some(element) = self.at.get(&position).map(|&i| &self.analysis.elements[i]) else {
+            return false;
+        };
+        let token = |id: vapors_css::property::PropertyId| {
+            let Winner::Constant { place, .. } = &element.winners.longhands[id.index()] else {
+                return None;
+            };
+            let sheet = &self.analysis.sheets.get(place.sheet)?.1;
+            let value = &sheet.rules[place.rule].declarations[place.declaration].value;
+            let [ComponentValue::Token(token)] = value.as_slice() else {
+                return None;
+            };
+            Some(&token.kind)
+        };
+        matches!(token(DISPLAY), Some(TokenKind::Ident(name)) if name.eq_ignore_ascii_case("flex"))
+            && [WIDTH, HEIGHT].iter().all(|&id| matches!(token(id), Some(TokenKind::Dimension {value, unit}) if unit == "px" && value.is_finite() && *value > 0.0))
+    }
+
     /// The analysis' sheets holding a candidate rule of the key that
     /// blocks sharing (`vapors_css::cascade::unshareable`).
     fn blocking(&self, winners: &KeyWinners) -> BTreeSet<usize> {

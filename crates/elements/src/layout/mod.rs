@@ -7,6 +7,7 @@ mod calcs;
 mod child_edits;
 mod child_edits_check;
 mod field_box;
+mod fixed_text;
 mod inline;
 mod isolated;
 mod keep;
@@ -232,3 +233,7 @@ pub(crate) fn placed(
 #[cfg(test)]
 #[path = "lay_out_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "fixed_text_tests.rs"]
+mod fixed_text_tests;

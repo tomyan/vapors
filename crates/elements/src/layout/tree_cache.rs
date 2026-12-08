@@ -72,11 +72,23 @@ fn note_new_way(node: &mut LayoutBox, asked: Asked) {
 
 impl CacheTree for BoxTree<'_> {
     fn cache_get(&mut self, id: NodeId, inputs: &LayoutInput) -> Option<LayoutOutput> {
-        self.node_mut(id).cache.get(inputs)
+        let node = self.node_mut(id);
+        let key = super::super::fixed_text::cache_key(
+            node.fixed_text && node.hoisted.is_empty(),
+            &node.style,
+            inputs,
+        );
+        node.cache.get(&key)
     }
 
     fn cache_store(&mut self, id: NodeId, inputs: &LayoutInput, output: LayoutOutput) {
-        self.node_mut(id).cache.store(inputs, output);
+        let node = self.node_mut(id);
+        let key = super::super::fixed_text::cache_key(
+            node.fixed_text && node.hoisted.is_empty(),
+            &node.style,
+            inputs,
+        );
+        node.cache.store(&key, output);
     }
 
     fn cache_clear(&mut self, id: NodeId) {

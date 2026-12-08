@@ -126,3 +126,20 @@ fn a_literal_id_is_fixed_by_the_key_and_an_expression_id_is_not() {
         "set_attribute_if_changed(div0, \"id\", &value);",
     );
 }
+
+#[test]
+fn fixed_flex_text_hint_requires_two_absolute_axes_and_one_text_child() {
+    // Given
+    let sheet = "<style>.box { display:flex;width:36px;height:36px; }</style>";
+    // When
+    let positive = generated(&format!("{sheet}<div class=\"box\">AB</div>"));
+    // Then
+    assert_has(&positive, "create_fixed_text_element(&KEY_DIV0)");
+    for source in [
+        format!("{sheet}<div class=\"box\"><span>AB</span></div>"),
+        sheet.replace("36px;height", "50%;height") + "<div class=\"box\">AB</div>",
+        sheet.replace("height:36px", "height:auto") + "<div class=\"box\">AB</div>",
+    ] {
+        assert_lacks(&generated(&source), "create_fixed_text_element(");
+    }
+}
