@@ -10,7 +10,7 @@ fn the_starters_lock_is_checked_for_advisories_within_a_deadline() {
     // Then
     assert_eq!(
         step.reproduce(),
-        "cargo deny --locked --manifest-path plugins/vapors/skills/vapors/starter/Cargo.toml --config .config/deny-starter.toml check advisories"
+        "cargo deny --locked --manifest-path plugins/vapors/skills/vapors/starter/Cargo.toml --config .config/deny-starter.toml check -D advisory-not-detected advisories"
     );
     assert!(step.deadline.is_some(), "its fetches need a deadline");
     assert!(step.fix.contains("starter's vapors rev"), "{}", step.fix);
@@ -29,20 +29,25 @@ fn the_starters_deny_config_is_a_file_with_the_two_step_procedure() {
 }
 
 #[test]
-fn the_starters_manifest_is_a_file_the_workspace_excludes() {
-    // Given
+fn the_starters_config_refuses_yanked_versions_and_every_ignore_says_what_waits() {
+    // When: the file as committed. Its ignore list is empty except while
+    // a pin move is open (the procedure's step 1), one entry to a line.
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let starter = STARTER_MANIFEST.trim_end_matches("/Cargo.toml");
+    let config = std::fs::read_to_string(root.join(STARTER_DENY)).expect(STARTER_DENY);
+    let settings: Vec<&str> = config
+        .lines()
+        .filter(|line| !line.trim_start().starts_with('#'))
+        .collect();
 
-    // When
-    let workspace = std::fs::read_to_string(root.join("Cargo.toml")).expect("the root manifest");
-
-    // Then: cargo refuses a manifest under a workspace that neither lists nor excludes it
-    assert!(root.join(STARTER_MANIFEST).is_file(), "{STARTER_MANIFEST}");
-    assert!(
-        workspace.contains(&format!("exclude = [\"{starter}\"]")),
-        "the root Cargo.toml must exclude {starter}"
-    );
+    // Then
+    assert!(settings.contains(&"yanked = \"deny\""), "{settings:?}");
+    assert!(settings.iter().any(|line| line.starts_with("ignore = [")));
+    for entry in settings.iter().filter(|line| line.contains("RUSTSEC")) {
+        assert!(
+            entry.contains("id = \"RUSTSEC-") && entry.contains("reason = \"starter pin follows"),
+            "an ignore names its advisory and what waits: {entry}"
+        );
+    }
 }
 
 #[test]
@@ -75,6 +80,15 @@ fn a_value_of_the_variable_the_deny_step_does_not_know_is_refused_here_too() {
             step.args.iter().any(|arg| arg.contains("exit 1")),
             "{value:?}"
         );
-        assert!(step.fix.contains(&format!("{value:?}")), "{}", step.fix);
+        assert!(
+            step.args
+                .iter()
+                .any(|arg| arg.contains(&format!("{value:?}")))
+        );
+        assert!(
+            step.fix.contains("to check the starter's lock"),
+            "{}",
+            step.fix
+        );
     }
 }

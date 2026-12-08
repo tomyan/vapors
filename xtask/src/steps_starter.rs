@@ -30,7 +30,11 @@ pub const STARTER_DENY: &str = ".config/deny-starter.toml";
 /// dependencies, which the sources check refuses, and its bans and
 /// licences are the workspace's crates' again. `--locked`: a rev moved
 /// without its lock fails here, where cargo would otherwise re-resolve
-/// and the check would pass on a lock nobody committed. cargo fetches the
+/// and the check would pass on a lock nobody committed.
+/// `-D advisory-not-detected`: an ignore in [`STARTER_DENY`] that matches
+/// nothing in the lock fails the step, where cargo-deny only warns and
+/// the report hides a passing step's output, so an ignore left behind
+/// after the pin moved cannot stay. cargo fetches the
 /// starter's vapors rev and crates to read its manifest; from an empty
 /// cargo home that and the check took 7.6 s here, 1.3 s with them
 /// fetched (2026-12-08), so 60 s, as the deny step's own fetch.
@@ -41,6 +45,9 @@ pub(crate) fn deny_starter_with(offline: Option<&std::ffi::OsStr>) -> Step {
         Some(_) => {
             let mut refused = super::refused_deny(offline.unwrap_or_default());
             "deny starter".clone_into(&mut refused.name);
+            refused.fix = format!(
+                "unset {DENY_OFFLINE} to check the starter's lock; 1 is the sandbox's value, where it is not checked"
+            );
             return refused;
         }
     }
@@ -55,9 +62,11 @@ pub(crate) fn deny_starter_with(offline: Option<&std::ffi::OsStr>) -> Step {
             "--config",
             STARTER_DENY,
             "check",
+            "-D",
+            "advisory-not-detected",
             "advisories",
         ],
-        "move the starter's vapors rev (its Cargo.toml) to one whose dependencies are patched and update its Cargo.lock; if that rev is not on main yet, follow the two steps in .config/deny-starter.toml; if the advisory database or the rev could not be fetched (offline), connect and rerun `cargo xtask deny`",
+        "move the starter's vapors rev (its Cargo.toml) to one whose dependencies are patched and update its Cargo.lock; if that rev is not on main yet, follow the two steps in .config/deny-starter.toml; for advisory-not-detected, remove that entry from its ignore list; if the advisory database or the rev could not be fetched (offline), connect and rerun `cargo xtask deny`",
     );
     step.deadline = Some(std::time::Duration::from_secs(60));
     step

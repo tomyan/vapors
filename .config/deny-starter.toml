@@ -9,6 +9,10 @@
 #   2. the starter's pin moved to a rev holding that fix, its lock
 #      updated, and the entry removed.
 # An entry here with no open pull request moving the pin was left behind.
+# Once the pin has moved, an entry that matches nothing fails the step
+# (`-D advisory-not-detected`), so step 2 cannot forget it. An ignore does
+# not cover a yanked version: if the vulnerable version is also yanked,
+# step 1 fails on `yanked = "deny"` and needs Tom's decision.
 
 [graph]
 all-features = true
