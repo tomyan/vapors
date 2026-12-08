@@ -12,6 +12,10 @@ use crate::steps_checks::{
 mod tiers;
 use tiers::{gpu, host, pmu, sdk_host, unit};
 
+#[path = "steps_starter.rs"]
+mod starter;
+use starter::deny_starter_with;
+
 fn tools() -> Step {
     Step::new(
         "tools",
@@ -48,10 +52,6 @@ pub fn refuse_deny_offline(value: Option<&std::ffi::OsStr>) -> Result<(), String
             "{DENY_OFFLINE}={value:?} is set: the gate's deny step must fetch the advisory database; fix: unset {DENY_OFFLINE}"
         )),
     }
-}
-
-fn deny() -> Step {
-    deny_with(std::env::var_os(DENY_OFFLINE).as_deref())
 }
 
 /// cargo-deny's advisories, bans, licences and sources, by deny.toml,
@@ -203,6 +203,11 @@ pub fn without(steps: Vec<Step>, except: &[String]) -> Result<Vec<Step>, String>
 /// Everything CI runs, fastest first. `web_package` is `web.package`
 /// from `.config/factory.toml`.
 pub fn ci(web_package: &str) -> Vec<Step> {
+    ci_with(web_package, std::env::var_os(DENY_OFFLINE).as_deref())
+}
+
+/// [`ci`] for [`DENY_OFFLINE`]'s value, which names one of its steps.
+fn ci_with(web_package: &str, offline: Option<&std::ffi::OsStr>) -> Vec<Step> {
     vec![
         tools(),
         fmt(),
@@ -213,7 +218,8 @@ pub fn ci(web_package: &str) -> Vec<Step> {
         nightly(),
         nightly_issues(),
         browser_profile(),
-        deny(),
+        deny_with(offline),
+        deny_starter_with(offline),
         clippy(),
         wasm(web_package),
         wasm_release(web_package),
@@ -228,9 +234,14 @@ pub fn wasm_lint(web_package: &str) -> Vec<Step> {
     vec![wasm(web_package), wasm_release(web_package)]
 }
 
-/// cargo-deny alone.
+/// cargo-deny alone: the workspace's lock, then the starter's. Hosted
+/// CI and the gate reach the starter's check through this command.
 pub fn deny_check() -> Vec<Step> {
-    vec![deny()]
+    deny_steps(std::env::var_os(DENY_OFFLINE).as_deref())
+}
+
+fn deny_steps(offline: Option<&std::ffi::OsStr>) -> Vec<Step> {
+    vec![deny_with(offline), deny_starter_with(offline)]
 }
 
 /// Formatting and lints only.

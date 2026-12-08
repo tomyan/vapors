@@ -17,7 +17,14 @@ let body = document.borrow().body();
 std::mem::forget(page::Page::mount(&document, body, page::PageProps { .. }));
 vapors_platform::app_draws_open();   // the page has no Open button
 vapors_platform::hide_status_line(); // #status would cover the page
-let options = WindowOptions { app_name: "hello".into(), title: "hello".into(), width: 640, height: 480 };
+let options = WindowOptions {
+    app_name: "hello".into(),
+    title: "hello".into(),
+    width: 640,
+    height: 480,
+    decorations: true, // the browser refuses false
+    app_id: None,      // and Some
+};
 vapors_platform::run(options, app).map_err(|e| e.to_string())
 ```
 

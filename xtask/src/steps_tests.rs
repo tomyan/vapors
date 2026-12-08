@@ -5,7 +5,7 @@ use super::*;
 #[test]
 fn ci_runs_fastest_checks_first() {
     // Given
-    let steps = ci("vapors-web-demo");
+    let steps = ci_with("vapors-web-demo", None);
 
     // When
     let names: Vec<&str> = steps.iter().map(|s| s.name.as_str()).collect();
@@ -24,6 +24,7 @@ fn ci_runs_fastest_checks_first() {
             "nightly issues",
             "browser profile",
             "deny",
+            "deny starter",
             "clippy",
             "wasm",
             "wasm release",
@@ -180,4 +181,29 @@ fn the_gate_refuses_to_run_while_deny_is_switched_offline() {
         refused.starts_with("VAPORS_DENY_OFFLINE=\"1\" is set"),
         "{refused}"
     );
+}
+
+#[test]
+fn ci_in_the_sandbox_names_the_starter_check_it_does_not_run() {
+    // When: the API builder's sandbox, where the variable is 1
+    let steps = ci_with("vapors-web-demo", Some(std::ffi::OsStr::new("1")));
+
+    // Then
+    let names: Vec<&str> = steps.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(
+        names[9..11],
+        ["deny", "deny starter (not checked: offline)"]
+    );
+}
+
+#[test]
+fn cargo_xtask_deny_checks_the_workspaces_lock_and_then_the_starters() {
+    // When
+    let steps = super::deny_steps(None);
+
+    // Then
+    let lines: Vec<String> = steps.iter().map(Step::reproduce).collect();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0], "cargo deny check");
+    assert!(lines[1].contains("starter/Cargo.toml"), "{}", lines[1]);
 }

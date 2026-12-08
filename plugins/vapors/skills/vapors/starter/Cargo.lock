@@ -168,9 +168,9 @@ dependencies = [
 
 [[package]]
 name = "bumpalo"
-version = "3.20.4"
+version = "3.20.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
+checksum = "72f5acc6cb2ba439de613abc23857ec3d78374d8ed5ac84e9d11336e87da8649"
 
 [[package]]
 name = "bytemuck"
@@ -189,7 +189,7 @@ checksum = "6a1f896587b6f2c069c73d2f0913e2d590c3990285cd2f0b6aa02b786b4c679c"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -200,9 +200,9 @@ checksum = "8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495"
 
 [[package]]
 name = "bytes"
-version = "1.12.2"
+version = "1.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
+checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 
 [[package]]
 name = "calloop"
@@ -232,9 +232,9 @@ dependencies = [
 
 [[package]]
 name = "cc"
-version = "1.11.2"
+version = "1.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33ef9e3e8154a45c7a95cff4c1299702106ad94062d7bb85fdc5d3a5afd91d45"
+checksum = "877bf67ac8e52449eb2f9e98a344ea163beb70dd1f9eebe3cc5357dcfeaee4df"
 dependencies = [
  "find-msvc-tools",
  "jobserver",
@@ -365,9 +365,9 @@ dependencies = [
 
 [[package]]
 name = "crc32fast"
-version = "1.5.5"
+version = "1.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2b929dd2a135771f40afabd1073f85eed59c800b7c61901e5c254270497dad64"
+checksum = "0ba106e844045ddc02c20768ac4b0b7cb45f2cc2ecbd833ac9f5dacb183c2055"
 dependencies = [
  "cfg-if",
 ]
@@ -416,7 +416,7 @@ checksum = "c6232dd377dcc64799954cbd3a9bb882e9cdc1308ccd87b1c098f1fb2eaf82a8"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -457,9 +457,9 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
 name = "errno"
-version = "0.3.15"
+version = "0.3.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
+checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
@@ -509,9 +509,9 @@ checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
 
 [[package]]
 name = "fixedbitset"
-version = "0.5.9"
+version = "0.5.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5905ec755cc8386d7928353e4d356d2be3e89e81e5ca01fe630a1ca4d08dc175"
+checksum = "1d674e81391d1e1ab681a28d99df07927c6d4aa5b027d7da16ba32d1d21ecd99"
 
 [[package]]
 name = "flate2"
@@ -591,7 +591,7 @@ checksum = "ea5190182e6915eb873ddbc16e23b711b6eb1f9c00a0d0a3a91b5f6228475225"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -630,7 +630,7 @@ version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1bd49230192a3797a9a4d6abe9b3eed6f7fa4c8a8a4947977c6f80025f92cbd8"
 dependencies = [
- "rustix 1.1.6",
+ "rustix 1.1.5",
  "windows-link",
 ]
 
@@ -943,9 +943,9 @@ dependencies = [
 
 [[package]]
 name = "itoa"
-version = "1.0.19"
+version = "1.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
 name = "jni"
@@ -1017,9 +1017,9 @@ dependencies = [
 
 [[package]]
 name = "js-sys"
-version = "0.3.107"
+version = "0.3.106"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8dc09d2154098bbf4ef54eab6b117a3c24cbbffe94046b16ee6d6d4510584d3a"
+checksum = "7883d941dae510fb2d978fc3fe018c71c9e2892fd38854de3e8b92c2e5ad9cc5"
 dependencies = [
  "cfg-if",
  "futures-util",
@@ -1644,9 +1644,9 @@ dependencies = [
 
 [[package]]
 name = "ordered-float"
-version = "5.5.1"
+version = "5.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7f59006ce1e204c30956638535b74d317bca99477b9356dfaec54c37f6f600ab"
+checksum = "8c7c9e0d9b23589f26070720bac724174bfec1083e82f7854cdd0267518343c0"
 dependencies = [
  "num-traits",
 ]
@@ -1818,15 +1818,15 @@ dependencies = [
  "concurrent-queue",
  "hermit-abi",
  "pin-project-lite",
- "rustix 1.1.6",
+ "rustix 1.1.5",
  "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "pollster"
-version = "1.0.2"
+version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c2c80c4e3afbec8224b9d3e641fbf3a5690cc7595b887b0a27a926bb357ed5c"
+checksum = "7e9b9cf600136f5b976fbc5727d58c26e1ecab8ee23088d44ef1c7af793550ab"
 
 [[package]]
 name = "portable-atomic"
@@ -1867,7 +1867,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2bfe0f4c752e450fc2faf62654f1c134747922825d5b04ca717b8874f41a40c0"
 dependencies = [
  "proc-macro2",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -1938,9 +1938,9 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "rand"
-version = "0.10.4"
+version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f6fa277c67e6ea590466f04c3fe82cb509f0864fe470643e5570de9514a9b11"
+checksum = "65c9fb96cbc91e3478eaae79a69fcd3f1ae4ad052e471fe6732fff548984b4af"
 dependencies = [
  "chacha20",
  "getrandom 0.4.3",
@@ -2048,9 +2048,9 @@ dependencies = [
 
 [[package]]
 name = "roxmltree"
-version = "0.21.2"
+version = "0.21.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907"
+checksum = "f1964b10c76125c36f8afe190065a4bf9a87bf324842c05701330bba9f1cacbb"
 dependencies = [
  "memchr",
 ]
@@ -2091,9 +2091,9 @@ dependencies = [
 
 [[package]]
 name = "rustix"
-version = "1.1.6"
+version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
+checksum = "891efababe418670775f199f0d233d84843c227a0949a883ce15b37c78d6629d"
 dependencies = [
  "bitflags 2.13.2",
  "errno",
@@ -2179,14 +2179,14 @@ checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",
@@ -2250,9 +2250,9 @@ dependencies = [
 
 [[package]]
 name = "smallvec"
-version = "1.16.6"
+version = "1.16.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
+checksum = "5b3dc8af474f516a851ff4bd12db780f948b9250ad37211e4eec0bccea54e01b"
 
 [[package]]
 name = "smithay-client-toolkit"
@@ -2328,9 +2328,9 @@ dependencies = [
 
 [[package]]
 name = "syn"
-version = "3.0.9"
+version = "3.0.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d78c8dee4c7bf0e14673097256fed6142ce9d3b85a408189d07482442145823b"
+checksum = "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2345,7 +2345,7 @@ checksum = "901704edd0dfe137f1987838ee4f259e4e063c31371bdb423f7ae38ec6f77f02"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -2368,7 +2368,7 @@ dependencies = [
  "fastrand",
  "getrandom 0.4.3",
  "once_cell",
- "rustix 1.1.6",
+ "rustix 1.1.5",
  "windows-sys 0.61.2",
 ]
 
@@ -2418,7 +2418,7 @@ checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -2491,9 +2491,9 @@ dependencies = [
 
 [[package]]
 name = "toml_edit"
-version = "0.25.19+spec-1.1.0"
+version = "0.25.17+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd43688c4858d7264ae1cf9a9f874a67c3feb74a883b1cd7bebd6a4ea8307218"
+checksum = "e3641d5bbb5349a79e1020a242d251efbc546ad8048d133958323ce9c40a9c9c"
 dependencies = [
  "indexmap",
  "toml_datetime",
@@ -2554,29 +2554,20 @@ checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"
 
 [[package]]
 name = "unicode-width"
-version = "0.2.3"
+version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
+checksum = "b4ac048d71ede7ee76d585517add45da530660ef4390e49b098733c6e897f254"
 
 [[package]]
 name = "utf8_iter"
-version = "1.1.0"
+version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af3bd9d3e571c26fcce9d033b87ea5ab061b8d2ffe9b7a5675d810d68f03edf0"
-dependencies = [
- "utf_types",
-]
-
-[[package]]
-name = "utf_types"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
+checksum = "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be"
 
 [[package]]
 name = "vapors-a11y"
 version = "0.0.0"
-source = "git+https://github.com/tomyan/vapors?rev=2cba658b57d3f9179c1d28b47b19743c790796d4#2cba658b57d3f9179c1d28b47b19743c790796d4"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
 dependencies = [
  "serde",
  "vapors-dom",
@@ -2585,9 +2576,10 @@ dependencies = [
 [[package]]
 name = "vapors-app"
 version = "0.0.0"
-source = "git+https://github.com/tomyan/vapors?rev=2cba658b57d3f9179c1d28b47b19743c790796d4#2cba658b57d3f9179c1d28b47b19743c790796d4"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
 dependencies = [
  "send_wrapper",
+ "tokio",
  "tracing",
  "vapors-css",
  "vapors-dom",
@@ -2596,6 +2588,7 @@ dependencies = [
  "vapors-renderer",
  "vapors-scene",
  "vapors-shapes",
+ "vapors-signals",
  "vapors-text",
  "wasm-bindgen-futures",
  "wgpu",
@@ -2604,20 +2597,21 @@ dependencies = [
 [[package]]
 name = "vapors-compiler"
 version = "0.0.0"
-source = "git+https://github.com/tomyan/vapors?rev=2cba658b57d3f9179c1d28b47b19743c790796d4#2cba658b57d3f9179c1d28b47b19743c790796d4"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
 dependencies = [
  "prettyplease",
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
  "vapors-css",
+ "vapors-dom",
  "vapors-shapes",
 ]
 
 [[package]]
 name = "vapors-css"
 version = "0.0.0"
-source = "git+https://github.com/tomyan/vapors?rev=2cba658b57d3f9179c1d28b47b19743c790796d4#2cba658b57d3f9179c1d28b47b19743c790796d4"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
 dependencies = [
  "vapors-scene",
 ]
@@ -2625,15 +2619,16 @@ dependencies = [
 [[package]]
 name = "vapors-dom"
 version = "0.0.0"
-source = "git+https://github.com/tomyan/vapors?rev=2cba658b57d3f9179c1d28b47b19743c790796d4#2cba658b57d3f9179c1d28b47b19743c790796d4"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
 dependencies = [
+ "vapors-scene3d-model",
  "vapors-signals",
 ]
 
 [[package]]
 name = "vapors-elements"
 version = "0.0.0"
-source = "git+https://github.com/tomyan/vapors?rev=2cba658b57d3f9179c1d28b47b19743c790796d4#2cba658b57d3f9179c1d28b47b19743c790796d4"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
 dependencies = [
  "rustc-hash 2.1.3",
  "serde",
@@ -2644,6 +2639,7 @@ dependencies = [
  "vapors-css",
  "vapors-dom",
  "vapors-scene",
+ "vapors-scene3d-model",
  "vapors-shapes",
  "vapors-signals",
  "vapors-text",
@@ -2652,7 +2648,7 @@ dependencies = [
 [[package]]
 name = "vapors-gpu"
 version = "0.0.0"
-source = "git+https://github.com/tomyan/vapors?rev=2cba658b57d3f9179c1d28b47b19743c790796d4#2cba658b57d3f9179c1d28b47b19743c790796d4"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
 dependencies = [
  "wgpu",
 ]
@@ -2660,7 +2656,7 @@ dependencies = [
 [[package]]
 name = "vapors-platform"
 version = "0.0.0"
-source = "git+https://github.com/tomyan/vapors?rev=2cba658b57d3f9179c1d28b47b19743c790796d4#2cba658b57d3f9179c1d28b47b19743c790796d4"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
 dependencies = [
  "arboard",
  "console_error_panic_hook",
@@ -2681,7 +2677,7 @@ dependencies = [
 [[package]]
 name = "vapors-renderer"
 version = "0.0.0"
-source = "git+https://github.com/tomyan/vapors?rev=2cba658b57d3f9179c1d28b47b19743c790796d4#2cba658b57d3f9179c1d28b47b19743c790796d4"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
 dependencies = [
  "tracing",
  "vapors-scene",
@@ -2692,21 +2688,22 @@ dependencies = [
 [[package]]
 name = "vapors-scene"
 version = "0.0.0"
-source = "git+https://github.com/tomyan/vapors?rev=2cba658b57d3f9179c1d28b47b19743c790796d4#2cba658b57d3f9179c1d28b47b19743c790796d4"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
 
 [[package]]
 name = "vapors-scene3d"
 version = "0.0.0"
-source = "git+https://github.com/tomyan/vapors?rev=2cba658b57d3f9179c1d28b47b19743c790796d4#2cba658b57d3f9179c1d28b47b19743c790796d4"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
 dependencies = [
  "glam",
  "naga",
+ "vapors-scene3d-model",
 ]
 
 [[package]]
 name = "vapors-scene3d-components"
 version = "0.0.0"
-source = "git+https://github.com/tomyan/vapors?rev=2cba658b57d3f9179c1d28b47b19743c790796d4#2cba658b57d3f9179c1d28b47b19743c790796d4"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
 dependencies = [
  "vapors-app",
  "vapors-compiler",
@@ -2718,7 +2715,7 @@ dependencies = [
 [[package]]
 name = "vapors-scene3d-gpu"
 version = "0.0.0"
-source = "git+https://github.com/tomyan/vapors?rev=2cba658b57d3f9179c1d28b47b19743c790796d4#2cba658b57d3f9179c1d28b47b19743c790796d4"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
 dependencies = [
  "vapors-app",
  "vapors-renderer",
@@ -2727,9 +2724,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "vapors-scene3d-model"
+version = "0.0.0"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
+dependencies = [
+ "glam",
+]
+
+[[package]]
 name = "vapors-shapes"
 version = "0.0.0"
-source = "git+https://github.com/tomyan/vapors?rev=2cba658b57d3f9179c1d28b47b19743c790796d4#2cba658b57d3f9179c1d28b47b19743c790796d4"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
 dependencies = [
  "lyon_tessellation",
  "zeno",
@@ -2738,12 +2743,12 @@ dependencies = [
 [[package]]
 name = "vapors-signals"
 version = "0.0.0"
-source = "git+https://github.com/tomyan/vapors?rev=2cba658b57d3f9179c1d28b47b19743c790796d4#2cba658b57d3f9179c1d28b47b19743c790796d4"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
 
 [[package]]
 name = "vapors-text"
 version = "0.0.0"
-source = "git+https://github.com/tomyan/vapors?rev=2cba658b57d3f9179c1d28b47b19743c790796d4#2cba658b57d3f9179c1d28b47b19743c790796d4"
+source = "git+https://github.com/tomyan/vapors?rev=f5ab1e71c925a6e39849d9c502cb6f4868a80d23#f5ab1e71c925a6e39849d9c502cb6f4868a80d23"
 dependencies = [
  "fontique",
  "log",
@@ -2787,11 +2792,12 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen"
-version = "0.2.130"
+version = "0.2.129"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0181c14ddd6c7b8b0b0132a5f1ea2f32be0d893cd3ea97b6e3b28886b8a3d1c"
+checksum = "9bb54f33acc68fd454578d9820b0bde1a1a3d17aa17bb7b6595806d02886d409"
 dependencies = [
  "cfg-if",
+ "once_cell",
  "rustversion",
  "wasm-bindgen-macro",
  "wasm-bindgen-shared",
@@ -2799,9 +2805,9 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-futures"
-version = "0.4.80"
+version = "0.4.79"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5e14e0327cb5368ad60ccb22d04a9827a693c95a926d8d125e9fa39e0baec501"
+checksum = "3cbab34de2d982e9b48e18d216d04c4a6f641066ff19ffb699980f591ee3610e"
 dependencies = [
  "js-sys",
  "tokio",
@@ -2810,9 +2816,9 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-macro"
-version = "0.2.130"
+version = "0.2.129"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e931a02a39abdbf66966fc35902b5ed58344750a70885bed4ebb3d8eaf28ed9"
+checksum = "2e29d0c35b16e224a7eeb5cd2d25e3e1968fbd65604117b44d3b789d00ee8535"
 dependencies = [
  "quote",
  "wasm-bindgen-macro-support",
@@ -2820,22 +2826,22 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-macro-support"
-version = "0.2.130"
+version = "0.2.129"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ca4b54280e455bd831e33a6b8e734baf432fe63fbc35c42ac14ce67a043a53a"
+checksum = "6f501a8bc3719dba86ef8ae4728879c08001bea749eb1333ac5b91e040e2a6b7"
 dependencies = [
  "bumpalo",
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
  "wasm-bindgen-shared",
 ]
 
 [[package]]
 name = "wasm-bindgen-shared"
-version = "0.2.130"
+version = "0.2.129"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
+checksum = "23f0c9c52aa7cd7d77769a4cfe2a9adb1b331f489a41d912ce14513d5ab995c6"
 dependencies = [
  "unicode-ident",
 ]
@@ -2848,7 +2854,7 @@ checksum = "38a91b4eaddff87b1cd1074985e3713da4af2c49742d1b356b2c01670a67a078"
 dependencies = [
  "cc",
  "downcast-rs",
- "rustix 1.1.6",
+ "rustix 1.1.5",
  "scoped-tls",
  "smallvec",
  "wayland-sys",
@@ -2861,7 +2867,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e3c36a0f861ad76d0901f2800b46321410d9f73f2ea88aac0650d86c32688073"
 dependencies = [
  "bitflags 2.13.2",
- "rustix 1.1.6",
+ "rustix 1.1.5",
  "wayland-backend",
  "wayland-scanner",
 ]
@@ -2883,7 +2889,7 @@ version = "0.31.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4a52d18780be9b1314328a3de5f930b73d2200112e3849ca6cb11822793fb34d"
 dependencies = [
- "rustix 1.1.6",
+ "rustix 1.1.5",
  "wayland-client",
  "xcursor",
 ]
@@ -2951,9 +2957,9 @@ dependencies = [
 
 [[package]]
 name = "web-sys"
-version = "0.3.107"
+version = "0.3.106"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d7d179596ff5ec0f6de4db64d54011bde6289cc49603d3a6e4ce3f329207ab88"
+checksum = "88261b9deccee56594c11a3460c462c41f58d148598fe70ad77070126a68aba4"
 dependencies = [
  "js-sys",
  "wasm-bindgen",
@@ -3412,9 +3418,9 @@ dependencies = [
 
 [[package]]
 name = "winnow"
-version = "1.0.5"
+version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
+checksum = "23b97319f7b8343df12cc98938e5c3eb436064524c8d2b4e30a1d3a36eecdf81"
 dependencies = [
  "memchr",
 ]
@@ -3427,14 +3433,14 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 
 [[package]]
 name = "wl-clipboard-rs"
-version = "0.9.5"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "959c7ac3b8afde864f7a7448ac16f29b2b83350b7eccbf77fb781c3999aa6848"
+checksum = "4d7888ccd4896447b2d14d3a9350a85df2aeb6f181e2e7a31349d104ac46cac1"
 dependencies = [
  "libc",
  "log",
  "os_pipe",
- "rustix 1.1.6",
+ "rustix 1.1.5",
  "thiserror 2.0.21",
  "tree_magic_mini",
  "wayland-backend",
@@ -3471,7 +3477,7 @@ dependencies = [
  "libc",
  "libloading",
  "once_cell",
- "rustix 1.1.6",
+ "rustix 1.1.5",
  "x11rb-protocol",
 ]
 
@@ -3542,7 +3548,7 @@ checksum = "ec8ebde2db3681e8c9980cc27822030e68752690ddfa9473e739aeb4dbde6d71"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
  "synstructure",
 ]
 
@@ -3589,7 +3595,7 @@ checksum = "f75b4683f6c7f45248d4d64056a24298c6281e0993356d7d1b4a1a962ef10d4a"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
  "synstructure",
 ]
 
@@ -3625,7 +3631,7 @@ checksum = "c3743ddbf47738d929cd1ae2e199d40d0162979dfe31aef8ae646d2bf00bf97a"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]

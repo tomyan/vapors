@@ -60,8 +60,11 @@ Keep the dependencies as they are:
 
 - Every vapors crate is a git dependency at one `rev`. Keep that pin
   and keep them all equal; never switch to a branch or a path.
-- The vapors crates' default features are off; that takes about 3 MB
-  off the release wasm (5.4 MB for the starter).
+- The vapors crates' default features are off, with `geist` (the
+  bundled font `FontSystem::new()` needs) and `grid` turned back on, so
+  only `complex-script-breaks` is left out. That took about 3 MB off
+  the release wasm when measured at an earlier rev; the starter's is
+  6.3 MB at this one.
 - `Cargo.lock` holds the versions this starter was built and
   screenshot with; keep it, and let cargo add to it.
 - `rand` works in the browser through `getrandom`'s `wasm_js` feature,

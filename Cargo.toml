@@ -1,6 +1,10 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "xtask"]
+# The skill's starter is a package of its own, with its own lock: people
+# copy it out of this repository. Excluded so cargo, and the deny step's
+# advisory check of that lock, can read its manifest where it is.
+exclude = ["plugins/vapors/skills/vapors/starter"]
 
 [workspace.package]
 version = "0.0.0"
