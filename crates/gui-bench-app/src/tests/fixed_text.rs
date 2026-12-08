@@ -15,7 +15,7 @@ fn fixed_text_baselines_and_ink_match_after_resize_edits_and_foreign_css() {
         let text = doc.children(avatar)[0];
         doc.set_text(text, label);
         if foreign {
-            doc.add_stylesheet("changed-avatar", ".message > .message-avatar { width: 48px !important; height: 52px !important; padding-left: 5% !important; }").unwrap();
+            doc.add_global_style(vapors_dom::CompiledSheet::for_tests("changed-avatar", ".message > .message-avatar { width: 48px !important; height: 52px !important; padding-left: 5% !important; }"));
         }
     };
     let snapshot = |m: &crate::app::Mounted| {
@@ -46,6 +46,7 @@ fn fixed_text_baselines_and_ink_match_after_resize_edits_and_foreign_css() {
             .collect::<Vec<_>>();
         (rects, texts)
     };
+    // Given
     let candidate = app();
     refresh_at(&candidate, 1280.);
     for (index, (width, label, foreign)) in [
@@ -54,17 +55,24 @@ fn fixed_text_baselines_and_ink_match_after_resize_edits_and_foreign_css() {
         (420., "Two long words", false),
         (1280., "W", false),
         (929.25, "W", true),
+        (700., "W", true),
     ]
     .into_iter()
     .enumerate()
     {
         let fresh = app();
-        if index != 1 {
+        // When
+        if index != 1 && index != 5 {
             change(&candidate, label, foreign);
         }
         change(&fresh, label, foreign);
         refresh_at(&candidate, width);
         refresh_at(&fresh, width);
+        // Then
+        if foreign {
+            let doc = candidate.document.borrow();
+            assert_eq!(rect(&doc, by_class(&doc, "message-avatar")[0])[3], 52.);
+        }
         assert_eq!(
             snapshot(&candidate),
             snapshot(&fresh),

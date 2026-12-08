@@ -55,3 +55,75 @@ fn only_a_hinted_fixed_text_site_reuses_the_final_answer_when_its_parent_resizes
         assert_eq!(finals(&doc), if hinted { 1 } else { 2 }, "hinted={hinted}");
     }
 }
+
+#[test]
+fn a_final_answer_requires_two_definite_imposed_dimensions_matching_the_style() {
+    // Given
+    use super::fixed_text::cache_key;
+    use taffy::{Dimension, LayoutInput, Size, Style};
+    let style: Style = Style {
+        size: Size {
+            width: Dimension::length(36.),
+            height: Dimension::length(36.),
+        },
+        ..Style::default()
+    };
+    let known = Size {
+        width: Some(36.),
+        height: Some(36.),
+    };
+    let input = LayoutInput {
+        run_mode: RunMode::PerformLayout,
+        known_dimensions: known,
+        parent_size: Size {
+            width: Some(279.),
+            height: Some(60.),
+        },
+        ..LayoutInput::HIDDEN
+    };
+    // When / Then
+    assert_eq!(cache_key(true, &style, &input).parent_size, Size::NONE);
+    for changed in [
+        LayoutInput {
+            known_dimensions: Size {
+                width: None,
+                ..known
+            },
+            ..input
+        },
+        LayoutInput {
+            known_dimensions: Size {
+                height: None,
+                ..known
+            },
+            ..input
+        },
+        LayoutInput {
+            known_dimensions: Size {
+                height: Some(35.),
+                ..known
+            },
+            ..input
+        },
+        LayoutInput {
+            known_dimensions_are_definite: Size {
+                width: false,
+                height: true,
+            },
+            ..input
+        },
+        LayoutInput {
+            known_dimensions_are_definite: Size {
+                width: true,
+                height: false,
+            },
+            ..input
+        },
+        LayoutInput {
+            run_mode: RunMode::ComputeSize,
+            ..input
+        },
+    ] {
+        assert_eq!(cache_key(true, &style, &changed), changed);
+    }
+}
