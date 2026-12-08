@@ -3,7 +3,7 @@ use super::support::*;
 use crate::dashboard::MESSAGES_ITEM;
 #[test]
 fn fixed_text_baselines_and_ink_match_after_resize_edits_and_foreign_css() {
-    use vapors_dom::{CompiledSheet, Dom as _};
+    use vapors_dom::Dom as _;
     let app = || {
         let m = crate::app::mount(1);
         m.active.set(MESSAGES_ITEM);
@@ -15,7 +15,7 @@ fn fixed_text_baselines_and_ink_match_after_resize_edits_and_foreign_css() {
         let text = doc.children(avatar)[0];
         doc.set_text(text, label);
         if foreign {
-            doc.add_style(CompiledSheet::for_tests("changed-avatar", ":global(.message > .message-avatar) { width: 48px; height: 52px; padding-left: 5%; }"));
+            doc.add_stylesheet("changed-avatar", ".message > .message-avatar { width: 48px !important; height: 52px !important; padding-left: 5% !important; }").unwrap();
         }
     };
     let snapshot = |m: &crate::app::Mounted| {
@@ -59,7 +59,6 @@ fn fixed_text_baselines_and_ink_match_after_resize_edits_and_foreign_css() {
     .enumerate()
     {
         let fresh = app();
-        refresh_at(&fresh, width);
         if index != 1 {
             change(&candidate, label, foreign);
         }

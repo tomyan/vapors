@@ -6,6 +6,7 @@ use taffy::{
 };
 
 pub(super) fn independent(style: &Style) -> bool {
+    let defaults: Style = Style::default();
     let auto = Size {
         width: LengthPercentageAuto::auto(),
         height: LengthPercentageAuto::auto(),
@@ -13,9 +14,9 @@ pub(super) fn independent(style: &Style) -> bool {
     style.display == Display::Flex
         && style.flex_direction == taffy::FlexDirection::Row
         && style.position == Position::Static
-        && style.padding == Style::default().padding
-        && style.border == Style::default().padding
-        && style.margin == Style::default().margin
+        && style.padding == defaults.padding
+        && style.border == defaults.border
+        && style.margin == defaults.margin
         && style.min_size == auto
         && style.max_size == auto
         && style.aspect_ratio.is_none()
