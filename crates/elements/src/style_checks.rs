@@ -152,8 +152,11 @@ impl Document {
 
     /// Drops what is kept for `node` and its subtree, which leave the
     /// tree.
-    pub(crate) fn forget_subtree(&mut self, node: NodeId) {
+    pub(crate) fn forget_subtree(&mut self, node: NodeId, freed: bool) {
         for node in nodes(&self.arena, node) {
+            if freed {
+                self.hover_fill_sites.remove(&node);
+            }
             self.checks.forget(node);
             self.shapes.borrow_mut().release(node);
             if let Some(kept) = self.kept.as_mut() {

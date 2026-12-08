@@ -107,3 +107,44 @@ fn a_shared_used_style_that_differs_from_the_elements_own_names_the_site_and_fie
     // When: the row is restyled and takes the forged used style
     doc.update(viewport()).expect("updates");
 }
+
+#[test]
+fn removing_the_last_hover_site_stops_tracking_later_paints() {
+    // Given
+    let (mut doc, [group, sibling]) = two_rows();
+    let hint = doc.create_keyed_element(&ROW);
+    doc.hint_hover_fill(hint);
+    doc.append(group, hint);
+    doc.update(viewport()).expect("paint with a hover site");
+    assert!(doc.has_hover_fill_sites());
+    assert!(doc.hover_fill_sites.contains(&hint));
+
+    // When
+    doc.remove(group);
+    let text = doc.create_text("remaining row");
+    doc.append(sibling, text);
+    doc.update(viewport())
+        .expect("paint the remaining ordinary row");
+
+    // Then
+    assert!(!doc.has_hover_fill_sites());
+    assert!(!doc.painted().unwrap().can_retain_hover_backing());
+}
+
+#[test]
+fn moving_a_hover_site_through_a_detached_parent_preserves_the_hint() {
+    // Given
+    let (mut doc, [group, _]) = two_rows();
+    let hint = doc.create_keyed_element(&ROW);
+    doc.hint_hover_fill(hint);
+    doc.append(group, hint);
+    let detached = doc.create_element("div");
+
+    // When
+    doc.append(detached, hint);
+    let body = doc.body();
+    doc.append(body, detached);
+
+    // Then
+    assert!(doc.hover_fill_sites.contains(&hint));
+}

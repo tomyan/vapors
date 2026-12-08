@@ -165,6 +165,12 @@ impl ShapeCache {
         self.changed.clear();
     }
 
+    /// Whether the cache holds any live shapes.
+    #[must_use]
+    pub fn has_live_shapes(&self) -> bool {
+        !self.by_hash.is_empty()
+    }
+
     /// How many entries are live, and how many slots the cache holds.
     #[must_use]
     pub fn counts(&self) -> (usize, usize) {

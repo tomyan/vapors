@@ -162,6 +162,9 @@ fn configuration(
         .ok_or_else(|| PlatformError::Surface("adapter cannot present to this surface".into()))?;
     config.format = format;
     config.usage |= wgpu::TextureUsages::COPY_SRC;
+    if capabilities.usages.contains(wgpu::TextureUsages::COPY_DST) {
+        config.usage |= wgpu::TextureUsages::COPY_DST;
+    }
     Ok(config)
 }
 

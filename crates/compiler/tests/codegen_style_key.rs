@@ -162,3 +162,47 @@ fn two_text_items_in_a_baseline_flex_row_carry_the_layout_hint() {
         assert_lacks(&generated(&source), "create_baseline_text_row(");
     }
 }
+
+#[test]
+fn only_direct_hover_fill_rules_carry_the_hover_hint() {
+    for (selector, declarations, specialized) in [
+        (".row:hover", "background-color: red", true),
+        (".row:hover", "background-color: red; width: 40px", false),
+        (".row", "background-color: red", false),
+        (".parent:hover .row", "background-color: red", false),
+    ] {
+        // Given
+        let template = format!(
+            "<style>{selector} {{ {declarations}; }}</style><div class=\"parent\"><div class=\"row\"></div></div>"
+        );
+        // When
+        let code = generated(&template);
+        // Then
+        assert_eq!(code.contains("hint_hover_fill("), specialized, "{template}");
+    }
+}
+
+#[test]
+fn a_hover_fill_site_keeps_its_layout_constructor_and_carries_the_hover_hint() {
+    let hover = ".row:hover { background-color: red; }";
+    for (layout, row, constructor) in [
+        (
+            ".row { display:flex; width:36px; height:36px; }",
+            "<div class=\"row\">AB</div>",
+            "create_fixed_text_element(&KEY_DIV0)",
+        ),
+        (
+            ".row { display:flex; align-items:baseline; height:20px; }",
+            "<div class=\"row\"><span>Ada</span><span>07:30</span></div>",
+            "create_baseline_text_row(&KEY_DIV0)",
+        ),
+    ] {
+        // Given
+        let template = format!("<style>{layout} {hover}</style>{row}");
+        // When
+        let code = generated(&template);
+        // Then
+        assert_has(&code, constructor);
+        assert_has(&code, "dom.borrow_mut().hint_hover_fill(div0);");
+    }
+}

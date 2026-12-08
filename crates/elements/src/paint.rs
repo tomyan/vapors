@@ -14,6 +14,7 @@ use crate::style::UsedMap;
 
 /// What paint reads besides the boxes.
 pub(crate) struct PaintInput<'a> {
+    pub(crate) track_hover_fills: bool,
     pub(crate) used: &'a UsedMap,
     /// Each slot's stacking, made once per update.
     pub(crate) stackings: &'a Stackings,
@@ -80,6 +81,7 @@ impl<'a> PaintInput<'a> {
         from: &'a crate::kept_paint::PaintedFrom,
     ) -> Self {
         Self {
+            track_hover_fills: false,
             used,
             stackings,
             root: page.0,

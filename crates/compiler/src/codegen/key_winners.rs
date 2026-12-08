@@ -105,6 +105,43 @@ impl<'a> Winners<'a> {
         };
         Some(&token.kind)
     }
+
+    /// True when every conditional rule of the element is a direct `:hover`
+    /// rule that sets only `background-color`, and at least one exists.
+    pub(super) fn hover_fill(&self, position: (usize, usize)) -> bool {
+        use vapors_css::selector::PseudoClass;
+        let Some(i) = self.at.get(&position) else {
+            return false;
+        };
+        let mut eligible = false;
+        for candidate in &self.analysis.elements[*i].winners.rules {
+            if !matches!(candidate.verdict, Match::Conditional(_)) {
+                continue;
+            }
+            let rule = &self.analysis.sheets[candidate.sheet].1.rules[candidate.rule];
+            let hover = rule
+                .selector
+                .compounds
+                .iter()
+                .any(|c| c.pseudo_classes.contains(&PseudoClass::Hover));
+            if !hover {
+                continue;
+            }
+            if rule.selector.compounds.len() != 1
+                || !rule.conditions.is_empty()
+                || rule.selector.compounds[0].pseudo_classes != [PseudoClass::Hover]
+                || !rule
+                    .declarations
+                    .iter()
+                    .all(|d| d.name == "background-color")
+            {
+                return false;
+            }
+            eligible = true;
+        }
+        eligible
+    }
+
     /// The analysis' sheets holding a candidate rule of the key that
     /// blocks sharing (`vapors_css::cascade::unshareable`).
     fn blocking(&self, winners: &KeyWinners) -> BTreeSet<usize> {

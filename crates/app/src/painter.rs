@@ -129,6 +129,17 @@ impl ScenePainter {
         self.paint(&target, painted)
     }
 
+    /// Paints the single-sample target inside the scissor the caller cleared.
+    pub(crate) fn paint_restored_region(
+        &mut self,
+        target: &Target<'_>,
+        painted: &Painted,
+    ) -> Result<(), PaintError> {
+        assert!(target.scissor.is_some() && self.multisampled.samples() == Samples::One);
+        self.multisampled.begin_frame();
+        self.paint(target, painted)
+    }
+
     /// Draws the scene over what `target` already holds, with no clear
     /// and no canvas colour: where no element paints, the target is
     /// left as it was. For a document over an app's own drawing.

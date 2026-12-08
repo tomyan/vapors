@@ -37,6 +37,11 @@ pub(crate) fn paint_partial(
     changed: &ChangedSlots,
 ) -> Painted {
     let started = started(input);
+    let predecessor = last.as_ref().map_or(0, |p| p.receipt.epoch);
+    let steady = last.as_ref().is_some_and(|p| {
+        p.canvas == started.canvas && p.scale == started.scale && p.receipt.safe_scene
+    });
+
     let (mut painted, kept_order) = match last {
         Some(last) if !changed.every => restarted(last, &started),
         _ => (started, None),
@@ -49,6 +54,23 @@ pub(crate) fn paint_partial(
         crate::paint_frames::updated(&mut painted, &order, (boxes, input), (changed, kept));
     let lanes_moved = !changed.started.is_empty();
     let (again, shifts) = to_paint(&order, (boxes, rects), (changed, kept), &mut painted, scale);
+    let covers_all = input.track_hover_fills
+        && kept
+        && steady
+        && !frames_moved_now
+        && !lanes_moved
+        && !changed.shape_changed
+        && changed.reframed.is_empty()
+        && changed.freed.is_empty()
+        && changed.scroll_states.is_empty()
+        && changed.offsets_moved.is_empty()
+        && changed.moved.is_empty()
+        && shifts.is_empty()
+        && !order.walks.reshaped()
+        && painted.kept_boxes.len() == boxes.len();
+    let prior = covers_all
+        .then(|| crate::hover_records::Prior::read(&painted, &again))
+        .flatten();
     dropped(&again, changed, boxes.len(), &mut painted);
     let shifted: Vec<usize> = shifts.iter().map(|shift| shift.slot).collect();
     crate::kept_shift::apply(&mut painted, shifts, scale);
@@ -72,6 +94,22 @@ pub(crate) fn paint_partial(
         lane_rows_moved(&mut painted, &changed.freed);
     }
     painted.order = order;
+    if !input.track_hover_fills {
+        painted.receipt = crate::hover_records::Receipt::default();
+        return painted;
+    }
+    let fills = prior
+        .filter(|_| thumbs.is_empty())
+        .and_then(|before| before.compare(&painted, boxes));
+    // External surface contents and runtime shape entries may change without a box repaint.
+    let safe_scene =
+        painted.slabs.surfaces.live() == 0 && !input.shapes.borrow().cache.has_live_shapes();
+    painted.receipt = crate::hover_records::Receipt {
+        epoch: crate::hover_records::epoch(),
+        previous: predecessor,
+        safe_scene,
+        fills,
+    };
     painted
 }
 

@@ -68,8 +68,9 @@ impl<'e> Keyed<'e> {
 }
 
 impl Emitter<'_> {
-    /// Emits `let {var} = ..create_keyed_element(&KEY)` for `element`,
-    /// after adding its key to the file-level statics.
+    /// Emits `let {var} = ..create_keyed_element(&KEY)` (or a layout
+    /// constructor) for `element`, after adding its key to the file-level
+    /// statics, then the hover-fill hint for that node when it applies.
     pub(super) fn emit_keyed_create(
         &mut self,
         element: &Element,
@@ -94,6 +95,9 @@ impl Emitter<'_> {
             "create_keyed_element"
         };
         self.line(format!("let {var} = dom.borrow_mut().{create}(&{name});"));
+        if (self.winners).is_some_and(|w| w.hover_fill(self.source.position(element.offset))) {
+            self.line(format!("dom.borrow_mut().hint_hover_fill({var});"));
+        }
         Ok(())
     }
 

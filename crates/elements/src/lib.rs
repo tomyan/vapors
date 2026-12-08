@@ -280,3 +280,6 @@ pub use viewport_signals::{
 pub mod __wisp {
     pub use vapors_dom as dom;
 }
+
+mod hover_records;
+pub use hover_records::FillChange;

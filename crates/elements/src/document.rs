@@ -15,6 +15,7 @@ use crate::style::Sheets;
 /// `Rc<RefCell<Document>>`, which is what generated code takes.
 pub struct Document {
     pub(crate) arena: Arena,
+    pub(crate) hover_fill_sites: std::collections::HashSet<NodeId>,
     root: NodeId,
     body: NodeId,
     pub(crate) sheets: Sheets,
@@ -94,6 +95,28 @@ pub struct Document {
 }
 
 impl Document {
+    pub(crate) fn has_hover_fill_sites(&self) -> bool {
+        !self.hover_fill_sites.is_empty()
+    }
+
+    pub(crate) fn hovered_fill_site(&self) -> Option<NodeId> {
+        if !self.has_hover_fill_sites() {
+            return None;
+        }
+        let mut node = self.pointer.hovered?;
+        loop {
+            if self.hover_fill_sites.contains(&node) {
+                return Some(node);
+            }
+            node = self.parent(node)?;
+        }
+    }
+    /// Nearest hovered ancestor with a compiled fill dependency, in CSS pixels.
+    pub fn hover_fill_box(&self) -> Option<(NodeId, crate::BoxRect)> {
+        let node = self.hovered_fill_site()?;
+        Some((node, self.painted()?.border_box(node)?))
+    }
+
     /// An empty document, `html` > `body`, with the user-agent sheet,
     /// laying text out with `fonts`.
     #[must_use]
@@ -104,6 +127,7 @@ impl Document {
         arena.place("new", root, body, None);
         Self {
             arena,
+            hover_fill_sites: Default::default(),
             root,
             body,
             sheets: Sheets::new(),
