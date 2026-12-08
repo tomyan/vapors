@@ -53,6 +53,8 @@ fn start() -> Result<(), String> {
         title: "hello".into(),
         width: 960,
         height: 640,
+        decorations: true,
+        app_id: None,
     };
     run(options, app).map_err(|e| e.to_string())
 }

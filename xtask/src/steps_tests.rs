@@ -24,6 +24,7 @@ fn ci_runs_fastest_checks_first() {
             "nightly issues",
             "browser profile",
             "deny",
+            "deny starter",
             "clippy",
             "wasm",
             "wasm release",

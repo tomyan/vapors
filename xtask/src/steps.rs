@@ -12,6 +12,10 @@ use crate::steps_checks::{
 mod tiers;
 use tiers::{gpu, host, pmu, sdk_host, unit};
 
+#[path = "steps_starter.rs"]
+mod starter;
+use starter::deny_starter;
+
 fn tools() -> Step {
     Step::new(
         "tools",
@@ -214,6 +218,7 @@ pub fn ci(web_package: &str) -> Vec<Step> {
         nightly_issues(),
         browser_profile(),
         deny(),
+        deny_starter(),
         clippy(),
         wasm(web_package),
         wasm_release(web_package),
@@ -228,9 +233,9 @@ pub fn wasm_lint(web_package: &str) -> Vec<Step> {
     vec![wasm(web_package), wasm_release(web_package)]
 }
 
-/// cargo-deny alone.
+/// cargo-deny alone: the workspace's lock, then the starter's.
 pub fn deny_check() -> Vec<Step> {
-    vec![deny()]
+    vec![deny(), deny_starter()]
 }
 
 /// Formatting and lints only.
