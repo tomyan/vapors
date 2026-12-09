@@ -135,6 +135,14 @@ impl Config {
         &self.keys
     }
 
+    /// The 1-based line `key` of `table` is written on, if set.
+    pub fn line_of(&self, table: &str, key: &str) -> Option<usize> {
+        self.keys
+            .iter()
+            .find(|placed| placed.table == table && placed.key == key)
+            .map(|placed| placed.line)
+    }
+
     /// The value for `table.key`, if set.
     pub fn get(&self, key: &str) -> Option<&str> {
         self.values.get(key).map(String::as_str)

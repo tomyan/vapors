@@ -1,7 +1,11 @@
 //! The file-length rule as a check: every source file under the
 //! workspace is at most `[files] max_lines` long, unless it is named
 //! under `[files.generated]` or allowed under `[files.allow]` with a
-//! reason. The failure names each file with its line count and the fix;
+//! reason. Where `[files] twin_max_lines` is set, files under `xtask/`
+//! are held to it instead: a repository whose xtask is a copy of its
+//! twin's holds that code to the twin's limit, and `check-xtask-twin`
+//! holds the two numbers equal (`gate_twin.rs`).
+//! The failure names each file with its line count and the fix;
 //! an allowance naming no file, or a file now within the limit, is
 //! refused as stale. Allowed files and their reasons are printed when
 //! `cargo xtask check-files` runs by itself or `lint` runs with
@@ -19,6 +23,9 @@ use crate::files_walk::{count_lines, workspace_files};
 pub struct Rule {
     /// Lines a file may have.
     pub max_lines: usize,
+    /// Lines a file under [`TWIN_DIR`] may have, where the twin's limit
+    /// governs it.
+    pub twin_max_lines: Option<usize>,
     /// Files not written by hand, by path from the workspace root.
     pub generated: BTreeMap<String, String>,
     /// Files allowed over the limit, each with its reason.
@@ -36,7 +43,24 @@ pub struct Finding {
     pub allowed: Option<String>,
 }
 
+/// The directory the twin rule covers, as paths from the root begin.
+const TWIN_DIR: &str = "xtask/";
+
+/// Whether the file at `path`, from the workspace root, is one the twin
+/// rule covers.
+pub fn in_twin_dir(path: &str) -> bool {
+    path.starts_with(TWIN_DIR)
+}
+
 impl Rule {
+    /// The limit for the file at `path`, from the workspace root.
+    pub fn limit_for(&self, path: &str) -> usize {
+        match self.twin_max_lines {
+            Some(limit) if in_twin_dir(path) => limit,
+            _ => self.max_lines,
+        }
+    }
+
     /// Read `[files]`, `[files.generated]` and `[files.allow]`.
     ///
     /// # Errors
@@ -52,10 +76,31 @@ impl Rule {
         })?;
         Ok(Self {
             max_lines,
+            twin_max_lines: twin_max_lines(config)?,
             generated: config.entries_under("files.generated."),
             allow: config.entries_under("files.allow."),
         })
     }
+}
+
+/// `[files] twin_max_lines`, which only a repository with a twin may set.
+fn twin_max_lines(config: &Config) -> Result<Option<usize>, String> {
+    let Some(text) = config.get("files.twin_max_lines") else {
+        return Ok(None);
+    };
+    let at = format!(
+        ".config/factory.toml:{}: [files] twin_max_lines",
+        config.line_of("files", "twin_max_lines").unwrap_or(0)
+    );
+    if config.get(crate::gate_twin::KEY).is_none() {
+        return Err(format!(
+            "{at} is set, but [gate] twin is not: it is the twin's limit for the xtask copied from it; fix: remove it"
+        ));
+    }
+    let limit = text
+        .parse()
+        .map_err(|_| format!("{at} = \"{text}\" is not a number"))?;
+    Ok(Some(limit))
 }
 
 /// Run the check from the workspace root; `cargo xtask check-files`.
@@ -108,10 +153,10 @@ pub fn check_allowances(counted: &[(String, usize)], rule: &Rule) -> Result<(), 
                 None => stale.push(format!(
                     "error: [files.{table}] `{path}` names no file; stale allowance; remove it"
                 )),
-                Some((_, lines)) if table == "allow" && *lines <= rule.max_lines => {
+                Some((_, lines)) if table == "allow" && *lines <= rule.limit_for(path) => {
                     stale.push(format!(
                         "error: [files.allow] `{path}` is {lines} lines, within {}; stale allowance; remove it",
-                        rule.max_lines
+                        rule.limit_for(path)
                     ));
                 }
                 Some(_) => {}
@@ -125,12 +170,12 @@ pub fn check_allowances(counted: &[(String, usize)], rule: &Rule) -> Result<(), 
     }
 }
 
-/// The files over `rule.max_lines`, allowed or not; generated ones are
+/// The files over their limit ([`Rule::limit_for`]), allowed or not; generated ones are
 /// left out.
 pub fn over_limit(counted: &[(String, usize)], rule: &Rule) -> Vec<Finding> {
     counted
         .iter()
-        .filter(|(path, lines)| *lines > rule.max_lines && !rule.generated.contains_key(path))
+        .filter(|(path, lines)| *lines > rule.limit_for(path) && !rule.generated.contains_key(path))
         .map(|(path, lines)| Finding {
             path: path.clone(),
             lines: *lines,
@@ -157,7 +202,10 @@ pub fn report(findings: &[Finding], rule: &Rule) -> Result<Vec<String>, String> 
         .map(|f| {
             format!(
                 "error: {}: {} lines, over {}; fix: split it, or allow it in .config/factory.toml under [files.allow] as `{} = \"<reason>\"`",
-                f.path, f.lines, rule.max_lines, f.path
+                f.path,
+                f.lines,
+                rule.limit_for(&f.path),
+                f.path
             )
         })
         .collect();
@@ -171,3 +219,7 @@ pub fn report(findings: &[Finding], rule: &Rule) -> Result<Vec<String>, String> 
 #[cfg(test)]
 #[path = "files_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "files_twin_tests.rs"]
+mod twin_tests;

@@ -68,6 +68,10 @@ max_gb = "80"
 # cap of 220 did not squash (docs/decisions/2026-11-13-quality-thresholds.md);
 # `cargo xtask quality --distributions` measures again.
 max_lines = "320"
+# `twin_max_lines` is for a repository whose xtask is a copy of its
+# twin's (`[gate] twin`): files under xtask/ are held to it, and
+# `cargo xtask check-xtask-twin` fails unless it equals the twin's
+# `max_lines`. vapors has no twin and sets none; touche sets vapors' 320.
 
 # The guidelines the quality signals print the band above (`cargo xtask
 # quality`, nightly and on demand; advisory). The hard limits are
@@ -123,6 +127,18 @@ chain_hops = "3"
 # the store, which builds naga for the material check, or the GPU
 # (docs/plans/one-tree.md, D3).
 "vapors-dom" = "naga, wgpu, vapors-scene3d"
+
+# The steps of `cargo xtask ci`, `lint` and `deny` that check files not
+# every repository has (xtask/src/steps_applies.rs). Each is named here
+# as "run" or "none: <reason>". Refused: one with no entry, one set to
+# "run" with a file it checks absent, and one set to "none" with any of
+# them here. The other steps, every tier among them, run in every
+# repository and cannot be set.
+[ci.steps]
+"nightly" = "run"
+"nightly issues" = "run"
+"browser profile" = "run"
+"deny starter" = "run"
 
 # `[gate] twin` names a sibling checkout whose xtask must equal this
 # one's (xtask/src/gate_twin.rs). vapors sets none: xtask changes land

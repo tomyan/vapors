@@ -7,6 +7,10 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// `[ci.steps]` for a scratch workspace, which has none of the files the
+/// optional steps read (as `support::NO_OPTIONAL_STEPS`).
+const NO_OPTIONAL_STEPS: &str = "\n[ci.steps]\n\"nightly\" = \"none: a scratch workspace\"\n\"nightly issues\" = \"none: a scratch workspace\"\n\"browser profile\" = \"none: a scratch workspace\"\n\"deny starter\" = \"none: a scratch workspace\"\n";
+
 const WEB: &str = "[web]\npackage = \"none\"\n\n";
 const WAIT_OFF: &str = "[load]\nwait = \"false\"\n";
 const NOT_WAITED: &str = "load: not waited for, [load] wait = false in .config/factory.toml";
@@ -15,7 +19,11 @@ fn scratch(name: &str, load: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     drop(std::fs::remove_dir_all(&dir));
     std::fs::create_dir_all(dir.join(".config")).expect("scratch dir");
-    std::fs::write(dir.join(".config/factory.toml"), format!("{WEB}{load}")).expect("config");
+    std::fs::write(
+        dir.join(".config/factory.toml"),
+        format!("{WEB}{load}{NO_OPTIONAL_STEPS}"),
+    )
+    .expect("config");
     dir
 }
 

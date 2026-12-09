@@ -33,6 +33,9 @@ pub struct Hard {
     pub complexity: usize,
     /// `[files] max_lines`.
     pub file_lines: usize,
+    /// `[files] twin_max_lines`, the limit for files under `xtask/`
+    /// where it is set (`files.rs`).
+    pub twin_file_lines: Option<usize>,
 }
 
 impl Guideline {
@@ -65,10 +68,12 @@ impl Hard {
                 clippy.display()
             )
         })?;
+        let files = Rule::from_config(config)?;
         Ok(Self {
             function_lines: clippy_number(&text, "too-many-lines-threshold")?,
             complexity: clippy_number(&text, "cognitive-complexity-threshold")?,
-            file_lines: Rule::from_config(config)?.max_lines,
+            file_lines: files.max_lines,
+            twin_file_lines: files.twin_max_lines,
         })
     }
 }

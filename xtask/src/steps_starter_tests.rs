@@ -2,6 +2,27 @@
 
 use super::*;
 
+/// This repository's root where its `[ci.steps]` says the starter's
+/// check runs, for the tests of the starter's own files. Where it says
+/// none (a copy of xtask in a repository with no starter), `None`, once
+/// neither file is seen to be there.
+fn root_with_a_starter() -> Option<std::path::PathBuf> {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let config = crate::config::Config::load_from(&root).expect("the settings");
+    let said = config.get("ci.steps.deny starter");
+    if said.expect("[ci.steps] names the starter's check") == "run" {
+        return Some(root);
+    }
+    for file in [STARTER_MANIFEST, STARTER_DENY] {
+        let here = root.join(file).is_file();
+        assert!(
+            !here,
+            "[ci.steps] says none of the starter, but {file} is here"
+        );
+    }
+    None
+}
+
 #[test]
 fn the_starters_lock_is_checked_for_advisories_within_a_deadline() {
     // When
@@ -19,8 +40,12 @@ fn the_starters_lock_is_checked_for_advisories_within_a_deadline() {
 
 #[test]
 fn the_starters_deny_config_is_a_file_with_the_two_step_procedure() {
+    // Given
+    let Some(root) = root_with_a_starter() else {
+        return;
+    };
+
     // When
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let config = std::fs::read_to_string(root.join(STARTER_DENY)).expect(STARTER_DENY);
 
     // Then
@@ -31,7 +56,9 @@ fn the_starters_deny_config_is_a_file_with_the_two_step_procedure() {
 #[test]
 fn the_starters_manifest_is_a_file_the_workspace_excludes() {
     // Given
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let Some(root) = root_with_a_starter() else {
+        return;
+    };
     let starter = STARTER_MANIFEST.trim_end_matches("/Cargo.toml");
 
     // When
@@ -49,7 +76,9 @@ fn the_starters_manifest_is_a_file_the_workspace_excludes() {
 fn the_starters_config_refuses_yanked_versions_and_every_ignore_says_what_waits() {
     // When: the file as committed. Its ignore list is empty except while
     // a pin move is open (the procedure's step 1).
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let Some(root) = root_with_a_starter() else {
+        return;
+    };
     let config = std::fs::read_to_string(root.join(STARTER_DENY)).expect(STARTER_DENY);
     let settings: Vec<&str> = config
         .lines()

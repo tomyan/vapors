@@ -27,7 +27,11 @@ fn scratch(name: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("quiet-{name}"));
     drop(std::fs::remove_dir_all(&dir));
     std::fs::create_dir_all(dir.join(".config")).expect("scratch dir");
-    std::fs::write(dir.join(".config/factory.toml"), CONFIG).expect("config");
+    std::fs::write(
+        dir.join(".config/factory.toml"),
+        format!("{CONFIG}{}", support::NO_OPTIONAL_STEPS),
+    )
+    .expect("config");
     dir
 }
 
