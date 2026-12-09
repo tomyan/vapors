@@ -112,7 +112,26 @@ impl BoxTree<'_> {
             before,
         } in changed
         {
-            let isolation = self.isolate(slot, ancestors.is_empty(), before);
+            let reused = ancestors.iter().any(|&a| self.boxes[a].baseline_row_reused);
+            let compared_layout = reused
+                && before.as_ref().is_some_and(|old| {
+                    old.asked
+                        .iter()
+                        .any(|a| a.input.run_mode == RunMode::PerformLayout)
+                });
+            let mut isolation = self.isolate(slot, ancestors.is_empty(), before);
+            if matches!(isolation, Isolation::Same) {
+                for &parent in &ancestors {
+                    if self.boxes[parent].baseline_row_reused {
+                        if !compared_layout || !self.labels_still_fit(parent) {
+                            isolation = Isolation::Unknown;
+                            break;
+                        }
+                    } else {
+                        self.boxes[parent].baseline_row = None;
+                    }
+                }
+            }
             let count = match isolation {
                 Isolation::Same => &mut settled.isolated,
                 Isolation::Differs => &mut settled.resized,

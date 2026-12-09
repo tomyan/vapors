@@ -28,6 +28,7 @@ pub(crate) struct Element {
     /// Which of the key's `class:` directives are on, as bits.
     pub(crate) toggles: u64,
     pub(crate) fixed_text_site: bool,
+    pub(crate) baseline_row_site: bool,
     /// The calls refused on it, each naming the site and the fix
     /// (`dom_keyed`); every update refuses while it is in the tree.
     pub(crate) refused: Vec<String>,
@@ -47,6 +48,7 @@ impl Element {
             key: None,
             toggles: 0,
             fixed_text_site: false,
+            baseline_row_site: false,
             refused: Vec::new(),
             bound: Vec::new(),
         }

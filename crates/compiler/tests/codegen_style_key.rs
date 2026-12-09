@@ -143,3 +143,22 @@ fn fixed_flex_text_hint_requires_two_absolute_axes_and_one_text_child() {
         assert_lacks(&generated(&source), "create_fixed_text_element(");
     }
 }
+
+#[test]
+fn two_text_items_in_a_baseline_flex_row_carry_the_layout_hint() {
+    // Given
+    let sheet =
+        "<style>.person { display:flex; align-items:baseline; height:20px; gap:8px; }</style>";
+    let row = "<div class=\"person\"><span>Ada</span><span>07:30</span></div>";
+    // When / Then
+    assert_has(
+        &generated(&format!("{sheet}{row}")),
+        "create_baseline_text_row(&KEY_DIV0)",
+    );
+    for source in [
+        format!("{}{row}", sheet.replace("baseline", "center")),
+        format!("{sheet}{}", row.replace("Ada", "<b>Ada</b>")),
+    ] {
+        assert_lacks(&generated(&source), "create_baseline_text_row(");
+    }
+}

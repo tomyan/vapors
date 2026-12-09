@@ -2,6 +2,7 @@
 //! each box's border box in document coordinates.
 
 mod asked;
+mod baseline_row;
 mod boxes;
 mod calcs;
 mod child_edits;

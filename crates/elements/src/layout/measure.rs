@@ -16,7 +16,7 @@ pub(crate) fn measure_text(
     run: &InlineRun,
     known: Size<Option<f32>>,
     available: Size<AvailableSpace>,
-) -> Size<f32> {
+) -> (Size<f32>, Option<f32>) {
     let width = known.width.or(match available.width {
         AvailableSpace::Definite(width) => Some(width),
         AvailableSpace::MinContent => Some(0.0),
@@ -25,10 +25,14 @@ pub(crate) fn measure_text(
     let layout = cache.layout(fonts, scale, run, width);
     let unbroken = || cache.layout(fonts, scale, run, None).width() / scale;
     let measured = || measured_width(run, &layout, scale, width, unbroken);
-    Size {
+    let size = Size {
         width: known.width.unwrap_or_else(measured),
         height: known.height.unwrap_or(layout.height() / scale),
-    }
+    };
+    (
+        size,
+        layout.lines().next().map(|line| line.baseline / scale),
+    )
 }
 
 /// `layout`'s width in CSS pixels. Offered a definite `width` its

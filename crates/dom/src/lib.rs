@@ -115,6 +115,12 @@ pub trait Dom: Listeners {
     fn create_fixed_text_element(&mut self, key: &'static StyleKey) -> NodeId {
         self.create_keyed_element(key)
     }
+    /// Creates a two-label baseline flex row. The layout backend checks its
+    /// actual geometry and current style before reusing the label positions.
+    fn create_baseline_text_row(&mut self, key: &'static StyleKey) -> NodeId {
+        self.create_keyed_element(key)
+    }
+
     /// Turns each named `class:` directive of a keyed element on or
     /// off, and sets its `class` to [`StyleKey::class_attribute`].
     /// Refuses a name the key does not list, and an element created

@@ -124,6 +124,7 @@ pub(super) fn element_box(source: &Source<'_>, node: NodeId) -> (LayoutBox, Opti
         checked.is_some(),
     );
     let entry = source.arena.get(node, "fixed text");
+    own.baseline_row_site = entry.element().is_some_and(|e| e.baseline_row_site);
     own.fixed_text = entry.element().is_some_and(|e| e.fixed_text_site)
         && entry.first_child == entry.last_child
         && entry.first_child.is_some_and(|child| {

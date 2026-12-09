@@ -212,6 +212,7 @@ impl Lender<'_> {
         boxes[at].layout.location = (self.located)(at, &before.layout);
         boxes[at].asked.clone_from(&before.asked);
         boxes[at].asked_overflowed = before.asked_overflowed;
+        boxes[at].baseline_row_reused = before.baseline_row_reused;
         self.lent += 1;
         true
     }

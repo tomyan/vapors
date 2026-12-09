@@ -75,12 +75,20 @@ impl Emitter<'_> {
         element: &Element,
         var: &str,
     ) -> Result<(), CompileError> {
+        use crate::ast::Node;
         let name = self.key_static(&Keyed::element(element), var)?;
-        let fixed = matches!(element.children.as_slice(), [crate::ast::Node::Text(_)])
+        let fixed = matches!(element.children.as_slice(), [Node::Text(_)])
             && self
                 .winners
                 .is_some_and(|w| w.fixed_flex(self.source.position(element.offset)));
-        let create = if fixed {
+        let two_labels = matches!(element.children.as_slice(), [Node::Element(a),Node::Element(b)] if [a,b].iter().all(|e| matches!(e.children.as_slice(),[Node::Text(_)])));
+        let baseline = two_labels
+            && self
+                .winners
+                .is_some_and(|w| w.baseline_flex(self.source.position(element.offset)));
+        let create = if baseline {
+            "create_baseline_text_row"
+        } else if fixed {
             "create_fixed_text_element"
         } else {
             "create_keyed_element"

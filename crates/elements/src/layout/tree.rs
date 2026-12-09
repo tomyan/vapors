@@ -72,9 +72,16 @@ impl BoxTree<'_> {
         }
         let in_block = block.is_some();
         compute_cached_layout(self, id, inputs, |tree, id, inputs| {
+            if let Some(answer) = tree.reuse_baseline_row(id, &inputs) {
+                tree.note_asked(id, Asked::of(inputs, in_block, &answer));
+                return answer;
+            }
             let mut output = tree.dispatch(id, inputs, block);
             if inputs.run_mode == RunMode::PerformLayout {
                 compute_oof_layout(tree, id, &mut output);
+                if tree.node(id).baseline_row_site {
+                    tree.remember_baseline_row(id, &inputs, &output);
+                }
             }
             tree.note_asked(id, Asked::of(inputs, in_block, &output));
             output
@@ -119,12 +126,18 @@ impl BoxTree<'_> {
         let (fonts, cache, scale, calcs) =
             (&mut *self.fonts, &mut *self.cache, self.scale, self.calcs);
         let node = &self.boxes[usize::from(id)];
-        compute_leaf_layout(
+        let mut first_baseline = None;
+        let mut output = compute_leaf_layout(
             inputs,
             &node.style,
             |handle, basis| calcs.resolve(handle, basis),
             |known, available| match &node.content {
-                Content::Text(run) => measure_text((fonts, cache), scale, run, known, available),
+                Content::Text(run) => {
+                    let (size, baseline) =
+                        measure_text((fonts, cache), scale, run, known, available);
+                    first_baseline = baseline;
+                    size
+                }
                 Content::Vacant => unreachable!("a vacant slot is no box's child"),
                 Content::Element(_) => node.natural.map_or(taffy::Size::ZERO, |natural| {
                     if node.style.item_is_replaced {
@@ -134,7 +147,9 @@ impl BoxTree<'_> {
                     }
                 }),
             },
-        )
+        );
+        output.baselines.first = first_baseline;
+        output
     }
 }
 

@@ -37,6 +37,16 @@ impl Dom for Document {
         node
     }
 
+    fn create_baseline_text_row(&mut self, key: &'static StyleKey) -> NodeId {
+        let node = self.create_keyed_element(key);
+        self.arena
+            .get_mut(node, "create_baseline_text_row")
+            .element_mut()
+            .expect("created element")
+            .baseline_row_site = true;
+        node
+    }
+
     fn toggle_classes(&mut self, node: NodeId, toggles: &[(&str, bool)]) {
         match self.toggled_class(node, toggles) {
             Ok(Some(class)) => self.write_attribute(node, "class", &class),

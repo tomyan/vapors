@@ -39,7 +39,9 @@ fn measured(run: &InlineRun, scale: f32, available: AvailableSpace) -> f32 {
         width: available,
         height: AvailableSpace::MaxContent,
     };
-    measure_text((&mut fonts, &mut cache), scale, run, known, available).width
+    measure_text((&mut fonts, &mut cache), scale, run, known, available)
+        .0
+        .width
 }
 
 #[test]
