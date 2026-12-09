@@ -176,3 +176,11 @@ fn dimensions(inputs: &LayoutInput) -> Option<(f32, f32)> {
 #[cfg(test)]
 #[path = "baseline_row_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "baseline_row_wpt_chromium.rs"]
+mod chromium;
+
+#[cfg(test)]
+#[path = "baseline_row_wpt_tests.rs"]
+mod wpt_tests;
