@@ -2,13 +2,19 @@
 
 use super::*;
 
+/// `ci`'s steps in every repository, optional ones included.
+fn all_ci() -> Vec<Step> {
+    let listed = ci_with("web", None);
+    listed.into_iter().map(|listed| listed.step).collect()
+}
+
 #[test]
 fn ci_runs_fastest_checks_first() {
     // Given
     let steps = ci_with("vapors-web-demo", None);
 
     // When
-    let names: Vec<&str> = steps.iter().map(|s| s.name.as_str()).collect();
+    let names: Vec<&str> = steps.iter().map(|s| s.step.name.as_str()).collect();
 
     // Then
     assert_eq!(
@@ -99,7 +105,7 @@ fn the_deny_step_checks_every_section_within_its_deadline() {
 #[test]
 fn lint_checks_layers_builds_and_imports_after_files_and_before_clippy() {
     // When
-    let names: Vec<String> = lint().into_iter().map(|s| s.name).collect();
+    let names: Vec<String> = lint_steps().into_iter().map(|s| s.step.name).collect();
 
     // Then
     assert_eq!(
@@ -121,7 +127,7 @@ fn lint_checks_layers_builds_and_imports_after_files_and_before_clippy() {
 #[test]
 fn ci_without_a_named_step_runs_every_other() {
     // Given
-    let all = super::ci("web");
+    let all = all_ci();
 
     // When
     let names: Vec<String> = super::without(all, &["gpu".to_owned()])
@@ -132,12 +138,12 @@ fn ci_without_a_named_step_runs_every_other() {
 
     // Then
     assert!(!names.contains(&"gpu".to_owned()), "{names:?}");
-    assert_eq!(names.len(), super::ci("web").len() - 1);
+    assert_eq!(names.len(), all_ci().len() - 1);
 }
 
 #[test]
 fn ci_without_a_step_it_does_not_have_is_refused_naming_its_steps() {
-    let refused = super::without(super::ci("web"), &["gpus".to_owned()])
+    let refused = super::without(all_ci(), &["gpus".to_owned()])
         .err()
         .expect("refused");
     assert!(
@@ -189,7 +195,7 @@ fn ci_in_the_sandbox_names_the_starter_check_it_does_not_run() {
     let steps = ci_with("vapors-web-demo", Some(std::ffi::OsStr::new("1")));
 
     // Then
-    let names: Vec<&str> = steps.iter().map(|s| s.name.as_str()).collect();
+    let names: Vec<&str> = steps.iter().map(|s| s.step.name.as_str()).collect();
     assert_eq!(
         names[9..11],
         ["deny", "deny starter (not checked: offline)"]
@@ -202,7 +208,7 @@ fn cargo_xtask_deny_checks_the_workspaces_lock_and_then_the_starters() {
     let steps = super::deny_steps(None);
 
     // Then
-    let lines: Vec<String> = steps.iter().map(Step::reproduce).collect();
+    let lines: Vec<String> = steps.iter().map(|s| s.step.reproduce()).collect();
     assert_eq!(lines.len(), 2);
     assert_eq!(lines[0], "cargo deny check");
     assert!(lines[1].contains("starter/Cargo.toml"), "{}", lines[1]);

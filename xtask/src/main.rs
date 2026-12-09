@@ -263,8 +263,9 @@ fn main() -> ExitCode {
         Command::CheckXtaskTwin { sibling } => return twin::run(&sibling),
         Command::Dev { keys, replace } => return dev::run(&reporter, &keys, replace),
         Command::Ci { except } => {
-            let steps =
-                web::web_package().and_then(|package| steps::without(steps::ci(&package), &except));
+            let steps = web::web_package()
+                .and_then(|package| steps::ci(&package))
+                .and_then(|steps| steps::without(steps, &except));
             match steps {
                 Ok(steps) => return ci_shared::run(&steps, &reporter),
                 Err(message) => return fail("ci", &message),
@@ -279,9 +280,15 @@ fn main() -> ExitCode {
         Command::Queue { dry_run } => return queue::run(dry_run),
         Command::Scaling => return scaling::run(&reporter),
         Command::Quiet { args } => return quiet_command::run(&args),
-        Command::Lint => steps::lint(),
+        Command::Lint => match steps::lint() {
+            Ok(steps) => steps,
+            Err(message) => return fail("lint", &message),
+        },
         Command::Reference { target } => reference::steps(&target),
-        Command::Deny => steps::deny_check(),
+        Command::Deny => match steps::deny_check() {
+            Ok(steps) => steps,
+            Err(message) => return fail("deny", &message),
+        },
         Command::Test { tier } => {
             if let Err(why) = quiet_wait::before("test") {
                 return fail("test", &why);

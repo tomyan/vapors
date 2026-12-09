@@ -8,6 +8,10 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+/// `[ci.steps]` for a scratch workspace, which has none of the files the
+/// optional steps read (as `support::NO_OPTIONAL_STEPS`).
+const NO_OPTIONAL_STEPS: &str = "\n[ci.steps]\n\"nightly\" = \"none: a scratch workspace\"\n\"nightly issues\" = \"none: a scratch workspace\"\n\"browser profile\" = \"none: a scratch workspace\"\n\"deny starter\" = \"none: a scratch workspace\"\n\"host\" = \"none: a scratch workspace\"\n";
+
 const CONFIG: &str =
     "[web]\npackage = \"cap-web\"\n\n[load]\nwait = \"false\"\n\n[targets]\nmax_gb = \"0.0001\"\n";
 
@@ -20,7 +24,11 @@ fn scratch(name: &str, deps_bytes: usize) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     drop(std::fs::remove_dir_all(&dir));
     std::fs::create_dir_all(dir.join(".config")).expect("scratch dir");
-    std::fs::write(dir.join(".config/factory.toml"), CONFIG).expect("config");
+    std::fs::write(
+        dir.join(".config/factory.toml"),
+        format!("{CONFIG}{NO_OPTIONAL_STEPS}"),
+    )
+    .expect("config");
     // a package for `xtask web` to find before it builds
     std::fs::create_dir_all(dir.join("src")).expect("src");
     std::fs::write(dir.join("src/lib.rs"), "").expect("lib");

@@ -105,7 +105,11 @@ fn the_pmu_tier_runs_only_the_pmu_tests_and_is_not_in_ci() {
 
     // Then
     assert_eq!(step.args.last().map(String::as_str), Some(PMU_TESTS));
-    assert!(!super::super::ci("web").iter().any(|s| s.name == "pmu"));
+    assert!(
+        !super::super::ci_with("web", None)
+            .iter()
+            .any(|s| s.step.name == "pmu")
+    );
 }
 
 // The SDK harness's host tests fail on GitHub's runner (AppArmor refuses
@@ -134,5 +138,9 @@ fn the_sdk_host_tier_runs_only_the_sdk_harness_host_tests_and_is_not_in_ci() {
         step.args.last().map(String::as_str),
         Some(format!("({HOST_TESTS}) and ({SDK_HARNESS_TESTS}) and not ({PMU_TESTS})").as_str())
     );
-    assert!(!super::super::ci("web").iter().any(|s| s.name == "sdk-host"));
+    assert!(
+        !super::super::ci_with("web", None)
+            .iter()
+            .any(|s| s.step.name == "sdk-host")
+    );
 }

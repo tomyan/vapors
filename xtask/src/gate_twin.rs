@@ -2,9 +2,15 @@
 //! land in vapors first, so only touche checks: `[gate] twin` names the
 //! vapors checkout, which `[gate.pinned]` holds at touche's pin. vapors
 //! sets no twin and says who checks it.
+//!
+//! The copy's files are held to vapors' length limit, not touche's own:
+//! touche sets `[files] twin_max_lines` (`files.rs`), and this check
+//! holds it equal to the twin's `[files] max_lines`, so the copier
+//! cannot choose the number.
 
 use std::path::Path;
 
+use crate::config::Config;
 use crate::twin::{differences, fix_line};
 
 /// The config key naming the sibling checkout.
@@ -28,6 +34,7 @@ pub fn check(here: &Path, twin: Option<&Path>) -> Result<String, String> {
     }
     let found = differences(&here.join("xtask"), &theirs)?;
     if found.is_empty() {
+        limits_agree(here, twin)?;
         return Ok(format!(
             "ok   twin     xtask is the same as {}",
             theirs.display()
@@ -39,6 +46,32 @@ pub fn check(here: &Path, twin: Option<&Path>) -> Result<String, String> {
         found.join("\n     "),
         fix_line(here, twin)
     ))
+}
+
+/// Whichever of the two sets `[files] twin_max_lines` sets it to the
+/// other's `[files] max_lines`.
+fn limits_agree(here: &Path, twin: &Path) -> Result<(), String> {
+    for (copy, source) in [(here, twin), (twin, here)] {
+        let Some(limit) = setting(copy, "files.twin_max_lines")? else {
+            continue;
+        };
+        let theirs = setting(source, "files.max_lines")?;
+        if theirs.as_deref() != Some(limit.as_str()) {
+            return Err(format!(
+                "{}/.config/factory.toml: [files] twin_max_lines is {limit}, but {}/.config/factory.toml has [files] max_lines {}; fix: set twin_max_lines to that: the copied xtask is held to the limit of the repository it is written in",
+                copy.display(),
+                source.display(),
+                theirs.as_deref().unwrap_or("unset"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// `key` in the settings file under `root`.
+fn setting(root: &Path, key: &str) -> Result<Option<String>, String> {
+    let config = Config::load_from(root).map_err(|e| format!("{}: {e}", root.display()))?;
+    Ok(config.get(key).map(str::to_owned))
 }
 
 #[cfg(test)]

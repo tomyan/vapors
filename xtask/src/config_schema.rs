@@ -12,7 +12,7 @@ enum Keys {
 }
 
 /// Every table the factory reads.
-const TABLES: [(&str, Keys); 22] = [
+const TABLES: [(&str, Keys); 23] = [
     ("screenshot", Keys::Only(&["packages"])),
     (
         "quality",
@@ -24,7 +24,8 @@ const TABLES: [(&str, Keys); 22] = [
         "serve",
         Keys::Only(&["dir", "https", "path", "check", "check_seconds", "port"]),
     ),
-    ("files", Keys::Only(&["max_lines"])),
+    ("files", Keys::Only(&["max_lines", "twin_max_lines"])),
+    ("ci.steps", Keys::Only(&crate::steps::OPTIONAL)),
     ("targets", Keys::Only(&["max_gb"])),
     ("build", Keys::Only(&["jobs"])),
     (

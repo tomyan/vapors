@@ -5,6 +5,7 @@ use super::*;
 fn rule(max_lines: usize) -> Rule {
     Rule {
         max_lines,
+        twin_max_lines: None,
         generated: BTreeMap::new(),
         allow: BTreeMap::new(),
     }

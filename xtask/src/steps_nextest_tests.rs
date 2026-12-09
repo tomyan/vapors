@@ -10,7 +10,7 @@ const OVERRIDING_FLAGS: [&str; 3] = ["--slow-timeout", "--config-file", "--tool-
 
 #[test]
 fn no_step_passes_a_flag_that_overrides_nextest_toml() {
-    for step in ci("vapors-web-demo") {
+    for Listed { step, .. } in ci_with("vapors-web-demo", None) {
         for arg in &step.args {
             assert!(
                 !OVERRIDING_FLAGS.iter().any(|flag| arg.starts_with(flag)),
