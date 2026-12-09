@@ -3170,10 +3170,26 @@ dependencies = [
  "vapors-scene",
  "vapors-signals",
  "vapors-text",
+ "wgpu",
 ]
 
 [[package]]
 name = "vapors-hover-rows-fixture"
+version = "0.0.0"
+dependencies = [
+ "vapors-app",
+ "vapors-compiler",
+ "vapors-dom",
+ "vapors-elements",
+ "vapors-gpu-harness",
+ "vapors-platform",
+ "vapors-signals",
+ "vapors-text",
+ "wgpu",
+]
+
+[[package]]
+name = "vapors-layer-rows-fixture"
 version = "0.0.0"
 dependencies = [
  "vapors-app",

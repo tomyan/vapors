@@ -70,6 +70,22 @@ impl Stacking {
         let absolute = self.placement.out_of_flow && !self.fixed;
         absolute && !self.scrolls && self.z.is_some_and(|z| z > 0)
     }
+
+    /// Whether the box is a layer of its enclosing context and roots
+    /// none: positioned relative or absolute with `z-index: auto`, not
+    /// scrolling. It paints whole, as one run of steps, among that
+    /// context's layers in tree order (`paint_order.rs`); the order
+    /// splice puts such a box in before a kept layer sibling, or takes it
+    /// out by place (`order_splice_layers.rs`).
+    pub(crate) fn auto_layer(self) -> bool {
+        self.positioned && self.z.is_none() && !self.fixed && !self.scrolls
+    }
+
+    /// `position` absolute or fixed: placed against its containing
+    /// block, which hoists it (`LayoutBox::hoisted`), not its parent.
+    pub(crate) fn out_of_flow(self) -> bool {
+        self.placement.out_of_flow
+    }
 }
 
 /// Each slot's stacking, so paint order and scroll chains read a slot
@@ -91,6 +107,12 @@ impl Stackings {
     #[cfg(test)]
     pub(crate) fn slot_lists(&self) -> Vec<(&'static str, usize, usize)> {
         vec![self.0.named("stackings")]
+    }
+
+    /// The stackings of slots `0..`, for unit tests.
+    #[cfg(test)]
+    pub(crate) fn from_slots(slots: Vec<Option<Stacking>>) -> Self {
+        Self(slots.into())
     }
 
     /// The stackings of `boxes`, from their elements' used styles.
@@ -116,15 +138,8 @@ impl Stackings {
     ) -> (Self, Patched) {
         self.0.resize(boxes.len(), None);
         let restacked = self.make_again(boxes, used, &rebuilt.slots);
-        let (freed_stacked, freed_tops) = self.clear_freed(boxes, &rebuilt.freed);
-        (
-            self,
-            Patched {
-                restacked,
-                freed_stacked,
-                freed_tops,
-            },
-        )
+        let freed = self.clear_freed(boxes, &rebuilt.freed);
+        (self, Patched { restacked, ..freed })
     }
 
     /// Makes each of `slots`' stackings again from `boxes`; whether one
@@ -139,22 +154,22 @@ impl Stackings {
         restacked
     }
 
-    /// Clears each `freed` slot that no box took again; whether one
-    /// held a stacking other than the default and other than a top
-    /// context, and whether one held a top context.
-    fn clear_freed(&mut self, boxes: &[LayoutBox], freed: &[(usize, Key)]) -> (bool, bool) {
-        let (mut stacked, mut tops) = (false, false);
+    /// Clears each `freed` slot that no box took again; what they held
+    /// besides the default stacking, as [`Patched`] reports it.
+    fn clear_freed(&mut self, boxes: &[LayoutBox], freed: &[(usize, Key)]) -> Patched {
+        let mut found = Patched::default();
         for &(slot, _) in freed {
             if !matches!(boxes[slot].content, Content::Vacant) {
                 continue;
             }
             match self.0[slot].take() {
                 Some(held) if held == Stacking::default() => {}
-                Some(held) if held.top_context() => tops = true,
-                _ => stacked = true,
+                Some(held) if held.top_context() => found.freed_tops = true,
+                Some(held) if held.auto_layer() => found.freed_layers.push(slot),
+                _ => found.freed_stacked = true,
             }
         }
-        (stacked, tops)
+        found
     }
 
     /// How many slots hold a stacking.
@@ -197,18 +212,22 @@ impl Stackings {
 
 /// What [`Stackings::patched`] found, read by the order splice
 /// (`order_splice.rs`): either true declines it.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Patched {
     /// A rebuilt slot's stacking differs from the one it held.
     pub(crate) restacked: bool,
-    /// A freed slot held a stacking other than the default and other
-    /// than a top context, so its steps were not in its parent's flow
-    /// run and are not one run of its own.
+    /// A freed slot held a stacking other than the default, a top
+    /// context and an auto layer, so its steps were not in its parent's
+    /// flow run and are not one run of its own.
     pub(crate) freed_stacked: bool,
     /// A freed slot held a top context (`Stacking::top_context`), whose
     /// steps are one run the splice takes out when nothing above it
     /// moved a thumb after them (`order_splice_path.rs`).
     pub(crate) freed_tops: bool,
+    /// The freed slots that held an auto layer (`Stacking::auto_layer`),
+    /// whose steps the splice takes out by place unless a kept thumb
+    /// follows one (`order_splice_layers.rs`).
+    pub(crate) freed_layers: Vec<usize>,
 }
 
 /// A box's stacking, from its element's used style; `None` when vacant.

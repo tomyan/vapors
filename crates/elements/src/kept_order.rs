@@ -119,7 +119,7 @@ impl KeptOrder {
         let kept = crate::order_splice::Kept {
             up: &input.placement.up,
             top: &self.top,
-            steps: self.steps.len(),
+            order: &self.steps,
         };
         let splice =
             match crate::order_splice::plan((boxes, &kept), input.stackings, changed, &place) {

@@ -99,10 +99,9 @@ type Fallback = (
 );
 
 /// The insert cases that decline.
-const INSERT_FALLBACKS: [Fallback; 12] = [
+const INSERT_FALLBACKS: [Fallback; 11] = [
     ("z-index 0", &[], "flat", ""),
     ("relatively positioned", &[], "relative", ""),
-    ("z-index auto", &[], "auto", ""),
     ("negative z-index", &[], "below", ""),
     ("fixed", &[], "fixed", ""),
     ("scrolling", &[], "scrolling", ""),
@@ -155,8 +154,7 @@ fn a_stacked_insert_outside_the_menu_case_is_declined_and_walked() {
 }
 
 /// The removal cases that decline.
-const REMOVAL_FALLBACKS: [Fallback; 7] = [
-    ("z-index auto", &[], "auto", ""),
+const REMOVAL_FALLBACKS: [Fallback; 5] = [
     (
         "a stacking context on the path",
         &[("bar", "context")],
@@ -166,7 +164,6 @@ const REMOVAL_FALLBACKS: [Fallback; 7] = [
     ("relatively positioned", &[], "relative", ""),
     ("fixed", &[], "fixed", ""),
     ("scrolling", &[], "scrolling", ""),
-    ("a positioned item", &[], "", "positioned"),
     (
         "a scroll container on the path",
         &[("bar", "scroller")],
@@ -174,6 +171,42 @@ const REMOVAL_FALLBACKS: [Fallback; 7] = [
         "",
     ),
 ];
+
+#[test]
+fn a_menu_with_z_index_auto_and_no_positioned_sibling_after_it_declines_as_unanchored() {
+    // Given
+    let page = menu_page(8, &[]);
+
+    // When: the anchor's only other child is its in-flow button
+    page.open("auto", "");
+    let counts = updated(&page.rows);
+
+    // Then
+    assert_eq!(
+        (order(&counts), counts.splice_decline),
+        (DECLINED_WALK, Some(SpliceDecline::LayerUnanchored))
+    );
+    matches_full(&page.rows, "z-index auto menu opened");
+}
+
+#[test]
+fn a_menu_with_z_index_auto_or_positioned_items_is_taken_out_by_place() {
+    for (case, menu_class, item_class) in [
+        ("z-index auto", "auto", ""),
+        ("a positioned item", "", "positioned"),
+    ] {
+        // Given
+        let (page, menu) = opened(&[], menu_class, item_class);
+
+        // When
+        page.close(menu);
+        let counts = updated(&page.rows);
+
+        // Then: each freed step is taken out where it lies; no thumb follows one
+        assert_eq!(order(&counts), SPLICED, "{case}");
+        matches_full(&page.rows, case);
+    }
+}
 
 #[test]
 fn a_stacked_removal_outside_the_menu_case_is_declined_and_walked() {

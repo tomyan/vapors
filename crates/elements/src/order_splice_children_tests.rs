@@ -1,3 +1,5 @@
+use rustc_hash::FxHashSet;
+
 use super::Children;
 use crate::layout::{Reshaped, Shared};
 
@@ -27,7 +29,8 @@ fn a_child_is_kept_in_the_shared_head_and_tail_and_between_them_when_it_was_a_ch
     let (new, reshaped) = inserted(200, 70, 2);
 
     // When
-    let children = Children::of(&new, &reshaped);
+    let none = FxHashSet::default();
+    let children = Children::of(&new, &reshaped, &none);
 
     // Then
     let not_kept: Vec<usize> = (0..new.len()).filter(|&at| !children.kept_at(at)).collect();
@@ -41,7 +44,8 @@ fn an_owner_whose_children_are_all_new_keeps_none() {
     let (new, reshaped) = inserted(0, 0, 3);
 
     // When
-    let children = Children::of(&new, &reshaped);
+    let none = FxHashSet::default();
+    let children = Children::of(&new, &reshaped, &none);
 
     // Then
     assert!(!children.keeps_any());
@@ -55,7 +59,8 @@ fn an_owner_whose_children_were_all_replaced_keeps_none() {
     let reshaped = owner(Shared { head: 0, tail: 0 }, vec![1, 2, 3]);
 
     // When
-    let children = Children::of(&new, &reshaped);
+    let none = FxHashSet::default();
+    let children = Children::of(&new, &reshaped, &none);
 
     // Then: the old children between the shared ends are not kept
     assert!(!children.keeps_any());

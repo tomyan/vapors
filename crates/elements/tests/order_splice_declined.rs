@@ -1,28 +1,32 @@
 //! A shape change the order splice cannot decide walks the whole tree
 //! and counts `splices_declined` (`docs/plans/splice.md`, section (c)):
-//! a positioned row, a scrolling row, a z-index in a row, an owner
-//! whose kept children were reordered, a positioned row removed, a kept
-//! row restacked, and a kept row moved into a new row. Each asserts the
+//! a positioned row with no kept positioned sibling after it, a
+//! scrolling row, a z-index in a row, an owner whose kept children were
+//! reordered, a kept row restacked, and a kept row moved into a new
+//! row. A positioned row removed is taken out by place
+//! (`order_splice_layers.rs`). Each asserts the
 //! condition that declined (`SpliceDecline`) and also matches a full
 //! update through the oracle.
 
 use crate::support;
 
-use support::splice_page::{assert_declined, inserted, matches_full, page, updated};
+use support::splice_page::{
+    SPLICED, assert_declined, inserted, matches_full, order, page, updated,
+};
 use vapors_dom::Dom;
 use vapors_elements::SpliceDecline;
 
 #[test]
-fn a_positioned_row_is_declined_and_walked() {
+fn a_positioned_row_before_an_in_flow_row_is_declined_as_unanchored() {
     // Given
     let page = page(8);
 
-    // When
+    // When: the next layer in tree order may lie inside a later in-flow row
     inserted(&page, Some(4), "positioned");
     let counts = updated(&page);
 
     // Then
-    assert_declined(&counts, SpliceDecline::InsertedStacked);
+    assert_declined(&counts, SpliceDecline::LayerUnanchored);
     matches_full(&page, "positioned row");
 }
 
@@ -73,7 +77,7 @@ fn reordered_kept_children_are_declined_and_walked() {
 }
 
 #[test]
-fn removing_a_positioned_row_is_declined_and_walked() {
+fn removing_a_positioned_row_is_spliced_out_by_place() {
     // Given: a positioned row, kept
     let page = page(8);
     let row = inserted(&page, Some(4), "positioned");
@@ -83,8 +87,8 @@ fn removing_a_positioned_row_is_declined_and_walked() {
     page.doc.borrow_mut().remove(row);
     let counts = updated(&page);
 
-    // Then: its steps are not in the flow run
-    assert_declined(&counts, SpliceDecline::FreedStacked);
+    // Then: its steps are its own run, and no thumb follows them
+    assert_eq!(order(&counts), SPLICED);
     matches_full(&page, "remove positioned");
 }
 

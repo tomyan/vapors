@@ -1,20 +1,22 @@
 //! Whether a shape change can be spliced into the kept paint order, and
 //! the splice (`docs/plans/splice.md`, section (c)), decided on each
 //! update from what `ChangedSlots` holds and each box's `Stacking`,
-//! never guessed. When one slot's children are its kept children with
-//! runs of new slots inserted and runs of freed slots removed, every
-//! inserted and freed box has the default stacking (in flow, no
-//! z-index, not scrolling) and no rebuilt box's stacking changed, each
-//! inserted run's box steps go into its parent's flow run, before the
-//! next kept in-flow sibling's or after the last in-flow box of the
-//! previous one, and its outline steps into the enclosing frame's at
-//! the matching place; the freed slots' steps are taken out. Anything
-//! else is declined, and the whole tree is walked (`kept_order.rs`),
-//! which is the exact answer. A debug build compares every spliced
-//! order with one walked afresh (`kept_order_check.rs`).
+//! never guessed. When each reshaped slot's children are its kept
+//! children with runs of new slots inserted and runs of freed slots
+//! removed, and no rebuilt box's stacking changed: each inserted run's
+//! in-flow boxes (default stacking: in flow, no z-index, not scrolling)
+//! go into their parent's flow run, before the next kept in-flow
+//! sibling's or after the last in-flow box of the previous one, with
+//! their outline steps in the enclosing frame's at the matching place;
+//! its boxes positioned with `z-index: auto` go before the next kept
+//! layer sibling's steps (`order_splice_layers.rs`); a top context goes
+//! last (`order_splice_top.rs`); and the freed slots' steps are taken
+//! out. Anything else is declined, and the whole tree is walked
+//! (`kept_order.rs`), which is the exact answer. A debug build compares
+//! every spliced order with one walked afresh (`kept_order_check.rs`).
 
 use crate::changed_slots::ChangedSlots;
-use crate::layout::{LayoutBox, Reshaped};
+use crate::layout::LayoutBox;
 use crate::paint_order::{Stacking, Stackings, Step};
 use crate::slot_list::SlotList;
 use crate::splice_decline::SpliceDecline;
@@ -43,11 +45,11 @@ pub(crate) struct Splice {
 
 /// What the plan reads besides the boxes: each slot's placement
 /// container (`Placement::up`), and of the kept order its top layers
-/// (`KeptOrder::top`) and its step count.
+/// (`KeptOrder::top`) and its steps.
 pub(crate) struct Kept<'a> {
     pub(crate) up: &'a SlotList<usize>,
     pub(crate) top: &'a [(usize, i32)],
-    pub(crate) steps: usize,
+    pub(crate) order: &'a [Step],
 }
 
 /// The change cannot be spliced, for this reason: the whole tree is
@@ -61,43 +63,19 @@ pub(crate) fn plan(
     changed: &ChangedSlots,
     place: Place<'_>,
 ) -> Result<Splice, Declined> {
-    let reshaped = owner((boxes, kept), stackings, changed)?;
-    let children = Children::of(&boxes[reshaped.slot].children, reshaped);
+    let owners = owners::owners((boxes, kept), stackings, changed)?;
     let mut splice = Splice::default();
     let mut top_edit = None;
-    for run in children.inserted_runs(boxes)? {
-        let alone = (children.owner, &children.new[run.clone()]);
-        if let Some(put) = top::put_in(boxes, stackings, alone, (kept, &changed.freed), place)? {
-            if top_edit.is_some() {
-                return Err(Declined::InsertedStacked);
-            }
-            top_edit = Some(put.edit);
-            splice.added.extend(put.added);
-            splice.top = Some(put.layer);
-            continue;
-        }
-        let below = in_flow_subtrees(boxes, stackings, children.owner, &children.new[run.clone()])?;
-        if below
-            .iter()
-            .any(|&(slot, _)| place(Step::Box(slot)).is_some())
-        {
-            return Err(Declined::InsertedHasPlace);
-        }
-        let (boxes_at, outlines_at) = children.anchors(boxes, stackings, &run, place)?;
-        let steps =
-            |step: fn(usize) -> Step| below.iter().map(move |&(slot, _)| step(slot)).collect();
-        splice.edits.push(Edit {
-            at: boxes_at,
-            removed: 0,
-            inserted: steps(Step::Box),
-        });
-        splice.edits.push(Edit {
-            at: outlines_at,
-            removed: 0,
-            inserted: steps(Step::Outline),
-        });
-        splice.added.extend(below);
+    let mut places = owners::Places::default();
+    let put_in = owners::new_slots(boxes, owners);
+    for reshaped in owners {
+        let children = Children::of(&boxes[reshaped.slot].children, reshaped, &put_in);
+        let made = (&mut splice, &mut top_edit);
+        let edits = owner_edits((boxes, kept), stackings, (changed, &children), place, made)?;
+        places.claim(reshaped.slot, &edits)?;
+        splice.edits.extend(edits);
     }
+    layers::check_freed(changed, kept.order, place)?;
     splice.edits.extend(removals(changed, place));
     // last: a plain run's outlines can also go at the end of the steps,
     // where the owner's layer closes the order, and they paint before
@@ -106,33 +84,43 @@ pub(crate) fn plan(
     Ok(splice)
 }
 
-/// The one reshaped slot of `changed`; `Declined` when a kept box was
-/// restacked, a freed box held a stacking other than the default or a
-/// top context, more than one slot was reshaped, or a freed top
-/// context lies under a path that is not clear.
-fn owner<'a>(
+/// The edits of one reshaped slot's inserted runs: each in-flow part's
+/// box and outline edits, then each layer part's edit
+/// (`order_splice_layers.rs`), so at a place both reach, the owner's
+/// outlines, which close its frame, come before a layer after it. A top
+/// context goes in `top_edit`, and every new slot in `splice.added`.
+fn owner_edits(
     (boxes, kept): (&[LayoutBox], &Kept<'_>),
     stackings: &Stackings,
-    changed: &'a ChangedSlots,
-) -> Result<&'a Reshaped, Declined> {
-    if changed.stackings.restacked {
-        return Err(Declined::Restacked);
+    (changed, children): (&ChangedSlots, &Children<'_>),
+    place: Place<'_>,
+    (splice, top_edit): (&mut Splice, &mut Option<Edit>),
+) -> Result<Vec<Edit>, Declined> {
+    let (mut flow, mut layered) = (Vec::new(), Vec::new());
+    for run in children.inserted_runs(boxes)? {
+        let alone = (children.owner, &children.new[run.clone()]);
+        if let Some(put) = top::put_in(boxes, stackings, alone, (kept, &changed.freed), place)? {
+            if top_edit.is_some() {
+                return Err(Declined::InsertedStacked);
+            }
+            *top_edit = Some(put.edit);
+            splice.added.extend(put.added);
+            splice.top = Some(put.layer);
+            continue;
+        }
+        for (part, positioned) in layers::parts(stackings, children.new, run) {
+            let added = &mut splice.added;
+            if positioned {
+                layered.push(layers::put_in(
+                    boxes, stackings, children, part, place, added,
+                )?);
+            } else {
+                flow.extend(children.flow_edits(boxes, stackings, part, place, added)?);
+            }
+        }
     }
-    if changed.stackings.freed_stacked {
-        return Err(Declined::FreedStacked);
-    }
-    let one = match changed.reshaped.as_slice() {
-        [reshaped] => Some(reshaped),
-        _ => None,
-    };
-    // a freed top context's steps are one run, taken out by place in
-    // `removals`, unless a thumb above it was moved after them; checked
-    // before the owner count, as every freed stacking was before
-    let clear = |slot| crate::order_splice_path::clear(boxes, stackings, kept.up, slot);
-    if changed.stackings.freed_tops && !one.is_some_and(|reshaped| clear(reshaped.slot)) {
-        return Err(Declined::FreedStacked);
-    }
-    one.ok_or(Declined::NotOneOwner)
+    flow.extend(layered);
+    Ok(flow)
 }
 
 /// The freed slots' box and outline steps taken out (after every decline
@@ -208,4 +196,10 @@ mod children;
 
 #[path = "order_splice_top.rs"]
 mod top;
+
+#[path = "order_splice_layers.rs"]
+mod layers;
+
+#[path = "order_splice_owners.rs"]
+mod owners;
 use children::Children;
