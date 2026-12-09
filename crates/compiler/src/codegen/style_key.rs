@@ -80,7 +80,15 @@ impl Emitter<'_> {
             && self
                 .winners
                 .is_some_and(|w| w.fixed_flex(self.source.position(element.offset)));
-        let create = if fixed {
+        use crate::ast::Node;
+        let two_labels = matches!(element.children.as_slice(), [Node::Element(a),Node::Element(b)] if [a,b].iter().all(|e| matches!(e.children.as_slice(),[Node::Text(_)])));
+        let baseline = two_labels
+            && self
+                .winners
+                .is_some_and(|w| w.baseline_flex(self.source.position(element.offset)));
+        let create = if baseline {
+            "create_baseline_text_row"
+        } else if fixed {
             "create_fixed_text_element"
         } else {
             "create_keyed_element"

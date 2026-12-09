@@ -18,6 +18,7 @@ impl BoxTree<'_> {
         self.asides.clear();
         for &slot in slots {
             let layout_box = &mut self.boxes[slot];
+            layout_box.baseline_row = None;
             layout_box.cache.clear();
             layout_box.hoisted.clear();
             layout_box.asked.clear();
@@ -93,6 +94,7 @@ impl CacheTree for BoxTree<'_> {
 
     fn cache_clear(&mut self, id: NodeId) {
         let node = self.node_mut(id);
+        node.baseline_row = None;
         node.cache = Cache::new();
         node.asked.clear();
         node.asked_overflowed = false;

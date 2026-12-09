@@ -112,7 +112,14 @@ impl BoxTree<'_> {
             before,
         } in changed
         {
-            let isolation = self.isolate(slot, ancestors.is_empty(), before);
+            // A reused row has skipped final requests to its label subtrees at
+            // other widths. A changed label must invalidate that row's proof.
+            let under_row = ancestors.iter().any(|&a| self.boxes[a].baseline_row_site);
+            let isolation = if under_row {
+                Isolation::Unknown
+            } else {
+                self.isolate(slot, ancestors.is_empty(), before)
+            };
             let count = match isolation {
                 Isolation::Same => &mut settled.isolated,
                 Isolation::Differs => &mut settled.resized,

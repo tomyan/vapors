@@ -1,0 +1,97 @@
+//! A byline in a non-component document compared to ordinary fresh flex at each width.
+use super::lane_page::{VIEWPORT, element, page};
+use crate::{Document, Viewport};
+use vapors_dom::{Dom, NodeId, StyleKey, Winners};
+
+static BYLINE: StyleKey = StyleKey {
+    site: "profile.wisp:1:1",
+    scope: None,
+    tag: "div",
+    classes: &["byline"],
+    toggles: &[],
+    style: None,
+    attributes: &[],
+    bound: &[],
+    winners: Winners::Unanalysed,
+};
+const CSS: &str = "body {margin:0;} .byline {display:flex;align-items:baseline;gap:8px;height:30px;} .byline > div {line-height:20px;} .detail {font-size:11px;}";
+fn byline(hint: bool, label: &str, css: &str) -> (Document, NodeId) {
+    let mut byline = None;
+    let doc = page(&format!("{CSS}{css}"), |doc, root| {
+        let row = if hint {
+            doc.create_baseline_text_row(&BYLINE)
+        } else {
+            doc.create_keyed_element(&BYLINE)
+        };
+        doc.append(root, row);
+        element(doc, row, "name", Some(label));
+        element(doc, row, "detail", Some("second item"));
+        byline = Some(row);
+    });
+    (doc, byline.unwrap())
+}
+fn resize(doc: &mut Document, width: f32) {
+    doc.update(Viewport { width, ..VIEWPORT }).unwrap();
+}
+fn boxes(doc: &Document, row: NodeId) -> Vec<taffy::Layout> {
+    let boxes = &doc.boxes.placed.boxes;
+    let root = doc.boxes.slot_of(row).unwrap();
+    let mut slots = vec![root];
+    let mut pos = 0;
+    while pos < slots.len() {
+        slots.extend(boxes[slots[pos]].children.iter().copied());
+        pos += 1;
+    }
+    slots.iter().map(|&s| boxes[s].layout).collect()
+}
+#[test]
+fn a_byline_reuses_the_two_labels_only_while_they_fit_at_their_natural_widths() {
+    // Given
+    let (mut doc, row) = byline(true, "Ada Lovelace", "");
+    let initial = boxes(&doc, row);
+    let fit = initial[2].location.x + initial[2].size.width;
+    let mut previous = 300.;
+    // When / Then
+    for w in [280., fit.next_down(), fit, fit.next_up(), 210., 290.] {
+        let (mut ordinary, reference) = byline(false, "Ada Lovelace", "");
+        resize(&mut ordinary, previous);
+        resize(&mut ordinary, w);
+        resize(&mut doc, w);
+        assert_eq!(boxes(&doc, row), boxes(&ordinary, reference), "width={w}");
+        if w == 280. {
+            assert!(
+                doc.update_counts().boxes_laid_out < ordinary.update_counts().boxes_laid_out,
+                "hint must avoid a real dispatch: hinted={} ordinary={}",
+                doc.update_counts().boxes_laid_out,
+                ordinary.update_counts().boxes_laid_out
+            );
+        }
+        previous = w;
+    }
+}
+#[test]
+fn edits_after_a_hit_revalidate_the_label_style_and_text() {
+    // Given
+    let (mut doc, row) = byline(true, "Ada Lovelace", "");
+    resize(&mut doc, 270.);
+    // When
+    let name = doc.children(row)[0];
+    let text = doc.children(name)[0];
+    doc.set_text(
+        text,
+        "Long name with several opportunities to wrap at a smaller width",
+    );
+    let css = ".byline > .name {font-size:21px; line-height:26px; padding-left:2%;}";
+    doc.add_stylesheet("edited", css).unwrap();
+    // Then
+    for w in [251., 130., 295.] {
+        let (mut ordinary, reference) = byline(
+            false,
+            "Long name with several opportunities to wrap at a smaller width",
+            css,
+        );
+        resize(&mut doc, w);
+        resize(&mut ordinary, w);
+        assert_eq!(boxes(&doc, row), boxes(&ordinary, reference));
+    }
+}

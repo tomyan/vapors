@@ -73,6 +73,8 @@ pub(crate) struct LayoutBox {
     /// (`kept_box.rs`).
     pub(crate) kept: bool,
     pub(crate) fixed_text: bool,
+    pub(super) baseline_row_site: bool,
+    pub(super) baseline_row: Option<Box<super::baseline_row::Proof>>,
 }
 
 impl LayoutBox {
@@ -100,6 +102,8 @@ impl LayoutBox {
             text_marks: None,
             kept: false,
             fixed_text: false,
+            baseline_row_site: false,
+            baseline_row: None,
         }
     }
 
