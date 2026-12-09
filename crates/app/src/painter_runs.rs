@@ -48,17 +48,17 @@ impl ScenePainter {
         for (at, batch) in kept.batched.batches.iter().enumerate() {
             let frame = places.frame(at, painted, kept);
             let on_page = frame.on_page(batch.clips.union());
-            let meets: Vec<_> = (within.iter())
-                .filter_map(|target| Some((target, clipped(target, on_page)?)))
-                .filter(|_| !batch.culled)
-                .collect();
-            if meets.is_empty() {
+            let mut met = false;
+            for target in within.iter().filter(|_| !batch.culled) {
+                let Some(clipped) = clipped(target, on_page) else {
+                    continue;
+                };
+                met = true;
+                self.draw_in(target, &clipped, (painted, kept), (places, at, frame))?;
+            }
+            if !met {
                 let device = within[0].device;
                 self.surfaces.check_clipped(device, painted, &batch.run)?;
-                continue;
-            }
-            for (target, clipped) in meets {
-                self.draw_in(target, &clipped, (painted, kept), (places, at, frame))?;
             }
         }
         Ok(())
