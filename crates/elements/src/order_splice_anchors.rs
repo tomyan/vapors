@@ -7,11 +7,47 @@
 
 use std::ops::Range;
 
-use super::{Children, Declined, Place, placed};
+use super::{Children, Declined, Edit, Place, in_flow_subtrees, placed};
 use crate::layout::LayoutBox;
 use crate::paint_order::{Stackings, Step};
 
 impl Children<'_> {
+    /// The box and outline edits of `run`, in-flow slots of `new`,
+    /// with their subtrees added under their parents.
+    pub(super) fn flow_edits(
+        &self,
+        boxes: &[LayoutBox],
+        stackings: &Stackings,
+        run: Range<usize>,
+        place: Place<'_>,
+        added: &mut Vec<(usize, usize)>,
+    ) -> Result<[Edit; 2], Declined> {
+        let below = in_flow_subtrees(boxes, stackings, self.owner, &self.new[run.clone()])?;
+        if below
+            .iter()
+            .any(|&(slot, _)| place(Step::Box(slot)).is_some())
+        {
+            return Err(Declined::InsertedHasPlace);
+        }
+        let (boxes_at, outlines_at) = self.anchors(boxes, stackings, &run, place)?;
+        let steps =
+            |step: fn(usize) -> Step| below.iter().map(move |&(slot, _)| step(slot)).collect();
+        let edits = [
+            Edit {
+                at: boxes_at,
+                removed: 0,
+                inserted: steps(Step::Box),
+            },
+            Edit {
+                at: outlines_at,
+                removed: 0,
+                inserted: steps(Step::Outline),
+            },
+        ];
+        added.extend(below);
+        Ok(edits)
+    }
+
     /// Where `run`'s box steps and outline steps go: before the next
     /// kept in-flow sibling's, after the last in-flow box of the
     /// previous one's, or, when the owner keeps no children, after its
@@ -40,10 +76,12 @@ impl Children<'_> {
             .map(|at| &self.new[at]);
         if let Some(&prev) = before.find(|slot| in_flow(slot)) {
             let last = last_in_flow(boxes, stackings, prev)?;
-            return Ok((
-                placed(place, Step::Box(last)) + 1,
-                placed(place, Step::Outline(last)) + 1,
-            ));
+            // A last box with no kept step was put in by another reshaped
+            // slot in this update, at the place this run would take.
+            let Some(after) = place(Step::Box(last)) else {
+                return Err(Declined::OwnersShareAPlace);
+            };
+            return Ok((after + 1, placed(place, Step::Outline(last)) + 1));
         }
         if self.keeps_any() {
             return Err(Declined::OnlyOutOfFlowKept);

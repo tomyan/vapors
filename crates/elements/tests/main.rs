@@ -191,6 +191,8 @@ mod number_state;
 mod order_splice;
 mod order_splice_anchors;
 mod order_splice_declined;
+mod order_splice_layers;
+mod order_splice_layers_declined;
 mod order_splice_long;
 mod order_splice_moved;
 mod order_splice_stacked;

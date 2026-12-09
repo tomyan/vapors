@@ -170,3 +170,53 @@ PositionedStackedInsert` as `Insert`).
 
 D-n0 to D-n3 are one pull request, a commit each. D-n4 is recorded in
 gui-bench's results and in the pull request.
+
+## 8. Auto layers under several slots (entry 321, action 100)
+
+Status: built, 2026-12-09. The measured case is gui-bench's compare switch
+at 3000 rows: one click puts a previous-period bar in before the current
+bar of each of the chart's 24 slots, or takes all 24 out. Before this,
+every click declined (`NotOneOwner` putting in, `FreedStacked` taking
+out) and walked paint order over the page: 54,203 kept parts visited,
+51 to 60 ms of a 59 to 71 ms frame on the Intel UHD 630 (release, 6e4c43d1;
+`local-only/gui-click-compare/PLAN.md`, "Counts").
+
+**Several owners.** Every reshaped slot is planned as one was before.
+Within a slot, its in-flow edits come before its layer edits: at a place
+both reach, the owner's outlines close its frame before the next layer.
+Two slots whose edits put steps in at one place decline
+(`OwnersShareAPlace`), since their order there is not read. A freed top
+context still needs exactly one reshaped slot with a clear path
+(section 4).
+
+**Auto layers.** A box positioned relative or absolute with `z-index:
+auto`, not scrolling (`Stacking::auto_layer`), roots no context and paints
+whole as one run among its context's layers with `z-index` auto or 0, in
+tree order (`paint_order.rs`). So:
+- **Put in:** its run (its box, its in-flow descendants' boxes, then their
+  outlines) goes just before the box step of its parent's next kept child,
+  when that child is a layer of the same group (positioned, `z-index` auto
+  or 0) and only new children lie between. That child is then the next
+  layer in tree order, and every scroll container holding the new box
+  holds it too, so no thumb moves. An absolute box must be held by its
+  parent (`LayoutBox::hoisted`), which is its clip parent.
+- **Taken out:** by place, as every freed slot, unless a kept thumb
+  follows a freed step: `thumb_order.rs` may have placed it after that
+  step.
+- **Declines**, each named in `SpliceDecline`: `LayerUnanchored` (no such
+  kept sibling, or a kept in-flow one first, whose subtree may hold
+  layers), `LayerNotHeld`, `FreedBeforeThumb`; and as before,
+  `InsertedStacked` for a box with a `z-index` other than auto, fixed,
+  scrolling, or holding a positioned box, and `FreedStacked` when such a
+  box is freed.
+- **Other stacking contexts.** Paint order reads a box's stacking from
+  `position` and `z-index` alone. `opacity`, `transform` and `filter` are
+  refused (`style/honoured.rs`), which
+  `order_splice_layers_declined.rs` pins: a property that starts being
+  honoured fails there until its stacking is read.
+
+Tests: `tests/order_splice_layers.rs` (spliced cases, each matched against
+a full update, with a seeded sequence) and
+`tests/order_splice_layers_declined.rs`; the fixture
+`crates/layer-rows-fixture`; gui-bench-app's `compare_splice.rs` and
+`gpu_compare_pixels.rs`.

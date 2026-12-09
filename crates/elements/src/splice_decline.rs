@@ -12,7 +12,8 @@ pub enum SpliceDecline {
     Restacked,
     /// A freed box had a stacking other than the default.
     FreedStacked,
-    /// The change did not reshape exactly one slot's children.
+    /// The change reshaped no slot's children. (Before entry 321 the
+    /// splice took one reshaped slot only, hence the name.)
     NotOneOwner,
     /// A box left the slot's children and still holds a box (it moved
     /// to another parent).
@@ -29,4 +30,19 @@ pub enum SpliceDecline {
     ScrollInPreviousSibling,
     /// The owner's kept children are all out of flow.
     OnlyOutOfFlowKept,
+    /// An inserted box positioned with `z-index: auto` has no kept
+    /// sibling after it that is a layer of the same context (positioned,
+    /// `z-index` auto or 0) with only boxes put in between, so the
+    /// next layer in tree order is not known without walking.
+    LayerUnanchored,
+    /// An inserted absolutely positioned box with `z-index: auto` is
+    /// held by a containing block other than its parent.
+    LayerNotHeld,
+    /// Two reshaped slots put steps in at one place in the kept order,
+    /// so their order there is not known without walking.
+    OwnersShareAPlace,
+    /// A freed box positioned with `z-index: auto`, or a box freed with
+    /// it, has a kept scroll container's thumb right after one of its
+    /// steps: the thumb may have been placed after it.
+    FreedBeforeThumb,
 }

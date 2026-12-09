@@ -16,6 +16,7 @@ pub mod focus_page;
 pub mod frame_page;
 pub mod hidden_page;
 pub mod lane_page;
+pub mod layers_page;
 pub mod link_page;
 pub mod long_field;
 pub mod menu_page;

@@ -97,6 +97,7 @@ fn patched_or_made(
         restacked: true,
         freed_stacked: true,
         freed_tops: true,
+        freed_layers: Vec::new(),
     };
     (made, every, held)
 }

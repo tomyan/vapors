@@ -52,7 +52,7 @@ pub(super) fn put_in(
         .collect();
     Ok(Some(PutIn {
         edit: Edit {
-            at: kept.steps,
+            at: kept.order.len(),
             removed: 0,
             inserted,
         },
