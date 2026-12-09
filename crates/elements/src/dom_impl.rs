@@ -47,6 +47,14 @@ impl Dom for Document {
         node
     }
 
+    fn hint_hover_fill(&mut self, node: NodeId) {
+        self.arena
+            .get(node, "hint_hover_fill")
+            .element()
+            .expect("hint_hover_fill: the generated code hints only elements it created");
+        self.hover_fill_sites.insert(node);
+    }
+
     fn toggle_classes(&mut self, node: NodeId, toggles: &[(&str, bool)]) {
         match self.toggled_class(node, toggles) {
             Ok(Some(class)) => self.write_attribute(node, "class", &class),
@@ -185,7 +193,7 @@ impl Dom for Document {
         self.drop_focus_within(node);
         self.drop_scene_entries(node);
         self.note_freed(node);
-        self.forget_subtree(node);
+        self.forget_subtree(node, true);
         self.arena.detach(node);
         self.arena.free_subtree(node);
         // a number or text field's editing state goes with it (3-E3c, E6a)

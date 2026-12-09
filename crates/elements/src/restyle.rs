@@ -144,7 +144,7 @@ impl Document {
         self.mark_children_changed(old, child, false);
         self.boxes.marks.mark_children(old);
         if !self.attached(parent) {
-            self.forget_subtree(child);
+            self.forget_subtree(child, false);
         }
     }
 

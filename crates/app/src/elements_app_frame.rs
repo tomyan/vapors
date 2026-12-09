@@ -98,8 +98,14 @@ impl ElementsApp {
         let painted = document
             .painted()
             .ok_or_else(|| "nothing to draw: the document has not been updated".to_owned())?;
-        let view = frame
-            .texture
+        let eligible = crate::hover_damage::eligible(self.samples, frame.texture.usage())
+            && self.input.tooltip(&document, now).is_none();
+        let next = eligible
+            .then(|| crate::hover_damage::Snapshot::capture(&document))
+            .flatten();
+        let region = (self.hover).begin(next, frame, encoder, (&document, size_of(frame)));
+        let view = (self.hover.retained())
+            .unwrap_or(frame.texture)
             .create_view(&wgpu::TextureViewDescriptor::default());
         let target = Target {
             device: frame.device,
@@ -119,11 +125,21 @@ impl ElementsApp {
         self.surfaces
             .bring_to(scene_painter)
             .map_err(|error| format!("the surfaces could not be mounted: {error}"))?;
-        scene_painter
-            .draw(&target, painted)
-            .map_err(|error| format!("the document could not be painted: {error}"))?;
+        if let Some(r) = region {
+            self.hover.clear_region(encoder, r);
+            let target = Target {
+                scissor: Some(r),
+                ..target
+            };
+            scene_painter.paint_restored_region(&target, painted)
+        } else {
+            scene_painter.draw(&target, painted)
+        }
+        .map_err(|error| format!("the document could not be painted: {error}"))?;
         drop(document);
-        self.paint_tooltip(&target, now)
+        self.paint_tooltip(&target, now)?;
+        self.hover.present(encoder, frame.texture);
+        Ok(())
     }
 
     /// The tooltip shown at `now`, if any, over the painted scene.

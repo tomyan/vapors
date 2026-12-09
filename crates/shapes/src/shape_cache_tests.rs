@@ -44,8 +44,10 @@ fn the_last_release_frees_the_slot_and_its_reuse_has_a_new_generation() {
 
     // When: released twice, then another path
     cache.release(first);
+    assert!(cache.has_live_shapes());
     assert!(cache.get(first).is_some(), "one use left");
     cache.release(first);
+    assert!(!cache.has_live_shapes());
     let other = acquire(&mut cache, "M2 2h12", STROKE, 1.0);
 
     // Then: the slot is reused, and the old ref names nothing

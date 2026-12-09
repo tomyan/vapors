@@ -41,11 +41,13 @@ impl Document {
         (from, lanes): (&PaintedFrom, &crate::layout::SharedLanes),
         changed: &ChangedSlots,
     ) -> (Painted, crate::paint_refusals::Refused) {
+        let track_hover_fills = self.hovered_fill_site().is_some();
         let page = (self.root(), self.body());
         let used = &self.kept.as_ref().expect("styled keeps the styles").used;
         let text = (&mut self.fonts, &mut self.texts);
         let places = (&self.scroll, lanes, &*self.shapes);
         let mut input = PaintInput::new((used, stackings), page, text, places, from);
+        input.track_hover_fills = track_hover_fills;
         let painted = match last {
             Some(kept) if kept.from.shows(from, changed) => {
                 keep(kept, boxes, &from.placement.rects, &mut input)

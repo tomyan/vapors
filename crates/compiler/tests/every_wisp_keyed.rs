@@ -13,6 +13,7 @@ const DIRS: &[(&str, Styles)] = &[
     ("components/src", Styles::Scoped),
     ("demos/demos", Styles::Scoped),
     ("elements-corpus/fixtures", Styles::Global),
+    ("hover-rows-fixture/ui", Styles::Scoped),
     ("perf/ui", Styles::Scoped),
     ("racer/ui", Styles::Scoped),
     ("scene3d-components/tests/pages", Styles::Scoped),

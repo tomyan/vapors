@@ -238,3 +238,7 @@ mod tests;
 #[cfg(test)]
 #[path = "fixed_text_tests.rs"]
 mod fixed_text_tests;
+
+#[cfg(test)]
+#[path = "hover_hint_tests.rs"]
+mod hover_hint_tests;

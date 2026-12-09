@@ -61,6 +61,9 @@ pub struct ElementsApp {
     hosting: Option<Hosting>,
     /// Render passes the last painted frame's encoder began.
     render_passes: u64,
+    /// The last frame kept while the pointer is on a hover-fill site
+    /// (`hover_backing.rs`).
+    hover: crate::hover_backing::HoverBacking,
     /// How the painter came to be made, and the start's target size.
     start: start::StartRecord,
     /// Times frames on the GPU (`elements_app_timing.rs`).
@@ -80,6 +83,11 @@ pub type PerFrame = Box<dyn FnMut(&[(&'static str, Duration)])>;
 pub type FrameTimesHook = Box<dyn FnMut(&FrameTimes)>;
 
 impl ElementsApp {
+    #[cfg(test)]
+    pub(crate) fn hover_backing_state(&self) -> (bool, bool, bool) {
+        self.hover.state()
+    }
+
     /// Shows `document`, its shortcuts taking the platform's modifier
     /// (`vapors_platform::shortcut_is_command`).
     #[must_use]
@@ -109,6 +117,7 @@ impl ElementsApp {
             clock_epoch: None,
             hosting: None,
             render_passes: 0,
+            hover: crate::hover_backing::HoverBacking::default(),
             start: start::StartRecord::default(),
             timer: AppTimer::default(),
             readout: None,

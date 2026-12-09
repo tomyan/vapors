@@ -14,6 +14,7 @@ use crate::style::Cursor;
 /// The canvas colour, the scene, the text runs it names, each element's
 /// border box, and the elements a pointer can hit.
 pub struct Painted {
+    pub(crate) receipt: crate::hover_records::Receipt,
     /// The document's run-time shapes, shared, for the painter's store
     /// to take the slots that changed; set by each update.
     pub(crate) shapes:
@@ -111,6 +112,7 @@ impl Painted {
     /// A paint of nothing on `canvas` at `scale`.
     pub(crate) fn empty(canvas: Color, canvas_from: Option<CanvasFrom>, scale: f32) -> Self {
         Self {
+            receipt: crate::hover_records::Receipt::default(),
             canvas,
             canvas_from,
             scale,

@@ -120,6 +120,16 @@ pub trait Dom: Listeners {
     fn create_baseline_text_row(&mut self, key: &'static StyleKey) -> NodeId {
         self.create_keyed_element(key)
     }
+    /// Marks an element just created from its key with a codegen hint:
+    /// the element's own stylesheet gives it only direct `:hover` rules
+    /// that set `background-color`. It is applied after whichever
+    /// constructor created the element, so it combines with a layout
+    /// hint. It does not guarantee that no other sheet affects the
+    /// element; renderers check the actual paint changes before using
+    /// it. The default ignores it.
+    fn hint_hover_fill(&mut self, node: NodeId) {
+        let _ = node;
+    }
 
     /// Turns each named `class:` directive of a keyed element on or
     /// off, and sets its `class` to [`StyleKey::class_attribute`].
