@@ -1,6 +1,6 @@
 //! A frame that keeps its paint but renders live content again shows
 //! the new render: a `gpu-surface` invalidated on an app whose target
-//! keeps a backing (`retained_frame.rs`) equals a full draw.
+//! keeps a retained image (`retained_frame.rs`) equals a full draw.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;

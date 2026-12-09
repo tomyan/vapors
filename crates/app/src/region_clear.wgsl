@@ -1,4 +1,4 @@
-// A region of the retained backing overwritten with the canvas colour
+// A region of the retained image overwritten with the canvas colour
 // (`region_clear.rs`): one triangle over the whole target, cut to the
 // region by the pass's scissor; the pipeline writes, it does not blend.
 
