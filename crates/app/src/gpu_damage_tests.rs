@@ -239,3 +239,22 @@ fn gpu_a_hard_edged_fill_change_draws_its_box_and_the_one_pixel_fringe_only() {
     );
     assert_eq!(app.last_regions(), Some(&[fringed][..]));
 }
+
+#[test]
+fn gpu_a_region_cleared_to_an_odd_canvas_colour_equals_a_full_draws_clear() {
+    // When: the canvas takes a colour whose channels are not 0 or 1, a
+    // translucent one, then a row is taken out over it
+    let drawn = frames_equal_full_draws(&[
+        ("canvas coloured", &|p| {
+            let mut doc = p.doc.borrow_mut();
+            let html = doc.root();
+            doc.set_attribute(html, "style", "background-color: #3a7bd5c9;");
+        }),
+        ("row taken out", &|p| take_last(p, body)),
+    ]);
+
+    // Then: the canvas change draws whole, the removal its region
+    let shape: Vec<_> = drawn.iter().map(|d| (d.1.is_some(), d.2)).collect();
+    let canvas = Some(vapors_elements::DamageDecline::CanvasOrScale);
+    assert_eq!(shape, vec![(false, canvas), (true, None)], "{drawn:#?}");
+}

@@ -11,45 +11,46 @@ use std::any::Any;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use vapors_scene::{Item, Rect};
+use vapors_scene::{Clip, Item, Rect};
 
+use crate::kept_box::KeptBox;
 use crate::painted::Painted;
 
 /// Every item of a paint, as (key, ink on the page); and what its items
 /// draw, held so no address in a key is reused by the paint after.
 pub(crate) struct Snapshot {
     items: HashMap<String, Vec<Rect>>,
-    _held: Vec<Rc<dyn Any>>,
+    held: Vec<Rc<dyn Any>>,
 }
 
 impl Snapshot {
+    /// Every item of `painted` in a frame it holds.
     pub(crate) fn of(painted: &Painted) -> Self {
-        let mut items: HashMap<String, Vec<Rect>> = HashMap::new();
-        let mut kept_alive = Vec::new();
-        let held = |kept: &&crate::kept_box::KeptBox| painted.frames.get(kept.from.frame).is_some();
-        for kept in painted.kept_boxes.iter().flatten().filter(held) {
-            let scenes = [&kept.own.scene, kept.outline(), kept.thumb()];
-            for scene in scenes {
-                for (item, clip) in scene.items().iter().zip(scene.clips()) {
-                    let Some(ink) = crate::damage::item_ink(painted, kept.from.frame, item, clip)
-                    else {
-                        continue;
-                    };
-                    let (placed, clip) = painted.frames.item(kept.from.frame, item, clip);
-                    let drawn = resource(painted, item);
-                    let at = drawn
-                        .as_ref()
-                        .map_or(0, |r| Rc::as_ptr(r).cast::<()>() as usize);
-                    kept_alive.extend(drawn);
-                    let key = format!("{:?} {clip:?} {at}", unnamed(placed));
-                    items.entry(key).or_default().push(ink);
-                }
+        let mut snapshot = Self {
+            items: HashMap::new(),
+            held: Vec::new(),
+        };
+        let in_frame = |kept: &&KeptBox| painted.frames.get(kept.from.frame).is_some();
+        for kept in painted.kept_boxes.iter().flatten().filter(in_frame) {
+            for scene in [&kept.own.scene, kept.outline(), kept.thumb()] {
+                let items = scene.items().iter().zip(scene.clips());
+                items.for_each(|(item, clip)| snapshot.add(painted, kept.from.frame, (item, clip)));
             }
         }
-        Self {
-            items,
-            _held: kept_alive,
-        }
+        snapshot
+    }
+
+    /// Adds `item` under `clip` in `frame`, unless the clip hides it.
+    fn add(&mut self, painted: &Painted, frame: usize, (item, clip): (&Item, Option<Clip>)) {
+        let Some(ink) = crate::damage::item_ink(painted, frame, item, clip) else {
+            return;
+        };
+        let (placed, clip) = painted.frames.item(frame, item, clip);
+        let drawn = resource(painted, item);
+        let at = (drawn.as_ref()).map_or(0, |r| Rc::as_ptr(r).cast::<()>() as usize);
+        self.held.extend(drawn);
+        let key = format!("{:?} {clip:?} {at}", unnamed(placed));
+        self.items.entry(key).or_default().push(ink);
     }
 }
 

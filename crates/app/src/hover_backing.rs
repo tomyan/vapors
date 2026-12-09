@@ -7,11 +7,12 @@
 
 use vapors_elements::Document;
 use vapors_platform::Frame;
-use vapors_renderer::FrameEncoder;
+use vapors_renderer::{FrameEncoder, Target};
 use vapors_scene::{Color, Scissor, Size};
 
 use crate::damage_regions::{self, Draw};
 use crate::hover_damage::{Saved, Snapshot, copy, origin};
+use crate::region_clear::RegionClear;
 
 #[derive(Default)]
 pub(crate) struct HoverBacking {
@@ -21,16 +22,17 @@ pub(crate) struct HoverBacking {
     restored: bool,
     /// The revision of the paint the retained image shows.
     drawn: Option<u64>,
+    /// The region clear's pipeline and the format it was made for, kept
+    /// while the backing is released so a resize makes none.
+    clearer: Option<(wgpu::TextureFormat, RegionClear)>,
     /// The regions the last frame drew, `None` when it drew whole.
     #[cfg(test)]
     last_regions: Option<Vec<Scissor>>,
 }
 
-/// The retained image and a same-sized image of the canvas colour,
-/// copied over a region before it is repainted.
+/// The retained image and the canvas colour it was made for.
 struct Images {
     retained: wgpu::Texture,
-    canvas: wgpu::Texture,
     clear: Color,
 }
 
@@ -50,7 +52,11 @@ impl HoverBacking {
     ) -> Draw {
         self.restored = false;
         if !eligible {
-            *self = Self::default();
+            let clearer = self.clearer.take();
+            *self = Self {
+                clearer,
+                ..Self::default()
+            };
             return Draw::Direct;
         }
         let painted = document
@@ -110,19 +116,21 @@ impl HoverBacking {
         self.images.as_ref().map(|i| &i.retained)
     }
 
-    /// Clears `region` of the retained image to the canvas colour.
-    pub(crate) fn clear_region(&self, encoder: &FrameEncoder, region: Scissor) {
-        let images = self
+    /// Clears `regions` of the retained image, which `target` draws
+    /// into, to the canvas colour.
+    pub(crate) fn clear_regions(&mut self, target: &Target<'_>, regions: &[Scissor]) {
+        let clear = self
             .images
             .as_ref()
-            .expect("a region is only returned with a backing");
-        let at = origin(region);
-        copy(
-            encoder,
-            (&images.canvas, at),
-            (&images.retained, at),
-            region,
-        );
+            .expect("regions are only returned with a backing")
+            .clear;
+        let format = self.retained().expect("fitted").format();
+        let clearer = match self.clearer.take() {
+            Some((made, clearer)) if made == format => clearer,
+            _ => RegionClear::new(target.device, format),
+        };
+        let clearer = &mut self.clearer.insert((format, clearer)).1;
+        clearer.clear(target, regions, clear);
     }
 
     /// Copies the retained image to the frame's target, while retained.
@@ -163,16 +171,8 @@ impl HoverBacking {
             return;
         }
         (self.previous, self.saved, self.drawn) = (None, None, None);
-        let canvas = image(frame);
-        vapors_renderer::clear_view(
-            frame.device,
-            frame.queue,
-            &canvas.create_view(&wgpu::TextureViewDescriptor::default()),
-            clear,
-        );
         self.images = Some(Images {
             retained: image(frame),
-            canvas,
             clear,
         });
     }

@@ -72,3 +72,4 @@ pub use vapors_renderer::{GpuMissing, GpuReading, GpuResolution, GpuTime, GpuWor
 mod damage_regions;
 mod hover_backing;
 mod hover_damage;
+mod region_clear;

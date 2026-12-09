@@ -132,14 +132,16 @@ impl ElementsApp {
             .bring_to(scene_painter)
             .map_err(|error| format!("the surfaces could not be mounted: {error}"))?;
         match draw {
-            Draw::Regions(regions) => regions.into_iter().try_for_each(|r| {
-                self.hover.clear_region(encoder, r);
-                let target = Target {
-                    scissor: Some(r),
-                    ..target
-                };
-                scene_painter.paint_restored_region(&target, painted)
-            }),
+            Draw::Regions(regions) => {
+                self.hover.clear_regions(&target, &regions);
+                regions.into_iter().try_for_each(|r| {
+                    let target = Target {
+                        scissor: Some(r),
+                        ..target
+                    };
+                    scene_painter.paint_restored_region(&target, painted)
+                })
+            }
             Draw::Direct | Draw::Whole => scene_painter.draw(&target, painted),
         }
         .map_err(|error| format!("the document could not be painted: {error}"))?;
