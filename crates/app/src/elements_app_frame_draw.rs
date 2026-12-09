@@ -14,7 +14,7 @@ use crate::retained_frame::RetainedFrame;
 
 impl ElementsApp {
     /// What this frame draws (`retained_frame.rs`): the target keeps a
-    /// backing when it is single-sample and copyable and no tooltip
+    /// retained image when it is single-sample and copyable and no tooltip
     /// shows at `now`.
     pub(super) fn begin_draw(
         &mut self,

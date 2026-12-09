@@ -28,7 +28,7 @@ impl RetainedFrame {
         let clear = self
             .images
             .as_ref()
-            .expect("regions are only returned with a backing")
+            .expect("regions are only returned with a retained image")
             .clear;
         let format = self.image().expect("fitted").format();
         let clearer = match self.clearer.take() {
@@ -58,8 +58,8 @@ impl RetainedFrame {
     }
 
     /// Makes new images when there are none or the target's size, format
-    /// or the canvas colour changed; new images match no earlier paint.
-    pub(super) fn fit(&mut self, frame: &Frame<'_>, clear: Color) {
+    /// or the canvas colour changed, and says whether it did.
+    pub(super) fn fit(&mut self, frame: &Frame<'_>, clear: Color) -> bool {
         let target = frame.texture;
         let fits = self.images.as_ref().is_some_and(|i| {
             i.retained.size() == target.size()
@@ -67,13 +67,13 @@ impl RetainedFrame {
                 && i.clear == clear
         });
         if fits {
-            return;
+            return false;
         }
-        (self.previous, self.saved, self.drawn) = (None, None, None);
         self.images = Some(Images {
             retained: made_for(frame),
             clear,
         });
+        true
     }
 }
 
@@ -97,7 +97,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hover_307_requires_single_sample_copyable_target() {
+    fn only_a_single_sample_copyable_target_keeps_a_retained_image() {
         use vapors_renderer::Samples;
         let usage = wgpu::TextureUsages::COPY_DST;
         assert!(eligible(Samples::One, usage));

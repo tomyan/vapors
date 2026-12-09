@@ -29,7 +29,7 @@ impl ScenePainter {
     /// drawn under that region's scissor, and what the frame keeps is
     /// released once, after all of them, so no region's draws read an
     /// entry another gave back. Unlike `draw`, it takes no multisampled
-    /// view: the hover backing is made only for single-sample targets,
+    /// view: a retained image is made only for single-sample targets,
     /// which the assert holds it to. No regions paint nothing.
     pub(crate) fn paint_regions(
         &mut self,

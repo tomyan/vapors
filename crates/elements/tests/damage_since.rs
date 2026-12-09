@@ -146,3 +146,17 @@ fn a_row_restyled_in_place_reports_a_rect_over_the_row_only() {
     assert!(covered(&rects, device_box(&doc, row)), "{rects:?}");
     assert!(all_within(&rects, device_box(&doc, row)), "{rects:?}");
 }
+
+#[test]
+fn a_certified_update_names_no_decline_and_counts_its_rects() {
+    // Given
+    let page = page();
+
+    // When
+    page.put_in_each(&[0, 1], "");
+    let counts = updated(&page.rows);
+
+    // Then
+    assert_eq!(counts.damage_decline, None, "{counts:#?}");
+    assert!(counts.damage_rects >= 2, "{counts:#?}");
+}

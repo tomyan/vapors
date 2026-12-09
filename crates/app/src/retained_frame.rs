@@ -1,4 +1,4 @@
-//! An [`ElementsApp`](crate::ElementsApp)'s retained backing: a
+//! An [`ElementsApp`](crate::ElementsApp)'s retained frame: a
 //! single-sample image of the last frame drawn, the paint revision it
 //! shows, the last hover snapshot and the saved unhovered pixels of the
 //! hovered row (`hover_damage.rs`). A frame redraws only a hover move's
@@ -28,7 +28,7 @@ pub(crate) struct RetainedFrame {
     /// The revision of the paint the retained image shows.
     drawn: Option<u64>,
     /// The region clear's pipeline and the format it was made for, kept
-    /// while the backing is released so a resize makes none.
+    /// while the image is released so a resize makes none.
     clearer: Option<(wgpu::TextureFormat, RegionClear)>,
     /// The regions the last frame drew, `None` when it drew whole.
     #[cfg(test)]
@@ -42,12 +42,12 @@ struct Images {
 }
 
 impl RetainedFrame {
-    /// Readies the backing for a frame: releases it when the frame's
+    /// Readies the retained image for a frame: releases it when the frame's
     /// target is not `eligible`, else fits it to the target and says
     /// what to draw. A move from the last drawn paint certified as a
     /// hover move (`next`) repaints the hover rows; else the paint's
     /// damage since the revision drawn last (`damage_regions.rs`); else
-    /// the whole backing.
+    /// the whole image.
     pub(crate) fn begin(
         &mut self,
         (next, eligible): (Option<Snapshot>, bool),
@@ -67,7 +67,10 @@ impl RetainedFrame {
         let painted = document
             .painted()
             .expect("a frame is drawn only from a painted document");
-        self.fit(frame, painted.canvas());
+        if self.fit(frame, painted.canvas()) {
+            // new images match no earlier paint
+            (self.previous, self.saved, self.drawn) = (None, None, None);
+        }
         // set again by `shown` only once the frame has painted: a frame
         // that fails leaves the image's revision unknown
         let drawn = self.drawn.take();
@@ -132,7 +135,7 @@ impl RetainedFrame {
     }
 
     #[cfg(test)]
-    /// Whether a backing is held, a row's pixels are saved, and the last
+    /// Whether an image is held, a row's pixels are saved, and the last
     /// frame restored the row the pointer left.
     pub(crate) fn state(&self) -> (bool, bool, bool) {
         (self.images.is_some(), self.saved.is_some(), self.restored)

@@ -77,20 +77,6 @@ fn a_scroll_is_unknown_and_names_its_decline() {
 }
 
 #[test]
-fn a_certified_update_names_no_decline_and_counts_its_rects() {
-    // Given
-    let page = page();
-
-    // When
-    page.put_in_each(&[0, 1], "");
-    let counts = updated(&page.rows);
-
-    // Then
-    assert_eq!(counts.damage_decline, None, "{counts:#?}");
-    assert!(counts.damage_rects >= 2, "{counts:#?}");
-}
-
-#[test]
 fn a_paint_with_a_surface_reports_unknown_damage_at_its_own_revision() {
     // Given: a page with a surface, updated twice with no change between
     let mut doc = document();
