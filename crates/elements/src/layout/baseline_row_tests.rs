@@ -30,10 +30,10 @@ fn byline(hint: bool, label: &str, css: &str) -> (Document, NodeId) {
     });
     (doc, byline.unwrap())
 }
-fn resize(doc: &mut Document, width: f32) {
+pub(super) fn resize(doc: &mut Document, width: f32) {
     doc.update(Viewport { width, ..VIEWPORT }).unwrap();
 }
-fn boxes(doc: &Document, row: NodeId) -> Vec<taffy::Layout> {
+pub(super) fn boxes(doc: &Document, row: NodeId) -> Vec<taffy::Layout> {
     let boxes = &doc.boxes.placed.boxes;
     let root = doc.boxes.slot_of(row).unwrap();
     let mut slots = vec![root];
@@ -44,7 +44,7 @@ fn boxes(doc: &Document, row: NodeId) -> Vec<taffy::Layout> {
     }
     slots.iter().map(|&s| boxes[s].layout).collect()
 }
-fn final_answer(doc: &Document, row: NodeId) -> taffy::LayoutOutput {
+pub(super) fn final_answer(doc: &Document, row: NodeId) -> taffy::LayoutOutput {
     let slot = doc.boxes.slot_of(row).unwrap();
     let node = &doc.boxes.placed.boxes[slot];
     let mut cache = node.cache.clone();
