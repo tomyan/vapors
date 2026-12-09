@@ -25,9 +25,5 @@
 all-features = true
 
 [advisories]
-ignore = [
-    { crate = "serde@1.0.229", reason = "starter pin follows: Tom, question 51; its vapors rev pins serde =1.0.229 until the follow-up pull request moves it to this fix's merge commit" },
-    { crate = "serde_core@1.0.229", reason = "starter pin follows: Tom, question 51; its vapors rev pins serde =1.0.229 until the follow-up pull request moves it to this fix's merge commit" },
-    { crate = "serde_derive@1.0.229", reason = "starter pin follows: Tom, question 51; its vapors rev pins serde =1.0.229 until the follow-up pull request moves it to this fix's merge commit" },
-]
+ignore = []
 yanked = "deny"

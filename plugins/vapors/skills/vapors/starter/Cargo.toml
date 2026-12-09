@@ -11,20 +11,20 @@ publish = false
 # 6.3 MB without it. `geist` (the bundled font FontSystem::new() needs)
 # and `grid` are the other defaults, turned back on.
 [dependencies]
-vapors-app = { git = "https://github.com/tomyan/vapors", rev = "f5ab1e71c925a6e39849d9c502cb6f4868a80d23", default-features = false, features = ["geist", "grid"] }
-vapors-elements = { git = "https://github.com/tomyan/vapors", rev = "f5ab1e71c925a6e39849d9c502cb6f4868a80d23", default-features = false, features = ["geist", "grid"] }
-vapors-platform = { git = "https://github.com/tomyan/vapors", rev = "f5ab1e71c925a6e39849d9c502cb6f4868a80d23" }
-vapors-scene3d = { git = "https://github.com/tomyan/vapors", rev = "f5ab1e71c925a6e39849d9c502cb6f4868a80d23" }
-vapors-scene3d-components = { git = "https://github.com/tomyan/vapors", rev = "f5ab1e71c925a6e39849d9c502cb6f4868a80d23" }
-vapors-scene3d-gpu = { git = "https://github.com/tomyan/vapors", rev = "f5ab1e71c925a6e39849d9c502cb6f4868a80d23" }
-vapors-signals = { git = "https://github.com/tomyan/vapors", rev = "f5ab1e71c925a6e39849d9c502cb6f4868a80d23" }
-vapors-text = { git = "https://github.com/tomyan/vapors", rev = "f5ab1e71c925a6e39849d9c502cb6f4868a80d23", default-features = false, features = ["geist"] }
+vapors-app = { git = "https://github.com/tomyan/vapors", rev = "8d3310c0c0290a09b7f02327fd25fc5865c41b9c", default-features = false, features = ["geist", "grid"] }
+vapors-elements = { git = "https://github.com/tomyan/vapors", rev = "8d3310c0c0290a09b7f02327fd25fc5865c41b9c", default-features = false, features = ["geist", "grid"] }
+vapors-platform = { git = "https://github.com/tomyan/vapors", rev = "8d3310c0c0290a09b7f02327fd25fc5865c41b9c" }
+vapors-scene3d = { git = "https://github.com/tomyan/vapors", rev = "8d3310c0c0290a09b7f02327fd25fc5865c41b9c" }
+vapors-scene3d-components = { git = "https://github.com/tomyan/vapors", rev = "8d3310c0c0290a09b7f02327fd25fc5865c41b9c" }
+vapors-scene3d-gpu = { git = "https://github.com/tomyan/vapors", rev = "8d3310c0c0290a09b7f02327fd25fc5865c41b9c" }
+vapors-signals = { git = "https://github.com/tomyan/vapors", rev = "8d3310c0c0290a09b7f02327fd25fc5865c41b9c" }
+vapors-text = { git = "https://github.com/tomyan/vapors", rev = "8d3310c0c0290a09b7f02327fd25fc5865c41b9c", default-features = false, features = ["geist"] }
 rand = "0.10"
 # rand's source of randomness; in the browser it needs the wasm_js feature
 getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [build-dependencies]
-vapors-compiler = { git = "https://github.com/tomyan/vapors", rev = "f5ab1e71c925a6e39849d9c502cb6f4868a80d23" }
+vapors-compiler = { git = "https://github.com/tomyan/vapors", rev = "8d3310c0c0290a09b7f02327fd25fc5865c41b9c" }
 
 # Debug builds are for iterating, so no debug info. With this and the
 # default features off, the first debug build took 44 s rather than
