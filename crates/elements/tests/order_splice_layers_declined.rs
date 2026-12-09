@@ -79,26 +79,6 @@ fn a_bar_taken_out_just_before_a_kept_thumb_declines() {
 }
 
 #[test]
-fn edits_of_two_owners_at_one_place_decline() {
-    // Given: slot 1 holds a note, and the note holds a note of its own
-    let page = layers_page(8, 3, &[]);
-    page.note(page.slots[1]);
-    let outer = page.note(page.slots[1]);
-    let inner = page.note(outer);
-    updated(&page.rows);
-
-    // When: a note appended in the inner note and one appended after it
-    // in the slot: both owners put their steps after the inner note's
-    page.note(inner);
-    page.note(page.slots[1]);
-    let counts = updated(&page.rows);
-
-    // Then
-    assert_declined(&counts, SpliceDecline::OwnersShareAPlace);
-    matches_full(&page.rows, "two owners at one place");
-}
-
-#[test]
 fn bars_that_root_or_hold_a_stacking_context_decline_as_stacked() {
     let cases = [
         ("flat", SpliceDecline::InsertedStacked),

@@ -7,6 +7,8 @@
 
 use std::ops::Range;
 
+use rustc_hash::FxHashSet;
+
 use super::{Children, Declined, Edit, Place, in_flow_subtrees, placed};
 use crate::layout::LayoutBox;
 use crate::paint_order::{Stackings, Step};
@@ -75,13 +77,11 @@ impl Children<'_> {
             .filter(|&at| self.kept_at(at))
             .map(|at| &self.new[at]);
         if let Some(&prev) = before.find(|slot| in_flow(slot)) {
-            let last = last_in_flow(boxes, stackings, prev)?;
-            // A last box with no kept step was put in by another reshaped
-            // slot in this update, at the place this run would take.
-            let Some(after) = place(Step::Box(last)) else {
-                return Err(Declined::OwnersShareAPlace);
-            };
-            return Ok((after + 1, placed(place, Step::Outline(last)) + 1));
+            let last = last_in_flow(boxes, stackings, prev, self.put_in)?;
+            return Ok((
+                placed(place, Step::Box(last)) + 1,
+                placed(place, Step::Outline(last)) + 1,
+            ));
         }
         if self.keeps_any() {
             return Err(Declined::OnlyOutOfFlowKept);
@@ -94,13 +94,16 @@ impl Children<'_> {
     }
 }
 
-/// The last box painted in `root`'s flow: the last of `root` and its
-/// in-flow descendants in tree order; `Declined` when one scrolls, as
-/// its thumb's place is not read.
+/// The last box painted in `root`'s flow, of the kept order: the last of
+/// `root` and its in-flow descendants in tree order, not counting those
+/// `put_in` this update (another reshaped slot's, whose edit then claims
+/// the same place, `Places`); `Declined` when one scrolls, as its
+/// thumb's place is not read.
 fn last_in_flow(
     boxes: &[LayoutBox],
     stackings: &Stackings,
     root: usize,
+    put_in: &FxHashSet<usize>,
 ) -> Result<usize, Declined> {
     let (mut last, mut open) = (root, vec![root]);
     while let Some(slot) = open.pop() {
@@ -112,7 +115,8 @@ fn last_in_flow(
             return Err(Declined::ScrollInPreviousSibling);
         }
         last = slot;
-        open.extend(boxes[slot].children.iter().rev());
+        let kept = |child: &&usize| !put_in.contains(*child);
+        open.extend(boxes[slot].children.iter().rev().filter(kept));
     }
     Ok(last)
 }

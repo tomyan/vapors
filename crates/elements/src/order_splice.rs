@@ -16,7 +16,7 @@
 //! every spliced order with one walked afresh (`kept_order_check.rs`).
 
 use crate::changed_slots::ChangedSlots;
-use crate::layout::{LayoutBox, Reshaped};
+use crate::layout::LayoutBox;
 use crate::paint_order::{Stacking, Stackings, Step};
 use crate::slot_list::SlotList;
 use crate::splice_decline::SpliceDecline;
@@ -66,10 +66,12 @@ pub(crate) fn plan(
     let owners = owners::owners((boxes, kept), stackings, changed)?;
     let mut splice = Splice::default();
     let mut top_edit = None;
-    let mut places = layers::Places::default();
+    let mut places = owners::Places::default();
+    let put_in = owners::new_slots(boxes, owners);
     for reshaped in owners {
+        let children = Children::of(&boxes[reshaped.slot].children, reshaped, &put_in);
         let made = (&mut splice, &mut top_edit);
-        let edits = owner_edits((boxes, kept), stackings, (changed, reshaped), place, made)?;
+        let edits = owner_edits((boxes, kept), stackings, (changed, &children), place, made)?;
         places.claim(reshaped.slot, &edits)?;
         splice.edits.extend(edits);
     }
@@ -90,11 +92,10 @@ pub(crate) fn plan(
 fn owner_edits(
     (boxes, kept): (&[LayoutBox], &Kept<'_>),
     stackings: &Stackings,
-    (changed, reshaped): (&ChangedSlots, &Reshaped),
+    (changed, children): (&ChangedSlots, &Children<'_>),
     place: Place<'_>,
     (splice, top_edit): (&mut Splice, &mut Option<Edit>),
 ) -> Result<Vec<Edit>, Declined> {
-    let children = Children::of(&boxes[reshaped.slot].children, reshaped);
     let (mut flow, mut layered) = (Vec::new(), Vec::new());
     for run in children.inserted_runs(boxes)? {
         let alone = (children.owner, &children.new[run.clone()]);
@@ -111,7 +112,7 @@ fn owner_edits(
             let added = &mut splice.added;
             if positioned {
                 layered.push(layers::put_in(
-                    boxes, stackings, &children, part, place, added,
+                    boxes, stackings, children, part, place, added,
                 )?);
             } else {
                 flow.extend(children.flow_edits(boxes, stackings, part, place, added)?);

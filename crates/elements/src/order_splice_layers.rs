@@ -22,8 +22,6 @@
 
 use std::ops::Range;
 
-use rustc_hash::FxHashMap;
-
 use super::{Children, Declined, Edit, Place, in_flow_subtrees, placed};
 use crate::changed_slots::ChangedSlots;
 use crate::layout::LayoutBox;
@@ -136,23 +134,6 @@ pub(super) fn check_freed(
         }
     }
     Ok(())
-}
-
-/// The places the reshaped slots put steps in at, each with its slot.
-#[derive(Default)]
-pub(super) struct Places(FxHashMap<usize, usize>);
-
-impl Places {
-    /// Claims each place `edits` put steps in at for `owner`;
-    /// `Declined` when another owner's edits put steps in there.
-    pub(super) fn claim(&mut self, owner: usize, edits: &[Edit]) -> Result<(), Declined> {
-        for edit in edits.iter().filter(|edit| !edit.inserted.is_empty()) {
-            if *self.0.entry(edit.at).or_insert(owner) != owner {
-                return Err(Declined::OwnersShareAPlace);
-            }
-        }
-        Ok(())
-    }
 }
 
 #[cfg(test)]

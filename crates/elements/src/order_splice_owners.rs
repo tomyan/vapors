@@ -1,8 +1,11 @@
 //! Which reshaped slots the order splice edits (`order_splice.rs`):
 //! every one, when no kept box was restacked and every freed box held a
-//! stacking the splice takes out.
+//! stacking the splice takes out; the slots they put in; and the places
+//! each puts steps in at, which no two may share.
 
-use super::{Declined, Kept};
+use rustc_hash::{FxHashMap, FxHashSet};
+
+use super::{Children, Declined, Edit, Kept};
 use crate::changed_slots::ChangedSlots;
 use crate::layout::{LayoutBox, Reshaped};
 use crate::paint_order::Stackings;
@@ -38,3 +41,36 @@ pub(super) fn owners<'a>(
     }
     Ok(&changed.reshaped)
 }
+
+/// The slots the reshaped `owners` put in this update: none has a place
+/// in the kept order.
+pub(super) fn new_slots(boxes: &[LayoutBox], owners: &[Reshaped]) -> FxHashSet<usize> {
+    let none = FxHashSet::default();
+    let mut put_in = FxHashSet::default();
+    for reshaped in owners {
+        let children = Children::of(&boxes[reshaped.slot].children, reshaped, &none);
+        put_in.extend(children.new_children());
+    }
+    put_in
+}
+
+/// The places the reshaped slots put steps in at, each with its slot.
+#[derive(Default)]
+pub(super) struct Places(FxHashMap<usize, usize>);
+
+impl Places {
+    /// Claims each place `edits` put steps in at for `owner`;
+    /// `Declined` when another owner's edits put steps in there.
+    pub(super) fn claim(&mut self, owner: usize, edits: &[Edit]) -> Result<(), Declined> {
+        for edit in edits.iter().filter(|edit| !edit.inserted.is_empty()) {
+            if *self.0.entry(edit.at).or_insert(owner) != owner {
+                return Err(Declined::OwnersShareAPlace);
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[path = "order_splice_owners_tests.rs"]
+mod tests;

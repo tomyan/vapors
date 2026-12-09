@@ -12,16 +12,18 @@ use crate::layout::{Content, LayoutBox, Reshaped, Shared};
 
 /// The reshaped slot's children now, and the slots it held between the
 /// head and tail its children before and now share, each with its place
-/// among those.
+/// among those; and the slots every reshaped slot put in this update
+/// (`owners::new_slots`), which have no place in the kept order.
 pub(super) struct Children<'a> {
     pub(super) owner: usize,
     pub(super) new: &'a [usize],
+    pub(super) put_in: &'a FxHashSet<usize>,
     shared: Shared,
     middle: FxHashMap<usize, usize>,
 }
 
 impl<'a> Children<'a> {
-    pub(super) fn of(new: &'a [usize], reshaped: &Reshaped) -> Self {
+    pub(super) fn of(new: &'a [usize], reshaped: &Reshaped, put_in: &'a FxHashSet<usize>) -> Self {
         let shared = reshaped.shared;
         let middle = reshaped
             .old_between
@@ -32,6 +34,7 @@ impl<'a> Children<'a> {
         Self {
             owner: reshaped.slot,
             new,
+            put_in,
             shared,
             middle,
         }
@@ -64,6 +67,13 @@ impl<'a> Children<'a> {
     /// Whether the child at `at` in `new` was a child before.
     pub(super) fn kept_at(&self, at: usize) -> bool {
         !self.between().contains(&at) || self.middle.contains_key(&self.new[at])
+    }
+
+    /// The children that were not children before.
+    pub(super) fn new_children(&self) -> impl Iterator<Item = usize> + '_ {
+        self.between()
+            .filter(|&at| !self.kept_at(at))
+            .map(|at| self.new[at])
     }
 
     /// Whether any child was a child before.
