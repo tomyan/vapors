@@ -1,5 +1,5 @@
 //! A byline in a non-component document compared to ordinary fresh flex at each width.
-use super::lane_page::{VIEWPORT, element, page};
+use crate::layout::lane_page::{VIEWPORT, element, page};
 use crate::{Document, Viewport};
 use vapors_dom::{Dom, NodeId, StyleKey, Winners};
 
@@ -44,6 +44,17 @@ fn boxes(doc: &Document, row: NodeId) -> Vec<taffy::Layout> {
     }
     slots.iter().map(|&s| boxes[s].layout).collect()
 }
+fn final_answer(doc: &Document, row: NodeId) -> taffy::LayoutOutput {
+    let slot = doc.boxes.slot_of(row).unwrap();
+    let node = &doc.boxes.placed.boxes[slot];
+    let mut cache = node.cache.clone();
+    node.asked
+        .iter()
+        .rev()
+        .filter(|a| a.input.run_mode == taffy::RunMode::PerformLayout)
+        .find_map(|a| cache.get(&a.input))
+        .expect("the newly placed row has a final answer")
+}
 #[test]
 fn a_byline_reuses_the_two_labels_only_while_they_fit_at_their_natural_widths() {
     // Given
@@ -58,6 +69,11 @@ fn a_byline_reuses_the_two_labels_only_while_they_fit_at_their_natural_widths() 
         resize(&mut ordinary, w);
         resize(&mut doc, w);
         assert_eq!(boxes(&doc, row), boxes(&ordinary, reference), "width={w}");
+        assert_eq!(
+            final_answer(&doc, row),
+            final_answer(&ordinary, reference),
+            "baseline and overflow at {w}"
+        );
         if w == 280. {
             assert!(
                 doc.update_counts().boxes_laid_out < ordinary.update_counts().boxes_laid_out,
@@ -93,5 +109,49 @@ fn edits_after_a_hit_revalidate_the_label_style_and_text() {
         resize(&mut doc, w);
         resize(&mut ordinary, w);
         assert_eq!(boxes(&doc, row), boxes(&ordinary, reference));
+    }
+}
+
+#[test]
+fn changing_only_one_labels_font_recomputes_its_baseline_after_reuse() {
+    // Given
+    let (mut doc, row) = byline(true, "Ada Lovelace", "");
+    resize(&mut doc, 270.);
+    let before = boxes(&doc, row);
+    // When
+    let css = ".byline > .detail {font-size:25px; line-height:32px;}";
+    let detail = doc.children(row)[1];
+    doc.set_attribute(detail, "style", "font-size:25px;line-height:32px;");
+    // Then
+    for w in [250., 265.] {
+        let (mut ordinary, reference) = byline(false, "Ada Lovelace", css);
+        resize(&mut doc, w);
+        resize(&mut ordinary, w);
+        let current = boxes(&doc, row);
+        assert_eq!(current, boxes(&ordinary, reference));
+        assert_ne!(before[2].size.height, current[2].size.height);
+        assert_eq!(final_answer(&doc, row), final_answer(&ordinary, reference));
+    }
+}
+
+#[test]
+fn flex_growth_and_end_alignment_take_the_generic_path() {
+    // Given / When / Then
+    for style in [
+        ".byline > .name {flex-grow:1;}",
+        ".byline {justify-content:flex-end;}",
+        ".byline {flex-direction: row-reverse;}",
+        ".byline {gap:10%;}",
+    ] {
+        let (mut hinted, row) = byline(true, "Ada Lovelace", style);
+        let (mut ordinary, reference) = byline(false, "Ada Lovelace", style);
+        resize(&mut hinted, 275.);
+        resize(&mut ordinary, 275.);
+        assert_eq!(
+            hinted.update_counts().boxes_laid_out,
+            ordinary.update_counts().boxes_laid_out,
+            "{style}"
+        );
+        assert_eq!(boxes(&hinted, row), boxes(&ordinary, reference));
     }
 }
