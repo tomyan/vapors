@@ -130,6 +130,7 @@ mod insert_restyle_many;
 mod insert_restyle_rows;
 mod kept_batch_keys;
 mod kept_batches;
+mod kept_batches_hidden_frame;
 mod kept_box_from;
 mod kept_checks;
 mod kept_checks_moved;
