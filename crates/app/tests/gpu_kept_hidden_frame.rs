@@ -3,8 +3,9 @@
 //! batch (`kept_batches.rs`). The pixels are those of the same page
 //! without the hidden step, where the two quads are consecutive in one
 //! frame; the frame's clip cuts the second quad, which is taller than
-//! the frame; and the page reached by an update draws as the page
-//! built whole and drawn by a painter that kept nothing.
+//! the frame; and the page reached by an update, drawn by the painter
+//! that drew it before the update, draws as a painter that kept nothing
+//! draws that same document.
 
 use crate::support_surface as support;
 

@@ -64,6 +64,15 @@ fn quad_batches(kept: &KeptBatched) -> Vec<usize> {
     kept.batched.batches.iter().map(quads).collect()
 }
 
+/// "quads" or "texts", `batch`'s kind.
+fn kind(batch: &vapors_scene::Batch) -> &'static str {
+    match &batch.run {
+        Run::Quads(_) => "quads",
+        Run::Texts(_) => "texts",
+        other => panic!("neither quads nor texts: {other:?}"),
+    }
+}
+
 /// Asserts that `kept` is `painted`'s scene batched afresh at `view`.
 fn assert_afresh(kept: KeptBatched, painted: &Painted, view: Rect) {
     let fresh = painted.fresh_batches(view);
@@ -111,4 +120,8 @@ fn the_steps_either_side_of_a_framed_lane_out_of_view_share_a_batch() {
     // Then: the header and `.pin` in one batch
     assert_eq!(quad_batches(&kept), [2]);
     assert_afresh(kept, painted, view);
+    // and on the whole page the rows' text is painted between the two
+    let whole = painted.kept_batches(Rect::new(0.0, 0.0, 400.0, 300.0));
+    let kinds: Vec<_> = whole.batched.batches.iter().map(kind).collect();
+    assert_eq!(kinds, ["quads", "texts", "quads"]);
 }
