@@ -8,14 +8,14 @@
 //! The headless frame lays out at whole pixels, so Chromium's steps are
 //! whole widths; the widths one f32 step either side of the exact fit are
 //! compared to the fresh document only (`baseline_row_fit_tests.rs`). The
-//! reduction below is as far as
-//! the hint's two plain text labels allow. Every document here has lanes
-//! off (`lane_page::page`), and the row sits at the body's origin, so its
-//! boxes' parent-relative places are Chromium's viewport ones.
+//! reduction below is as far as the hint's two plain text labels allow.
+//! Every document here has lanes off (`lane_page::page`), and the row
+//! sits at the body's origin, so its boxes' parent-relative places are
+//! Chromium's viewport ones.
 //!
 //! Kept from the WPT page: a flex row with `align-items: baseline` and a
 //! fixed block size whose first two items are text at 30px and 20px with
-//! `line-height: 1`. Left out: the third, vertical-writing-mode item, the
+//! `line-height: 1` (written as the font size in px). Left out: the third, vertical-writing-mode item, the
 //! items' margins, the row's border and `inline-size: min-content`, the
 //! `<br>` second lines, and Ahem (the bundled Geist is used). Its
 //! `data-offset-y` assertions (32, 40, 16) do not apply to the reduction.
@@ -97,8 +97,9 @@ impl Pair {
     /// the whole hinted document than in the twin. A reuse skips the
     /// row and its items (2 boxes against 5 or more here). The count is
     /// the document's, not the row's: on some Taffy passes the hinted
-    /// document lays out more than the twin, and a change that added
-    /// layouts elsewhere could hide a reuse.
+    /// document lays out more than the twin, so a change that added
+    /// layouts elsewhere could hide a reuse, and one that removed them
+    /// could look like one.
     pub(super) fn step(&mut self, text: &str, width: f32) -> bool {
         for (doc, target) in [&mut self.hinted, &mut self.twin] {
             set_first(doc, *target, text);
@@ -141,10 +142,10 @@ fn assert_chromium(doc: &Document, target: NodeId, expected: &[[f32; 4]; 3], ste
 
 /// Whether each of `STEPS` reuses the row: on a resize after a layout
 /// that proved both items fit (the edited text fits at 520, so 519
-/// reuses), and not at a width too narrow for them (100, and 300, 299
-/// and 200 edited), or on the first layout after either or after an
-/// edit, which Taffy runs to prove the fit again. Step 0 changes
-/// nothing, so nothing is laid out.
+/// reuses). Not at a width too narrow for them (100, and 300, 299 and
+/// 200 edited). Not on the first layout after a too-narrow width or
+/// after an edit, which Taffy runs to prove the fit again. Step 0
+/// changes nothing, so nothing is laid out and its entry pins nothing.
 const REUSED: [bool; 16] = [
     false, true, true, false, false, true, // original
     false, false, false, false, true, false, // edited

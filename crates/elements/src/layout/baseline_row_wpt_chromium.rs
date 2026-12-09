@@ -4,7 +4,8 @@
 //! Each value is the shortest decimal that is the same f32 as Chromium's:
 //! its 254.828125 is written `254.828_12`.
 
-/// The stylesheet Chromium laid the row out with.
+/// The stylesheet Chromium laid the row out with, after the page's own
+/// rules that load the bundled Geist and make it the page's font.
 pub(super) const CSS: &str = "body{margin:0;} .target{display:flex;align-items:baseline;height:100px;} .target > .first{font-size:30px;line-height:30px;} .target > .second{font-size:20px;line-height:20px;}";
 
 /// Each step in order: the first item's text, the viewport width, and

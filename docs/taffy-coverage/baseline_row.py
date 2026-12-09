@@ -72,15 +72,36 @@ frame.onload = async () => {
 </script>"""
 
 
-def pinned(chrome):
-    """Refuses a binary other than the one .config/tools.toml pins."""
-    found = re.search(r'^chromium\.binary_sha256 = "([0-9a-f]{64})"$', TOOLS.read_text(), re.M)
+def tool(key, pattern):
+    """A chromium.<key> value of .config/tools.toml."""
+    found = re.search(rf'^chromium\.{key} = "({pattern})"$', TOOLS.read_text(), re.M)
     if not found:
-        sys.exit(f"{TOOLS}: no chromium.binary_sha256 line")
+        sys.exit(f"{TOOLS}: no chromium.{key} line; this script reads the pin from it")
+    return found[1]
+
+
+def pinned(chrome):
+    """Refuses a binary other than the one .config/tools.toml pins; answers its version."""
+    if not pathlib.Path(chrome).is_file():
+        sys.exit(f"{chrome}: no such file; pass the chrome that `cargo xtask setup` installs "
+                 "under ~/.local/share/factory")
+    wanted = tool("binary_sha256", "[0-9a-f]{64}")
     digest = hashlib.sha256(pathlib.Path(chrome).read_bytes()).hexdigest()
-    if digest != found[1]:
-        sys.exit(f"{chrome}: sha256 {digest} is not the pinned Chromium's {found[1]} ({TOOLS}); "
+    if digest != wanted:
+        sys.exit(f"{chrome}: sha256 {digest} is not the pinned Chromium's {wanted} ({TOOLS}); "
                  "pass the chrome that `cargo xtask setup` installs under ~/.local/share/factory")
+    return tool("version", "[^\"]+")
+
+
+def run_or_exit(command, text):
+    """Runs `command` on `text`; exits naming the command and its stderr when it fails."""
+    try:
+        run = subprocess.run(command, input=text, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        sys.exit(f"{command[0]} did not run to its end: {error}; check it is installed and try again")
+    if run.returncode != 0:
+        sys.exit(f"{command[0]} exited {run.returncode}: {run.stderr[-2000:]}")
+    return run
 
 
 def measure(chrome):
@@ -89,14 +110,12 @@ def measure(chrome):
         shutil.copy(FONT, work / FONT.name)
         (work / "inner.html").write_text(INNER)
         (work / "outer.html").write_text(OUTER.replace("STEPS_JSON", json.dumps(STEPS)))
-        run = subprocess.run(
+        run = run_or_exit(
             [chrome, "--headless", "--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage",
              "--allow-file-access-from-files", "--virtual-time-budget=5000",
              f"--user-data-dir={work}/profile", "--window-size=900,400", "--dump-dom",
              (work / "outer.html").as_uri()],
-            capture_output=True, text=True, timeout=60)
-    if run.returncode != 0:
-        sys.exit(f"{chrome} exited {run.returncode}: {run.stderr[-2000:]}")
+            None)
     found = re.search(r'<pre id="result">(.*?)</pre>', run.stdout, re.S)
     if not found or not found[1]:
         sys.exit("the page wrote no result: its script threw, did not run, or did not finish "
@@ -120,22 +139,26 @@ def literal(value):
     its fraction grouped in threes (unreadable_literal)."""
     if as_f32(value) != value:
         sys.exit(f"{value!r} is not an f32: the data file would not hold what Chromium measured")
-    shortest = next(text for text in (f"{value:.{digits}f}" for digits in range(1, 12))
-                    if as_f32(float(text)) == value)
+    shortest = next((text for text in (f"{value:.{digits}f}" for digits in range(1, 12))
+                     if as_f32(float(text)) == value), None)
+    if shortest is None:
+        sys.exit(f"{value!r} has no decimal of 11 fraction digits or fewer that is the same f32; "
+                 "widen the search in literal()")
     whole, fraction = shortest.split(".")
     return whole + "." + "_".join(fraction[i:i + 3] for i in range(0, len(fraction), 3))
 
 
-def source(rows):
+def source(version, rows):
     """The data file's text before rustfmt."""
     lines = [
-        "//! Chromium 157.0.8103.0-r1717344's border boxes for the reduced WPT baseline row,",
+        f"//! Chromium {version}'s border boxes for the reduced WPT baseline row,",
         "//! written by `docs/taffy-coverage/baseline_row.py` (the command is in its header).",
         "//! Do not edit: run the script again.",
         "//! Each value is the shortest decimal that is the same f32 as Chromium's:",
         "//! its 254.828125 is written `254.828_12`.",
         "",
-        "/// The stylesheet Chromium laid the row out with.",
+        "/// The stylesheet Chromium laid the row out with, after the page's own",
+        "/// rules that load the bundled Geist and make it the page's font.",
         f"pub(super) const CSS: &str = {json.dumps(CSS)};",
         "",
         "/// Each step in order: the first item's text, the viewport width, and",
@@ -154,9 +177,9 @@ def main():
     paths = [a for a in arguments if a != "--check"]
     if len(paths) != 1:
         sys.exit("usage: python3 docs/taffy-coverage/baseline_row.py [--check] /path/to/pinned/chrome")
-    pinned(paths[0])
-    text = subprocess.run(["rustfmt", "--edition", "2024"], input=source(measure(paths[0])),
-                          capture_output=True, text=True, check=True).stdout
+    version = pinned(paths[0])
+    unformatted = source(version, measure(paths[0]))
+    text = run_or_exit(["rustfmt", "--edition", "2024"], unformatted).stdout
     if not check:
         DATA.write_text(text)
     elif DATA.read_text() != text:

@@ -1,6 +1,6 @@
 # Baseline text row: WPT reduction against Chromium
 
-Entry 284, on main `7acce59e`. Pinned Chromium `157.0.8103.0-r1717344`, WPT
+Entry 284, written against the layout code of main `7acce59e`. Pinned Chromium `157.0.8103.0-r1717344`, WPT
 `f728144432fdfe36a80fe9b7534f5eeab9e65298`, tolerance 1/64 CSS px.
 
 `crates/elements/src/layout/baseline_row_wpt_tests.rs` (and, for the exact
@@ -21,12 +21,13 @@ python3 docs/taffy-coverage/baseline_row.py ~/.local/share/factory/chromium-157.
 
 The script refuses a binary whose hash is not `.config/tools.toml`'s
 `chromium.binary_sha256`, and with `--check` fails when the checked-in
-file is not what it measures. No ci step runs it.
+file is not what it measures. It writes the Chromium version in the data
+file's header from `chromium.version` there. No ci step runs it.
 
 ## Limits
 
 - The reduction keeps a baseline flex row with a fixed block size and two
-  text items at 30px and 20px with `line-height: 1`. It drops the third,
+  text items at 30px and 20px with `line-height: 1` (written in px). It drops the third,
   vertical-writing-mode item, the items' margins, the row's border and
   `inline-size: min-content`, the `<br>` second lines and Ahem (the bundled
   Geist is used). The page's `data-offset-y` assertions do not apply to it.
@@ -37,7 +38,9 @@ file is not what it measures. No ci step runs it.
   document only.
 - Every document in the tests has lanes off.
 - Whether an update reused the row is read from the whole document's
-  `boxes_laid_out` against the twin's, not from the row's own slot.
+  `boxes_laid_out` against the twin's, not from the row's own slot, so a
+  change in layouts elsewhere in the document could hide a reuse or look
+  like one.
 
 ## Observed
 
