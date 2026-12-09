@@ -247,8 +247,8 @@ fn message_time_aligns_to_author_first_line_after_wrapping() {
                 let d = m.document.borrow();
                 let head = rect(&d, by_class(&d, "message-head")[0]);
                 ["message-head", "author", "time", "body"].map(|class| {
-                    let [x, y, w, h] = rect(&d, by_class(&d, class)[0]);
-                    [x - head[0], y - head[1], w, h]
+                    let [left, top, width, height] = rect(&d, by_class(&d, class)[0]);
+                    [left - head[0], top - head[1], width, height]
                 })
             };
             let boxes = geometry(&incremental);

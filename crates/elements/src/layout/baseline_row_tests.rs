@@ -63,7 +63,10 @@ fn a_byline_reuses_the_two_labels_only_while_they_fit_at_their_natural_widths() 
     let fit = initial[2].location.x + initial[2].size.width;
     let mut previous = 300.;
     // When / Then
-    for w in [280., fit.next_down(), fit, fit.next_up(), 210., 290.] {
+    for (index, w) in [280., fit.next_down(), fit, fit.next_up(), 210., 290.]
+        .into_iter()
+        .enumerate()
+    {
         let (mut ordinary, reference) = byline(false, "Ada Lovelace", "");
         resize(&mut ordinary, previous);
         resize(&mut ordinary, w);
@@ -74,7 +77,7 @@ fn a_byline_reuses_the_two_labels_only_while_they_fit_at_their_natural_widths() 
             final_answer(&ordinary, reference),
             "baseline and overflow at {w}"
         );
-        if w == 280. {
+        if index == 0 {
             assert!(
                 doc.update_counts().boxes_laid_out < ordinary.update_counts().boxes_laid_out,
                 "hint must avoid a real dispatch: hinted={} ordinary={}",

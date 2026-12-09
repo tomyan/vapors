@@ -14,6 +14,7 @@ pub(super) struct Proof {
 }
 
 impl BoxTree<'_> {
+    #[allow(clippy::float_cmp)] // Changing the imposed height invalidates the prior baseline.
     pub(super) fn reuse_baseline_row(
         &mut self,
         id: NodeId,
@@ -83,6 +84,7 @@ impl BoxTree<'_> {
         })
     }
 
+    #[allow(clippy::float_cmp)] // A shrunk label cannot establish the natural-width proof.
     fn natural_label(&mut self, slot: usize) -> Option<f32> {
         let label = &self.boxes[slot];
         let &[leaf] = label.children.as_slice() else {
