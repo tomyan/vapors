@@ -159,21 +159,31 @@ fn in_flow_subtrees(
     parent: usize,
     roots: &[usize],
 ) -> Result<Vec<(usize, usize)>, Declined> {
-    let open = roots.iter().rev().map(|&slot| (slot, parent)).collect();
-    let (below, stacked) = flow_and_stacked(boxes, stackings, open);
-    if !stacked.is_empty() {
+    let walked = flow_and_stacked(boxes, stackings, parent, roots);
+    if !walked.stacked.is_empty() {
         return Err(Declined::InsertedStacked);
     }
-    Ok(below)
+    Ok(walked.flow)
 }
 
-/// Boxes, each with its parent.
-type Pairs = Vec<(usize, usize)>;
+/// The boxes [`flow_and_stacked`] reaches, each with its parent, in tree
+/// order.
+struct Walked {
+    /// Boxes with the default stacking, reached through such boxes alone.
+    flow: Vec<(usize, usize)>,
+    /// Boxes with another stacking met on the way, not descended into.
+    stacked: Vec<(usize, usize)>,
+}
 
-/// From `open` (each box with its parent, last first), the boxes with
-/// the default stacking and those below them, in tree order; and the
-/// boxes with another stacking, in tree order, not descended into.
-fn flow_and_stacked(boxes: &[LayoutBox], stackings: &Stackings, mut open: Pairs) -> (Pairs, Pairs) {
+/// `roots`, children of `parent`, and the boxes below them, walked in
+/// tree order down through boxes with the default stacking only.
+fn flow_and_stacked(
+    boxes: &[LayoutBox],
+    stackings: &Stackings,
+    parent: usize,
+    roots: &[usize],
+) -> Walked {
+    let mut open: Vec<_> = roots.iter().rev().map(|&slot| (slot, parent)).collect();
     let (mut flow, mut stacked) = (Vec::new(), Vec::new());
     while let Some((slot, parent)) = open.pop() {
         if stackings.get(slot) != Stacking::default() {
@@ -184,7 +194,7 @@ fn flow_and_stacked(boxes: &[LayoutBox], stackings: &Stackings, mut open: Pairs)
         let children = boxes[slot].children.iter().rev();
         open.extend(children.map(|&child| (child, slot)));
     }
-    (flow, stacked)
+    Walked { flow, stacked }
 }
 
 /// The place of `step`, which every kept box's box and outline step has.

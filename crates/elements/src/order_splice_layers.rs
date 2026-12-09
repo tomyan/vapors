@@ -105,14 +105,10 @@ fn run(
     runs: &mut Vec<Vec<(usize, usize)>>,
 ) -> Result<(), Declined> {
     held_layer(boxes, stackings, (slot, parent))?;
-    let open = boxes[slot]
-        .children
-        .iter()
-        .rev()
-        .map(|&child| (child, slot));
-    let (below, nested) = flow_and_stacked(boxes, stackings, open.collect());
-    runs.push(std::iter::once((slot, parent)).chain(below).collect());
-    nested
+    let walked = flow_and_stacked(boxes, stackings, slot, &boxes[slot].children);
+    runs.push(std::iter::once((slot, parent)).chain(walked.flow).collect());
+    walked
+        .stacked
         .into_iter()
         .try_for_each(|layer| run(boxes, stackings, layer, runs))
 }
