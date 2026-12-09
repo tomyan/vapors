@@ -2,9 +2,12 @@
 //! written by `docs/taffy-coverage/baseline_row.py` (the command is in its header).
 //! Do not edit: run the script again.
 
+/// The stylesheet Chromium laid the row out with.
+pub(super) const CSS: &str = "body{margin:0;} .target{display:flex;align-items:baseline;height:100px;} .target > .first{font-size:30px;line-height:30px;} .target > .second{font-size:20px;line-height:20px;}";
+
 /// Each step in order: the first item's text, the viewport width, and
 /// `[x, y, width, height]` of the row, the first item and the second.
-pub(super) const STEPS: [(&str, f32, [[f32; 4]; 3]); 15] = [
+pub(super) const STEPS: [(&str, f32, [[f32; 4]; 3]); 16] = [
     (
         "line1",
         300.0,
@@ -91,6 +94,15 @@ pub(super) const STEPS: [(&str, f32, [[f32; 4]; 3]); 15] = [
         520.0,
         [
             [0.0, 0.0, 520.0, 100.0],
+            [0.0, 0.0, 333.453_125, 30.0],
+            [333.453_125, 8.0, 45.171_875, 20.0],
+        ],
+    ),
+    (
+        "line1 line1 line1 line1 line1",
+        519.0,
+        [
+            [0.0, 0.0, 519.0, 100.0],
             [0.0, 0.0, 333.453_125, 30.0],
             [333.453_125, 8.0, 45.171_875, 20.0],
         ],

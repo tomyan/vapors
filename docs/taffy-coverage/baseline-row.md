@@ -7,7 +7,7 @@ Entry 284, on main `7acce59e`. Pinned Chromium `157.0.8103.0-r1717344`, WPT
 `css/css-flexbox/align-items-baseline-row-horz.html`, reduced to what
 `Dom::create_baseline_text_row` (#682) accepts, in three states: original,
 its first item edited to text too wide to fit, and restored. A hinted
-retained document is compared at each of 15 steps with an unhinted fresh
+retained document is compared at each of 16 steps with an unhinted fresh
 document (exactly), with Chromium's boxes, and for whether the update
 reused the row.
 
@@ -15,9 +15,12 @@ Chromium's boxes are checked in as
 `crates/elements/src/layout/baseline_row_wpt_chromium.rs`, written by:
 
 ```
-python3 docs/taffy-coverage/baseline_row.py ~/.local/share/factory/chromium-157.0.8103.0-r1717344/chrome-linux/chrome \
-  | rustfmt --edition 2024 > crates/elements/src/layout/baseline_row_wpt_chromium.rs
+python3 docs/taffy-coverage/baseline_row.py ~/.local/share/factory/chromium-157.0.8103.0-r1717344/chrome-linux/chrome
 ```
+
+The script refuses a binary whose hash is not `.config/tools.toml`'s
+`chromium.binary_sha256`, and with `--check` fails when the checked-in
+file is not what it measures. No ci step runs it.
 
 ## Limits
 
@@ -28,9 +31,12 @@ python3 docs/taffy-coverage/baseline_row.py ~/.local/share/factory/chromium-157.
   Geist is used). The page's `data-offset-y` assertions do not apply to it.
   This is a geometry sample, not a pass of the upstream test.
 - The headless frame lays out at whole pixels, so Chromium's steps are
-  whole widths (300, 299, 160, 100; edited 300, 299, 200, 520). The widths
+  whole widths (300, 299, 160, 100; edited 300, 299, 200, 520, 519). The widths
   one f32 step either side of the exact fit are compared with the fresh
   document only.
+- Every document in the tests has lanes off.
+- Whether an update reused the row is read from the whole document's
+  `boxes_laid_out` against the twin's, not from the row's own slot.
 
 ## Observed
 
