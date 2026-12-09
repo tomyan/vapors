@@ -1,6 +1,7 @@
 //! The debug build's checks on kept batches (`kept_batches.rs`): every
 //! draw's batches and their frames equal batching the whole scene
-//! afresh in its frames (`framed_batches.rs`); and their items, put on
+//! afresh in its frames (`framed_batches.rs`), the steps that show
+//! nothing left out (`SceneView::framed_batches`); and their items, put on
 //! the page by their frames' shifts and clips, are the items batching
 //! the scene on the page draws, in the same order, so the frames put
 //! every item where the page has it. And the steps the extents index

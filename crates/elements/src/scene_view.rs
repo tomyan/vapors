@@ -8,7 +8,7 @@
 use vapors_scene::{Batched, Item, Rect, Scene};
 
 use crate::drawn_steps::DrawnSteps;
-use crate::framed_batches::{FramedBatched, RowSlots};
+use crate::framed_batches::{FramedBatched, RowSlots, framed_batches, hidden_items};
 use crate::frames::Frames;
 use crate::kept_box::KeptBox;
 use crate::kept_hits::FramedHit;
@@ -64,11 +64,22 @@ impl<'a> SceneView<'a> {
     /// pixels) in their scroll frames, with each one's frame, made
     /// afresh as the kept batches are (`framed_batches.rs`), each framed
     /// lane's rows in their slots in `slots` (a copy: the kept batches'
-    /// slots are theirs).
+    /// slots are theirs). A step with no item showing in `view` is left
+    /// out and its items counted culled, as `vapors_scene::batched`
+    /// leaves a culled item out: the steps either side of it share a
+    /// batch when they are in one frame, though it is in another.
     pub(crate) fn framed_batches(&self, view: Rect, mut slots: RowSlots) -> FramedBatched {
-        let steps: Vec<Step> = self.drawn.steps().collect();
         let sources = (self.boxes, self.frames);
-        crate::framed_batches::framed_batches(&steps, |&step| step, sources, (view, &mut slots))
+        let (mut steps, mut hidden) = (Vec::new(), 0);
+        for step in self.drawn.steps() {
+            match hidden_items(step, sources, view) {
+                Some(items) => hidden += items,
+                None => steps.push(step),
+            }
+        }
+        let mut framed = framed_batches(&steps, |&step| step, sources, (view, &mut slots));
+        framed.batched.culled += hidden;
+        framed
     }
 
     /// The items as a flat scene, each under its clip.

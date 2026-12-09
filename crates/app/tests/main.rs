@@ -67,6 +67,7 @@ mod gpu_frame_timing;
 mod gpu_icons;
 mod gpu_image_side;
 mod gpu_kept_batches;
+mod gpu_kept_hidden_frame;
 mod gpu_kept_scroll;
 mod gpu_kept_text;
 mod gpu_kept_text_pressure;
