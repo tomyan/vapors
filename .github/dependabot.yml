@@ -17,6 +17,18 @@ updates:
     ignore:
       - dependency-name: skrifa
       - dependency-name: read-fonts
+      # taffy stays on 0.15: the lane layout code (crates/elements/src/
+      # layout/lane_*.rs) copies taffy 0.15.1 and its tests require exact
+      # equality with it, so a bump is scoped layout work, not a version
+      # change (vapors #694, closed:
+      # https://github.com/tomyan/vapors/pull/694#issuecomment-7565025095).
+      # For a 0.x crate the minor bump is the breaking one. Patch updates
+      # within 0.15 still arrive. Retire this entry when that layout work
+      # is scheduled.
+      - dependency-name: taffy
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-major
     # wgpu and naga move together: wgpu's crates require the naga of their
     # own release (wgpu-core, wgpu-hal and wgpu-naga-bridge 30.0.2 each ask
     # for naga 30.0.0), and the workspace names naga so that its WGSL
