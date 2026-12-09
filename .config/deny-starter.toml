@@ -12,13 +12,22 @@
 #      updated, and the entry removed.
 # An entry here with no open pull request moving the pin was left behind.
 # Once the pin has moved, an entry that matches nothing fails the step
-# (`-D advisory-not-detected`), so step 2 cannot forget it. An ignore does
-# not cover a yanked version: if the vulnerable version is also yanked,
-# step 1 fails on `yanked = "deny"` and needs Tom's decision.
+# (`-D advisory-not-detected`), so step 2 cannot forget it. An advisory
+# id does not cover a yanked version: if the version is yanked, step 1
+# fails on `yanked = "deny"` and needs Tom's decision. Where he approves
+# it, the version is ignored by its crate spec at one exact version, one
+# to a line, naming his approval:
+#   { crate = "<name>@<x.y.z>", reason = "starter pin follows: <approval>; <what waits>" },
+# and one that matches nothing once the pin has moved fails the step
+# (`-D yanked-not-detected`).
 
 [graph]
 all-features = true
 
 [advisories]
-ignore = []
+ignore = [
+    { crate = "serde@1.0.229", reason = "starter pin follows: Tom, question 51; its vapors rev pins serde =1.0.229 until the follow-up pull request moves it to this fix's merge commit" },
+    { crate = "serde_core@1.0.229", reason = "starter pin follows: Tom, question 51; its vapors rev pins serde =1.0.229 until the follow-up pull request moves it to this fix's merge commit" },
+    { crate = "serde_derive@1.0.229", reason = "starter pin follows: Tom, question 51; its vapors rev pins serde =1.0.229 until the follow-up pull request moves it to this fix's merge commit" },
+]
 yanked = "deny"
