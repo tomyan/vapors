@@ -1,14 +1,16 @@
-//! An [`ElementsApp`](crate::ElementsApp)'s retained hover backing: a
-//! single-sample image of the last frame drawn while the pointer was on a
-//! hover-fill site, the paint it was drawn from, and the saved unhovered
-//! pixels of the hovered row (`hover_damage.rs`). Every frame that is not
-//! eligible releases it.
+//! An [`ElementsApp`](crate::ElementsApp)'s retained backing: a
+//! single-sample image of the last frame drawn, the paint revision it
+//! shows, the last hover snapshot and the saved unhovered pixels of the
+//! hovered row (`hover_damage.rs`). A frame redraws only a hover move's
+//! rows or the paint's damage (`damage_regions.rs`) when it can. Every
+//! frame that is not eligible releases it.
 
 use vapors_elements::Document;
 use vapors_platform::Frame;
 use vapors_renderer::FrameEncoder;
 use vapors_scene::{Color, Scissor, Size};
 
+use crate::damage_regions::{self, Draw};
 use crate::hover_damage::{Saved, Snapshot, copy, origin};
 
 #[derive(Default)]
@@ -17,6 +19,11 @@ pub(crate) struct HoverBacking {
     saved: Option<Saved>,
     previous: Option<Snapshot>,
     restored: bool,
+    /// The revision of the paint the retained image shows.
+    drawn: Option<u64>,
+    /// The regions the last frame drew, `None` when it drew whole.
+    #[cfg(test)]
+    last_regions: Option<Vec<Scissor>>,
 }
 
 /// The retained image and a same-sized image of the canvas colour,
@@ -28,27 +35,64 @@ struct Images {
 }
 
 impl HoverBacking {
-    /// Readies the backing for a frame whose hover snapshot is `next`:
-    /// releases it when `None`, else fits it to the frame's target and
-    /// returns the region to repaint when the move from the last drawn
-    /// paint is certified. `None` with a backing: draw it whole.
+    /// Readies the backing for a frame: releases it when the frame's
+    /// target is not `eligible`, else fits it to the target and says
+    /// what to draw. A move from the last drawn paint certified as a
+    /// hover move (`next`) repaints the hover rows; else the paint's
+    /// damage since the revision drawn last (`damage_regions.rs`); else
+    /// the whole backing.
     pub(crate) fn begin(
+        &mut self,
+        (next, eligible): (Option<Snapshot>, bool),
+        frame: &Frame<'_>,
+        encoder: &FrameEncoder,
+        (document, size): (&Document, Size),
+    ) -> Draw {
+        self.restored = false;
+        if !eligible {
+            *self = Self::default();
+            return Draw::Direct;
+        }
+        let painted = document
+            .painted()
+            .expect("a frame is drawn only from a painted document");
+        self.fit(frame, painted.canvas());
+        let drawn = self.drawn.replace(painted.revision());
+        let draw = match self.hover_region(next, frame, encoder, (document, size)) {
+            Some(region) => Draw::Regions(vec![region]),
+            None => drawn
+                .and_then(|revision| painted.damage_since(revision))
+                .map_or(Draw::Whole, |rects| damage_regions::of(rects, size)),
+        };
+        #[cfg(test)]
+        {
+            self.last_regions = match &draw {
+                Draw::Regions(regions) => Some(regions.clone()),
+                Draw::Direct | Draw::Whole => None,
+            };
+        }
+        draw
+    }
+
+    #[cfg(test)]
+    /// The regions the last frame drew, `None` when it drew whole.
+    pub(crate) fn last_regions(&self) -> Option<&[Scissor]> {
+        self.last_regions.as_deref()
+    }
+
+    /// The region to repaint when the move from the last hover snapshot
+    /// to `next` is certified, readying the saved row's pixels.
+    fn hover_region(
         &mut self,
         next: Option<Snapshot>,
         frame: &Frame<'_>,
         encoder: &FrameEncoder,
         (document, size): (&Document, Size),
     ) -> Option<Scissor> {
-        self.restored = false;
         let Some(next) = next else {
-            *self = Self::default();
+            (self.previous, self.saved) = (None, None);
             return None;
         };
-        let painted = document.painted();
-        let canvas = painted
-            .expect("a snapshot is captured only from a painted document")
-            .canvas();
-        self.fit(frame, canvas);
         let previous = self.previous.replace(next);
         let next = self.previous.as_ref().expect("replaced above");
         let Some(transition) = previous.and_then(|p| p.transition(next, document, size)) else {
@@ -118,8 +162,7 @@ impl HoverBacking {
         if fits {
             return;
         }
-        self.previous = None;
-        self.saved = None;
+        (self.previous, self.saved, self.drawn) = (None, None, None);
         let canvas = image(frame);
         vapors_renderer::clear_view(
             frame.device,

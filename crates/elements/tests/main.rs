@@ -79,6 +79,7 @@ mod clipping;
 mod clipping_refused;
 mod compiled_sheets;
 mod counter;
+mod damage_since;
 mod declared_events;
 mod decoration;
 mod deep_scroll_rows;

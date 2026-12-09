@@ -44,6 +44,10 @@ impl UpdateCounts {
         self.order_splices_patched = usize::from(painted.splice_patched);
         self.splices_declined = usize::from(walks.declined.is_some());
         self.splice_decline = walks.declined;
+        (self.damage_rects, self.damage_decline) = match &painted.damage.rects {
+            Ok(rects) => (rects.len(), None),
+            Err(reason) => (0, Some(*reason)),
+        };
         (self.paint_relabelled, self.paint_relabel_all) = (walks.relabelled, walks.relabel_all);
         let kept = painted.kept_batches.borrow();
         self.batch_steps_sorted_again = usize::from(

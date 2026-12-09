@@ -35,7 +35,7 @@ fn fixture(hinted: bool) -> (Rc<RefCell<Document>>, ElementsApp) {
     (doc, app)
 }
 
-fn draw(app: &mut ElementsApp, gpu: &Gpu, size: u32) -> Vec<u8> {
+pub(crate) fn draw(app: &mut ElementsApp, gpu: &Gpu, size: u32) -> Vec<u8> {
     let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("hover test surface"),
         size: wgpu::Extent3d {
@@ -65,20 +65,31 @@ fn draw(app: &mut ElementsApp, gpu: &Gpu, size: u32) -> Vec<u8> {
     assert_eq!(app.failure().get(), None);
     read_rgba8(&gpu.device, &gpu.queue, &texture)
 }
+/// `doc` drawn whole: everything it keeps between updates forgotten,
+/// by a new app, which holds no backing to draw damage into.
+pub(crate) fn full_draw(doc: &Rc<RefCell<Document>>, gpu: &Gpu, size: u32) -> Vec<u8> {
+    doc.borrow_mut().forget_kept();
+    draw(&mut ElementsApp::new(doc.clone()), gpu, size)
+}
+
 #[test]
 fn gpu_hover_frames_equal_full_draws_across_restore_resize_and_exit() {
     // Given
     let gpu = gpu();
     let (candidate_doc, mut candidate) = fixture(true);
-    let (full_doc, mut full) = fixture(false);
-    assert_eq!(draw(&mut candidate, &gpu, 80), draw(&mut full, &gpu, 80));
-    // When and then: (backing held, a row saved, the left row restored)
+    let (full_doc, _) = fixture(false);
+    assert_eq!(
+        draw(&mut candidate, &gpu, 80),
+        full_draw(&full_doc, &gpu, 80)
+    );
+    // When and then: (backing held, a row saved, the left row restored);
+    // off the rows the backing stays, for the paint's damage
     for (y, size, expected) in [
         (6., 80, (true, false, false)),
         (26., 80, (true, true, false)),
         (46., 80, (true, true, true)),
         (46., 64, (true, false, false)),
-        (58., 64, (false, false, false)),
+        (58., 64, (true, false, false)),
     ] {
         for doc in [&candidate_doc, &full_doc] {
             Document::pointer_moved(doc, [8., y]);
@@ -86,7 +97,7 @@ fn gpu_hover_frames_equal_full_draws_across_restore_resize_and_exit() {
         let pixels = draw(&mut candidate, &gpu, size);
         assert_eq!(candidate.hover_backing_state(), expected, "pointer y={y}");
         assert!(
-            pixels == draw(&mut full, &gpu, size),
+            pixels == full_draw(&full_doc, &gpu, size),
             "full draw differs at pointer y={y}"
         );
     }

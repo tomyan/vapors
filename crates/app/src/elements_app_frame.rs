@@ -14,6 +14,7 @@ use vapors_scene::Size;
 use super::ElementsApp;
 use super::shown::shown_times;
 use crate::check_tooltip_style;
+use crate::damage_regions::Draw;
 use crate::frame::{Phases, SystemClock, run_frame};
 
 /// One frame of an app.
@@ -103,7 +104,12 @@ impl ElementsApp {
         let next = eligible
             .then(|| crate::hover_damage::Snapshot::capture(&document))
             .flatten();
-        let region = (self.hover).begin(next, frame, encoder, (&document, size_of(frame)));
+        let draw = (self.hover).begin(
+            (next, eligible),
+            frame,
+            encoder,
+            (&document, size_of(frame)),
+        );
         let view = (self.hover.retained())
             .unwrap_or(frame.texture)
             .create_view(&wgpu::TextureViewDescriptor::default());
@@ -125,15 +131,16 @@ impl ElementsApp {
         self.surfaces
             .bring_to(scene_painter)
             .map_err(|error| format!("the surfaces could not be mounted: {error}"))?;
-        if let Some(r) = region {
-            self.hover.clear_region(encoder, r);
-            let target = Target {
-                scissor: Some(r),
-                ..target
-            };
-            scene_painter.paint_restored_region(&target, painted)
-        } else {
-            scene_painter.draw(&target, painted)
+        match draw {
+            Draw::Regions(regions) => regions.into_iter().try_for_each(|r| {
+                self.hover.clear_region(encoder, r);
+                let target = Target {
+                    scissor: Some(r),
+                    ..target
+                };
+                scene_painter.paint_restored_region(&target, painted)
+            }),
+            Draw::Direct | Draw::Whole => scene_painter.draw(&target, painted),
         }
         .map_err(|error| format!("the document could not be painted: {error}"))?;
         drop(document);

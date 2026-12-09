@@ -17,6 +17,8 @@ mod fling_booster;
 mod fling_curve;
 pub mod frame;
 #[cfg(test)]
+mod gpu_damage_tests;
+#[cfg(test)]
 mod gpu_hover_tests;
 #[cfg(test)]
 mod gpu_start_tests;
@@ -67,5 +69,6 @@ pub use tooltip_place::{
 pub use tooltip_style::check_tooltip_style;
 pub use vapors_renderer::{GpuMissing, GpuReading, GpuResolution, GpuTime, GpuWork, WorkCounter};
 
+mod damage_regions;
 mod hover_backing;
 mod hover_damage;

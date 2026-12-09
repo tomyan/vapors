@@ -15,6 +15,9 @@ use crate::style::Cursor;
 /// border box, and the elements a pointer can hit.
 pub struct Painted {
     pub(crate) receipt: crate::hover_records::Receipt,
+    /// This paint's revision and its damage since the one it replaced
+    /// (`damage.rs`).
+    pub(crate) damage: crate::damage::Damage,
     /// The document's run-time shapes, shared, for the painter's store
     /// to take the slots that changed; set by each update.
     pub(crate) shapes:
@@ -113,6 +116,7 @@ impl Painted {
     pub(crate) fn empty(canvas: Color, canvas_from: Option<CanvasFrom>, scale: f32) -> Self {
         Self {
             receipt: crate::hover_records::Receipt::default(),
+            damage: crate::damage::Damage::default(),
             canvas,
             canvas_from,
             scale,
