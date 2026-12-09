@@ -104,6 +104,38 @@ fn gpu_hover_frames_equal_full_draws_across_restore_resize_and_exit() {
 }
 
 #[test]
+fn gpu_a_resize_that_moves_the_hover_draws_its_new_image_whole() {
+    // Given: the hover moved from the first row to the second, whose
+    // unhovered pixels are saved, at 80 px
+    let gpu = gpu();
+    let (candidate_doc, mut candidate) = fixture(true);
+    let (full_doc, _) = fixture(false);
+    draw(&mut candidate, &gpu, 80);
+    for y in [6., 26.] {
+        for doc in [&candidate_doc, &full_doc] {
+            Document::pointer_moved(doc, [8., y]);
+        }
+        draw(&mut candidate, &gpu, 80);
+    }
+    assert_eq!(candidate.retained_frame_state(), (true, true, false));
+
+    // When: one frame both resizes and moves the hover to the next row
+    for doc in [&candidate_doc, &full_doc] {
+        Document::pointer_moved(doc, [8., 46.]);
+    }
+    let pixels = draw(&mut candidate, &gpu, 64);
+
+    // Then: the new image keeps nothing of the old one's hover or
+    // revision, so the frame draws whole and equals a full draw
+    assert_eq!(candidate.last_regions(), None);
+    assert_eq!(candidate.retained_frame_state(), (true, false, false));
+    assert!(
+        pixels == full_draw(&full_doc, &gpu, 64),
+        "full draw differs"
+    );
+}
+
+#[test]
 fn gpu_four_sample_hover_keeps_using_full_draws() {
     // Given
     let gpu = gpu();
