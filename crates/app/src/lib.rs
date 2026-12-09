@@ -67,4 +67,5 @@ pub use tooltip_place::{
 pub use tooltip_style::check_tooltip_style;
 pub use vapors_renderer::{GpuMissing, GpuReading, GpuResolution, GpuTime, GpuWork, WorkCounter};
 
+mod hover_backing;
 mod hover_damage;

@@ -1,4 +1,4 @@
-//! Retained hover pixels and backing lifetime through a real ElementsApp frame.
+//! Retained hover pixels and backing lifetime through a real [`ElementsApp`] frame.
 use crate::ElementsApp;
 use std::{cell::RefCell, rc::Rc};
 use vapors_dom::{Dom, StyleKey, Winners};
@@ -66,19 +66,19 @@ fn draw(app: &mut ElementsApp, gpu: &Gpu, size: u32) -> Vec<u8> {
     read_rgba8(&gpu.device, &gpu.queue, &texture)
 }
 #[test]
-fn gpu_hover_matches_full_drawing_and_releases_backing_on_exit_and_resize() {
+fn gpu_hover_restores_the_left_row_matches_full_drawing_and_releases_backing_on_resize_and_exit() {
     // Given
     let gpu = gpu();
     let (candidate_doc, mut candidate) = fixture(true);
     let (full_doc, mut full) = fixture(false);
     assert_eq!(draw(&mut candidate, &gpu, 80), draw(&mut full, &gpu, 80));
-    // When and then
+    // When and then: (backing held, a row saved, the left row restored)
     for (y, size, expected) in [
-        (6., 80, (true, false)),
-        (26., 80, (true, true)),
-        (46., 80, (true, true)),
-        (70., 80, (false, false)),
-        (62., 64, (false, false)),
+        (6., 80, (true, false, false)),
+        (26., 80, (true, true, false)),
+        (46., 80, (true, true, true)),
+        (46., 64, (true, false, false)),
+        (58., 64, (false, false, false)),
     ] {
         for doc in [&candidate_doc, &full_doc] {
             Document::pointer_moved(doc, [8., y]);
@@ -108,5 +108,5 @@ fn gpu_four_sample_hover_keeps_using_full_draws() {
 
     // Then
     assert_ne!(first, second);
-    assert_eq!(app.hover_backing_state(), (false, false));
+    assert_eq!(app.hover_backing_state(), (false, false, false));
 }

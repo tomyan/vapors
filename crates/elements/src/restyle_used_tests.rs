@@ -148,3 +148,26 @@ fn moving_a_hover_site_through_a_detached_parent_preserves_the_hint() {
     // Then
     assert!(doc.hover_fill_sites.contains(&hint));
 }
+
+#[test]
+fn freeing_the_hovered_hover_site_paints_untracked_while_another_site_remains() {
+    // Given: a hinted row in each group, the first one hovered
+    let (mut doc, [group, sibling]) = two_rows();
+    let [hovered, other] = [group, sibling].map(|parent| {
+        let hint = doc.create_keyed_element(&ROW);
+        doc.hint_hover_fill(hint);
+        doc.append(parent, hint);
+        hint
+    });
+    doc.update(viewport()).expect("paint with two hover sites");
+    doc.pointer.hovered = Some(hovered);
+
+    // When: the hovered row is freed before the hover is tested again
+    doc.remove(group);
+    doc.update(viewport())
+        .expect("paint after the hovered row is freed");
+
+    // Then
+    assert!(doc.hover_fill_sites.contains(&other));
+    assert_eq!(doc.painted().unwrap().paint_epoch(), None);
+}

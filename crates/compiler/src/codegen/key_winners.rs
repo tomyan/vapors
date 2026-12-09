@@ -106,8 +106,11 @@ impl<'a> Winners<'a> {
         Some(&token.kind)
     }
 
-    /// True when every conditional rule of the element is a direct `:hover`
-    /// rule that sets only `background-color`, and at least one exists.
+    /// True when the element has at least one conditional rule with
+    /// `:hover`, and every such rule is a single compound whose only
+    /// pseudo-class is `:hover` and which sets only `background-color`.
+    /// Conditional rules without `:hover` do not affect it. A hint only:
+    /// the renderer certifies each paint change.
     pub(super) fn hover_fill(&self, position: (usize, usize)) -> bool {
         use vapors_css::selector::PseudoClass;
         let Some(i) = self.at.get(&position) else {

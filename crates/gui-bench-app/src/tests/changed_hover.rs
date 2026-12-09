@@ -1,45 +1,131 @@
+//! Paint receipts on the two benchmark scenarios' authored hover rows: a
+//! move between two rows reports exactly their two fills, and neither a
+//! paint skipped between draws, a new element, nor a text edit in place
+//! is certified.
+use std::{cell::RefCell, rc::Rc};
+
 use vapors_dom::Dom;
 use vapors_elements::Document;
+
+/// Rows mounted: enough that the three hovered rows exist below the
+/// first one's y, fewer than the benchmark's (3000 and 1,000,000) to keep
+/// the tests cheap. The receipt does not depend on the count.
+const APP_ROWS: usize = 20;
+const LIST_ROWS: usize = 1000;
+
+struct Scenario {
+    document: Rc<RefCell<Document>>,
+    update: Box<dyn Fn()>,
+    /// The y of the first hovered row's middle; rows are 52 px apart.
+    row: f32,
+}
+
+impl Scenario {
+    /// Moves the pointer to `y`, updates, and returns the paint's revision.
+    fn hover(&self, y: f32) -> u64 {
+        Document::pointer_moved(&self.document, [760., y]);
+        (self.update)();
+        let doc = self.document.borrow();
+        doc.painted()
+            .unwrap()
+            .paint_epoch()
+            .expect("a paint on a hover row is tracked")
+    }
+
+    fn certified_since(&self, revision: u64) -> Option<usize> {
+        let doc = self.document.borrow();
+        doc.painted()
+            .unwrap()
+            .changed_fills(revision)
+            .map(<[_]>::len)
+    }
+}
+
+fn scenarios() -> [Scenario; 2] {
+    let app = Rc::new(super::support::with_rows(APP_ROWS));
+    let list = Rc::new(super::list_support::list_of(LIST_ROWS));
+    [
+        Scenario {
+            document: app.document.clone(),
+            update: Box::new(move || super::support::refresh(&app)),
+            row: 674.,
+        },
+        Scenario {
+            document: list.document.clone(),
+            update: Box::new(move || super::list_support::frame(&list)),
+            row: 122.,
+        },
+    ]
+}
+
 #[test]
-fn hover_records_cover_both_fills_and_refuse_a_skipped_paint() {
-    for (scenario, y) in [("app", 674.), ("list", 122.)] {
-        let a = (scenario == "app").then(|| super::support::with_rows(3000));
-        let l = (scenario == "list").then(|| super::list_support::list_of(1000000));
-        let d = a
-            .as_ref()
-            .map(|m| &m.document)
-            .unwrap_or_else(|| &l.as_ref().unwrap().document);
-        let update = || {
-            if let Some(m) = &a {
-                super::support::refresh(m)
-            } else {
-                super::list_support::frame(l.as_ref().unwrap())
-            }
-        };
-        let hit = |y| {
-            Document::pointer_moved(d, [760., y]);
-            update();
-            d.borrow().painted().unwrap().paint_epoch()
-        };
-        let first = hit(y);
-        let second = hit(y + 104.);
-        let third = hit(y + 52.);
-        let p = d.borrow();
-        let paint = p.painted().unwrap();
-        assert_ne!(second, third);
-        assert!(paint.changed_fills(first).is_none());
-        let deltas = paint
-            .changed_fills(second)
-            .expect("all changed painted slots accounted for");
-        assert_eq!(deltas.len(), 2);
-        drop(p);
-        let mut doc = d.borrow_mut();
-        let body = doc.body();
-        let overlay = doc.create_element("div");
-        doc.set_attribute(overlay,"style","position:absolute;top:32px;left:32px;width:80px;height:40px;background-color:#fff;box-shadow:0 8px 5px #000;");
+fn a_move_between_two_hover_rows_reports_exactly_their_two_fills() {
+    for s in scenarios() {
+        // Given
+        s.hover(s.row);
+        let drawn = s.hover(s.row + 104.);
+        // When
+        s.hover(s.row + 52.);
+        // Then
+        assert_eq!(s.certified_since(drawn), Some(2), "row y={}", s.row);
+    }
+}
+
+#[test]
+fn a_paint_skipped_between_draws_is_not_certified() {
+    for s in scenarios() {
+        // Given
+        let drawn = s.hover(s.row);
+        s.hover(s.row + 104.);
+        // When
+        s.hover(s.row + 52.);
+        // Then
+        assert_eq!(s.certified_since(drawn), None, "row y={}", s.row);
+    }
+}
+
+#[test]
+fn an_element_added_with_a_hover_move_is_not_certified() {
+    for s in scenarios() {
+        // Given
+        s.hover(s.row);
+        let drawn = s.hover(s.row + 104.);
+        let mut doc = s.document.borrow_mut();
+        let (body, overlay) = (doc.body(), doc.create_element("div"));
+        doc.set_attribute(overlay, "style", "position:absolute;top:32px;left:32px;width:80px;height:40px;background-color:#fff;box-shadow:0 8px 5px #000;");
         doc.append(body, overlay);
         drop(doc);
-        hit(y);
-        assert!(d.borrow().painted().unwrap().changed_fills(third).is_none());
+        // When
+        s.hover(s.row);
+        // Then
+        assert_eq!(s.certified_since(drawn), None, "row y={}", s.row);
     }
+}
+
+#[test]
+fn a_text_edit_in_the_hovered_row_with_a_hover_move_is_not_certified() {
+    for s in scenarios() {
+        // Given: the second row hovered, its first text edited in place
+        s.hover(s.row);
+        let drawn = s.hover(s.row + 104.);
+        let mut doc = s.document.borrow_mut();
+        let (row, _) = doc.hover_fill_box().expect("a hovered row");
+        let text = first_text(&doc, row).expect("the row holds text");
+        let edited: String = doc.text(text).unwrap().chars().rev().collect();
+        doc.set_text(text, &edited);
+        drop(doc);
+        // When
+        s.hover(s.row + 52.);
+        // Then
+        assert_eq!(s.certified_since(drawn), None, "row y={}", s.row);
+    }
+}
+
+fn first_text(doc: &Document, node: vapors_dom::NodeId) -> Option<vapors_dom::NodeId> {
+    if doc.text(node).is_some_and(|t| t.chars().count() > 1) {
+        return Some(node);
+    }
+    doc.children(node)
+        .into_iter()
+        .find_map(|child| first_text(doc, child))
 }

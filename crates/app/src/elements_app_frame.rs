@@ -103,68 +103,10 @@ impl ElementsApp {
         let next = eligible
             .then(|| crate::hover_damage::Snapshot::capture(&document))
             .flatten();
-        let partial = next.is_some();
-        if !partial {
-            self.hover_back = None;
-            self.clear_color = None;
-        }
-        if partial
-            && self.hover_back.as_ref().is_none_or(|(image, _)| {
-                image.size() != frame.texture.size()
-                    || image.format() != frame.texture.format()
-                    || self.clear_color != Some(painted.canvas())
-            })
-        {
-            self.previous_scene = None;
-            self.saved_fill = None;
-            self.clear_color = Some(painted.canvas());
-            let make = || {
-                frame.device.create_texture(&wgpu::TextureDescriptor {
-                    label: Some("hover retained"),
-                    size: frame.texture.size(),
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: wgpu::TextureDimension::D2,
-                    format: frame.texture.format(),
-                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                        | wgpu::TextureUsages::COPY_SRC
-                        | wgpu::TextureUsages::COPY_DST,
-                    view_formats: &[],
-                })
-            };
-            let canvas = make();
-            vapors_renderer::clear_view(
-                frame.device,
-                frame.queue,
-                &canvas.create_view(&Default::default()),
-                painted.canvas(),
-            );
-            self.hover_back = Some((make(), canvas));
-        }
-        let transition = self
-            .previous_scene
-            .as_ref()
-            .zip(next.as_ref())
-            .and_then(|(a, b)| a.transition(b, &document, size_of(frame)));
-        self.previous_scene = next;
-        let region = if let Some(change) = transition {
-            let (r, _) = change.prepare(
-                &mut self.saved_fill,
-                frame.device,
-                encoder,
-                &self.hover_back.as_ref().unwrap().0,
-            );
-            Some(r)
-        } else {
-            self.saved_fill = None;
-            None
-        };
-        let view = if partial {
-            &self.hover_back.as_ref().unwrap().0
-        } else {
-            frame.texture
-        }
-        .create_view(&wgpu::TextureViewDescriptor::default());
+        let region = (self.hover).begin(next, frame, encoder, (&document, size_of(frame)));
+        let view = (self.hover.retained())
+            .unwrap_or(frame.texture)
+            .create_view(&wgpu::TextureViewDescriptor::default());
         let target = Target {
             device: frame.device,
             queue: frame.queue,
@@ -184,50 +126,19 @@ impl ElementsApp {
             .bring_to(scene_painter)
             .map_err(|error| format!("the surfaces could not be mounted: {error}"))?;
         if let Some(r) = region {
-            let (image, canvas) = self.hover_back.as_ref().unwrap();
-            let origin = wgpu::Origin3d {
-                x: r.x,
-                y: r.y,
-                z: 0,
+            self.hover.clear_region(encoder, r);
+            let target = Target {
+                scissor: Some(r),
+                ..target
             };
-            let mut src = canvas.as_image_copy();
-            src.origin = origin;
-            let mut dst = image.as_image_copy();
-            dst.origin = origin;
-            encoder.record(|e| {
-                e.copy_texture_to_texture(
-                    src,
-                    dst,
-                    wgpu::Extent3d {
-                        width: r.width,
-                        height: r.height,
-                        depth_or_array_layers: 1,
-                    },
-                )
-            });
-            scene_painter.paint_restored_region(
-                &Target {
-                    scissor: Some(r),
-                    ..target
-                },
-                painted,
-            )
+            scene_painter.paint_restored_region(&target, painted)
         } else {
             scene_painter.draw(&target, painted)
         }
         .map_err(|error| format!("the document could not be painted: {error}"))?;
         drop(document);
         self.paint_tooltip(&target, now)?;
-        if partial {
-            let image = &self.hover_back.as_ref().unwrap().0;
-            encoder.record(|e| {
-                e.copy_texture_to_texture(
-                    image.as_image_copy(),
-                    frame.texture.as_image_copy(),
-                    image.size(),
-                )
-            });
-        }
+        self.hover.present(encoder, frame.texture);
         Ok(())
     }
 

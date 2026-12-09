@@ -1,3 +1,6 @@
+//! What a hover move changed in the painted scene: the hovered fill site
+//! before and after (`Snapshot`), the two fills and their device regions
+//! (`Transition`), and the saved unhovered pixels of the hovered row.
 use vapors_dom::NodeId;
 use vapors_elements::{Document, FillChange};
 use vapors_renderer::FrameEncoder;
@@ -18,7 +21,7 @@ impl Snapshot {
         let s = p.scale();
         Some(Self {
             node,
-            epoch: p.paint_epoch(),
+            epoch: p.paint_epoch()?,
             rect: Rect::new(b.x * s, b.y * s, (b.x + b.width) * s, (b.y + b.height) * s),
         })
     }
@@ -63,14 +66,14 @@ pub(crate) struct Saved {
     region: Scissor,
     pixels: wgpu::Texture,
 }
-fn origin(r: Scissor) -> wgpu::Origin3d {
+pub(crate) fn origin(r: Scissor) -> wgpu::Origin3d {
     wgpu::Origin3d {
         x: r.x,
         y: r.y,
         z: 0,
     }
 }
-fn copy(
+pub(crate) fn copy(
     enc: &FrameEncoder,
     from: (&wgpu::Texture, wgpu::Origin3d),
     to: (&wgpu::Texture, wgpu::Origin3d),
@@ -89,10 +92,15 @@ fn copy(
                 height: r.height,
                 depth_or_array_layers: 1,
             },
-        )
+        );
     });
 }
 impl Transition {
+    /// Readies `back` for this transition: restores the outgoing row from
+    /// `saved` when its saved pixels are that row's current fill, and
+    /// saves the incoming row's pixels before its hover is painted. The
+    /// region to repaint (the incoming row after a restore, else both
+    /// rows), and whether it restored. Overlapping regions save nothing.
     pub(crate) fn prepare(
         &self,
         saved: &mut Option<Saved>,
@@ -105,52 +113,70 @@ impl Transition {
             return (self.both, false);
         }
         let old = saved.take();
-        let compatible = old.as_ref().is_some_and(|s| {
-            let mut baseline = self.old.quad;
-            baseline.background = self.old.after;
-            let mut saved_fill = s.source.quad;
-            saved_fill.background = s.source.before;
-            s.source.node == self.old.node
-                && s.region == self.old_region
-                && s.source.clip == self.old.clip
-                && baseline == saved_fill
-        });
-        if compatible {
+        let restored = old.as_ref().is_some_and(|s| self.restores(s));
+        if let Some(s) = old.as_ref().filter(|_| restored) {
+            let at = origin(self.old_region);
             copy(
                 enc,
-                (&old.as_ref().unwrap().pixels, wgpu::Origin3d::ZERO),
-                (back, origin(self.old_region)),
+                (&s.pixels, wgpu::Origin3d::ZERO),
+                (back, at),
                 self.old_region,
             );
         }
+        *saved = Some(self.save_incoming(old.map(|s| s.pixels), device, enc, back));
+        (if restored { self.new_region } else { self.both }, restored)
+    }
+
+    /// Whether `s` holds the outgoing row's pixels as it now paints: the
+    /// same node, region and clip, saved with the fill it now has.
+    fn restores(&self, s: &Saved) -> bool {
+        let mut baseline = self.old.quad;
+        baseline.background = self.old.after;
+        let mut saved_fill = s.source.quad;
+        saved_fill.background = s.source.before;
+        s.source.node == self.old.node
+            && s.region == self.old_region
+            && s.source.clip == self.old.clip
+            && baseline == saved_fill
+    }
+
+    /// Copies the incoming row's unhovered pixels from `back` into
+    /// `reuse` when it is the region's size, else into a new texture.
+    fn save_incoming(
+        &self,
+        reuse: Option<wgpu::Texture>,
+        device: &wgpu::Device,
+        enc: &FrameEncoder,
+        back: &wgpu::Texture,
+    ) -> Saved {
         let r = self.new_region;
-        let pixels = old
-            .map(|s| s.pixels)
+        let pixels = reuse
             .filter(|p| p.width() == r.width && p.height() == r.height)
-            .unwrap_or_else(|| {
-                device.create_texture(&wgpu::TextureDescriptor {
-                    label: Some("unhovered fill region"),
-                    size: wgpu::Extent3d {
-                        width: r.width,
-                        height: r.height,
-                        depth_or_array_layers: 1,
-                    },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: wgpu::TextureDimension::D2,
-                    format: back.format(),
-                    usage: wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::COPY_DST,
-                    view_formats: &[],
-                })
-            });
+            .unwrap_or_else(|| region_texture(device, r, back.format()));
         copy(enc, (back, origin(r)), (&pixels, wgpu::Origin3d::ZERO), r);
-        *saved = Some(Saved {
+        Saved {
             source: self.new,
             region: r,
             pixels,
-        });
-        (if compatible { r } else { self.both }, compatible)
+        }
     }
+}
+
+fn region_texture(device: &wgpu::Device, r: Scissor, format: wgpu::TextureFormat) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("unhovered fill region"),
+        size: wgpu::Extent3d {
+            width: r.width,
+            height: r.height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    })
 }
 
 fn separate(old: Scissor, new: Scissor) -> bool {

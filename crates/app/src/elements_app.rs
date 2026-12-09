@@ -61,10 +61,9 @@ pub struct ElementsApp {
     hosting: Option<Hosting>,
     /// Render passes the last painted frame's encoder began.
     render_passes: u64,
-    hover_back: Option<(wgpu::Texture, wgpu::Texture)>,
-    saved_fill: Option<crate::hover_damage::Saved>,
-    previous_scene: Option<crate::hover_damage::Snapshot>,
-    clear_color: Option<vapors_scene::Color>,
+    /// The last frame kept while the pointer is on a hover-fill site
+    /// (`hover_backing.rs`).
+    hover: crate::hover_backing::HoverBacking,
     /// How the painter came to be made, and the start's target size.
     start: start::StartRecord,
     /// Times frames on the GPU (`elements_app_timing.rs`).
@@ -85,8 +84,8 @@ pub type FrameTimesHook = Box<dyn FnMut(&FrameTimes)>;
 
 impl ElementsApp {
     #[cfg(test)]
-    pub(crate) fn hover_backing_state(&self) -> (bool, bool) {
-        (self.hover_back.is_some(), self.saved_fill.is_some())
+    pub(crate) fn hover_backing_state(&self) -> (bool, bool, bool) {
+        self.hover.state()
     }
 
     /// Shows `document`, its shortcuts taking the platform's modifier
@@ -118,10 +117,7 @@ impl ElementsApp {
             clock_epoch: None,
             hosting: None,
             render_passes: 0,
-            hover_back: None,
-            saved_fill: None,
-            previous_scene: None,
-            clear_color: None,
+            hover: crate::hover_backing::HoverBacking::default(),
             start: start::StartRecord::default(),
             timer: AppTimer::default(),
             readout: None,

@@ -14,9 +14,11 @@
 
 use crate::blocks::IndexCounts;
 use crate::changed_slots::ChangedSlots;
+use crate::hover_records::Before;
 use crate::kept_box::{BoxFrom, KeptBox};
 use crate::kept_hits::HitsChanged;
 use crate::kept_order::KeptOrder;
+use crate::kept_shift::Shift;
 use crate::layout::{BoxRect, LayoutBox};
 use crate::paint::{PaintInput, started};
 use crate::paint_partial_drawn::{batches_unsorted, drawn_updated, walked};
@@ -37,11 +39,7 @@ pub(crate) fn paint_partial(
     changed: &ChangedSlots,
 ) -> Painted {
     let started = started(input);
-    let predecessor = last.as_ref().map_or(0, |p| p.receipt.epoch);
-    let steady = last.as_ref().is_some_and(|p| {
-        p.canvas == started.canvas && p.scale == started.scale && p.receipt.safe_scene
-    });
-
+    let hover = Before::of(last.as_ref(), &started, input.track_hover_fills);
     let (mut painted, kept_order) = match last {
         Some(last) if !changed.every => restarted(last, &started),
         _ => (started, None),
@@ -54,23 +52,9 @@ pub(crate) fn paint_partial(
         crate::paint_frames::updated(&mut painted, &order, (boxes, input), (changed, kept));
     let lanes_moved = !changed.started.is_empty();
     let (again, shifts) = to_paint(&order, (boxes, rects), (changed, kept), &mut painted, scale);
-    let covers_all = input.track_hover_fills
-        && kept
-        && steady
-        && !frames_moved_now
-        && !lanes_moved
-        && !changed.shape_changed
-        && changed.reframed.is_empty()
-        && changed.freed.is_empty()
-        && changed.scroll_states.is_empty()
-        && changed.offsets_moved.is_empty()
-        && changed.moved.is_empty()
-        && shifts.is_empty()
-        && !order.walks.reshaped()
-        && painted.kept_boxes.len() == boxes.len();
-    let prior = covers_all
-        .then(|| crate::hover_records::Prior::read(&painted, &again))
-        .flatten();
+    let every_box_kept = kept && painted.kept_boxes.len() == boxes.len();
+    let unmoved = every_box_kept && !frames_moved_now && in_place(changed, &shifts, &order);
+    let prior = hover.read(&painted, &again, unmoved);
     dropped(&again, changed, boxes.len(), &mut painted);
     let shifted: Vec<usize> = shifts.iter().map(|shift| shift.slot).collect();
     crate::kept_shift::apply(&mut painted, shifts, scale);
@@ -94,23 +78,24 @@ pub(crate) fn paint_partial(
         lane_rows_moved(&mut painted, &changed.freed);
     }
     painted.order = order;
-    if !input.track_hover_fills {
-        painted.receipt = crate::hover_records::Receipt::default();
-        return painted;
-    }
-    let fills = prior
-        .filter(|_| thumbs.is_empty())
-        .and_then(|before| before.compare(&painted, boxes));
-    // External surface contents and runtime shape entries may change without a box repaint.
-    let safe_scene =
-        painted.slabs.surfaces.live() == 0 && !input.shapes.borrow().cache.has_live_shapes();
-    painted.receipt = crate::hover_records::Receipt {
-        epoch: crate::hover_records::epoch(),
-        previous: predecessor,
-        safe_scene,
-        fills,
-    };
+    let prior = prior.filter(|_| thumbs.is_empty());
+    painted.receipt = hover.receipt(&painted, input, prior, boxes);
     painted
+}
+
+/// Whether the update changed no box's place: nothing started, moved,
+/// shifted, reframed, freed or scrolled, no shape changed and the paint
+/// order kept its shape. Only such a repaint's records can certify fills.
+fn in_place(changed: &ChangedSlots, shifts: &[Shift], order: &KeptOrder) -> bool {
+    !changed.shape_changed
+        && changed.started.is_empty()
+        && changed.reframed.is_empty()
+        && changed.freed.is_empty()
+        && changed.scroll_states.is_empty()
+        && changed.offsets_moved.is_empty()
+        && changed.moved.is_empty()
+        && shifts.is_empty()
+        && !order.walks.reshaped()
 }
 
 /// After a frame's shift or clip changed: every item and hit in it is

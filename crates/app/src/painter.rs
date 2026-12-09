@@ -129,7 +129,10 @@ impl ScenePainter {
         self.paint(&target, painted)
     }
 
-    /// Paints the single-sample target inside the scissor the caller cleared.
+    /// Paints the single-sample target inside the scissor the caller
+    /// cleared. Unlike `draw`, it takes no multisampled view: the hover
+    /// backing is made only for single-sample targets, which the assert
+    /// holds it to.
     pub(crate) fn paint_restored_region(
         &mut self,
         target: &Target<'_>,

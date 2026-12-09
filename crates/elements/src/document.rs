@@ -103,7 +103,11 @@ impl Document {
         if !self.has_hover_fill_sites() {
             return None;
         }
-        let mut node = self.pointer.hovered?;
+        // A hovered node freed since the hover was last tested is on no site.
+        let mut node = self
+            .pointer
+            .hovered
+            .filter(|node| self.arena.contains(*node))?;
         loop {
             if self.hover_fill_sites.contains(&node) {
                 return Some(node);
@@ -127,7 +131,7 @@ impl Document {
         arena.place("new", root, body, None);
         Self {
             arena,
-            hover_fill_sites: Default::default(),
+            hover_fill_sites: std::collections::HashSet::default(),
             root,
             body,
             sheets: Sheets::new(),

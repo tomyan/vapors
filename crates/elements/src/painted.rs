@@ -112,7 +112,7 @@ impl Painted {
     /// A paint of nothing on `canvas` at `scale`.
     pub(crate) fn empty(canvas: Color, canvas_from: Option<CanvasFrom>, scale: f32) -> Self {
         Self {
-            receipt: Default::default(),
+            receipt: crate::hover_records::Receipt::default(),
             canvas,
             canvas_from,
             scale,
