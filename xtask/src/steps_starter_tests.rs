@@ -81,7 +81,10 @@ fn names_an_advisory_or_one_version(entry: &str) -> bool {
         return false;
     };
     let spec = spec.split('"').next().unwrap_or_default();
-    matches!(spec.split_once('@'), Some((name, version)) if !name.is_empty() && is_exact_version(version))
+    let Some((name, version)) = spec.split_once('@') else {
+        return false;
+    };
+    !name.is_empty() && is_exact_version(version)
 }
 
 /// Three dot-separated numbers, as `1.0.229`.
@@ -113,8 +116,16 @@ fn an_ignore_names_an_advisory_or_one_crate_at_one_version() {
 
     // When
     let verdict = |entry: &&str| names_an_advisory_or_one_version(entry);
-    let wrongly_refused: Vec<&str> = accepted.iter().filter(|e| !verdict(e)).copied().collect();
-    let wrongly_accepted: Vec<&str> = refused.iter().filter(|e| verdict(e)).copied().collect();
+    let wrongly_refused: Vec<&str> = accepted
+        .iter()
+        .filter(|entry| !verdict(entry))
+        .copied()
+        .collect();
+    let wrongly_accepted: Vec<&str> = refused
+        .iter()
+        .filter(|entry| verdict(entry))
+        .copied()
+        .collect();
 
     // Then
     assert!(wrongly_refused.is_empty(), "{wrongly_refused:?}");
