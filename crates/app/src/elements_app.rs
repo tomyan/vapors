@@ -61,8 +61,8 @@ pub struct ElementsApp {
     hosting: Option<Hosting>,
     /// Render passes the last painted frame's encoder began.
     render_passes: u64,
-    /// The last frame kept while the pointer is on a hover-fill site
-    /// (`hover_backing.rs`).
+    /// The last frame kept while the target is single-sample and
+    /// copyable and no tooltip shows (`hover_backing.rs`).
     hover: crate::hover_backing::HoverBacking,
     /// How the painter came to be made, and the start's target size.
     start: start::StartRecord,
@@ -86,6 +86,12 @@ impl ElementsApp {
     #[cfg(test)]
     pub(crate) fn hover_backing_state(&self) -> (bool, bool, bool) {
         self.hover.state()
+    }
+
+    #[cfg(test)]
+    /// The regions the last frame drew, `None` when it drew whole.
+    pub(crate) fn last_regions(&self) -> Option<&[vapors_scene::Scissor]> {
+        self.hover.last_regions()
     }
 
     /// Shows `document`, its shortcuts taking the platform's modifier

@@ -97,11 +97,11 @@ fn gpu_compiled_hover_rows_match_full_draws_and_draw_only_the_moved_rows() {
         assert_eq!(full_culled, 0, "the reference drew in part at y={y}");
         culled
     });
-    // Then: the first hover draws whole and the next repaints both moved rows. The last
-    // restores the row it left and draws the entered row only, culling 4 items; with the
-    // restore disabled that frame repaints both rows and culls 2 (observed: [0, 1, 4] and
-    // [0, 1, 2])
-    assert_eq!(culled[0], 0, "{culled:?}");
-    assert!(culled[1] > 0, "{culled:?}");
-    assert_eq!(culled[2], 4, "{culled:?}");
+    // Then: the first hover draws the paint's damage, the entered row, from the backing
+    // kept since the first frame (entry 321; before it the first hover drew whole), and
+    // the next repaints both moved rows. The last restores the row it left and draws the
+    // entered row only, culling 4 items; with the restore disabled that frame repaints
+    // both rows and culls 2 (observed: [3, 1, 4], and [3, 1, 2] with the restore
+    // disabled)
+    assert_eq!(culled, [3, 1, 4]);
 }

@@ -18,48 +18,69 @@ use super::rows::Moved;
 impl ScenePainter {
     pub(super) fn paint_runs(
         &mut self,
-        target: &Target<'_>,
+        within: &[Target<'_>],
         painted: &Painted,
     ) -> Result<(), PaintError> {
+        let seen = (within.iter().map(view))
+            .reduce(Rect::union)
+            .expect("a frame draws inside at least one target");
         let batching = tracing::trace_span!("draw step", phase = "batches").entered();
-        let kept = painted.kept_batches(view(target));
+        let kept = painted.kept_batches(seen);
         drop(batching);
         self.counts.culled = kept.batched.culled;
         assert_parallel(&kept);
-        self.placed(painted, view(target), &kept);
+        self.placed(painted, seen, &kept);
         let mut places = std::mem::take(&mut self.places);
-        let drawn = self.draw_batches(target, painted, (&kept, &mut places));
+        let drawn = self.draw_batches(within, painted, (&kept, &mut places));
         self.places = places;
         drawn
     }
 
-    /// Draws each of `kept`'s batches at its place in `places`, under its
-    /// scissor; a clipped-out batch's surfaces checked instead.
+    /// Draws each of `kept`'s batches at its place in `places`, in each
+    /// of `within` it meets, under its scissor there; a batch that meets
+    /// none has its surfaces checked instead.
     fn draw_batches(
         &mut self,
-        target: &Target<'_>,
+        within: &[Target<'_>],
         painted: &Painted,
         (kept, places): (&KeptBatched, &mut BatchPlaces),
     ) -> Result<(), PaintError> {
         for (at, batch) in kept.batched.batches.iter().enumerate() {
             let frame = places.frame(at, painted, kept);
-            let Some(clipped) =
-                clipped(target, frame.on_page(batch.clips.union())).filter(|_| !batch.culled)
-            else {
-                self.surfaces
-                    .check_clipped(target.device, painted, &batch.run)?;
-                continue;
-            };
-            let scissor = Self::scissor((target, &clipped), batch, frame);
-            #[cfg(test)]
-            let scissor = if self.scissor_widened {
-                *target
-            } else {
-                scissor
-            };
-            self.draw_placed(&scissor, (painted, kept), (places, at, frame))?;
+            let on_page = frame.on_page(batch.clips.union());
+            let mut met = false;
+            for target in within.iter().filter(|_| !batch.culled) {
+                let Some(clipped) = clipped(target, on_page) else {
+                    continue;
+                };
+                met = true;
+                self.draw_in(target, &clipped, (painted, kept), (places, at, frame))?;
+            }
+            if !met {
+                let device = within[0].device;
+                self.surfaces.check_clipped(device, painted, &batch.run)?;
+            }
         }
         Ok(())
+    }
+
+    /// Draws `kept`'s batch `at` inside `target`, cut to the batch's
+    /// clip as `clipped`.
+    fn draw_in(
+        &mut self,
+        target: &Target<'_>,
+        clipped: &Target<'_>,
+        (painted, kept): (&Painted, &KeptBatched),
+        (places, at, frame): (&mut BatchPlaces, usize, vapors_elements::FrameDraw),
+    ) -> Result<(), PaintError> {
+        let scissor = Self::scissor((target, clipped), &kept.batched.batches[at], frame);
+        #[cfg(test)]
+        let scissor = if self.scissor_widened {
+            *target
+        } else {
+            scissor
+        };
+        self.draw_placed(&scissor, (painted, kept), (places, at, frame))
     }
 
     /// The scissor batch `batch` is drawn under: for the runs on the

@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use vapors_elements::{Document, ElementError, Viewport};
+use vapors_elements::{Document, ElementError, Painted, Viewport};
 use vapors_platform::{Frame, Instant};
 use vapors_renderer::{FrameEncoder, Target};
 use vapors_scene::Size;
@@ -14,7 +14,10 @@ use vapors_scene::Size;
 use super::ElementsApp;
 use super::shown::shown_times;
 use crate::check_tooltip_style;
+use crate::damage_regions::Draw;
 use crate::frame::{Phases, SystemClock, run_frame};
+use crate::hover_backing::HoverBacking;
+use crate::painter::{PaintError, ScenePainter};
 
 /// One frame of an app.
 struct AppFrame<'a, 'f> {
@@ -94,16 +97,12 @@ impl ElementsApp {
         encoder: &FrameEncoder,
         now: Instant,
     ) -> Result<(), String> {
-        let document = self.document.borrow();
+        let shown = std::rc::Rc::clone(&self.document);
+        let document = shown.borrow();
         let painted = document
             .painted()
             .ok_or_else(|| "nothing to draw: the document has not been updated".to_owned())?;
-        let eligible = crate::hover_damage::eligible(self.samples, frame.texture.usage())
-            && self.input.tooltip(&document, now).is_none();
-        let next = eligible
-            .then(|| crate::hover_damage::Snapshot::capture(&document))
-            .flatten();
-        let region = (self.hover).begin(next, frame, encoder, (&document, size_of(frame)));
+        let draw = self.begin_draw(frame, encoder, (&document, now));
         let view = (self.hover.retained())
             .unwrap_or(frame.texture)
             .create_view(&wgpu::TextureViewDescriptor::default());
@@ -125,21 +124,33 @@ impl ElementsApp {
         self.surfaces
             .bring_to(scene_painter)
             .map_err(|error| format!("the surfaces could not be mounted: {error}"))?;
-        if let Some(r) = region {
-            self.hover.clear_region(encoder, r);
-            let target = Target {
-                scissor: Some(r),
-                ..target
-            };
-            scene_painter.paint_restored_region(&target, painted)
-        } else {
-            scene_painter.draw(&target, painted)
-        }
-        .map_err(|error| format!("the document could not be painted: {error}"))?;
+        let (reported, revision) = (draw.drew(), painted.revision());
+        paint_draw(draw, (scene_painter, &mut self.hover), &target, painted)
+            .map_err(|error| format!("the document could not be painted: {error}"))?;
         drop(document);
         self.paint_tooltip(&target, now)?;
+        (self.painter.as_mut().expect("made above")).note_drew(reported);
         self.hover.present(encoder, frame.texture);
+        self.hover.shown(revision);
         Ok(())
+    }
+
+    /// What this frame draws (`hover_backing.rs`): the target keeps a
+    /// backing when it is single-sample and copyable and no tooltip
+    /// shows at `now`.
+    fn begin_draw(
+        &mut self,
+        frame: &Frame<'_>,
+        encoder: &FrameEncoder,
+        (document, now): (&Document, Instant),
+    ) -> Draw {
+        let eligible = crate::hover_damage::eligible(self.samples, frame.texture.usage())
+            && self.input.tooltip(document, now).is_none();
+        let next = eligible
+            .then(|| crate::hover_damage::Snapshot::capture(document))
+            .flatten();
+        let size = size_of(frame);
+        (self.hover).begin((next, eligible), frame, encoder, (document, size))
     }
 
     /// The tooltip shown at `now`, if any, over the painted scene.
@@ -213,4 +224,18 @@ fn refused(errors: &[ElementError]) -> String {
         "the document was refused, so nothing is drawn:\n{}",
         lines.join("\n")
     )
+}
+
+/// Paints `draw` on `target`: whole, or each region cleared then painted.
+fn paint_draw(
+    draw: Draw,
+    (scene_painter, hover): (&mut ScenePainter, &mut HoverBacking),
+    target: &Target<'_>,
+    painted: &Painted,
+) -> Result<(), PaintError> {
+    let Draw::Regions(regions) = draw else {
+        return scene_painter.draw(target, painted);
+    };
+    hover.clear_regions(target, &regions);
+    scene_painter.paint_restored_regions(target, painted, &regions)
 }

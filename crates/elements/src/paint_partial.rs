@@ -21,6 +21,7 @@ use crate::kept_order::KeptOrder;
 use crate::kept_shift::Shift;
 use crate::layout::{BoxRect, LayoutBox};
 use crate::paint::{PaintInput, started};
+use crate::paint_partial_damage::DamageRead;
 use crate::paint_partial_drawn::{batches_unsorted, drawn_updated, walked};
 use crate::paint_partial_read::to_paint;
 use crate::painted::Painted;
@@ -40,6 +41,7 @@ pub(crate) fn paint_partial(
 ) -> Painted {
     let started = started(input);
     let hover = Before::of(last.as_ref(), &started, input.track_hover_fills);
+    let mut damage = DamageRead::of(last.as_ref(), &started, changed);
     let (mut painted, kept_order) = match last {
         Some(last) if !changed.every => restarted(last, &started),
         _ => (started, None),
@@ -55,12 +57,15 @@ pub(crate) fn paint_partial(
     let every_box_kept = kept && painted.kept_boxes.len() == boxes.len();
     let unmoved = every_box_kept && !frames_moved_now && in_place(changed, &shifts, &order);
     let prior = hover.read(&painted, &again, unmoved);
+    damage.moved(frames_moved_now, lanes_moved);
+    let checked = damage.before(&painted, (&again, &shifts), changed, boxes.len());
     dropped(&again, changed, boxes.len(), &mut painted);
     let shifted: Vec<usize> = shifts.iter().map(|shift| shift.slot).collect();
     crate::kept_shift::apply(&mut painted, shifts, scale);
     crate::kept_maps::fill(&mut painted, (boxes, rects, &order), kept, changed);
     let shown_last = kept.then_some(painted.from.thumb_alpha);
     let thumbs = thumbs_again::of_update(&order, (&again, &shifted), changed, (shown_last, input));
+    damage.thumbs(&painted, &thumbs);
     let (patched, with_hits) = patched_slots((&again, &shifted, &thumbs), changed);
     let again_slots: Vec<usize> = again.iter().map(|(slot, _)| *slot).collect();
     let mut repaint = Repaint::new(boxes, rects, &order);
@@ -70,6 +75,7 @@ pub(crate) fn paint_partial(
     let nested = crate::clip_refusals::nested_frames(&order.clips, &painted.frames);
     input.frame_refused.extend(nested);
     repaint.thumbs(&thumbs, input, &mut painted);
+    damage.after(&painted, (&again_slots, &shifted), &thumbs);
     drawn_updated(&mut painted, &order, (&patched, with_hits));
     crate::paint_lane_ink::note_painted(&mut painted, input, (walked(&order), &patched));
     if frames_moved_now {
@@ -77,9 +83,11 @@ pub(crate) fn paint_partial(
     } else if lanes_moved {
         lane_rows_moved(&mut painted, &changed.freed);
     }
+    painted.damage = damage.finish((&painted, &order), input);
     painted.order = order;
     let prior = prior.filter(|_| thumbs.is_empty());
     painted.receipt = hover.receipt(&painted, input, prior, boxes);
+    crate::damage_check::assert_covered(checked, &painted);
     painted
 }
 

@@ -19,6 +19,10 @@ use super::ScenePainter;
 /// before it. Not counted: the clear (a render pass with no draw), and
 /// what a `gpu-surface`'s own renderer issues on the queue or encoder
 /// directly rather than through `SurfaceFrame::work`.
+/// An `ElementsApp` frame that draws only damage regions draws a batch
+/// once per region it meets, and counts each of those draws: its runs'
+/// work counts once per region, and so does the batch, written in the
+/// first region when its bytes are new and kept in each one after.
 /// Before the first frame, all are 0.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
@@ -107,6 +111,9 @@ pub struct FrameCounts {
     /// (`painter_multisampled.rs`): 1 on the first frame at a size at 4
     /// samples, and 0 after while the size holds; always 0 at 1.
     pub multisampled_made: u64,
+    /// How the frame drew: set by an `ElementsApp`, `Unreported` in a
+    /// painter's own counts.
+    pub drew: crate::Drew,
 }
 
 impl FrameCounts {
@@ -176,6 +183,20 @@ impl ScenePainter {
     #[must_use]
     pub fn frame_counts(&self) -> FrameCounts {
         self.counts
+    }
+
+    /// Reports how the frame just painted drew (`ElementsApp`).
+    pub(crate) fn note_drew(&mut self, drew: crate::Drew) {
+        self.counts.drew = drew;
+    }
+
+    /// Counts a frame that painted nothing: its work 0, what is held
+    /// after it as after the last. The kept batches' counters still hold
+    /// the last painted frame's, so they are set to 0 here.
+    pub(super) fn count_nothing_painted(&mut self) {
+        self.begin_counts();
+        self.end_counts();
+        (self.counts.batches_written, self.counts.batches_kept) = (0, 0);
     }
 
     /// Starts a frame's counts at 0.

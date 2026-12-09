@@ -2,6 +2,7 @@
 //! tests hold (restyled, laid out, text built) and the structural work
 //! of each phase.
 
+use crate::damage::DamageDecline;
 use crate::edit_decline::EditDecline;
 use crate::lane_decline::LaneDecline;
 use crate::splice_decline::SpliceDecline;
@@ -264,6 +265,11 @@ pub struct UpdateCounts {
     /// The condition that declined the splice when `splices_declined`
     /// is 1, else `None`.
     pub splice_decline: Option<SpliceDecline>,
+    /// The rects of the paint's damage since the paint it replaced
+    /// (`Painted::damage_since`), 0 when declined or kept whole.
+    pub damage_rects: usize,
+    /// Why the paint's damage is unknown, `None` when it is known.
+    pub damage_decline: Option<DamageDecline>,
     /// Paint-order labels the splice relabelled to make room for the
     /// steps it put in (`paint_labels.rs`), every label when it found no
     /// range with room: each relabelled step's entries are patched.
