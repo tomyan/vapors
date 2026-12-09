@@ -5,22 +5,37 @@
 
 use vapors_scene::{Rect, Scissor, Size};
 
+use crate::WholeReason;
+
 /// What a frame draws.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Draw {
     /// Everything, on the frame's own target: no backing is kept.
     Direct,
-    /// Everything, into the backing.
-    Whole,
+    /// Everything, into the backing, for this reason.
+    Whole(WholeReason),
     /// Only these regions of the backing, each cleared and painted
     /// again; none when nothing changed.
     Regions(Vec<Scissor>),
 }
 
-/// The share of the target's area above which drawing the regions is
-/// taken to cost more than drawing it whole. Provisional (entry 321's
-/// damage prototype): to be set from the probe's GPU times of region
-/// against full draws on the same frames.
+impl Draw {
+    /// How the frame reports this draw in its counts.
+    pub(crate) fn drew(&self) -> crate::Drew {
+        match self {
+            Draw::Direct => crate::Drew::Whole(WholeReason::NoBacking),
+            Draw::Whole(reason) => crate::Drew::Whole(*reason),
+            Draw::Regions(regions) => crate::Drew::Regions(regions.len()),
+        }
+    }
+}
+
+/// The share of the target's area above which the regions are drawn
+/// whole instead. Provisional and unmeasured: chosen, not timed. The
+/// follow-up to entry 321's damage prototype times region draws against
+/// whole draws over a range of damaged areas on the same frames, and
+/// that timing sets it. Either path draws the same pixels, so the value
+/// changes only the frame's time.
 const CUT_OVER: f64 = 0.5;
 
 /// The draw for damage `rects` on a `size` target: their regions, or
@@ -35,7 +50,7 @@ pub(crate) fn of(rects: &[Rect], size: Size) -> Draw {
     #[allow(clippy::cast_precision_loss)] // target areas are far below 2^52
     let over = area as f64 > CUT_OVER * whole as f64;
     if over {
-        Draw::Whole
+        Draw::Whole(WholeReason::CutOver)
     } else {
         Draw::Regions(regions)
     }

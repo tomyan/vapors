@@ -10,6 +10,7 @@ use vapors_platform::Frame;
 use vapors_renderer::{FrameEncoder, Target};
 use vapors_scene::{Color, Scissor, Size};
 
+use crate::WholeReason;
 use crate::damage_regions::{self, Draw};
 use crate::hover_damage::{Saved, Snapshot, copy, origin};
 use crate::region_clear::RegionClear;
@@ -68,13 +69,15 @@ impl HoverBacking {
             Some(region) => Draw::Regions(vec![region]),
             None => drawn
                 .and_then(|revision| painted.damage_since(revision))
-                .map_or(Draw::Whole, |rects| damage_regions::of(rects, size)),
+                .map_or(Draw::Whole(WholeReason::DamageUnknown), |rects| {
+                    damage_regions::of(rects, size)
+                }),
         };
         #[cfg(test)]
         {
             self.last_regions = match &draw {
                 Draw::Regions(regions) => Some(regions.clone()),
-                Draw::Direct | Draw::Whole => None,
+                Draw::Direct | Draw::Whole(_) => None,
             };
         }
         draw

@@ -107,6 +107,9 @@ pub struct FrameCounts {
     /// (`painter_multisampled.rs`): 1 on the first frame at a size at 4
     /// samples, and 0 after while the size holds; always 0 at 1.
     pub multisampled_made: u64,
+    /// How the frame drew: set by an `ElementsApp`, `Unreported` in a
+    /// painter's own counts.
+    pub drew: crate::Drew,
 }
 
 impl FrameCounts {
@@ -176,6 +179,11 @@ impl ScenePainter {
     #[must_use]
     pub fn frame_counts(&self) -> FrameCounts {
         self.counts
+    }
+
+    /// Reports how the frame just painted drew (`ElementsApp`).
+    pub(crate) fn note_drew(&mut self, drew: crate::Drew) {
+        self.counts.drew = drew;
     }
 
     /// Starts a frame's counts at 0.

@@ -19,6 +19,8 @@ pub mod frame;
 #[cfg(test)]
 mod gpu_damage_tests;
 #[cfg(test)]
+mod gpu_damage_whole_tests;
+#[cfg(test)]
 mod gpu_hover_tests;
 #[cfg(test)]
 mod gpu_start_tests;
@@ -54,6 +56,7 @@ pub use elements_app::{
     ElementsApp, Failure, FrameDecision, FrameTimesHook, FrameTiming, GiveError, InvalidateError,
     Invalidated, PerFrame, Preparing, StartState, SurfaceHandle,
 };
+pub use frame_drew::{Drew, WholeReason};
 pub use painter::{
     DrawOverError, FrameCounts, MountError, NewPainterError, PaintError, SUPPORTED, ScenePainter,
     SurfaceState, UnsupportedFormat,
@@ -70,6 +73,7 @@ pub use tooltip_style::check_tooltip_style;
 pub use vapors_renderer::{GpuMissing, GpuReading, GpuResolution, GpuTime, GpuWork, WorkCounter};
 
 mod damage_regions;
+mod frame_drew;
 mod hover_backing;
 mod hover_damage;
 mod region_clear;

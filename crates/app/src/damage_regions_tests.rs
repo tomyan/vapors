@@ -82,7 +82,7 @@ fn regions_over_half_the_target_draw_it_whole() {
     let draw = of(&[Rect::new(0., 0., 100., 51.)], SIZE);
 
     // Then
-    assert_eq!(draw, Draw::Whole);
+    assert_eq!(draw, Draw::Whole(WholeReason::CutOver));
 }
 
 #[test]

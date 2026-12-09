@@ -2,7 +2,8 @@
 //! draws: boxes put in and taken out in flow, absolutely positioned
 //! boxes with `z-index: auto` put in over content and taken out, and a
 //! fill changed under such a box. The full draw is the same document
-//! with everything it keeps forgotten, drawn by a new app.
+//! with everything it keeps forgotten, drawn by a new app. Frames that
+//! draw whole are in `gpu_damage_whole_tests.rs`.
 
 use std::{cell::RefCell, rc::Rc};
 
@@ -11,8 +12,8 @@ use vapors_elements::Document;
 use vapors_gpu_harness::gpu;
 use vapors_text::FontSystem;
 
-use crate::ElementsApp;
 use crate::gpu_hover_tests::{draw, full_draw};
+use crate::{Drew, ElementsApp, WholeReason};
 
 /// Large enough that each case's regions stay under the cut-over to a
 /// whole draw (`damage_regions::CUT_OVER`).
@@ -26,10 +27,10 @@ const CSS: &str = "body { margin: 0; } \
         background-color: #f59e0bcc; box-shadow: 0 2px 6px #00000080; } \
     .warm { background-color: #fca5a5; }";
 
-struct Page {
-    doc: Rc<RefCell<Document>>,
+pub(crate) struct Page {
+    pub(crate) doc: Rc<RefCell<Document>>,
     rows: Vec<NodeId>,
-    plot: NodeId,
+    pub(crate) plot: NodeId,
 }
 
 fn page() -> Page {
@@ -53,27 +54,27 @@ fn child(doc: &mut Document, parent: NodeId, class: &str) -> NodeId {
     node
 }
 
-/// A frame's change, the regions it drew (`None` when whole), and why
-/// its damage or splice declined.
-type Drawn = (
+/// A frame's change, how it drew (`FrameCounts::drew`), and why its
+/// damage or splice declined.
+pub(crate) type Drawn = (
     &'static str,
-    Option<usize>,
+    Drew,
     Option<vapors_elements::DamageDecline>,
     Option<vapors_elements::SpliceDecline>,
 );
 
 /// Whether every frame drew regions.
 fn all_regions(drawn: &[Drawn]) -> bool {
-    drawn.iter().all(|d| d.1.is_some())
+    drawn.iter().all(|d| matches!(d.1, Drew::Regions(_)))
 }
 
 /// Applies each change in turn to a page and to a twin of it, drawing
 /// a frame of the page after each and holding it to a full draw of the
-/// twin; the count of regions each frame drew, `None` when whole.
+/// twin; how each frame drew, by its counts.
 /// A named change made to a page and its twin alike.
-type Change<'a> = (&'static str, &'a dyn Fn(&Page));
+pub(crate) type Change<'a> = (&'static str, &'a dyn Fn(&Page));
 
-fn frames_equal_full_draws(changes: &[Change<'_>]) -> Vec<Drawn> {
+pub(crate) fn frames_equal_full_draws(changes: &[Change<'_>]) -> Vec<Drawn> {
     let gpu = gpu();
     let (page, twin) = (page(), page());
     let mut app = ElementsApp::new(page.doc.clone());
@@ -84,8 +85,8 @@ fn frames_equal_full_draws(changes: &[Change<'_>]) -> Vec<Drawn> {
         change(&twin);
         let pixels = draw(&mut app, &gpu, SIZE);
         let counts = page.doc.borrow().update_counts();
-        let regions = app.last_regions().map(<[_]>::len);
-        drawn.push((*name, regions, counts.damage_decline, counts.splice_decline));
+        let drew = app.frame_counts().drew;
+        drawn.push((*name, drew, counts.damage_decline, counts.splice_decline));
         assert!(
             pixels == full_draw(&twin.doc, &gpu, SIZE),
             "{name}: the damage draw differs from a full draw"
@@ -94,7 +95,7 @@ fn frames_equal_full_draws(changes: &[Change<'_>]) -> Vec<Drawn> {
     drawn
 }
 
-fn put(page: &Page, parent: impl Fn(&Page) -> NodeId, class: &str) {
+pub(crate) fn put(page: &Page, parent: impl Fn(&Page) -> NodeId, class: &str) {
     let parent = parent(page);
     child(&mut page.doc.borrow_mut(), parent, class);
 }
@@ -178,26 +179,12 @@ fn gpu_damage_draws_of_a_fill_changed_under_an_overlay_equal_full_draws() {
 }
 
 #[test]
-fn gpu_a_change_whose_damage_is_declined_draws_whole_and_equals_a_full_draw() {
-    // When: an overlay appended after the plot's last layer, which the
-    // splice declines (`SpliceDecline::LayerUnanchored`)
-    let drawn = frames_equal_full_draws(&[("overlay appended", &|p| put(p, |p| p.plot, "over"))]);
-
-    // Then
-    let (_, regions, decline, _) = drawn[0];
-    assert_eq!(
-        (regions, decline),
-        (None, Some(vapors_elements::DamageDecline::OrderWalked))
-    );
-}
-
-#[test]
 fn gpu_an_unchanged_frame_draws_no_region() {
     // When
     let drawn = frames_equal_full_draws(&[("nothing", &|_| {})]);
 
     // Then
-    assert_eq!(drawn[0].1, Some(0), "{drawn:#?}");
+    assert_eq!(drawn[0].1, Drew::Regions(0), "{drawn:#?}");
 }
 
 #[test]
@@ -257,7 +244,12 @@ fn gpu_a_region_cleared_to_an_odd_canvas_colour_equals_a_full_draws_clear() {
     ]);
 
     // Then: the canvas change draws whole, the removal its region
-    let shape: Vec<_> = drawn.iter().map(|d| (d.1.is_some(), d.2)).collect();
+    let shape: Vec<_> = drawn.iter().map(|d| (d.1, d.2)).collect();
     let canvas = Some(vapors_elements::DamageDecline::CanvasOrScale);
-    assert_eq!(shape, vec![(false, canvas), (true, None)], "{drawn:#?}");
+    let whole = Drew::Whole(WholeReason::DamageUnknown);
+    assert_eq!(
+        shape,
+        vec![(whole, canvas), (Drew::Regions(1), None)],
+        "{drawn:#?}"
+    );
 }

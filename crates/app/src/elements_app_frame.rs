@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use vapors_elements::{Document, ElementError, Viewport};
+use vapors_elements::{Document, ElementError, Painted, Viewport};
 use vapors_platform::{Frame, Instant};
 use vapors_renderer::{FrameEncoder, Target};
 use vapors_scene::Size;
@@ -16,6 +16,8 @@ use super::shown::shown_times;
 use crate::check_tooltip_style;
 use crate::damage_regions::Draw;
 use crate::frame::{Phases, SystemClock, run_frame};
+use crate::hover_backing::HoverBacking;
+use crate::painter::{PaintError, ScenePainter};
 
 /// One frame of an app.
 struct AppFrame<'a, 'f> {
@@ -122,22 +124,12 @@ impl ElementsApp {
         self.surfaces
             .bring_to(scene_painter)
             .map_err(|error| format!("the surfaces could not be mounted: {error}"))?;
-        match draw {
-            Draw::Regions(regions) => {
-                self.hover.clear_regions(&target, &regions);
-                regions.into_iter().try_for_each(|r| {
-                    let target = Target {
-                        scissor: Some(r),
-                        ..target
-                    };
-                    scene_painter.paint_restored_region(&target, painted)
-                })
-            }
-            Draw::Direct | Draw::Whole => scene_painter.draw(&target, painted),
-        }
-        .map_err(|error| format!("the document could not be painted: {error}"))?;
+        let reported = draw.drew();
+        paint_draw(draw, (scene_painter, &mut self.hover), &target, painted)
+            .map_err(|error| format!("the document could not be painted: {error}"))?;
         drop(document);
         self.paint_tooltip(&target, now)?;
+        (self.painter.as_mut().expect("made above")).note_drew(reported);
         self.hover.present(encoder, frame.texture);
         Ok(())
     }
@@ -231,4 +223,24 @@ fn refused(errors: &[ElementError]) -> String {
         "the document was refused, so nothing is drawn:\n{}",
         lines.join("\n")
     )
+}
+
+/// Paints `draw` on `target`: whole, or each region cleared then painted.
+fn paint_draw(
+    draw: Draw,
+    (scene_painter, hover): (&mut ScenePainter, &mut HoverBacking),
+    target: &Target<'_>,
+    painted: &Painted,
+) -> Result<(), PaintError> {
+    let Draw::Regions(regions) = draw else {
+        return scene_painter.draw(target, painted);
+    };
+    hover.clear_regions(target, &regions);
+    regions.into_iter().try_for_each(|r| {
+        let target = Target {
+            scissor: Some(r),
+            ..*target
+        };
+        scene_painter.paint_restored_region(&target, painted)
+    })
 }
