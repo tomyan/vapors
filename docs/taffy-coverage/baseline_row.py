@@ -19,6 +19,7 @@ import json
 import pathlib
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -109,9 +110,19 @@ def measure(chrome):
     return page["rows"]
 
 
+def as_f32(value):
+    return struct.unpack("f", struct.pack("f", value))[0]
+
+
 def literal(value):
-    """A Rust f32 literal, its fraction grouped in threes (clippy's unreadable_literal)."""
-    whole, fraction = repr(float(value)).split(".")
+    """A Rust f32 literal: the shortest decimal that is the same f32 (clippy's
+    excessive_precision refuses more digits, so 254.828125 is written 254.82812),
+    its fraction grouped in threes (unreadable_literal)."""
+    if as_f32(value) != value:
+        sys.exit(f"{value!r} is not an f32: the data file would not hold what Chromium measured")
+    shortest = next(text for text in (f"{value:.{digits}f}" for digits in range(1, 12))
+                    if as_f32(float(text)) == value)
+    whole, fraction = shortest.split(".")
     return whole + "." + "_".join(fraction[i:i + 3] for i in range(0, len(fraction), 3))
 
 
@@ -121,6 +132,8 @@ def source(rows):
         "//! Chromium 157.0.8103.0-r1717344's border boxes for the reduced WPT baseline row,",
         "//! written by `docs/taffy-coverage/baseline_row.py` (the command is in its header).",
         "//! Do not edit: run the script again.",
+        "//! Each value is the shortest decimal that is the same f32 as Chromium's:",
+        "//! its 254.828125 is written `254.828_12`.",
         "",
         "/// The stylesheet Chromium laid the row out with.",
         f"pub(super) const CSS: &str = {json.dumps(CSS)};",
