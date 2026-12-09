@@ -21,7 +21,8 @@ use super::ScenePainter;
 /// directly rather than through `SurfaceFrame::work`.
 /// An `ElementsApp` frame that draws only damage regions draws a batch
 /// once per region it meets, and counts each of those draws: its runs'
-/// work and `batches_kept` count once per region, not once per batch.
+/// work counts once per region, and so does the batch, written in the
+/// first region when its bytes are new and kept in each one after.
 /// Before the first frame, all are 0.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
