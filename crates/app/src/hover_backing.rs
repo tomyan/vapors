@@ -67,6 +67,9 @@ impl HoverBacking {
         // set again by `shown` only once the frame has painted: a frame
         // that fails leaves the image's revision unknown
         let drawn = self.drawn.take();
+        // the hover path keeps its snapshot and saved row before the
+        // frame paints; it is safe only because a failed frame ends the
+        // loop (`App::frame` returns `Next::Exit`), so no frame follows
         let draw = match self.hover_region(next, frame, encoder, (document, size)) {
             Some(region) => Draw::Regions(vec![region]),
             None => drawn

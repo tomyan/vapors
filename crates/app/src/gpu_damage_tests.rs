@@ -188,6 +188,27 @@ fn gpu_an_unchanged_frame_draws_no_region() {
 }
 
 #[test]
+fn gpu_an_unchanged_frame_counts_no_work() {
+    // Given: an app that has drawn its page
+    let gpu = gpu();
+    let page = page();
+    let mut app = ElementsApp::new(page.doc.clone());
+    draw(&mut app, &gpu, SIZE);
+
+    // When: a frame with nothing changed
+    draw(&mut app, &gpu, SIZE);
+
+    // Then: no draws and no batches, not the frame before's
+    let counts = app.frame_counts();
+    let work = (
+        counts.total().draw_calls,
+        counts.batches_written,
+        counts.batches_kept,
+    );
+    assert_eq!(work, (0, 0, 0), "{counts:#?}");
+}
+
+#[test]
 fn gpu_a_hard_edged_fill_change_draws_its_box_and_the_one_pixel_fringe_only() {
     // Given: a row with whole-pixel edges, no radius, border or shadow
     let row_box = |p: &Page| {

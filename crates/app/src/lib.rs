@@ -19,6 +19,8 @@ pub mod frame;
 #[cfg(test)]
 mod gpu_damage_live_tests;
 #[cfg(test)]
+mod gpu_damage_order_tests;
+#[cfg(test)]
 mod gpu_damage_regions_tests;
 #[cfg(test)]
 mod gpu_damage_tests;

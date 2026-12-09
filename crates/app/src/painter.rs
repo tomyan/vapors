@@ -148,6 +148,7 @@ impl ScenePainter {
             "paint_restored_regions draws one sample only; hover_damage::eligible must refuse a multisampled painter before a backing is kept"
         );
         if regions.is_empty() {
+            self.count_nothing_painted();
             return Ok(());
         }
         self.multisampled.begin_frame();
