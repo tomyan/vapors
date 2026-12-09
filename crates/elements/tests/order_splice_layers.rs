@@ -188,8 +188,7 @@ fn a_bar_holding_a_positioned_box_is_spliced() {
     let page = layers_page(8, 3, &[]);
 
     // When: the bar's child is positioned, a layer of the same context
-    // after the bar's own run (it declined as stacked before entry 321's
-    // click-filter slice)
+    // after the bar's own run
     let bar = page.put(1, "", false);
     {
         let mut doc = page.rows.doc.borrow_mut();

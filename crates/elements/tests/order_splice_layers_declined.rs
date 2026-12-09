@@ -79,7 +79,7 @@ fn a_bar_taken_out_just_before_a_kept_thumb_declines() {
 }
 
 #[test]
-fn bars_that_root_or_hold_a_stacking_context_decline_as_stacked() {
+fn bars_that_root_a_stacking_context_or_scroll_decline_as_stacked() {
     let cases = [
         ("flat", SpliceDecline::InsertedStacked),
         ("fixed", SpliceDecline::InsertedStacked),

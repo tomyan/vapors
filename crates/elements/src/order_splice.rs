@@ -159,22 +159,32 @@ fn in_flow_subtrees(
     parent: usize,
     roots: &[usize],
 ) -> Result<Vec<(usize, usize)>, Declined> {
-    let mut open: Vec<(usize, usize)> = roots.iter().rev().map(|&slot| (slot, parent)).collect();
-    let mut below = Vec::new();
-    while let Some((slot, parent)) = open.pop() {
-        if stackings.get(slot) != Stacking::default() {
-            return Err(Declined::InsertedStacked);
-        }
-        below.push((slot, parent));
-        open.extend(
-            boxes[slot]
-                .children
-                .iter()
-                .rev()
-                .map(|&child| (child, slot)),
-        );
+    let open = roots.iter().rev().map(|&slot| (slot, parent)).collect();
+    let (below, stacked) = flow_and_stacked(boxes, stackings, open);
+    if !stacked.is_empty() {
+        return Err(Declined::InsertedStacked);
     }
     Ok(below)
+}
+
+/// Boxes, each with its parent.
+type Pairs = Vec<(usize, usize)>;
+
+/// From `open` (each box with its parent, last first), the boxes with
+/// the default stacking and those below them, in tree order; and the
+/// boxes with another stacking, in tree order, not descended into.
+fn flow_and_stacked(boxes: &[LayoutBox], stackings: &Stackings, mut open: Pairs) -> (Pairs, Pairs) {
+    let (mut flow, mut stacked) = (Vec::new(), Vec::new());
+    while let Some((slot, parent)) = open.pop() {
+        if stackings.get(slot) != Stacking::default() {
+            stacked.push((slot, parent));
+            continue;
+        }
+        flow.push((slot, parent));
+        let children = boxes[slot].children.iter().rev();
+        open.extend(children.map(|&child| (child, slot)));
+    }
+    (flow, stacked)
 }
 
 /// The place of `step`, which every kept box's box and outline step has.

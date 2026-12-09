@@ -32,6 +32,8 @@ const CSS: &str = "body { margin: 0; } \
     .fill { position: absolute; left: 0; top: 0; width: 12px; height: 6px; \
         background-color: #22c55e; } \
     .wrap { width: 50px; height: 20px; } \
+    .label { width: 30px; height: 10px; background-color: #111827; } \
+    .mark { width: 4px; height: 6px; background-color: #000000; } \
     .cell.flowing { position: relative; display: block; } \
     .badge { position: absolute; right: 0; top: 0; width: 6px; height: 6px; \
         background-color: #ef4444; } \
@@ -44,7 +46,9 @@ struct List {
 }
 
 /// A row: two absolute cells, the second holding a relative track with
-/// an absolute fill.
+/// a static mark and an absolute fill, then a static label. The label
+/// paints in the row's run, before the cells' runs; the mark in the
+/// track's run, before the fill's.
 fn row(doc: &mut Document, list: NodeId, before: Option<NodeId>) -> NodeId {
     let row = doc.create_element("div");
     doc.set_attribute(row, "class", "row");
@@ -52,7 +56,9 @@ fn row(doc: &mut Document, list: NodeId, before: Option<NodeId>) -> NodeId {
     element(doc, row, "div", "cell");
     let second = element(doc, row, "div", "cell second");
     let track = element(doc, second, "div", "track");
+    element(doc, track, "div", "mark");
     element(doc, track, "div", "fill");
+    element(doc, row, "div", "label");
     row
 }
 
@@ -157,6 +163,29 @@ fn a_row_with_a_relative_cell_holding_an_absolute_badge_is_spliced() {
     // Then
     assert_eq!(order(&counts), SPLICED, "{:?}", counts.splice_decline);
     matches_full(&list, "a relative cell holding an absolute badge");
+}
+
+#[test]
+fn a_row_with_a_relative_cell_inside_a_static_box_is_spliced() {
+    // Given
+    let list = list(8);
+
+    // When: the new row's first child is static and holds a relative
+    // cell, a layer of the row's context found below an in-flow box
+    let new = list.put_before(&[3])[0];
+    {
+        let mut doc = list.doc.borrow_mut();
+        let first = doc.children(new)[0];
+        let wrap = doc.create_element("div");
+        doc.set_attribute(wrap, "class", "wrap");
+        doc.insert_before(new, wrap, Some(first));
+        element(&mut doc, wrap, "div", "cell flowing");
+    }
+    let counts = updated(&list);
+
+    // Then
+    assert_eq!(order(&counts), SPLICED, "{:?}", counts.splice_decline);
+    matches_full(&list, "a relative cell inside a static box");
 }
 
 #[test]

@@ -28,10 +28,10 @@
 
 use std::ops::Range;
 
-use super::{Children, Declined, Edit, Place, placed};
+use super::{Children, Declined, Edit, Place, flow_and_stacked, placed};
 use crate::changed_slots::ChangedSlots;
 use crate::layout::LayoutBox;
-use crate::paint_order::{Stacking, Stackings, Step};
+use crate::paint_order::{Stackings, Step};
 
 /// `run`, a range of `new`, cut into its parts of in-flow and of
 /// positioned slots, in order; true marks a positioned part.
@@ -84,7 +84,8 @@ pub(super) fn put_in(
 /// The runs of `slot`, a new child of `owner`, in paint order: `slot`
 /// and its in-flow descendants, then each positioned descendant's own
 /// run in tree order; each box with its parent. `Declined` unless every
-/// positioned box among them is an auto layer its parent holds.
+/// box among them with a stacking other than the default is an auto
+/// layer its parent holds (a static box that scrolls declines too).
 fn layer(
     boxes: &[LayoutBox],
     stackings: &Stackings,
@@ -104,18 +105,13 @@ fn run(
     runs: &mut Vec<Vec<(usize, usize)>>,
 ) -> Result<(), Declined> {
     held_layer(boxes, stackings, (slot, parent))?;
-    let mut flow = vec![(slot, parent)];
-    let mut nested = Vec::new();
-    let mut open = below(boxes, slot);
-    while let Some((s, p)) = open.pop() {
-        if stackings.get(s) == Stacking::default() {
-            flow.push((s, p));
-            open.extend(below(boxes, s));
-        } else {
-            nested.push((s, p));
-        }
-    }
-    runs.push(flow);
+    let open = boxes[slot]
+        .children
+        .iter()
+        .rev()
+        .map(|&child| (child, slot));
+    let (below, nested) = flow_and_stacked(boxes, stackings, open.collect());
+    runs.push(std::iter::once((slot, parent)).chain(below).collect());
     nested
         .into_iter()
         .try_for_each(|layer| run(boxes, stackings, layer, runs))
@@ -137,17 +133,6 @@ fn held_layer(
         return Err(Declined::LayerNotHeld);
     }
     Ok(())
-}
-
-/// `slot`'s children, each with it, last first, for a stack popping
-/// them in tree order.
-fn below(boxes: &[LayoutBox], slot: usize) -> Vec<(usize, usize)> {
-    boxes[slot]
-        .children
-        .iter()
-        .rev()
-        .map(|&child| (child, slot))
-        .collect()
 }
 
 impl Children<'_> {
