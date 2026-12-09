@@ -1,4 +1,4 @@
-//! Clearing regions of the retained backing (`hover_backing.rs`) to the
+//! Clearing regions of the retained backing (`retained_frame.rs`) to the
 //! canvas colour before they are painted again: a triangle over the
 //! whole target drawn under each region's scissor, in the frame's pass,
 //! written without blending, as a clear writes. It replaces a second

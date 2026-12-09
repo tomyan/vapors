@@ -1,4 +1,4 @@
-//! How a frame with a retained backing draws (`hover_backing.rs`): in
+//! How a frame with a retained backing draws (`retained_frame.rs`): in
 //! full on the frame's target, in full into the backing, or only the
 //! paint's damage rects (`Painted::damage_since`) into it, each made a
 //! whole-pixel scissor and merged with any it overlaps or touches.

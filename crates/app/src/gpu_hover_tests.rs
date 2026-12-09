@@ -95,7 +95,7 @@ fn gpu_hover_frames_equal_full_draws_across_restore_resize_and_exit() {
             Document::pointer_moved(doc, [8., y]);
         }
         let pixels = draw(&mut candidate, &gpu, size);
-        assert_eq!(candidate.hover_backing_state(), expected, "pointer y={y}");
+        assert_eq!(candidate.retained_frame_state(), expected, "pointer y={y}");
         assert!(
             pixels == full_draw(&full_doc, &gpu, size),
             "full draw differs at pointer y={y}"
@@ -119,5 +119,5 @@ fn gpu_four_sample_hover_keeps_using_full_draws() {
 
     // Then
     assert_ne!(first, second);
-    assert_eq!(app.hover_backing_state(), (false, false, false));
+    assert_eq!(app.retained_frame_state(), (false, false, false));
 }
