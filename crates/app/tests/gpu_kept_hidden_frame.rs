@@ -54,17 +54,17 @@ fn deepened(mut doc: Document) -> Document {
 #[test]
 fn gpu_quads_either_side_of_a_hidden_step_in_another_frame_draw_as_without_it() {
     // Given: the page with the hidden step, and without it
-    let (deep, plain) = (deepened(plain()), plain());
+    let (deep, without) = (deepened(plain()), plain());
 
     // When
     let pixels = Rig::new().draw(&deep).expect("paints");
+    let expected = Rig::new().draw(&without).expect("paints");
 
     // Then: `.row`, nothing of `.deep`, the 2 px of `.after` inside
     // `.rows`, and nothing of `.after` below `.rows`' clip (y 8 to 26)
     let column = [1, 5, 7, 8, 16, 25].map(|y| pixel(&pixels, 2, y));
     assert_eq!(column, [RED, WHITE, BLUE, WHITE, WHITE, WHITE]);
-    let plain = Rig::new().draw(&plain).expect("paints");
-    assert!(pixels == plain, "the hidden step changed the pixels");
+    assert!(pixels == expected, "the hidden step changed the pixels");
 }
 
 #[test]
@@ -79,5 +79,8 @@ fn gpu_a_hidden_step_put_in_by_an_update_draws_as_a_painter_that_kept_nothing() 
 
     // Then
     let afresh = Rig::new().draw(&doc).expect("paints");
-    assert!(pixels == afresh, "the kept batches drew other pixels");
+    assert!(
+        pixels == afresh,
+        "the painter's kept bytes drew other pixels"
+    );
 }

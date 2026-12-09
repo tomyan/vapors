@@ -70,15 +70,14 @@ impl<'a> SceneView<'a> {
     /// batch when they are in one frame, though it is in another.
     pub(crate) fn framed_batches(&self, view: Rect, mut slots: RowSlots) -> FramedBatched {
         let sources = (self.boxes, self.frames);
-        let mut hidden = 0;
-        let shows = |step: &Step| {
-            let culled = hidden_items(*step, sources, view);
-            hidden += culled.unwrap_or(0);
-            culled.is_none()
-        };
-        let steps: Vec<Step> = self.drawn.steps().filter(shows).collect();
-        let slots = (view, &mut slots);
-        let mut framed = framed_batches(&steps, |&step| step, sources, slots);
+        let (mut steps, mut hidden) = (Vec::new(), 0);
+        for step in self.drawn.steps() {
+            match hidden_items(step, sources, view) {
+                Some(items) => hidden += items,
+                None => steps.push(step),
+            }
+        }
+        let mut framed = framed_batches(&steps, |&step| step, sources, (view, &mut slots));
         framed.batched.culled += hidden;
         framed
     }
