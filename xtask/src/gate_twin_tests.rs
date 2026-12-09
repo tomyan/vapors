@@ -155,6 +155,10 @@ fn a_checkout_without_a_settings_file_is_refused_naming_it() {
     // Then
     assert!(refusal.contains("could not read"), "{refusal}");
     assert!(
+        refusal.ends_with("the twin check reads [files] from both checkouts' settings: correct this one's as that says"),
+        "{refusal}"
+    );
+    assert!(
         refusal.contains(&sibling.display().to_string()),
         "{refusal}"
     );

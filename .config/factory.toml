@@ -131,7 +131,7 @@ chain_hops = "3"
 # The steps of `cargo xtask ci`, `lint` and `deny` that check files not
 # every repository has (xtask/src/steps_applies.rs). Each is named here
 # as "run" or "none: <reason>". Refused: one with no entry, one set to
-# "run" with a file it checks absent, and one set to "none" with all of
+# "run" with a file it checks absent, and one set to "none" with any of
 # them here. The other steps, every tier among them, run in every
 # repository and cannot be set.
 [ci.steps]

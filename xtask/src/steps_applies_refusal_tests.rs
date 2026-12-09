@@ -155,3 +155,21 @@ fn a_step_set_to_none_with_any_one_of_its_files_here_is_refused_naming_the_file(
         );
     }
 }
+
+#[test]
+fn an_optional_step_that_was_never_read_is_refused_not_passed_over() {
+    // Given: what `from_config` never builds, an entry short
+    let mut applies = applies(VAPORS).expect("set");
+    applies.said.remove("deny starter");
+    let root = root_with_every_file("applies-not-read");
+
+    // When
+    let refusal = applies.select(lint_steps(), &root).err().expect("refused");
+
+    // Then
+    assert!(
+        refusal
+            .starts_with(".config/factory.toml: [ci.steps] \"deny starter\" was not read; fix: "),
+        "{refusal}"
+    );
+}

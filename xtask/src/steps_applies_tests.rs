@@ -145,8 +145,8 @@ fn the_checked_in_settings_select_ci_lint_and_deny_without_a_refusal() {
     // Given
     let (applies, root) = checked_in();
 
-    // When / Then: each step set to run has its files, and none set to
-    // none has them all
+    // When / Then: each step set to run has its files, and one set to
+    // none has none of them
     for listed in [ci_with("web", None), lint_steps(), deny_steps(None)] {
         assert_eq!(applies.select(listed, &root).err(), None);
     }
