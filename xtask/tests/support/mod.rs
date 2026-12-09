@@ -23,7 +23,7 @@ pub const NO_WORK: &str =
 /// `[ci.steps]` for a scratch workspace, which has none of the files
 /// the optional steps read: a settings file without it is refused
 /// before `ci` reaches its waits.
-pub const NO_OPTIONAL_STEPS: &str = "\n[ci.steps]\n\"nightly\" = \"none: a scratch workspace\"\n\"nightly issues\" = \"none: a scratch workspace\"\n\"browser profile\" = \"none: a scratch workspace\"\n\"deny starter\" = \"none: a scratch workspace\"\n\"host\" = \"none: a scratch workspace\"\n";
+pub const NO_OPTIONAL_STEPS: &str = "\n[ci.steps]\n\"nightly\" = \"none: a scratch workspace\"\n\"nightly issues\" = \"none: a scratch workspace\"\n\"browser profile\" = \"none: a scratch workspace\"\n\"deny starter\" = \"none: a scratch workspace\"\n";
 
 /// The stand-in `sccache`: it starts no server, and its statistics are
 /// the shape `sccache::parse` reads, with a location other than a local

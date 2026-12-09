@@ -26,7 +26,7 @@ use crate::quality_clippy::collect_clippy;
 use crate::quality_collect::{Collected, collect};
 use crate::quality_distributions::{Report, distribution_report};
 use crate::quality_join::join;
-use crate::quality_stats::band_lines;
+use crate::quality_stats::{Sample, band_lines};
 use crate::quality_thresholds::{Guideline, Hard};
 
 /// What to print.
@@ -114,13 +114,7 @@ pub fn signal_lines(collected: &Collected, guideline: &Guideline, hard: &Hard) -
         Some(hard.complexity),
         3,
     ));
-    lines.extend(band_lines(
-        &over("files", guideline.file_lines, "lines"),
-        &collected.files.all(),
-        guideline.file_lines,
-        Some(hard.file_lines),
-        2,
-    ));
+    lines.extend(file_lines(&collected.files.all(), guideline, hard));
     lines.extend(band_lines(
         &format!("field chains of {}+ hops", guideline.chain_hops),
         &collected.chains,
@@ -128,6 +122,26 @@ pub fn signal_lines(collected: &Collected, guideline: &Guideline, hard: &Hard) -
         None,
         2,
     ));
+    lines
+}
+
+/// The files band, each file within the limit the files check holds it
+/// to: one line where there is one limit; where `[files] twin_max_lines`
+/// is set, the files under `xtask/` on a line of their own with theirs.
+fn file_lines(files: &[Sample], guideline: &Guideline, hard: &Hard) -> Vec<String> {
+    let band = |what: &str, samples: &[Sample], limit: usize| {
+        let head = format!("{what} over {} lines", guideline.file_lines);
+        band_lines(&head, samples, guideline.file_lines, Some(limit), 2)
+    };
+    let Some(twin_limit) = hard.twin_file_lines else {
+        return band("files", files, hard.file_lines);
+    };
+    let (twin, own): (Vec<Sample>, Vec<Sample>) = files
+        .iter()
+        .cloned()
+        .partition(|file| file.label.starts_with(crate::files::TWIN_DIR));
+    let mut lines = band("files", &own, hard.file_lines);
+    lines.extend(band("xtask files", &twin, twin_limit));
     lines
 }
 

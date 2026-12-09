@@ -24,9 +24,7 @@ use deny::{deny_with, refused_deny};
 #[path = "steps_applies.rs"]
 mod applies;
 pub use applies::OPTIONAL;
-use applies::{
-    Applies, BROWSER_PROFILE, DENY_STARTER, HOST, Listed, NIGHTLY, NIGHTLY_ISSUES, optional,
-};
+use applies::{Applies, BROWSER_PROFILE, DENY_STARTER, Listed, NIGHTLY, NIGHTLY_ISSUES, optional};
 
 fn tools() -> Step {
     Step::new(
@@ -180,7 +178,7 @@ fn ci_with(web_package: &str, offline: Option<&std::ffi::OsStr>) -> Vec<Listed> 
         wasm(web_package).into(),
         wasm_release(web_package).into(),
         unit().into(),
-        optional(HOST, host()),
+        host().into(),
         gpu().into(),
     ]
 }

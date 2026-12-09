@@ -9,7 +9,7 @@ use std::process::Command;
 
 /// `[ci.steps]` for a scratch workspace, which has none of the files the
 /// optional steps read (as `support::NO_OPTIONAL_STEPS`).
-const NO_OPTIONAL_STEPS: &str = "\n[ci.steps]\n\"nightly\" = \"none: a scratch workspace\"\n\"nightly issues\" = \"none: a scratch workspace\"\n\"browser profile\" = \"none: a scratch workspace\"\n\"deny starter\" = \"none: a scratch workspace\"\n\"host\" = \"none: a scratch workspace\"\n";
+const NO_OPTIONAL_STEPS: &str = "\n[ci.steps]\n\"nightly\" = \"none: a scratch workspace\"\n\"nightly issues\" = \"none: a scratch workspace\"\n\"browser profile\" = \"none: a scratch workspace\"\n\"deny starter\" = \"none: a scratch workspace\"\n";
 
 const WEB: &str = "[web]\npackage = \"none\"\n\n";
 const WAIT_OFF: &str = "[load]\nwait = \"false\"\n";

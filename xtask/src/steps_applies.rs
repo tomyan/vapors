@@ -26,15 +26,15 @@ pub const NIGHTLY_ISSUES: &str = "nightly issues";
 pub const BROWSER_PROFILE: &str = "browser profile";
 /// The skill starter's lock, for advisories.
 pub const DENY_STARTER: &str = "deny starter";
-/// The host tier.
-pub const HOST: &str = "host";
 
-/// Every optional step, by the name `[ci.steps]` gives it.
-pub const OPTIONAL: [&str; 5] = [NIGHTLY, NIGHTLY_ISSUES, BROWSER_PROFILE, DENY_STARTER, HOST];
+/// Every optional step, by the name `[ci.steps]` gives it: each is a
+/// check of files only some repositories have. A tier is never one: the
+/// host tier's tests are xtask's own, so every copy has them.
+pub const OPTIONAL: [&str; 4] = [NIGHTLY, NIGHTLY_ISSUES, BROWSER_PROFILE, DENY_STARTER];
 
-/// The files an optional step reads, from the workspace root. The host
-/// tier needs bwrap able to make a user namespace, which its tests find
-/// out; nextest fails a tier that selects no test.
+/// The files an optional step is checked for before it runs, from the
+/// workspace root: the script it starts and what that script is a check
+/// of (a step may read more). Every optional step has some.
 fn prerequisites(name: &str) -> &'static [&'static str] {
     match name {
         NIGHTLY => &[
@@ -79,11 +79,18 @@ pub fn optional(name: &'static str, step: Step) -> Listed {
     }
 }
 
-/// What `[ci.steps]` says of each optional step: the line that says
-/// `run`, or `None` where it says `none: <reason>`.
+/// What `[ci.steps]` says of each optional step.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Applies {
-    run_at: BTreeMap<&'static str, Option<usize>>,
+    said: BTreeMap<&'static str, Said>,
+}
+
+/// One optional step's entry: its line, and the reason where it says
+/// `none: <reason>`.
+#[derive(Debug, PartialEq, Eq)]
+struct Said {
+    line: usize,
+    none_because: Option<String>,
 }
 
 impl Applies {
@@ -104,7 +111,7 @@ impl Applies {
     /// `run` nor `none: <reason>`, at its line. A name that is no optional
     /// step is refused when the file is loaded (`config_schema`).
     pub fn from_config(config: &Config) -> Result<Self, String> {
-        let mut run_at = BTreeMap::new();
+        let mut said = BTreeMap::new();
         for name in OPTIONAL {
             let value = config.get(&format!("{TABLE}.{name}")).ok_or_else(|| {
                 format!(
@@ -112,52 +119,78 @@ impl Applies {
                 )
             })?;
             let line = config.line_of(TABLE, name).unwrap_or(0);
-            run_at.insert(name, runs(value, name, line)?.then_some(line));
+            let none_because = none_because(value, name, line)?;
+            said.insert(name, Said { line, none_because });
         }
-        Ok(Self { run_at })
+        Ok(Self { said })
     }
 
     /// The steps of `listed` this repository runs, in order: every step
-    /// that is not optional, and each optional one set to `run`.
+    /// that is not optional, and each optional one set to `run`. One set
+    /// to `none` is printed with its reason, as `--except` prints a skip.
     ///
     /// # Errors
     ///
-    /// A step set to `run` one of whose files is absent under `root`,
-    /// naming the line and the file: before any step starts, so it is
-    /// never a step that quietly checks nothing.
+    /// [`Applies::agrees_with`]'s refusal, whichever steps are listed:
+    /// before any step starts.
     pub fn select(&self, listed: Vec<Listed>, root: &Path) -> Result<Vec<Step>, String> {
+        self.agrees_with(root)?;
         let mut steps = Vec::new();
         for Listed { optional, step } in listed {
             let Some(name) = optional else {
                 steps.push(step);
                 continue;
             };
-            let run_at = self.run_at.get(name).ok_or_else(|| {
+            let said = self.said.get(name).ok_or_else(|| {
                 format!("\"{name}\" is listed as optional but is not in steps_applies.rs OPTIONAL")
             })?;
-            if let Some(line) = run_at {
-                present(name, *line, root)?;
-                steps.push(step);
+            match &said.none_because {
+                Some(reason) => println!("{}", none_line(name, reason, said.line)),
+                None => steps.push(step),
             }
         }
         Ok(steps)
     }
+
+    /// Every entry agrees with the files under `root`.
+    ///
+    /// # Errors
+    ///
+    /// A step set to `run` one of whose files is absent, or one set to
+    /// `none` all of whose files are there, naming the line: so no step
+    /// quietly checks nothing, and none is left out of a repository that
+    /// has what it checks.
+    fn agrees_with(&self, root: &Path) -> Result<(), String> {
+        for (name, said) in OPTIONAL.iter().filter_map(|n| Some((n, self.said.get(n)?))) {
+            match said.none_because {
+                Some(_) => nothing_to_check(name, said.line, root)?,
+                None => present(name, said.line, root)?,
+            }
+        }
+        Ok(())
+    }
 }
 
-/// Whether `value` says the step runs.
-fn runs(value: &str, name: &str, line: usize) -> Result<bool, String> {
+/// What a command prints for a step this repository does not run.
+fn none_line(name: &str, reason: &str, line: usize) -> String {
+    format!("none {name}: {reason} ({FILE}:{line})")
+}
+
+/// The reason in `none: <reason>`, or `None` for `run`. The fix text's
+/// own placeholder is no reason.
+fn none_because(value: &str, name: &str, line: usize) -> Result<Option<String>, String> {
     if value == "run" {
-        return Ok(true);
+        return Ok(None);
     }
     match value.strip_prefix("none:").map(str::trim) {
-        Some(reason) if !reason.is_empty() => Ok(false),
+        Some(reason) if !reason.is_empty() && reason != "<reason>" => Ok(Some(reason.to_owned())),
         _ => Err(format!(
-            "{FILE}:{line}: [{TABLE}] \"{name}\" = \"{value}\" is neither `run` nor `none: <reason>`; fix: write one of them"
+            "{FILE}:{line}: [{TABLE}] \"{name}\" = \"{value}\" is neither `run` nor `none: <reason>`; fix: write `run`, or `none:` and why this repository has nothing for the step to check"
         )),
     }
 }
 
-/// Every file the step `name` reads is under `root`.
+/// Every file the step `name` is checked for is under `root`.
 fn present(name: &str, line: usize, root: &Path) -> Result<(), String> {
     match prerequisites(name)
         .iter()
@@ -170,6 +203,25 @@ fn present(name: &str, line: usize, root: &Path) -> Result<(), String> {
     }
 }
 
+/// One of the files the step `name` is checked for is not under `root`:
+/// a repository that has them all runs the step.
+fn nothing_to_check(name: &str, line: usize, root: &Path) -> Result<(), String> {
+    if prerequisites(name)
+        .iter()
+        .any(|file| !root.join(file).is_file())
+    {
+        return Ok(());
+    }
+    Err(format!(
+        "{FILE}:{line}: [{TABLE}] \"{name}\" says none, but every file it checks is here ({}); fix: write `\"{name}\" = \"run\"`",
+        prerequisites(name).join(", ")
+    ))
+}
+
 #[cfg(test)]
 #[path = "steps_applies_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "steps_applies_refusal_tests.rs"]
+mod refusal_tests;

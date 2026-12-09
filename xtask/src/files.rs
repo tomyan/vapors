@@ -44,7 +44,7 @@ pub struct Finding {
 }
 
 /// The directory the twin rule covers, as paths from the root begin.
-const TWIN_DIR: &str = "xtask/";
+pub const TWIN_DIR: &str = "xtask/";
 
 impl Rule {
     /// The limit for the file at `path`, from the workspace root.

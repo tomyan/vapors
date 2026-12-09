@@ -70,7 +70,12 @@ fn limits_agree(here: &Path, twin: &Path) -> Result<(), String> {
 
 /// `key` in the settings file under `root`.
 fn setting(root: &Path, key: &str) -> Result<Option<String>, String> {
-    let config = Config::load_from(root).map_err(|e| format!("{}: {e}", root.display()))?;
+    let config = Config::load_from(root).map_err(|e| {
+        format!(
+            "{}: {e}; fix: the twin check reads both checkouts' settings: check out the twin at its pin",
+            root.display()
+        )
+    })?;
     Ok(config.get(key).map(str::to_owned))
 }
 

@@ -100,6 +100,7 @@ fn the_hard_limits_come_from_clippy_toml_and_max_lines() {
             function_lines: 50,
             complexity: 12,
             file_lines: 320,
+            twin_file_lines: None,
         })
     );
 }
