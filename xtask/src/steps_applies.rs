@@ -157,11 +157,15 @@ impl Applies {
     /// # Errors
     ///
     /// A step set to `run` one of whose files is absent, or one set to
-    /// `none` all of whose files are there, naming the line: so no step
-    /// quietly checks nothing, and none is left out of a repository that
-    /// has what it checks.
+    /// `none` any of whose files is there, naming the line and the file:
+    /// so no step quietly checks nothing, and none is left out of a
+    /// repository that has what it checks, or its check with the subject
+    /// deleted, or the subject with its check deleted.
     fn agrees_with(&self, root: &Path) -> Result<(), String> {
-        for (name, said) in OPTIONAL.iter().filter_map(|n| Some((n, self.said.get(n)?))) {
+        for name in OPTIONAL {
+            let said = self.said.get(name).ok_or_else(|| {
+                format!("{FILE}: [{TABLE}] \"{name}\" was not read; fix: steps_applies.rs from_config reads every OPTIONAL step")
+            })?;
             match said.none_because {
                 Some(_) => nothing_to_check(name, said.line, root)?,
                 None => present(name, said.line, root)?,
@@ -203,19 +207,18 @@ fn present(name: &str, line: usize, root: &Path) -> Result<(), String> {
     }
 }
 
-/// One of the files the step `name` is checked for is not under `root`:
-/// a repository that has them all runs the step.
+/// None of the files the step `name` is checked for is under `root`: a
+/// repository with any of them has something for the step to check.
 fn nothing_to_check(name: &str, line: usize, root: &Path) -> Result<(), String> {
-    if prerequisites(name)
+    match prerequisites(name)
         .iter()
-        .any(|file| !root.join(file).is_file())
+        .find(|file| root.join(file).is_file())
     {
-        return Ok(());
+        None => Ok(()),
+        Some(file) => Err(format!(
+            "{FILE}:{line}: [{TABLE}] \"{name}\" says none, but {file} is here; fix: write `\"{name}\" = \"run\"`"
+        )),
     }
-    Err(format!(
-        "{FILE}:{line}: [{TABLE}] \"{name}\" says none, but every file it checks is here ({}); fix: write `\"{name}\" = \"run\"`",
-        prerequisites(name).join(", ")
-    ))
 }
 
 #[cfg(test)]

@@ -44,13 +44,19 @@ pub struct Finding {
 }
 
 /// The directory the twin rule covers, as paths from the root begin.
-pub const TWIN_DIR: &str = "xtask/";
+const TWIN_DIR: &str = "xtask/";
+
+/// Whether the file at `path`, from the workspace root, is one the twin
+/// rule covers.
+pub fn in_twin_dir(path: &str) -> bool {
+    path.starts_with(TWIN_DIR)
+}
 
 impl Rule {
     /// The limit for the file at `path`, from the workspace root.
     pub fn limit_for(&self, path: &str) -> usize {
         match self.twin_max_lines {
-            Some(limit) if path.starts_with(TWIN_DIR) => limit,
+            Some(limit) if in_twin_dir(path) => limit,
             _ => self.max_lines,
         }
     }

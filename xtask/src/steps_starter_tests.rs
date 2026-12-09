@@ -5,7 +5,7 @@ use super::*;
 /// This repository's root where its `[ci.steps]` says the starter's
 /// check runs, for the tests of the starter's own files. Where it says
 /// none (a copy of xtask in a repository with no starter), `None`, once
-/// the files are seen not to be there.
+/// neither file is seen to be there.
 fn root_with_a_starter() -> Option<std::path::PathBuf> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let config = crate::config::Config::load_from(&root).expect("the settings");
@@ -13,8 +13,13 @@ fn root_with_a_starter() -> Option<std::path::PathBuf> {
     if said.expect("[ci.steps] names the starter's check") == "run" {
         return Some(root);
     }
-    let both = root.join(STARTER_MANIFEST).is_file() && root.join(STARTER_DENY).is_file();
-    assert!(!both, "[ci.steps] says none of a starter that is here");
+    for file in [STARTER_MANIFEST, STARTER_DENY] {
+        let here = root.join(file).is_file();
+        assert!(
+            !here,
+            "[ci.steps] says none of the starter, but {file} is here"
+        );
+    }
     None
 }
 

@@ -72,7 +72,7 @@ fn limits_agree(here: &Path, twin: &Path) -> Result<(), String> {
 fn setting(root: &Path, key: &str) -> Result<Option<String>, String> {
     let config = Config::load_from(root).map_err(|e| {
         format!(
-            "{}: {e}; fix: the twin check reads both checkouts' settings: check out the twin at its pin",
+            "{}: {e}; fix: the twin check reads both checkouts' settings: make this one readable (the twin's is at its pin)",
             root.display()
         )
     })?;

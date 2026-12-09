@@ -100,7 +100,7 @@ fn a_step_set_to_run_whose_file_is_absent_is_refused_before_any_step() {
 }
 
 #[test]
-fn a_step_set_to_none_whose_files_are_all_here_is_refused_at_its_line() {
+fn a_step_set_to_none_whose_files_are_here_is_refused_at_its_line() {
     // Given: touche's settings in a root that has everything vapors has
     let root = root_with_every_file("applies-none-present");
     let applies = applies(TOUCHE).expect("set");
@@ -114,23 +114,44 @@ fn a_step_set_to_none_whose_files_are_all_here_is_refused_at_its_line() {
     // Then: every entry is checked whichever command runs; line 4 holds the first
     assert!(
         refusal.starts_with(
-            ".config/factory.toml:4: [ci.steps] \"nightly\" says none, but every file it checks is here (scripts/nightly-scaling-check.sh, scripts/nightly-scaling.sh); fix: "
+            ".config/factory.toml:4: [ci.steps] \"nightly\" says none, but scripts/nightly-scaling-check.sh is here; fix: "
         ),
         "{refusal}"
     );
 }
 
 #[test]
-fn a_step_set_to_none_with_one_of_its_files_absent_is_left_out() {
-    // Given: only the nightly check's own script, not what it checks
-    let root = crate::scratch::dir("applies-none-partial");
-    std::fs::create_dir_all(root.join("scripts")).expect("dir");
-    std::fs::write(root.join("scripts/nightly-scaling-check.sh"), "").expect("file");
-    let applies = applies(TOUCHE).expect("set");
+fn a_step_set_to_none_with_any_one_of_its_files_here_is_refused_naming_the_file() {
+    // The check's own file deleted and what it checks left, or the other
+    // way about: either leaves something a `none` would stop checking.
+    let files = [
+        (5, "scripts/nightly-scaling-issues.sh"),
+        (5, "scripts/fixtures/nightly-scaling.log"),
+        (6, "scripts/browser.sh"),
+        (7, "plugins/vapors/skills/vapors/starter/Cargo.toml"),
+        (7, ".config/deny-starter.toml"),
+    ];
+    for (line, file) in files {
+        // Given: a root holding that file alone
+        let root = crate::scratch::dir("applies-none-one-file");
+        std::fs::create_dir_all(root.join(file).parent().expect("a parent")).expect("dir");
+        std::fs::write(root.join(file), "").expect("file");
 
-    // When
-    let steps = applies.select(lint_steps(), &root).unwrap_or_default();
+        // When
+        let refusal = applies(TOUCHE)
+            .expect("set")
+            .select(lint_steps(), &root)
+            .err()
+            .expect(file);
 
-    // Then
-    assert_eq!(steps.len(), 6);
+        // Then
+        assert!(
+            refusal.starts_with(&format!(".config/factory.toml:{line}: [ci.steps] ")),
+            "{refusal}"
+        );
+        assert!(
+            refusal.contains(&format!("says none, but {file} is here; fix: ")),
+            "{refusal}"
+        );
+    }
 }

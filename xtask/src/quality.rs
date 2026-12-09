@@ -139,7 +139,7 @@ fn file_lines(files: &[Sample], guideline: &Guideline, hard: &Hard) -> Vec<Strin
     let (twin, own): (Vec<Sample>, Vec<Sample>) = files
         .iter()
         .cloned()
-        .partition(|file| file.label.starts_with(crate::files::TWIN_DIR));
+        .partition(|file| crate::files::in_twin_dir(&file.label));
     let mut lines = band("files", &own, hard.file_lines);
     lines.extend(band("xtask files", &twin, twin_limit));
     lines
