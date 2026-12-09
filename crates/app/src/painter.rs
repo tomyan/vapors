@@ -11,6 +11,7 @@ use vapors_renderer::{
     ClosedFormPipeline, ImagePipeline, MeshEntries, MeshPipeline, PassFormat, QuadPipeline,
     Samples, ShadowPipeline, Target, clear_target,
 };
+use vapors_scene::Scissor;
 use vapors_text::{AtlasConfig, GlyphAtlas, TextPipeline};
 
 use crate::shape_store::ShapeStore;
@@ -129,25 +130,34 @@ impl ScenePainter {
         self.paint(&target, painted)
     }
 
-    /// Paints the single-sample target inside the scissor the caller
-    /// cleared. Unlike `draw`, it takes no multisampled view: the hover
-    /// backing is made only for single-sample targets, which the assert
-    /// holds it to.
-    pub(crate) fn paint_restored_region(
+    /// Paints the single-sample target inside each of the `regions` the
+    /// caller cleared, as one frame: every batch that meets a region is
+    /// drawn under that region's scissor, and what the frame keeps is
+    /// released once, after all of them, so no region's draws read an
+    /// entry another gave back. Unlike `draw`, it takes no multisampled
+    /// view: the hover backing is made only for single-sample targets,
+    /// which the assert holds it to. No regions paint nothing.
+    pub(crate) fn paint_restored_regions(
         &mut self,
         target: &Target<'_>,
         painted: &Painted,
+        regions: &[Scissor],
     ) -> Result<(), PaintError> {
         assert!(
-            target.scissor.is_some(),
-            "paint_restored_region needs the region it clears as the target's scissor (HoverBacking::begin returns it); draw the whole target with `draw` instead"
-        );
-        assert!(
             self.multisampled.samples() == Samples::One,
-            "paint_restored_region draws one sample only; hover_damage::eligible must refuse a multisampled painter before a backing is kept"
+            "paint_restored_regions draws one sample only; hover_damage::eligible must refuse a multisampled painter before a backing is kept"
         );
+        if regions.is_empty() {
+            return Ok(());
+        }
         self.multisampled.begin_frame();
-        self.paint(target, painted)
+        let within: Vec<Target<'_>> = (regions.iter())
+            .map(|&r| Target {
+                scissor: Some(r),
+                ..*target
+            })
+            .collect();
+        self.paint_within(target, painted, &within)
     }
 
     /// Draws the scene over what `target` already holds, with no clear
@@ -188,6 +198,17 @@ impl ScenePainter {
     /// It drops no texture, and its counts hold the bind groups still kept.
     /// Every frame releases the kept bytes of the batches it did not draw.
     fn paint(&mut self, target: &Target<'_>, painted: &Painted) -> Result<(), PaintError> {
+        self.paint_within(target, painted, std::slice::from_ref(target))
+    }
+
+    /// One frame of `painted` on `target`, drawn inside each of `within`
+    /// (`target` cut to a scissor, or `target` whole).
+    fn paint_within(
+        &mut self,
+        target: &Target<'_>,
+        painted: &Painted,
+        within: &[Target<'_>],
+    ) -> Result<(), PaintError> {
         self.begin_counts();
         self.atlas.begin_frame();
         self.textures.begin_frame();
@@ -201,7 +222,7 @@ impl ScenePainter {
         self.counts.meshes += uploaded;
         let runs = taken
             .map_err(PaintError::Shape)
-            .and_then(|()| self.paint_runs(target, painted));
+            .and_then(|()| self.paint_runs(within, painted));
         self.surfaces.end_frame();
         if runs.is_ok() {
             self.textures.end_frame();

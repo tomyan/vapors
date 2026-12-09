@@ -38,13 +38,17 @@ pub enum DamageDecline {
     LiveContent,
 }
 
-/// A paint's revision, the revision it replaced, and its rects since
-/// that one or why they are unknown.
+/// A paint's revision, the revision it replaced, its rects since that
+/// one or why they are unknown, and whether it holds live content.
 #[derive(Clone, Debug)]
 pub(crate) struct Damage {
     pub(crate) revision: u64,
     pub(crate) replaced: Option<u64>,
     pub(crate) rects: Result<Vec<Rect>, DamageDecline>,
+    /// The scene holds content whose pixels change with no update (a
+    /// live `gpu-surface`, a runtime shape): no revision of it can be
+    /// known unchanged.
+    pub(crate) live: bool,
 }
 
 impl Default for Damage {
@@ -53,6 +57,7 @@ impl Default for Damage {
             revision: crate::hover_records::epoch(),
             replaced: None,
             rects: Err(DamageDecline::NoKeptPaint),
+            live: false,
         }
     }
 }
@@ -71,9 +76,14 @@ impl Painted {
     /// `drawn` is this paint's revision (nothing changed), the rects
     /// when this paint replaced `drawn`, else `None` (unknown: draw in
     /// full), as when a paint in between was not drawn or the repaint
-    /// declined ([`DamageDecline`], in `UpdateCounts`).
+    /// declined ([`DamageDecline`], in `UpdateCounts`). Always `None`
+    /// for a paint with live content (a `gpu-surface`, a runtime shape),
+    /// whose pixels change with no update.
     #[must_use]
     pub fn damage_since(&self, drawn: u64) -> Option<&[Rect]> {
+        if self.damage.live {
+            return None;
+        }
         if drawn == self.damage.revision {
             return Some(&[]);
         }

@@ -142,6 +142,7 @@ impl DamageRead {
             revision: crate::hover_records::epoch(),
             replaced: self.replaced,
             rects: declined.map_or(Ok(self.rects), Err),
+            live,
         }
     }
 }

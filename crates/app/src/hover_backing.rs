@@ -64,7 +64,9 @@ impl HoverBacking {
             .painted()
             .expect("a frame is drawn only from a painted document");
         self.fit(frame, painted.canvas());
-        let drawn = self.drawn.replace(painted.revision());
+        // set again by `shown` only once the frame has painted: a frame
+        // that fails leaves the image's revision unknown
+        let drawn = self.drawn.take();
         let draw = match self.hover_region(next, frame, encoder, (document, size)) {
             Some(region) => Draw::Regions(vec![region]),
             None => drawn
@@ -81,6 +83,14 @@ impl HoverBacking {
             };
         }
         draw
+    }
+
+    /// Records that the retained image now shows the paint at
+    /// `revision`: called once the frame drawn into it has painted.
+    pub(crate) fn shown(&mut self, revision: u64) {
+        if self.images.is_some() {
+            self.drawn = Some(revision);
+        }
     }
 
     #[cfg(test)]

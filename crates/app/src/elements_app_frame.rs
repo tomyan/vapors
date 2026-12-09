@@ -124,13 +124,14 @@ impl ElementsApp {
         self.surfaces
             .bring_to(scene_painter)
             .map_err(|error| format!("the surfaces could not be mounted: {error}"))?;
-        let reported = draw.drew();
+        let (reported, revision) = (draw.drew(), painted.revision());
         paint_draw(draw, (scene_painter, &mut self.hover), &target, painted)
             .map_err(|error| format!("the document could not be painted: {error}"))?;
         drop(document);
         self.paint_tooltip(&target, now)?;
         (self.painter.as_mut().expect("made above")).note_drew(reported);
         self.hover.present(encoder, frame.texture);
+        self.hover.shown(revision);
         Ok(())
     }
 
@@ -236,11 +237,5 @@ fn paint_draw(
         return scene_painter.draw(target, painted);
     };
     hover.clear_regions(target, &regions);
-    regions.into_iter().try_for_each(|r| {
-        let target = Target {
-            scissor: Some(r),
-            ..*target
-        };
-        scene_painter.paint_restored_region(&target, painted)
-    })
+    scene_painter.paint_restored_regions(target, painted, &regions)
 }
