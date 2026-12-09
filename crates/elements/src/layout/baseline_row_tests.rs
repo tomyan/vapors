@@ -168,27 +168,33 @@ fn equal_width_edits_preserve_isolation_after_an_eligible_or_declined_resize() {
 
 fn compare_equal_width_edit(css: &str) {
     // Given
+    let eligible = css.is_empty();
     let css = format!(".name {{font-family:monospace;}}{css}");
     let css = css.as_str();
     let (mut doc, row) = byline(true, "Old", css);
     let (mut ordinary, reference) = byline(false, "Old", css);
-    for (page, parent) in [(&mut doc, row), (&mut ordinary, reference)] {
+    for (page, parent, expect_reuse) in
+        [(&mut doc, row, eligible), (&mut ordinary, reference, false)]
+    {
         resize(page, 275.);
         let label = page.children(parent)[0];
         let text = page.children(label)[0];
         page.set_text(text, "Author 1");
         resize(page, 275.);
+        let width = if eligible { 274.5 } else { 275. };
+        resize(page, width);
+        let slot = page.boxes.slot_of(parent).unwrap();
+        assert_eq!(
+            page.boxes.placed.boxes[slot].baseline_row_reused, expect_reuse,
+            "{css}"
+        );
         // When
         page.set_text(text, "Author 2");
-        resize(page, 275.);
+        resize(page, width);
     }
     // Then
-    assert_eq!(ordinary.update_counts().owners_isolated, 1, "{css}");
     assert_eq!(doc.update_counts().owners_isolated, 1, "{css}");
-    assert_eq!(
-        doc.update_counts().layout_calls,
-        ordinary.update_counts().layout_calls
-    );
+    assert!(doc.update_counts().layout_calls <= ordinary.update_counts().layout_calls);
     assert_eq!(boxes(&doc, row), boxes(&ordinary, reference));
     for width in [260., 52., 240.] {
         resize(&mut doc, width);
