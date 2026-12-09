@@ -34,7 +34,10 @@ pub const STARTER_DENY: &str = ".config/deny-starter.toml";
 /// `-D advisory-not-detected`: an ignore in [`STARTER_DENY`] that matches
 /// nothing in the lock fails the step, where cargo-deny only warns and
 /// the report hides a passing step's output, so an ignore left behind
-/// after the pin moved cannot stay. cargo fetches the
+/// after the pin moved cannot stay. `-D yanked-not-detected` does the
+/// same for a crate-spec ignore of a yanked version: cargo-deny 0.20.2
+/// reports one that matches nothing under that code, not under
+/// advisory-not-detected (2026-12-09, serde 1.0.229). cargo fetches the
 /// starter's vapors rev and crates to read its manifest; from an empty
 /// cargo home that and the check took 7.6 s here, 1.3 s with them
 /// fetched (2026-12-08), so 60 s, as the deny step's own fetch.
@@ -64,9 +67,11 @@ pub(crate) fn deny_starter_with(offline: Option<&std::ffi::OsStr>) -> Step {
             "check",
             "-D",
             "advisory-not-detected",
+            "-D",
+            "yanked-not-detected",
             "advisories",
         ],
-        "move the starter's vapors rev (its Cargo.toml) to one whose dependencies are patched and update its Cargo.lock; if that rev is not on main yet, follow the two steps in .config/deny-starter.toml; for advisory-not-detected, remove that entry from its ignore list; if the advisory database or the rev could not be fetched (offline), connect and rerun `cargo xtask deny`",
+        "move the starter's vapors rev (its Cargo.toml) to one whose dependencies are patched, or off the yanked version, and update its Cargo.lock; if that rev is not on main yet, follow the two steps in .config/deny-starter.toml; for advisory-not-detected or yanked-not-detected, remove that entry from its ignore list; if the advisory database or the rev could not be fetched (offline), connect and rerun `cargo xtask deny`",
     );
     step.deadline = Some(std::time::Duration::from_secs(60));
     step

@@ -10,7 +10,7 @@ fn the_starters_lock_is_checked_for_advisories_within_a_deadline() {
     // Then
     assert_eq!(
         step.reproduce(),
-        "cargo deny --locked --manifest-path plugins/vapors/skills/vapors/starter/Cargo.toml --config .config/deny-starter.toml check -D advisory-not-detected advisories"
+        "cargo deny --locked --manifest-path plugins/vapors/skills/vapors/starter/Cargo.toml --config .config/deny-starter.toml check -D advisory-not-detected -D yanked-not-detected advisories"
     );
     assert!(step.deadline.is_some(), "its fetches need a deadline");
     assert!(step.fix.contains("starter's vapors rev"), "{}", step.fix);
@@ -61,13 +61,64 @@ fn the_starters_config_refuses_yanked_versions_and_every_ignore_says_what_waits(
     assert!(settings.contains(&"yanked = \"deny\""), "{settings:?}");
     for entry in ignore_entries(&settings) {
         assert!(
-            entry.starts_with("{ id = \"RUSTSEC-")
+            names_an_advisory_or_one_version(entry)
                 && entry.matches('{').count() == 1
                 && entry.contains(", reason = \"starter pin follows: ")
                 && entry.ends_with("\" },"),
-            "an ignore is one line naming its advisory and what waits: {entry}"
+            "an ignore is one line naming its advisory, or one yanked crate at one version, and what waits: {entry}"
         );
     }
+}
+
+/// `{ id = "RUSTSEC-…"`, or `{ crate = "<name>@<x.y.z>"`: a yanked
+/// version is ignored by its crate spec at one exact version, never by a
+/// bare name, a partial version or a requirement.
+fn names_an_advisory_or_one_version(entry: &str) -> bool {
+    if entry.starts_with("{ id = \"RUSTSEC-") {
+        return true;
+    }
+    let Some(spec) = entry.strip_prefix("{ crate = \"") else {
+        return false;
+    };
+    let spec = spec.split('"').next().unwrap_or_default();
+    matches!(spec.split_once('@'), Some((name, version)) if !name.is_empty() && is_exact_version(version))
+}
+
+/// Three dot-separated numbers, as `1.0.229`.
+fn is_exact_version(version: &str) -> bool {
+    let parts: Vec<&str> = version.split('.').collect();
+    parts.len() == 3
+        && parts
+            .iter()
+            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+}
+
+#[test]
+fn an_ignore_names_an_advisory_or_one_crate_at_one_version() {
+    // Given
+    let accepted = [
+        "{ id = \"RUSTSEC-2026-0001\", reason = \"starter pin follows: #1\" },",
+        "{ crate = \"serde@1.0.229\", reason = \"starter pin follows: #1\" },",
+    ];
+    let refused = [
+        "{ crate = \"serde\", reason = \"starter pin follows: #1\" },",
+        "{ crate = \"@1.0.229\", reason = \"starter pin follows: #1\" },",
+        "{ crate = \"serde@\", reason = \"starter pin follows: #1\" },",
+        "{ crate = \"serde@1\", reason = \"starter pin follows: #1\" },",
+        "{ crate = \"serde@*\", reason = \"starter pin follows: #1\" },",
+        "{ crate = \"serde@1.0.x\", reason = \"starter pin follows: #1\" },",
+        "{ crate = \"serde@>=1.0.229\", reason = \"starter pin follows: #1\" },",
+        "{ name = \"serde@1.0.229\", reason = \"starter pin follows: #1\" },",
+    ];
+
+    // When
+    let verdict = |entry: &&str| names_an_advisory_or_one_version(entry);
+    let wrongly_refused: Vec<&str> = accepted.iter().filter(|e| !verdict(e)).copied().collect();
+    let wrongly_accepted: Vec<&str> = refused.iter().filter(|e| verdict(e)).copied().collect();
+
+    // Then
+    assert!(wrongly_refused.is_empty(), "{wrongly_refused:?}");
+    assert!(wrongly_accepted.is_empty(), "{wrongly_accepted:?}");
 }
 
 /// The lines between `ignore = [` and its `]`: none for `ignore = []`.
