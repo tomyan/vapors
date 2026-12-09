@@ -159,22 +159,42 @@ fn in_flow_subtrees(
     parent: usize,
     roots: &[usize],
 ) -> Result<Vec<(usize, usize)>, Declined> {
-    let mut open: Vec<(usize, usize)> = roots.iter().rev().map(|&slot| (slot, parent)).collect();
-    let mut below = Vec::new();
+    let walked = flow_and_stacked(boxes, stackings, parent, roots);
+    if !walked.stacked.is_empty() {
+        return Err(Declined::InsertedStacked);
+    }
+    Ok(walked.flow)
+}
+
+/// The boxes [`flow_and_stacked`] reaches, each with its parent, in tree
+/// order.
+struct Walked {
+    /// Boxes with the default stacking, reached through such boxes alone.
+    flow: Vec<(usize, usize)>,
+    /// Boxes with another stacking met on the way, not descended into.
+    stacked: Vec<(usize, usize)>,
+}
+
+/// `roots`, children of `parent`, and the boxes below them, walked in
+/// tree order down through boxes with the default stacking only.
+fn flow_and_stacked(
+    boxes: &[LayoutBox],
+    stackings: &Stackings,
+    parent: usize,
+    roots: &[usize],
+) -> Walked {
+    let mut open: Vec<_> = roots.iter().rev().map(|&slot| (slot, parent)).collect();
+    let (mut flow, mut stacked) = (Vec::new(), Vec::new());
     while let Some((slot, parent)) = open.pop() {
         if stackings.get(slot) != Stacking::default() {
-            return Err(Declined::InsertedStacked);
+            stacked.push((slot, parent));
+            continue;
         }
-        below.push((slot, parent));
-        open.extend(
-            boxes[slot]
-                .children
-                .iter()
-                .rev()
-                .map(|&child| (child, slot)),
-        );
+        flow.push((slot, parent));
+        let children = boxes[slot].children.iter().rev();
+        open.extend(children.map(|&child| (child, slot)));
     }
-    Ok(below)
+    Walked { flow, stacked }
 }
 
 /// The place of `step`, which every kept box's box and outline step has.

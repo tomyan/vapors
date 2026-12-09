@@ -181,3 +181,24 @@ fn seeded_sequences_of_bar_changes_match_a_full_update() {
         matches_full(&page.rows, &format!("seeded step {step}"));
     }
 }
+
+#[test]
+fn a_bar_holding_a_positioned_box_is_spliced() {
+    // Given
+    let page = layers_page(8, 3, &[]);
+
+    // When: the bar's child is positioned, a layer of the same context
+    // after the bar's own run
+    let bar = page.put(1, "", false);
+    {
+        let mut doc = page.rows.doc.borrow_mut();
+        let pin = doc.create_element("div");
+        doc.set_attribute(pin, "class", "pin");
+        doc.insert_before(bar, pin, None);
+    }
+    let counts = updated(&page.rows);
+
+    // Then
+    assert_eq!(order(&counts), SPLICED, "{:?}", counts.splice_decline);
+    matches_full(&page.rows, "bar holding a pin");
+}
