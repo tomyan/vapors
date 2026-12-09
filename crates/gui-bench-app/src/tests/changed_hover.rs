@@ -50,6 +50,21 @@ impl Scenario {
             .to_css()
     }
 
+    /// The computed background of the node at `y` and of each of its
+    /// ancestors, so a site's colour can be found before it is hovered.
+    fn backgrounds_at(&self, y: f32) -> Vec<(vapors_dom::NodeId, String)> {
+        let doc = self.document.borrow();
+        let mut node = doc.painted().unwrap().hit([760., y]);
+        let mut shown = Vec::new();
+        while let Some(n) = node {
+            if doc.computed_style(n).is_some() {
+                shown.push((n, self.computed_background(n)));
+            }
+            node = doc.parent(n);
+        }
+        shown
+    }
+
     /// The hover-fill site under the pointer.
     fn site(&self) -> vapors_dom::NodeId {
         let doc = self.document.borrow();
@@ -83,6 +98,8 @@ fn a_move_between_two_hover_rows_reports_exactly_their_two_fills() {
         s.hover(s.row);
         let drawn = s.hover(s.row + 104.);
         let left = s.site();
+        let shown_before = s.backgrounds_at(s.row + 104.).into_iter();
+        let shown_before: Vec<_> = shown_before.chain(s.backgrounds_at(s.row + 52.)).collect();
         // When
         s.hover(s.row + 52.);
         // Then: the left row and the entered row, each with a new fill
@@ -106,7 +123,13 @@ fn a_move_between_two_hover_rows_reports_exactly_their_two_fills() {
                 "row y={}: after is the fill now shown",
                 s.row
             );
-            assert_ne!(f.before, f.after, "row y={}", s.row);
+            let was = shown_before.iter().find(|(node, _)| *node == f.node);
+            assert_eq!(
+                Some(css(f.before)),
+                was.map(|(_, css)| css.clone()),
+                "row y={}: before is the fill shown before the move",
+                s.row
+            );
         }
     }
 }

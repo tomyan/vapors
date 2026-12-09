@@ -1,0 +1,28 @@
+[package]
+name = "vapors-hover-rows-fixture"
+description = "An ordinary-markup hover fixture, independent of gui-bench: three .wisp rows with a plain :hover background, drawn by ElementsApp on a GPU in its test."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+vapors-dom.workspace = true
+vapors-signals.workspace = true
+
+[build-dependencies]
+vapors-compiler.workspace = true
+
+[dev-dependencies]
+# tests/gpu_hover_rows: the compiled page drawn by ElementsApp on a GPU
+vapors-app.workspace = true
+vapors-elements = { workspace = true, features = ["geist"] }
+vapors-gpu-harness.workspace = true
+vapors-platform.workspace = true
+vapors-text = { workspace = true, features = ["geist"] }
+wgpu.workspace = true
+
+[lints]
+workspace = true

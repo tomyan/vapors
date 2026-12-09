@@ -1,16 +1,17 @@
 //! Ordinary markup with plain `:hover` CSS on its rows
-//! (`src/hover_rows.wisp`), compiled and drawn by `ElementsApp`: each
+//! (`ui/hover_rows.wisp`), compiled and drawn by `ElementsApp`: each
 //! frame equals a full draw of the same document, and a move between
 //! rows draws only the rows' regions; at the third pointer position the
-//! row it left is restored and only the entered row is drawn. The full draw is the same page drawn into a target the
-//! retained path refuses (no `COPY_DST`).
+//! row it left is restored and only the entered row is drawn. The full
+//! draw is the same page drawn into a target the retained path refuses
+//! (no `COPY_DST`).
 
 use std::{cell::RefCell, rc::Rc};
 
 use vapors_app::ElementsApp;
-use vapors_compiler_examples::hover_rows::{HoverRows, HoverRowsProps};
 use vapors_elements::Document;
 use vapors_gpu_harness::{Gpu, gpu, read_rgba8};
+use vapors_hover_rows_fixture::hover_rows::{HoverRows, HoverRowsProps};
 use vapors_platform::{App, Frame, Instant};
 use vapors_text::FontSystem;
 

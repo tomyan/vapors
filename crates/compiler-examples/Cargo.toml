@@ -1,6 +1,6 @@
 [package]
 name = "vapors-compiler-examples"
-description = "Worked .wisp components compiled by build.rs, driven by the recording Dom in tests, and one drawn by ElementsApp on a GPU."
+description = "Worked .wisp components compiled by build.rs, driven by the recording Dom in tests."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -18,12 +18,6 @@ vapors-signals.workspace = true
 vapors-compiler.workspace = true
 
 [dev-dependencies]
-# tests/gpu_hover_rows: a compiled page drawn by ElementsApp on a GPU. These
-# join compile_fail's trybuild build (.config/nextest.toml says what that costs)
-vapors-app.workspace = true
-vapors-gpu-harness.workspace = true
-vapors-platform.workspace = true
-wgpu.workspace = true
 vapors-compiler.workspace = true
 # tests/supported: the CSS tables the skill reference lists
 vapors-css.workspace = true
