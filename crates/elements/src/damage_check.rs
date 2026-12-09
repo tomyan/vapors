@@ -56,13 +56,14 @@ impl Snapshot {
 
 /// Panics, naming the item, when an item that differs between `before`
 /// and `after` lies outside every rect of `after`'s damage. Does nothing
+/// with no `before` (a release build, or declined before reading) or
 /// when the damage is unknown.
-pub(crate) fn assert_covered(before: &Snapshot, after: &Painted) {
-    let Ok(rects) = &after.damage.rects else {
+pub(crate) fn assert_covered(before: Option<Snapshot>, after: &Painted) {
+    let (Some(before), Ok(rects)) = (before, &after.damage.rects) else {
         return;
     };
     let now = Snapshot::of(after);
-    for (key, ink) in differing(before, &now).chain(differing(&now, before)) {
+    for (key, ink) in differing(&before, &now).chain(differing(&now, &before)) {
         assert!(
             rects.iter().any(|r| inside(ink, *r)),
             "a repaint changed an item outside its damage rects: {key} at {ink:?}, rects \

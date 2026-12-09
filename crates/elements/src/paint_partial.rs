@@ -21,7 +21,7 @@ use crate::kept_order::KeptOrder;
 use crate::kept_shift::Shift;
 use crate::layout::{BoxRect, LayoutBox};
 use crate::paint::{PaintInput, started};
-use crate::paint_partial_damage::{DamageRead, Moved};
+use crate::paint_partial_damage::DamageRead;
 use crate::paint_partial_drawn::{batches_unsorted, drawn_updated, walked};
 use crate::paint_partial_read::to_paint;
 use crate::painted::Painted;
@@ -57,13 +57,8 @@ pub(crate) fn paint_partial(
     let every_box_kept = kept && painted.kept_boxes.len() == boxes.len();
     let unmoved = every_box_kept && !frames_moved_now && in_place(changed, &shifts, &order);
     let prior = hover.read(&painted, &again, unmoved);
-    let moved = Moved {
-        frames: frames_moved_now,
-        lanes: lanes_moved,
-    };
-    damage.moved(&moved);
-    damage.before(&painted, (&again, &shifts), changed, boxes.len());
-    let checked = damage.snapshot(&painted);
+    damage.moved(frames_moved_now, lanes_moved);
+    let checked = damage.before(&painted, (&again, &shifts), changed, boxes.len());
     dropped(&again, changed, boxes.len(), &mut painted);
     let shifted: Vec<usize> = shifts.iter().map(|shift| shift.slot).collect();
     crate::kept_shift::apply(&mut painted, shifts, scale);
@@ -80,8 +75,7 @@ pub(crate) fn paint_partial(
     let nested = crate::clip_refusals::nested_frames(&order.clips, &painted.frames);
     input.frame_refused.extend(nested);
     repaint.thumbs(&thumbs, input, &mut painted);
-    damage.after(&painted, &again_slots, &shifted);
-    damage.thumbs(&painted, &thumbs);
+    damage.after(&painted, (&again_slots, &shifted), &thumbs);
     drawn_updated(&mut painted, &order, (&patched, with_hits));
     crate::paint_lane_ink::note_painted(&mut painted, input, (walked(&order), &patched));
     if frames_moved_now {
@@ -93,9 +87,7 @@ pub(crate) fn paint_partial(
     painted.order = order;
     let prior = prior.filter(|_| thumbs.is_empty());
     painted.receipt = hover.receipt(&painted, input, prior, boxes);
-    if let Some(before) = checked {
-        crate::damage_check::assert_covered(&before, &painted);
-    }
+    crate::damage_check::assert_covered(checked, &painted);
     painted
 }
 

@@ -20,12 +20,6 @@ pub(crate) struct DamageRead {
     rects: Vec<Rect>,
 }
 
-/// How a repaint moved things that no slot's rect holds.
-pub(crate) struct Moved {
-    pub(crate) frames: bool,
-    pub(crate) lanes: bool,
-}
-
 impl DamageRead {
     /// The start of a repaint from `last` to `started`: declined when no
     /// paint is kept or the canvas or scale changed.
@@ -47,12 +41,12 @@ impl DamageRead {
         }
     }
 
-    /// Declines when frames or lanes `moved`: their items' old places
-    /// are not read (the frames now hold the new ones).
-    pub(crate) fn moved(&mut self, moved: &Moved) {
+    /// Declines when scroll `frames` or framed `lanes` moved: their
+    /// items' old places are not read (the frames now hold the new ones).
+    pub(crate) fn moved(&mut self, frames: bool, lanes: bool) {
         let reason = [
-            (moved.frames, DamageDecline::FramesMoved),
-            (moved.lanes, DamageDecline::LanesMoved),
+            (frames, DamageDecline::FramesMoved),
+            (lanes, DamageDecline::LanesMoved),
         ]
         .into_iter()
         .find_map(|(declines, reason)| declines.then_some(reason));
@@ -62,7 +56,7 @@ impl DamageRead {
     /// A debug build's record of the paint about to change, for
     /// `damage_check::assert_covered`; `None` once declined or in a
     /// release build.
-    pub(crate) fn snapshot(&self, painted: &Painted) -> Option<crate::damage_check::Snapshot> {
+    fn snapshot(&self, painted: &Painted) -> Option<crate::damage_check::Snapshot> {
         let checks = cfg!(debug_assertions) && self.declined.is_none();
         checks.then(|| crate::damage_check::Snapshot::of(painted))
     }
@@ -70,16 +64,17 @@ impl DamageRead {
     /// Reads the parts about to be dropped, shifted or painted again:
     /// the slots painted `again`, shifted, freed, and past `len`.
     /// Declines when one names a frame this paint no longer holds (its
-    /// scroll container went): its old place is not known.
+    /// scroll container went): its old place is not known. Returns the
+    /// debug build's record of the paint before (`snapshot`).
     pub(crate) fn before(
         &mut self,
         painted: &Painted,
         (again, shifts): (&[(usize, BoxFrom)], &[Shift]),
         changed: &ChangedSlots,
         len: usize,
-    ) {
+    ) -> Option<crate::damage_check::Snapshot> {
         if self.declined.is_some() {
-            return;
+            return None;
         }
         let again = again.iter().map(|(slot, _)| *slot);
         let shifted = shifts.iter().map(|shift| shift.slot);
@@ -89,6 +84,7 @@ impl DamageRead {
             .map(|slot| (slot, Scenes::Whole))
             .collect();
         self.read(painted, &slots);
+        self.snapshot(painted)
     }
 
     /// Reads the ink of `slots`, declining when a frame is gone.
@@ -107,8 +103,14 @@ impl DamageRead {
         self.read(painted, &slots);
     }
 
-    /// Reads the parts painted `again` and `shifted`, now in place.
-    pub(crate) fn after(&mut self, painted: &Painted, again: &[usize], shifted: &[usize]) {
+    /// Reads the parts painted `again` and `shifted`, now in place, and
+    /// the `thumbs` painted again.
+    pub(crate) fn after(
+        &mut self,
+        painted: &Painted,
+        (again, shifted): (&[usize], &[usize]),
+        thumbs: &[usize],
+    ) {
         if self.declined.is_some() {
             return;
         }
@@ -116,6 +118,7 @@ impl DamageRead {
             .map(|&slot| (slot, Scenes::Whole))
             .collect();
         self.read(painted, &slots);
+        self.thumbs(painted, thumbs);
     }
 
     /// The repaint's damage, declined when the order was walked or the
