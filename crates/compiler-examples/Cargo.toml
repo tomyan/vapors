@@ -18,6 +18,11 @@ vapors-signals.workspace = true
 vapors-compiler.workspace = true
 
 [dev-dependencies]
+# tests/gpu_hover_rows: a compiled page drawn by ElementsApp on a GPU
+vapors-app.workspace = true
+vapors-gpu-harness.workspace = true
+vapors-platform.workspace = true
+wgpu.workspace = true
 vapors-compiler.workspace = true
 # tests/supported: the CSS tables the skill reference lists
 vapors-css.workspace = true

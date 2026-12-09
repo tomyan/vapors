@@ -3037,14 +3037,18 @@ name = "vapors-compiler-examples"
 version = "0.0.0"
 dependencies = [
  "trybuild",
+ "vapors-app",
  "vapors-compiler",
  "vapors-components",
  "vapors-css",
  "vapors-dom",
  "vapors-elements",
+ "vapors-gpu-harness",
+ "vapors-platform",
  "vapors-scene",
  "vapors-signals",
  "vapors-text",
+ "wgpu",
 ]
 
 [[package]]
