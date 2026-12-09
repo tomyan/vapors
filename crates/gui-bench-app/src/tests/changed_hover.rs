@@ -51,7 +51,7 @@ impl Scenario {
     }
 
     /// The computed background of the node at `y` and of each of its
-    /// ancestors, so a site's colour can be found before it is hovered.
+    /// ancestors, so a site's colour can be found as it was before a move.
     fn backgrounds_at(&self, y: f32) -> Vec<(vapors_dom::NodeId, String)> {
         let doc = self.document.borrow();
         let mut node = doc.painted().unwrap().hit([760., y]);
@@ -126,7 +126,7 @@ fn a_move_between_two_hover_rows_reports_exactly_their_two_fills() {
             let was = shown_before.iter().find(|(node, _)| *node == f.node);
             assert_eq!(
                 Some(css(f.before)),
-                was.map(|(_, css)| css.clone()),
+                was.map(|(_, shown)| shown.clone()),
                 "row y={}: before is the fill shown before the move",
                 s.row
             );
