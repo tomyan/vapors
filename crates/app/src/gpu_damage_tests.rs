@@ -70,7 +70,10 @@ fn all_regions(drawn: &[Drawn]) -> bool {
 /// Applies each change in turn to a page and to a twin of it, drawing
 /// a frame of the page after each and holding it to a full draw of the
 /// twin; the count of regions each frame drew, `None` when whole.
-fn frames_equal_full_draws(changes: &[(&'static str, &dyn Fn(&Page))]) -> Vec<Drawn> {
+/// A named change made to a page and its twin alike.
+type Change<'a> = (&'static str, &'a dyn Fn(&Page));
+
+fn frames_equal_full_draws(changes: &[Change<'_>]) -> Vec<Drawn> {
     let gpu = gpu();
     let (page, twin) = (page(), page());
     let mut app = ElementsApp::new(page.doc.clone());
@@ -142,7 +145,7 @@ fn gpu_damage_draws_of_positioned_boxes_over_content_equal_full_draws() {
     let drawn = frames_equal_full_draws(&[
         ("overlay put in", &|p| put_first_in_plot(p, "over")),
         ("bar put in before the overlay", &|p| {
-            put_first_in_plot(p, "bar")
+            put_first_in_plot(p, "bar");
         }),
         ("overlay taken out", &|p| take_from_plot(p, 1)),
         ("bar taken out", &|p| take_from_plot(p, 0)),
