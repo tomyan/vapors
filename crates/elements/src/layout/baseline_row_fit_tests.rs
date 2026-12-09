@@ -2,8 +2,8 @@
 //! through its exact fit, one f32 step at a time, down and back up,
 //! before an edit and after the edit is restored. Each width is compared
 //! to an unhinted fresh document and for whether the update reused the
-//! row. Chromium lays out at 1/64 px, so it has no answer for these
-//! widths.
+//! row. There are no Chromium values for these widths: the headless
+//! frame lays out at whole pixels.
 use super::tests::boxes;
 use super::wpt_tests::{LONG, Pair, SHORT, assert_fresh};
 
