@@ -40,6 +40,16 @@ impl Scenario {
             .map(<[_]>::len)
     }
 
+    /// The computed background of `node`, as `to_css` writes it.
+    fn computed_background(&self, node: vapors_dom::NodeId) -> String {
+        let doc = self.document.borrow();
+        let style = doc.computed_style(node).expect("a row is styled");
+        style
+            .get_by_name("background-color")
+            .expect("background-color is a property")
+            .to_css()
+    }
+
     /// The hover-fill site under the pointer.
     fn site(&self) -> vapors_dom::NodeId {
         let doc = self.document.borrow();
@@ -88,7 +98,16 @@ fn a_move_between_two_hover_rows_reports_exactly_their_two_fills() {
         let mut expected = vec![left, entered];
         expected.sort();
         assert_eq!(nodes, expected, "row y={}", s.row);
-        assert!(fills.iter().all(|f| f.before != f.after), "row y={}", s.row);
+        for f in fills {
+            let shown = s.computed_background(f.node);
+            assert_eq!(
+                css(f.after),
+                shown,
+                "row y={}: after is the fill now shown",
+                s.row
+            );
+            assert_ne!(f.before, f.after, "row y={}", s.row);
+        }
     }
 }
 
@@ -149,4 +168,16 @@ fn first_text(doc: &Document, node: vapors_dom::NodeId) -> Option<vapors_dom::No
     doc.children(node)
         .into_iter()
         .find_map(|child| first_text(doc, child))
+}
+
+/// `colour` as `to_css` writes a computed opaque or transparent colour.
+fn css(colour: vapors_scene::Color) -> String {
+    match colour.to_rgba8() {
+        [_, _, _, 0] => "transparent".into(),
+        [r, g, b, 255] => format!("rgb({r} {g} {b})"),
+        other => panic!(
+            "a hover row fill of alpha {}: add its CSS form to css()",
+            other[3]
+        ),
+    }
 }

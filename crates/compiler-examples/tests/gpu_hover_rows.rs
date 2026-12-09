@@ -1,8 +1,8 @@
 //! Ordinary markup with plain `:hover` CSS on its rows
 //! (`src/hover_rows.wisp`), compiled and drawn by `ElementsApp`: each
 //! frame equals a full draw of the same document, and a move between
-//! rows draws only the rows' regions, the left row's restored after the
-//! second move. The full draw is the same page drawn into a target the
+//! rows draws only the rows' regions; at the third pointer position the
+//! row it left is restored and only the entered row is drawn. The full draw is the same page drawn into a target the
 //! retained path refuses (no `COPY_DST`).
 
 use std::{cell::RefCell, rc::Rc};
@@ -61,7 +61,11 @@ fn draw(app: &mut ElementsApp, gpu: &Gpu, retainable: bool) -> (Vec<u8>, u64) {
         now,
         resumed: false,
     });
-    assert_eq!(app.failure().get(), None);
+    assert_eq!(
+        app.failure().get(),
+        None,
+        "the app failed drawing the frame; its message names the cause"
+    );
     (
         read_rgba8(device, queue, &texture),
         app.frame_counts().culled,
@@ -74,7 +78,10 @@ fn gpu_compiled_hover_rows_match_full_draws_and_draw_only_the_moved_rows() {
     let gpu = gpu();
     let (doc, mut app, _rows) = page();
     let (full_doc, mut full, _full_rows) = page();
-    assert_eq!(draw(&mut app, &gpu, true).0, draw(&mut full, &gpu, false).0);
+    assert!(
+        draw(&mut app, &gpu, true).0 == draw(&mut full, &gpu, false).0,
+        "the first frame differs from the full draw before any hover"
+    );
     // When
     let culled = ROWS.map(|y| {
         for d in [&doc, &full_doc] {
@@ -89,9 +96,10 @@ fn gpu_compiled_hover_rows_match_full_draws_and_draw_only_the_moved_rows() {
         assert_eq!(full_culled, 0, "the reference drew in part at y={y}");
         culled
     });
-    // Then: the first hover draws whole, the next both rows; the last restores the row it
-    // left and draws the entered row only, culling the fill and text of the other two rows
-    // (a frame that repaints both moved rows culls only the first row's two)
+    // Then: the first hover draws whole and the next repaints both moved rows. The last
+    // restores the row it left and draws the entered row only, culling 4 items; with the
+    // restore disabled that frame repaints both rows and culls 2 (observed: [0, 1, 4] and
+    // [0, 1, 2])
     assert_eq!(culled[0], 0, "{culled:?}");
     assert!(culled[1] > 0, "{culled:?}");
     assert_eq!(culled[2], 4, "{culled:?}");
