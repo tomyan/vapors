@@ -9,6 +9,7 @@ use taffy::{
 
 pub(super) struct Proof {
     minimum: f64,
+    natural_widths: [f32; 2],
     height: f32,
     output: LayoutOutput,
 }
@@ -29,6 +30,7 @@ impl BoxTree<'_> {
             let mut result = old.output.clone();
             result.size.width = w;
             result.oof_positioning_area.as_mut()?.size.width = w;
+            self.boxes[usize::from(id)].baseline_row_reused = true;
             return Some(result);
         }
         // A generic pass can place the children differently, even when its caller asks only for size.
@@ -79,9 +81,23 @@ impl BoxTree<'_> {
         let minimum = f64::from((a + b + gap).next_up()).max(f64::from((a + gap + b).next_up()));
         (f64::from(w) > minimum).then(|| Proof {
             minimum,
+            natural_widths: [a, b],
             height: h,
             output: output.clone(),
         })
+    }
+
+    /// A descendant has just given its old answers, including its final layout.
+    /// Omitted flex layouts imposed the same natural widths and baseline on the
+    /// labels. Recheck their current styles, single-line shape and natural
+    /// widths before allowing the row's cached answers to survive the edit.
+    pub(super) fn labels_still_fit(&mut self, slot: usize) -> bool {
+        let row = &self.boxes[slot];
+        let (Some(proof), &[first, second]) = (&row.baseline_row, row.children.as_slice()) else {
+            return false;
+        };
+        let [a, b] = proof.natural_widths;
+        self.natural_label(first) == Some(a) && self.natural_label(second) == Some(b)
     }
 
     #[allow(clippy::float_cmp)] // A shrunk label cannot establish the natural-width proof.

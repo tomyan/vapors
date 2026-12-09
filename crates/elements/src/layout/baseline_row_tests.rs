@@ -158,3 +158,43 @@ fn flex_growth_and_end_alignment_take_the_generic_path() {
         assert_eq!(boxes(&hinted, row), boxes(&ordinary, reference));
     }
 }
+
+#[test]
+fn equal_width_edits_preserve_isolation_after_an_eligible_or_declined_resize() {
+    for css in ["", ".byline {justify-content:flex-end;}"] {
+        compare_equal_width_edit(css);
+    }
+}
+
+fn compare_equal_width_edit(css: &str) {
+    // Given
+    let css = format!(".name {{font-family:monospace;}}{css}");
+    let css = css.as_str();
+    let (mut doc, row) = byline(true, "Old", css);
+    let (mut ordinary, reference) = byline(false, "Old", css);
+    for (page, parent) in [(&mut doc, row), (&mut ordinary, reference)] {
+        resize(page, 275.);
+        let label = page.children(parent)[0];
+        let text = page.children(label)[0];
+        page.set_text(text, "Author 1");
+        resize(page, 275.);
+        // When
+        page.set_text(text, "Author 2");
+        resize(page, 275.);
+    }
+    // Then
+    assert_eq!(ordinary.update_counts().owners_isolated, 1, "{css}");
+    assert_eq!(doc.update_counts().owners_isolated, 1, "{css}");
+    assert_eq!(
+        doc.update_counts().layout_calls,
+        ordinary.update_counts().layout_calls
+    );
+    assert_eq!(boxes(&doc, row), boxes(&ordinary, reference));
+    for width in [260., 52., 240.] {
+        resize(&mut doc, width);
+        let (mut fresh, expected) = byline(false, "Author 2", css);
+        resize(&mut fresh, width);
+        assert_eq!(boxes(&doc, row), boxes(&fresh, expected));
+        assert_eq!(final_answer(&doc, row), final_answer(&fresh, expected));
+    }
+}
