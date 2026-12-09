@@ -1,4 +1,4 @@
-//! An [`ElementsApp`](crate::ElementsApp)'s retained backing: a
+//! An [`ElementsApp`](crate::ElementsApp)'s retained frame: a
 //! single-sample image of the last frame drawn, the paint revision it
 //! shows, the last hover snapshot and the saved unhovered pixels of the
 //! hovered row (`hover_damage.rs`). A frame redraws only a hover move's
@@ -7,16 +7,20 @@
 
 use vapors_elements::Document;
 use vapors_platform::Frame;
-use vapors_renderer::{FrameEncoder, Target};
+use vapors_renderer::FrameEncoder;
 use vapors_scene::{Color, Scissor, Size};
 
 use crate::WholeReason;
 use crate::damage_regions::{self, Draw};
-use crate::hover_damage::{Saved, Snapshot, copy, origin};
+use crate::hover_damage::{Saved, Snapshot};
 use crate::region_clear::RegionClear;
 
+#[path = "retained_frame_image.rs"]
+mod image;
+pub(crate) use image::eligible;
+
 #[derive(Default)]
-pub(crate) struct HoverBacking {
+pub(crate) struct RetainedFrame {
     images: Option<Images>,
     saved: Option<Saved>,
     previous: Option<Snapshot>,
@@ -24,7 +28,7 @@ pub(crate) struct HoverBacking {
     /// The revision of the paint the retained image shows.
     drawn: Option<u64>,
     /// The region clear's pipeline and the format it was made for, kept
-    /// while the backing is released so a resize makes none.
+    /// while the image is released so a resize makes none.
     clearer: Option<(wgpu::TextureFormat, RegionClear)>,
     /// The regions the last frame drew, `None` when it drew whole.
     #[cfg(test)]
@@ -37,13 +41,13 @@ struct Images {
     clear: Color,
 }
 
-impl HoverBacking {
-    /// Readies the backing for a frame: releases it when the frame's
+impl RetainedFrame {
+    /// Readies the retained image for a frame: releases it when the frame's
     /// target is not `eligible`, else fits it to the target and says
     /// what to draw. A move from the last drawn paint certified as a
     /// hover move (`next`) repaints the hover rows; else the paint's
     /// damage since the revision drawn last (`damage_regions.rs`); else
-    /// the whole backing.
+    /// the whole image.
     pub(crate) fn begin(
         &mut self,
         (next, eligible): (Option<Snapshot>, bool),
@@ -63,7 +67,10 @@ impl HoverBacking {
         let painted = document
             .painted()
             .expect("a frame is drawn only from a painted document");
-        self.fit(frame, painted.canvas());
+        if self.fit(frame, painted.canvas()) {
+            // new images match no earlier paint
+            (self.previous, self.saved, self.drawn) = (None, None, None);
+        }
         // set again by `shown` only once the frame has painted: a frame
         // that fails leaves the image's revision unknown
         let drawn = self.drawn.take();
@@ -127,84 +134,10 @@ impl HoverBacking {
         Some(region)
     }
 
-    /// The image to draw into instead of the frame's target, while retained.
-    pub(crate) fn retained(&self) -> Option<&wgpu::Texture> {
-        self.images.as_ref().map(|i| &i.retained)
-    }
-
-    /// Clears `regions` of the retained image, which `target` draws
-    /// into, to the canvas colour.
-    pub(crate) fn clear_regions(&mut self, target: &Target<'_>, regions: &[Scissor]) {
-        let clear = self
-            .images
-            .as_ref()
-            .expect("regions are only returned with a backing")
-            .clear;
-        let format = self.retained().expect("fitted").format();
-        let clearer = match self.clearer.take() {
-            Some((made, clearer)) if made == format => clearer,
-            _ => RegionClear::new(target.device, format),
-        };
-        let clearer = &mut self.clearer.insert((format, clearer)).1;
-        clearer.clear(target, regions, clear);
-    }
-
-    /// Copies the retained image to the frame's target, while retained.
-    pub(crate) fn present(&self, encoder: &FrameEncoder, target: &wgpu::Texture) {
-        let Some(images) = &self.images else { return };
-        let size = images.retained.size();
-        let whole = Scissor {
-            x: 0,
-            y: 0,
-            width: size.width,
-            height: size.height,
-        };
-        copy(
-            encoder,
-            (&images.retained, origin(whole)),
-            (target, origin(whole)),
-            whole,
-        );
-    }
-
     #[cfg(test)]
-    /// Whether a backing is held, a row's pixels are saved, and the last
+    /// Whether an image is held, a row's pixels are saved, and the last
     /// frame restored the row the pointer left.
     pub(crate) fn state(&self) -> (bool, bool, bool) {
         (self.images.is_some(), self.saved.is_some(), self.restored)
     }
-
-    /// Makes new images when there are none or the target's size, format
-    /// or the canvas colour changed; new images match no earlier paint.
-    fn fit(&mut self, frame: &Frame<'_>, clear: Color) {
-        let target = frame.texture;
-        let fits = self.images.as_ref().is_some_and(|i| {
-            i.retained.size() == target.size()
-                && i.retained.format() == target.format()
-                && i.clear == clear
-        });
-        if fits {
-            return;
-        }
-        (self.previous, self.saved, self.drawn) = (None, None, None);
-        self.images = Some(Images {
-            retained: image(frame),
-            clear,
-        });
-    }
-}
-
-fn image(frame: &Frame<'_>) -> wgpu::Texture {
-    frame.device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("hover retained"),
-        size: frame.texture.size(),
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: frame.texture.format(),
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-            | wgpu::TextureUsages::COPY_SRC
-            | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    })
 }

@@ -62,8 +62,8 @@ pub struct ElementsApp {
     /// Render passes the last painted frame's encoder began.
     render_passes: u64,
     /// The last frame kept while the target is single-sample and
-    /// copyable and no tooltip shows (`hover_backing.rs`).
-    hover: crate::hover_backing::HoverBacking,
+    /// copyable and no tooltip shows (`retained_frame.rs`).
+    retained: crate::retained_frame::RetainedFrame,
     /// How the painter came to be made, and the start's target size.
     start: start::StartRecord,
     /// Times frames on the GPU (`elements_app_timing.rs`).
@@ -84,14 +84,14 @@ pub type FrameTimesHook = Box<dyn FnMut(&FrameTimes)>;
 
 impl ElementsApp {
     #[cfg(test)]
-    pub(crate) fn hover_backing_state(&self) -> (bool, bool, bool) {
-        self.hover.state()
+    pub(crate) fn retained_frame_state(&self) -> (bool, bool, bool) {
+        self.retained.state()
     }
 
     #[cfg(test)]
     /// The regions the last frame drew, `None` when it drew whole.
     pub(crate) fn last_regions(&self) -> Option<&[vapors_scene::Scissor]> {
-        self.hover.last_regions()
+        self.retained.last_regions()
     }
 
     /// Shows `document`, its shortcuts taking the platform's modifier
@@ -123,7 +123,7 @@ impl ElementsApp {
             clock_epoch: None,
             hosting: None,
             render_passes: 0,
-            hover: crate::hover_backing::HoverBacking::default(),
+            retained: crate::retained_frame::RetainedFrame::default(),
             start: start::StartRecord::default(),
             timer: AppTimer::default(),
             readout: None,
@@ -235,6 +235,8 @@ mod decision;
 mod failure;
 #[path = "elements_app_fling.rs"]
 mod fling;
+#[path = "elements_app_frame_draw.rs"]
+mod frame_draw;
 #[path = "elements_app_frame.rs"]
 mod frame_phases;
 #[path = "elements_app_give.rs"]

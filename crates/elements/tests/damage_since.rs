@@ -3,27 +3,28 @@
 //! renderer drew, or `None` (unknown: draw in full) with the reason in
 //! `UpdateCounts::damage_decline`. A debug build checks each update's
 //! rects against the scenes before and after it (`damage_check.rs`).
+//! Revisions and unknown damage: `damage_since_unknown.rs`.
 
 use crate::support;
 
 use vapors_dom::{Dom, NodeId};
-use vapors_elements::{DamageDecline, Document};
+use vapors_elements::Document;
 use vapors_scene::Rect;
 
 use support::layers_page::{LayersPage, layers_page};
 use support::splice_page::updated;
 
-const SLOTS: usize = 6;
+pub(crate) const SLOTS: usize = 6;
 
-fn page() -> LayersPage {
+pub(crate) fn page() -> LayersPage {
     layers_page(8, SLOTS, &[])
 }
 
-fn revision(page: &LayersPage) -> u64 {
+pub(crate) fn revision(page: &LayersPage) -> u64 {
     page.rows.doc.borrow().painted().unwrap().revision()
 }
 
-fn damage_since(page: &LayersPage, drawn: u64) -> Option<Vec<Rect>> {
+pub(crate) fn damage_since(page: &LayersPage, drawn: u64) -> Option<Vec<Rect>> {
     let doc = page.rows.doc.borrow();
     doc.painted()
         .unwrap()
@@ -144,69 +145,6 @@ fn a_row_restyled_in_place_reports_a_rect_over_the_row_only() {
     let doc = page.rows.doc.borrow();
     assert!(covered(&rects, device_box(&doc, row)), "{rects:?}");
     assert!(all_within(&rects, device_box(&doc, row)), "{rects:?}");
-}
-
-#[test]
-fn damage_since_a_revision_not_the_one_replaced_is_unknown() {
-    // Given: a paint between the drawn one and now
-    let page = page();
-    let drawn = revision(&page);
-    page.put(1, "", false);
-    updated(&page.rows);
-
-    // When
-    page.put(2, "", false);
-    updated(&page.rows);
-
-    // Then
-    assert_eq!(damage_since(&page, drawn), None);
-}
-
-#[test]
-fn every_paint_that_changes_something_has_a_new_revision() {
-    // Given
-    let page = page();
-    let first = revision(&page);
-
-    // When
-    page.put(1, "", false);
-    updated(&page.rows);
-
-    // Then
-    assert_ne!(revision(&page), first);
-}
-
-#[test]
-fn a_splice_declined_walk_is_unknown_and_names_its_decline() {
-    // Given
-    let page = page();
-    let drawn = revision(&page);
-
-    // When: a bar with z-index 0 put in, which the splice declines
-    page.put(1, "flat", false);
-    let counts = updated(&page.rows);
-
-    // Then
-    assert!(counts.splice_decline.is_some(), "{counts:#?}");
-    assert_eq!(damage_since(&page, drawn), None);
-    assert_eq!(counts.damage_decline, Some(DamageDecline::OrderWalked));
-}
-
-#[test]
-fn a_scroll_is_unknown_and_names_its_decline() {
-    // Given: more rows than the viewport holds
-    let page = layers_page(30, SLOTS, &[]);
-    page.rows.body_scrolls();
-    updated(&page.rows);
-    let drawn = revision(&page);
-
-    // When
-    assert!(page.rows.scroll_body(2.), "the body scrolls");
-    let counts = updated(&page.rows);
-
-    // Then
-    assert_eq!(damage_since(&page, drawn), None);
-    assert_eq!(counts.damage_decline, Some(DamageDecline::FramesMoved));
 }
 
 #[test]

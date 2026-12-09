@@ -1,5 +1,5 @@
-//! How a frame with a retained backing draws (`hover_backing.rs`): in
-//! full on the frame's target, in full into the backing, or only the
+//! How a frame with a retained image draws (`retained_frame.rs`): in
+//! full on the frame's target, in full into the image, or only the
 //! paint's damage rects (`Painted::damage_since`) into it, each made a
 //! whole-pixel scissor and merged with any it overlaps or touches.
 
@@ -10,11 +10,11 @@ use crate::WholeReason;
 /// What a frame draws.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Draw {
-    /// Everything, on the frame's own target: no backing is kept.
+    /// Everything, on the frame's own target: no image is retained.
     Direct,
-    /// Everything, into the backing, for this reason.
+    /// Everything, into the retained image, for this reason.
     Whole(WholeReason),
-    /// Only these regions of the backing, each cleared and painted
+    /// Only these regions of the retained image, each cleared and painted
     /// again; none when nothing changed.
     Regions(Vec<Scissor>),
 }

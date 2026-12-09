@@ -17,6 +17,8 @@ mod fling_booster;
 mod fling_curve;
 pub mod frame;
 #[cfg(test)]
+mod gpu_damage_exact_tests;
+#[cfg(test)]
 mod gpu_damage_live_tests;
 #[cfg(test)]
 mod gpu_damage_order_tests;
@@ -80,6 +82,6 @@ pub use vapors_renderer::{GpuMissing, GpuReading, GpuResolution, GpuTime, GpuWor
 
 mod damage_regions;
 mod frame_drew;
-mod hover_backing;
 mod hover_damage;
 mod region_clear;
+mod retained_frame;

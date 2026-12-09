@@ -163,7 +163,7 @@ fn configuration(
     config.format = format;
     config.usage |= wgpu::TextureUsages::COPY_SRC;
     // COPY_DST lets ElementsApp copy a retained hover frame onto the surface
-    // (app/src/hover_backing.rs); without it every hover frame draws in full.
+    // (app/src/retained_frame.rs); without it every hover frame draws in full.
     // Requested for every app, hovering or not: idle CPU measured no
     // regression against a surface without it (the measurement is in the
     // pull request that added this). Gating it on a hover site would need

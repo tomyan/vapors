@@ -183,24 +183,9 @@ fn separate(old: Scissor, new: Scissor) -> bool {
     old.intersect(new).is_none()
 }
 
-pub(crate) fn eligible(samples: vapors_renderer::Samples, usage: wgpu::TextureUsages) -> bool {
-    samples == vapors_renderer::Samples::One && usage.contains(wgpu::TextureUsages::COPY_DST)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn hover_307_requires_single_sample_copyable_target() {
-        use vapors_renderer::Samples;
-        let usage = wgpu::TextureUsages::COPY_DST;
-        assert!(eligible(Samples::One, usage));
-        assert!(!eligible(Samples::Four, usage));
-        assert!(!eligible(
-            Samples::One,
-            wgpu::TextureUsages::RENDER_ATTACHMENT
-        ));
-    }
     #[test]
     fn hover_307_disables_restoration_when_touching_or_fractional_rows_share_fringe_pixels() {
         let region = |top: f32| {
