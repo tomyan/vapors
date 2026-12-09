@@ -100,26 +100,6 @@ fn bars_that_root_or_hold_a_stacking_context_decline_as_stacked() {
 }
 
 #[test]
-fn a_bar_holding_a_positioned_box_declines_as_stacked() {
-    // Given
-    let page = layers_page(8, 3, &[]);
-
-    // When: the bar's child is positioned, so it is a layer of its own
-    let bar = page.put(1, "", false);
-    {
-        let mut doc = page.rows.doc.borrow_mut();
-        let pin = doc.create_element("div");
-        doc.set_attribute(pin, "class", "pin");
-        doc.insert_before(bar, pin, None);
-    }
-    let counts = updated(&page.rows);
-
-    // Then
-    assert_declined(&counts, SpliceDecline::InsertedStacked);
-    matches_full(&page.rows, "bar holding a pin");
-}
-
-#[test]
 fn a_bar_with_z_index_zero_taken_out_declines_as_freed_stacked() {
     // Given
     let page = layers_page(8, 3, &[]);

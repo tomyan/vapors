@@ -197,6 +197,7 @@ mod order_splice_layers;
 mod order_splice_layers_declined;
 mod order_splice_long;
 mod order_splice_moved;
+mod order_splice_nested_layers;
 mod order_splice_owners;
 mod order_splice_stacked;
 mod order_splice_stacked_mixed;

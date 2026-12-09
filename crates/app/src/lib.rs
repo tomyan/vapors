@@ -31,6 +31,8 @@ mod gpu_damage_whole_tests;
 #[cfg(test)]
 mod gpu_hover_tests;
 #[cfg(test)]
+mod gpu_splice_layers_tests;
+#[cfg(test)]
 mod gpu_start_tests;
 #[cfg(test)]
 mod gpu_surface_backing_tests;

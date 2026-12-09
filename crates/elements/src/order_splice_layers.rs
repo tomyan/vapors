@@ -12,9 +12,15 @@
 //! layer after R in tree order, and R's run goes just before N's first
 //! step, its box. A scroll container holding R holds N too, and its thumb,
 //! moved after the last of its descendants' steps (`thumb_order.rs`),
-//! stays after N's. Anything else declines (`SpliceDecline`): an
-//! unanchored R, an absolute R held by another containing block, or a
-//! positioned box below R, which would be a layer of its own.
+//! stays after N's.
+//!
+//! A positioned box P below R with `z-index: auto` is a layer of the
+//! same context (`paint_order.rs`, `collect`), with a run of its own: R's
+//! subtree is contiguous in tree order, so P's run comes after R's and
+//! before N's, and R's positioned descendants' runs follow R's in tree
+//! order. Anything else declines (`SpliceDecline`): an unanchored R, an
+//! absolute R or P held by a box other than its parent, or a box below R
+//! that roots a context, is fixed or scrolls.
 //!
 //! A freed layer's steps are taken out by place, as every freed slot's
 //! are, unless a kept thumb follows one of the freed steps: that thumb may
@@ -22,10 +28,10 @@
 
 use std::ops::Range;
 
-use super::{Children, Declined, Edit, Place, in_flow_subtrees, placed};
+use super::{Children, Declined, Edit, Place, placed};
 use crate::changed_slots::ChangedSlots;
 use crate::layout::LayoutBox;
-use crate::paint_order::{Stackings, Step};
+use crate::paint_order::{Stacking, Stackings, Step};
 
 /// `run`, a range of `new`, cut into its parts of in-flow and of
 /// positioned slots, in order; true marks a positioned part.
@@ -58,13 +64,14 @@ pub(super) fn put_in(
 ) -> Result<Edit, Declined> {
     let mut inserted = Vec::new();
     for &slot in &children.new[part.clone()] {
-        let below = layer(boxes, stackings, children.owner, slot)?;
-        if below.iter().any(|&(s, _)| place(Step::Box(s)).is_some()) {
-            return Err(Declined::InsertedHasPlace);
+        for run in layer(boxes, stackings, children.owner, slot)? {
+            if run.iter().any(|&(s, _)| place(Step::Box(s)).is_some()) {
+                return Err(Declined::InsertedHasPlace);
+            }
+            inserted.extend(run.iter().map(|&(s, _)| Step::Box(s)));
+            inserted.extend(run.iter().map(|&(s, _)| Step::Outline(s)));
+            added.extend(run);
         }
-        inserted.extend(below.iter().map(|&(s, _)| Step::Box(s)));
-        inserted.extend(below.iter().map(|&(s, _)| Step::Outline(s)));
-        added.extend(below);
     }
     let next = children.next_layer(stackings, part.end)?;
     Ok(Edit {
@@ -74,26 +81,73 @@ pub(super) fn put_in(
     })
 }
 
-/// `slot`, a new child of `owner`, and the boxes below it in tree order,
-/// each with its parent, when `slot` is an auto layer `owner` holds and
-/// every box below it has the default stacking.
+/// The runs of `slot`, a new child of `owner`, in paint order: `slot`
+/// and its in-flow descendants, then each positioned descendant's own
+/// run in tree order; each box with its parent. `Declined` unless every
+/// positioned box among them is an auto layer its parent holds.
 fn layer(
     boxes: &[LayoutBox],
     stackings: &Stackings,
     owner: usize,
     slot: usize,
-) -> Result<Vec<(usize, usize)>, Declined> {
+) -> Result<Vec<Vec<(usize, usize)>>, Declined> {
+    let mut runs = Vec::new();
+    run(boxes, stackings, (slot, owner), &mut runs)?;
+    Ok(runs)
+}
+
+/// `slot`'s run pushed onto `runs`, then its positioned descendants'.
+fn run(
+    boxes: &[LayoutBox],
+    stackings: &Stackings,
+    (slot, parent): (usize, usize),
+    runs: &mut Vec<Vec<(usize, usize)>>,
+) -> Result<(), Declined> {
+    held_layer(boxes, stackings, (slot, parent))?;
+    let mut flow = vec![(slot, parent)];
+    let mut nested = Vec::new();
+    let mut open = below(boxes, slot);
+    while let Some((s, p)) = open.pop() {
+        if stackings.get(s) == Stacking::default() {
+            flow.push((s, p));
+            open.extend(below(boxes, s));
+        } else {
+            nested.push((s, p));
+        }
+    }
+    runs.push(flow);
+    nested
+        .into_iter()
+        .try_for_each(|layer| run(boxes, stackings, layer, runs))
+}
+
+/// `Declined` unless `slot` is an auto layer `parent` holds.
+fn held_layer(
+    boxes: &[LayoutBox],
+    stackings: &Stackings,
+    (slot, parent): (usize, usize),
+) -> Result<(), Declined> {
     let stacking = stackings.get(slot);
     if !stacking.auto_layer() {
         return Err(Declined::InsertedStacked);
     }
     // an absolute box's clip parent is its containing block, which the
-    // splice puts it under; it is read as the owner only when it is
-    if stacking.out_of_flow() && !boxes[owner].hoisted.contains(&slot) {
+    // splice puts it under; it is read as the parent only when it is
+    if stacking.out_of_flow() && !boxes[parent].hoisted.contains(&slot) {
         return Err(Declined::LayerNotHeld);
     }
-    let below = in_flow_subtrees(boxes, stackings, slot, &boxes[slot].children)?;
-    Ok(std::iter::once((slot, owner)).chain(below).collect())
+    Ok(())
+}
+
+/// `slot`'s children, each with it, last first, for a stack popping
+/// them in tree order.
+fn below(boxes: &[LayoutBox], slot: usize) -> Vec<(usize, usize)> {
+    boxes[slot]
+        .children
+        .iter()
+        .rev()
+        .map(|&child| (child, slot))
+        .collect()
 }
 
 impl Children<'_> {
