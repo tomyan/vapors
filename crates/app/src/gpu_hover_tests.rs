@@ -66,7 +66,7 @@ fn draw(app: &mut ElementsApp, gpu: &Gpu, size: u32) -> Vec<u8> {
     read_rgba8(&gpu.device, &gpu.queue, &texture)
 }
 #[test]
-fn gpu_hover_restores_the_left_row_matches_full_drawing_and_releases_backing_on_resize_and_exit() {
+fn gpu_hover_frames_equal_full_draws_across_restore_resize_and_exit() {
     // Given
     let gpu = gpu();
     let (candidate_doc, mut candidate) = fixture(true);

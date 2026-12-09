@@ -32,7 +32,9 @@ pub struct FillChange {
 #[derive(Default)]
 pub(crate) struct Receipt {
     pub epoch: u64,
-    pub previous: u64,
+    /// The revision this paint replaced, `None` when it replaced an
+    /// untracked paint or none.
+    pub previous: Option<u64>,
     pub safe_scene: bool,
     pub fills: Option<Vec<FillChange>>,
 }
@@ -65,7 +67,7 @@ impl Painted {
     /// `Some` of an empty list: nothing visible changed.
     #[must_use]
     pub fn changed_fills(&self, previous: u64) -> Option<&[FillChange]> {
-        (previous == self.receipt.previous && self.receipt.safe_scene)
+        (self.receipt.previous == Some(previous) && self.receipt.safe_scene)
             .then_some(self.receipt.fills.as_deref())
             .flatten()
     }
@@ -191,7 +193,7 @@ fn same_resource(a: Option<&Rc<dyn Any>>, b: Option<&Rc<dyn Any>>) -> bool {
 /// What a repaint keeps from the paint it replaces to write its receipt.
 pub(crate) struct Before {
     track: bool,
-    previous: u64,
+    previous: Option<u64>,
     steady: bool,
 }
 
@@ -205,7 +207,7 @@ impl Before {
         let steady = last.is_some_and(|p| {
             p.canvas == started.canvas && p.scale == started.scale && p.receipt.safe_scene
         });
-        let previous = last.map_or(0, |p| p.receipt.epoch);
+        let previous = last.and_then(Painted::paint_epoch);
         Self {
             track,
             previous,

@@ -39,6 +39,14 @@ impl Scenario {
             .changed_fills(revision)
             .map(<[_]>::len)
     }
+
+    /// The hover-fill site under the pointer.
+    fn site(&self) -> vapors_dom::NodeId {
+        let doc = self.document.borrow();
+        doc.hover_fill_box()
+            .expect("the pointer is on a hover row")
+            .0
+    }
 }
 
 fn scenarios() -> [Scenario; 2] {
@@ -64,10 +72,23 @@ fn a_move_between_two_hover_rows_reports_exactly_their_two_fills() {
         // Given
         s.hover(s.row);
         let drawn = s.hover(s.row + 104.);
+        let left = s.site();
         // When
         s.hover(s.row + 52.);
-        // Then
-        assert_eq!(s.certified_since(drawn), Some(2), "row y={}", s.row);
+        // Then: the left row and the entered row, each with a new fill
+        let entered = s.site();
+        let doc = s.document.borrow();
+        let fills = doc
+            .painted()
+            .unwrap()
+            .changed_fills(drawn)
+            .expect("certified");
+        let mut nodes: Vec<_> = fills.iter().map(|f| f.node).collect();
+        nodes.sort();
+        let mut expected = vec![left, entered];
+        expected.sort();
+        assert_eq!(nodes, expected, "row y={}", s.row);
+        assert!(fills.iter().all(|f| f.before != f.after), "row y={}", s.row);
     }
 }
 

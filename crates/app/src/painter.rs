@@ -138,7 +138,14 @@ impl ScenePainter {
         target: &Target<'_>,
         painted: &Painted,
     ) -> Result<(), PaintError> {
-        assert!(target.scissor.is_some() && self.multisampled.samples() == Samples::One);
+        assert!(
+            target.scissor.is_some(),
+            "paint_restored_region needs the region it clears as the target's scissor (HoverBacking::begin returns it); draw the whole target with `draw` instead"
+        );
+        assert!(
+            self.multisampled.samples() == Samples::One,
+            "paint_restored_region draws one sample only; hover_damage::eligible must refuse a multisampled painter before a backing is kept"
+        );
         self.multisampled.begin_frame();
         self.paint(target, painted)
     }
