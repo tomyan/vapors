@@ -3,7 +3,8 @@
 Entry 284, on main `7acce59e`. Pinned Chromium `157.0.8103.0-r1717344`, WPT
 `f728144432fdfe36a80fe9b7534f5eeab9e65298`, tolerance 1/64 CSS px.
 
-`crates/elements/src/layout/baseline_row_wpt_tests.rs` lays out the row of
+`crates/elements/src/layout/baseline_row_wpt_tests.rs` (and, for the exact
+fit, `baseline_row_fit_tests.rs`) lays out the row of
 `css/css-flexbox/align-items-baseline-row-horz.html`, reduced to what
 `Dom::create_baseline_text_row` (#682) accepts, in three states: original,
 its first item edited to text too wide to fit, and restored. A hinted
@@ -55,6 +56,11 @@ file is not what it measures. No ci step runs it.
   lays out more boxes than the unhinted twin. Returning from 100 to 160 px:
   7 against 5. The edit at 300 px: 12 against 11. Edited, 300 to 299 px: 9
   against 8. The cause has not been looked into.
+- The tests cannot read whether one update laid the row out: the list of
+  slots an update laid out (`Written::laid_out`) is not kept on the
+  document. Keeping the last update's list readable under `cfg(test)`
+  would let them assert the row's own slot in place of the document's
+  count. Not done here, since it touches the layout path.
 - The compiled layouts of the unmerged `perf/a81-integrated-order-row`
   branch have a wrap-control table (`compiled_wrap_controls.rs`) compared
   with a document with compiled layouts off. It has no Chromium values and

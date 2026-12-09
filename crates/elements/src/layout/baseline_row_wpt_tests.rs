@@ -7,7 +7,8 @@
 //!
 //! The headless frame lays out at whole pixels, so Chromium's steps are
 //! whole widths; the widths one f32 step either side of the exact fit are
-//! compared to the fresh document only. The reduction below is as far as
+//! compared to the fresh document only (`baseline_row_fit_tests.rs`). The
+//! reduction below is as far as
 //! the hint's two plain text labels allow. Every document here has lanes
 //! off (`lane_page::page`), and the row sits at the body's origin, so its
 //! boxes' parent-relative places are Chromium's viewport ones.
@@ -35,8 +36,8 @@ static TARGET: StyleKey = StyleKey {
     bound: &[],
     winners: Winners::Unanalysed,
 };
-const SHORT: &str = "line1";
-const LONG: &str = "line1 line1 line1 line1 line1";
+pub(super) const SHORT: &str = "line1";
+pub(super) const LONG: &str = "line1 line1 line1 line1 line1";
 /// Chromium's geometry tolerance: its layout unit, 1/64 CSS px.
 const TOLERANCE: f32 = 1. / 64.;
 
@@ -78,13 +79,13 @@ fn flagged(doc: &Document, row: NodeId) -> bool {
 }
 
 /// A hinted row and an unhinted twin given the same edits and widths.
-struct Pair {
-    hinted: (Document, NodeId),
+pub(super) struct Pair {
+    pub(super) hinted: (Document, NodeId),
     twin: (Document, NodeId),
 }
 
 impl Pair {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             hinted: row(true, SHORT),
             twin: row(false, SHORT),
@@ -98,7 +99,7 @@ impl Pair {
     /// the document's, not the row's: on some Taffy passes the hinted
     /// document lays out more than the twin, and a change that added
     /// layouts elsewhere could hide a reuse.
-    fn step(&mut self, text: &str, width: f32) -> bool {
+    pub(super) fn step(&mut self, text: &str, width: f32) -> bool {
         for (doc, target) in [&mut self.hinted, &mut self.twin] {
             set_first(doc, *target, text);
             resize(doc, width);
@@ -111,7 +112,7 @@ impl Pair {
 
 /// The hinted row's boxes are an unhinted fresh document's, built with
 /// `text` and resized once to `width`.
-fn assert_fresh(doc: &Document, target: NodeId, text: &str, width: f32, step: &str) {
+pub(super) fn assert_fresh(doc: &Document, target: NodeId, text: &str, width: f32, step: &str) {
     let (mut fresh, reference) = row(false, text);
     resize(&mut fresh, width);
     assert_eq!(boxes(doc, target), boxes(&fresh, reference), "{step}");
@@ -184,53 +185,4 @@ fn the_steps_hold_all_three_states_in_order() {
     // Then: an edited state between two original ones
     assert_eq!(states, [SHORT, LONG, SHORT]);
     assert_eq!((texts.len(), texts.len()), (REUSED.len(), FLAGGED.len()));
-}
-
-/// The widths around the exact fit, down through it and back up, and
-/// whether the row is reused at each. The proof asks for strictly more
-/// than the fit rounded up one f32 step, so one step above the fit goes
-/// through Taffy and two steps above is the narrowest reuse. Coming
-/// back up, the first width that fits is laid out by Taffy to prove it.
-fn around(fit: f32) -> [(f32, bool); 9] {
-    let above = fit.next_up();
-    let wide = above.next_up();
-    [
-        (300., true),
-        (wide, true),
-        (above, false),
-        (fit, false),
-        (fit.next_down(), false),
-        (fit, false),
-        (above, false),
-        (wide, false),
-        (300., true),
-    ]
-}
-
-/// From a row laid out at 300 by Taffy: a resize to 299, then `around`.
-fn assert_exact_fit_steps(pair: &mut Pair, state: &str) {
-    let laid = boxes(&pair.hinted.0, pair.hinted.1);
-    let fit = laid[2].location.x + laid[2].size.width;
-    assert!(pair.step(SHORT, 299.), "{state}: reused at 299");
-    for (index, (width, expect_reuse)) in around(fit).into_iter().enumerate() {
-        let step = format!("{state} step {index}: width {width} around fit {fit}");
-        // When
-        let reused = pair.step(SHORT, width);
-        // Then
-        assert_eq!(reused, expect_reuse, "{step}: reused in this update");
-        assert_fresh(&pair.hinted.0, pair.hinted.1, SHORT, width, &step);
-    }
-}
-
-#[test]
-fn the_row_crosses_its_exact_fit_in_both_directions_before_and_after_the_edit() {
-    // Given: a row that has crossed its fit and come back
-    let mut pair = Pair::new();
-    assert_exact_fit_steps(&mut pair, "original");
-    // When: edited to text that wraps, then restored
-    assert!(!pair.step(LONG, 300.), "the edited row is not reused");
-    assert_fresh(&pair.hinted.0, pair.hinted.1, LONG, 300., "edited");
-    assert!(!pair.step(SHORT, 300.), "Taffy proves the restored fit");
-    // Then
-    assert_exact_fit_steps(&mut pair, "restored");
 }

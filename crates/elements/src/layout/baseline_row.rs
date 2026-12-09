@@ -184,3 +184,7 @@ mod chromium;
 #[cfg(test)]
 #[path = "baseline_row_wpt_tests.rs"]
 mod wpt_tests;
+
+#[cfg(test)]
+#[path = "baseline_row_fit_tests.rs"]
+mod fit_tests;
