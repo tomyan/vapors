@@ -67,7 +67,10 @@ fn set_first(doc: &mut Document, row: NodeId, text: &str) {
 
 /// `LayoutBox::baseline_row_reused`: some answer in the row's cache came
 /// from reuse. It stays set through later Taffy passes until the cache is
-/// cleared, as an edit under the row does.
+/// cleared, as an edit under the row does: `settle` reads it to know that
+/// a cached answer skipped the labels' layout, so an edit under the row
+/// must check the labels still fit before keeping the cache. It does not
+/// say whether the last update reused the row; `Pair::step` answers that.
 fn flagged(doc: &Document, row: NodeId) -> bool {
     let slot = doc.boxes.slot_of(row).unwrap();
     doc.boxes.placed.boxes[slot].baseline_row_reused
