@@ -141,3 +141,52 @@ fn trunk_is_told_offline_and_both_versions_whatever_its_environment_holds() {
         ]
     );
 }
+
+#[test]
+fn the_trunk_command_gets_the_path_the_three_variables_and_no_trunk_config() {
+    // Given: a command that inherits a TRUNK_CONFIG and sets its own offline
+    let mut command = Command::new("trunk");
+    command.env("TRUNK_OFFLINE", "false");
+
+    // When
+    pin(&mut command, &pinned(), "/pinned:/usr/bin".into());
+
+    // Then
+    let set = |name: &str| {
+        let found = command.get_envs().find(|(key, _)| *key == name);
+        found.map(|(_, value)| value.map(|v| v.to_string_lossy().into_owned()))
+    };
+    assert_eq!(set("PATH"), Some(Some("/pinned:/usr/bin".to_owned())));
+    assert_eq!(set("TRUNK_OFFLINE"), Some(Some("true".to_owned())));
+    assert_eq!(
+        set("TRUNK_TOOLS_WASM_BINDGEN"),
+        Some(Some("0.2.1".to_owned()))
+    );
+    assert_eq!(
+        set("TRUNK_TOOLS_WASM_OPT"),
+        Some(Some("version_9".to_owned()))
+    );
+    assert_eq!(set("TRUNK_CONFIG"), Some(None), "removed, not inherited");
+}
+
+/// Every pin here is trunk's behaviour at one version. A change of
+/// trunk's version stops at this test until the checks are repeated.
+#[test]
+fn the_pinned_trunk_is_the_version_the_pins_were_proven_with() {
+    // Given
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let text = std::fs::read_to_string(root.join(".config/tools.toml")).expect("the tools file");
+    let tools = crate::tools::parse(&text).expect("valid");
+
+    // When
+    let trunk = tools.iter().find(|tool| tool.crate_name == "trunk");
+
+    // Then
+    assert_eq!(
+        trunk.map(|tool| tool.version.as_str()),
+        Some(TRUNK_PROVEN),
+        "trunk's version changed, and the web build's pins rest on trunk {TRUNK_PROVEN}'s \
+         behaviour; fix: repeat the checks under \"When trunk's version changes\" in \
+         docs/web.md, then set TRUNK_PROVEN in xtask/src/trunk_pins.rs to the new version"
+    );
+}
