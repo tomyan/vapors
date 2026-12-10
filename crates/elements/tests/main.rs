@@ -126,6 +126,7 @@ mod inline_baseline;
 mod inline_hits;
 mod inline_metrics;
 mod inline_styles;
+mod insert_checks_gathered;
 mod insert_checks_rows;
 mod insert_restyle;
 mod insert_restyle_many;
