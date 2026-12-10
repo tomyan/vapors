@@ -39,8 +39,8 @@ impl Taken {
     /// rects). The vacated are not sorted: no map is iterated on the
     /// walk that orders them (owners by slot, each owner's removed
     /// children as recorded, each child's boxes from their `children`
-    /// lists), and a removed subtree vacates a slot for every box of
-    /// it whose node was freed.
+    /// lists), and a removed subtree vacates only the boxes whose node
+    /// was freed.
     pub(crate) fn unclaimed(&self) -> Vec<(usize, Key)> {
         let mut freed: Vec<(usize, Key)> =
             (self.slots.iter().map(|(&key, &slot)| (slot, key))).collect();
