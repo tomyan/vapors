@@ -86,8 +86,8 @@ impl Runtime {
         let parent = self.current_owner;
         let (index, generation) = self.owners.insert(OwnerNode {
             parent,
-            children: Vec::new(),
-            nodes: Vec::new(),
+            children: crate::owned::Owned::default(),
+            nodes: crate::owned::Owned::default(),
             cleanups: Vec::new(),
             tasks: Vec::new(),
         });
