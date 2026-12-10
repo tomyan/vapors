@@ -3,6 +3,7 @@
 
 #![allow(dead_code)] // each test file uses a subset
 
+pub mod band_page;
 pub mod basics;
 pub mod block_page;
 pub mod changes;

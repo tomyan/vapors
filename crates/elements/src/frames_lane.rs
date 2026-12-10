@@ -222,3 +222,6 @@ pub(crate) use meeting::LaneInk;
 pub(crate) use seen::LaneSeen;
 #[path = "frames_lane_prime.rs"]
 mod prime;
+#[cfg(test)]
+#[path = "frames_lane_base_tests.rs"]
+mod base_tests;

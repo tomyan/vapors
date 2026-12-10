@@ -13,6 +13,7 @@ mod data_colours_oracle;
 mod filter_rows;
 mod fixed_text;
 mod gpu_compare_pixels;
+mod gpu_filter_band_pixels;
 mod layout;
 mod list_behaviour;
 mod list_layout;
