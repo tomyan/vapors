@@ -13,11 +13,17 @@ use super::{Key, Placed, Taken};
 
 impl Placed {
     /// Takes out the box at `slot`, `owner`'s, and the subtrees of the
-    /// children `edits` removes.
-    pub(crate) fn take_edited(&mut self, slot: usize, edits: &Edits, taken: &mut Taken) {
+    /// children `edits` removes, vacating in place those whose nodes
+    /// `arena` freed (`slots_vacate.rs`).
+    pub(crate) fn take_edited(
+        &mut self,
+        slot: usize,
+        (edits, arena): (&Edits, &crate::arena::Arena),
+        taken: &mut Taken,
+    ) {
         self.take_box(slot, taken);
         for &removed in &edits.removed {
-            self.take_subtree(removed, taken);
+            self.take_removed(removed, arena, taken);
         }
     }
 

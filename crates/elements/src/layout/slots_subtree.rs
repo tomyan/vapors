@@ -21,6 +21,9 @@ pub(crate) struct Taken {
     /// Those owners' slots, whose taken boxes' children were moved out
     /// and read empty: `reshaped` refuses to compare them.
     pub(crate) moved_out: FxHashSet<usize>,
+    /// The slots of removed subtrees vacated in place, with their keys
+    /// (`slots_vacate.rs`): freed and reported like the unclaimed.
+    pub(super) vacated: Vec<(usize, Key)>,
     /// Debug builds: those owners' old children, to check the derived run
     /// against the compared one (`Rebuilt::subtrees`).
     #[cfg(debug_assertions)]
@@ -30,7 +33,16 @@ pub(crate) struct Taken {
 impl Taken {
     /// The taken slots no new box took, with the key each held.
     pub(crate) fn unclaimed(&self) -> Vec<(usize, Key)> {
-        self.slots.iter().map(|(&key, &slot)| (slot, key)).collect()
+        let unclaimed = self.slots.iter().map(|(&key, &slot)| (slot, key));
+        unclaimed.chain(self.vacated.iter().copied()).collect()
+    }
+
+    /// The boxes taken out into `self`, and those vacated in place.
+    pub(crate) fn counts(&self) -> super::super::rebuilt::TakenCounts {
+        super::super::rebuilt::TakenCounts {
+            taken: self.boxes.len(),
+            vacated: self.vacated.len(),
+        }
     }
 
     /// The slot `key` held, when its box was taken and not put back.
@@ -176,10 +188,20 @@ impl Placed {
 
     /// Frees the taken slots no new box took, once every subtree is put.
     pub(crate) fn free_taken(&mut self, taken: &Taken) {
-        for slot in taken.slots.values() {
-            self.lanes.borrow_mut().forget(*slot);
+        debug_assert!(
+            taken
+                .vacated
+                .iter()
+                .all(|&(_, key)| self.slots.of(key).is_none()),
+            "a vacated box's key holds a slot: a box built this update has the key of a freed \
+             node, or the vacate kept its key (`slots_vacate.rs`)"
+        );
+        let vacated = taken.vacated.iter().map(|&(slot, _)| slot);
+        let freed: Vec<usize> = taken.slots.values().copied().chain(vacated).collect();
+        for &slot in &freed {
+            self.lanes.borrow_mut().forget(slot);
         }
-        self.slots.free.extend(taken.slots.values().copied());
+        self.slots.free.extend(freed);
         self.slots.free.sort_unstable_by(|a, b| b.cmp(a));
         debug_assert_eq!(
             misplaced(&self.boxes),
