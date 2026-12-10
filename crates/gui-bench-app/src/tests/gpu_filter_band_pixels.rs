@@ -1,12 +1,13 @@
 //! The dashboard's filter and sort clicks draw only their damage (entry
 //! 321, slice 5): the orders list is a framed lane that clips its rows
-//! with rounded corners, so hiding or showing refunded orders, or
-//! sorting, once drew the whole window (`FramesMoved`). Each frame now
-//! draws regions, changes no pixel outside its damage
-//! (`Painted::damage_since`), and equals a full draw of the same state.
+//! with rounded corners, so hiding or showing refunded orders once drew
+//! the whole window (`FramesMoved`). Each such frame now draws regions
+//! and changes no pixel outside its damage (`Painted::damage_since`).
+//! Sorting still draws whole (`OrderWalked`: a reorder is outside the
+//! slice). Every frame equals a full draw of the same state.
 
 use vapors_app::{Drew, ElementsApp};
-use vapors_elements::Document;
+use vapors_elements::{DamageDecline, Document};
 use vapors_gpu_harness::{Gpu, gpu, read_rgba8};
 use vapors_platform::{App, Frame, Instant};
 use vapors_scene::Rect;
@@ -93,11 +94,11 @@ fn gpu_filter_and_sort_frames_draw_only_their_damage() {
     let mut app = ElementsApp::new(mounted.document.clone());
     let mut before = draw(&mut app, &gpu);
 
-    for (step, point) in [
-        ("hide", FILTER),
-        ("show", FILTER),
-        ("hide again", FILTER),
-        ("sort", SORT),
+    for (step, point, banded) in [
+        ("hide", FILTER, true),
+        ("show", FILTER, true),
+        ("hide again", FILTER, true),
+        ("sort", SORT, false),
     ] {
         // When
         let drawn = mounted
@@ -117,21 +118,26 @@ fn gpu_filter_and_sort_frames_draw_only_their_damage() {
             "{step}: the orders list is not framed: {counts:#?}"
         );
         let drew = app.frame_counts().drew;
-        let damage = doc
-            .painted()
-            .expect("painted")
-            .damage_since(drawn)
-            .map(<[Rect]>::to_vec);
-        assert!(
-            matches!(drew, Drew::Regions(n) if n > 0),
-            "{step}: drew {drew:?}, {counts:#?}"
-        );
-        let damage = damage.expect("known damage");
-        assert_eq!(
-            outside(&before, &after, &damage),
-            None,
-            "{step}: a pixel changed outside {damage:?}"
-        );
+        if banded {
+            let damage = doc.painted().expect("painted").damage_since(drawn);
+            assert!(
+                matches!(drew, Drew::Regions(n) if n > 0),
+                "{step}: drew {drew:?}, {counts:#?}"
+            );
+            let damage = damage.expect("known damage");
+            assert_eq!(
+                outside(&before, &after, damage),
+                None,
+                "{step}: a pixel changed outside {damage:?}"
+            );
+        } else {
+            assert!(matches!(drew, Drew::Whole(_)), "{step}: drew {drew:?}");
+            assert_eq!(
+                counts.damage_decline,
+                Some(DamageDecline::OrderWalked),
+                "{step}: {counts:#?}"
+            );
+        }
         drop(doc);
         mounted.document.borrow_mut().forget_kept();
         let full = draw(&mut ElementsApp::new(mounted.document.clone()), &gpu);

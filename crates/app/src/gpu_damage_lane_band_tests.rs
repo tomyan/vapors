@@ -1,10 +1,11 @@
-//! Frames after rows of a framed, clipped list are removed, put in or
-//! reordered draw only their damage (entry 321, slice 5), and are right:
+//! Frames after rows of a framed, clipped list are removed or put in
+//! draw only their damage (entry 321, slice 5), and are right:
 //! every pixel that differs from the frame before lies inside the
 //! update's damage (`Painted::damage_since`), and the frame equals a
 //! full draw of the same state. The list hides its overflow with rounded
 //! corners, has a background, border and shadow, and a sibling follows
-//! it, so ink that its height moves is checked too.
+//! it, so ink that its height moves is checked too. A reorder still draws
+//! whole (`OrderWalked`, outside the slice), and is right.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -131,7 +132,7 @@ fn remove(at: usize) -> impl Fn(&Page) {
 }
 
 #[test]
-fn gpu_rows_removed_put_in_and_moved_draw_only_their_damage() {
+fn gpu_rows_removed_and_put_in_draw_only_their_damage() {
     let gpu = gpu();
     let (page, twin) = (page(false), page(false));
     let mut app = ElementsApp::new(page.doc.clone());
@@ -142,14 +143,9 @@ fn gpu_rows_removed_put_in_and_moved_draw_only_their_damage() {
         doc.set_attribute(node, "class", "row odd");
         doc.insert_before(page.list, node, Some(page.rows[9]));
     };
-    let moved = |page: &Page| {
-        page.doc
-            .borrow_mut()
-            .insert_before(page.list, page.rows[20], Some(page.rows[12]));
-    };
     // The first row removed changes the list's top row, which a band
     // starting a row low would miss.
-    let edits = [&remove(0) as &dyn Fn(&Page), &remove(3), &put_in, &moved];
+    let edits = [&remove(0) as &dyn Fn(&Page), &remove(3), &put_in];
     for edit in edits {
         frame = step(&gpu, (&mut app, frame), (&page, &twin), edit);
     }
@@ -177,4 +173,24 @@ fn gpu_a_row_removed_above_a_scrolled_view_draws_only_its_damage() {
     let mut app = ElementsApp::new(page.doc.clone());
     let frame = draw(&mut app, &gpu, SIZE);
     step(&gpu, (&mut app, frame), (&page, &twin), remove(10));
+}
+
+#[test]
+fn gpu_a_reordered_row_draws_whole_and_right() {
+    let gpu = gpu();
+    let (page, twin) = (page(false), page(false));
+    let mut app = ElementsApp::new(page.doc.clone());
+    draw(&mut app, &gpu, SIZE);
+    for p in [&page, &twin] {
+        p.doc
+            .borrow_mut()
+            .insert_before(p.list, p.rows[20], Some(p.rows[12]));
+    }
+    let after = draw(&mut app, &gpu, SIZE);
+    let drew = app.frame_counts().drew;
+    assert!(matches!(drew, Drew::Whole(_)), "drew {drew:?}");
+    assert!(
+        after == full_draw(&twin.doc, &gpu, SIZE),
+        "the frame differs from a full draw"
+    );
 }

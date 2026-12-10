@@ -5,7 +5,7 @@
 
 use crate::support;
 
-use support::band_page::{CLIPPED, INKED, SCROLLED, band_page, view};
+use support::band_page::{CLIPPED, INKED, SCROLLED, band_page, covered, view};
 use support::oracle::assert_matches_full;
 use vapors_dom::Dom;
 use vapors_elements::{DamageDecline, Document};
@@ -118,4 +118,40 @@ fn a_list_that_does_not_clip_its_rows_still_declines() {
     // Then: a full redraw (its base holds no clip, so only its rows start elsewhere)
     assert_eq!(damage, None);
     assert_eq!(counts.damage_decline, Some(DamageDecline::LanesMoved));
+}
+
+#[test]
+fn a_removed_row_whose_absolute_child_inks_outside_the_list_has_that_ink_damaged() {
+    // Given: row 3 holds an absolute box placed against the viewport, over
+    // the header above the list, outside the list's clip
+    let css = format!(
+        "{CLIPPED} {INKED} .abs {{ position: absolute; left: 0; top: 0; \
+        width: 50px; height: 10px; background-color: #f00; }}"
+    );
+    let page = band_page(100, &css, false);
+    let abs = {
+        let mut doc = page.doc.borrow_mut();
+        let abs = doc.create_element("div");
+        doc.set_attribute(abs, "class", "abs");
+        doc.append(page.rows[3], abs);
+        doc.update(view()).expect("updates");
+        abs
+    };
+    let ink = page.device_box(abs);
+    assert!(
+        ink.bottom <= page.device_box(page.list).top,
+        "the box is above the list"
+    );
+
+    // When
+    let (counts, damage) = page.edited(|page| page.doc.borrow_mut().remove(page.rows[3]));
+
+    // Then: a full redraw, or damage that covers the box's old ink
+    if let Some(rects) = damage {
+        assert!(
+            covered(&rects, ink),
+            "{ink:?} not in {rects:?}: {counts:#?}"
+        );
+    }
+    assert_matches_full(&page.doc, view(), "after the removal");
 }

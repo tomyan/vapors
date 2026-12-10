@@ -1,15 +1,17 @@
-//! Known damage when rows of a framed lane are removed, put in or
-//! reordered (entry 321, slice 5): the update names rects rather than
-//! declining (`FramesMoved` when the list's clip follows its rows,
-//! `LanesMoved` when later rows start elsewhere), and the rects cover
+//! Known damage when rows of a framed lane are removed or put in (entry
+//! 321, slice 5): the update names rects rather than declining
+//! (`FramesMoved` when the list's clip follows its rows, `LanesMoved`
+//! when later rows start elsewhere), and the rects cover
 //! every change: a debug build checks them against the scenes before
 //! and after (`damage_check.rs`), and each case matches a full update.
+//! A reorder still declines (`OrderWalked`), outside the slice.
 
 use crate::support;
 
 use support::band_page::{CLIPPED, INKED, SHORT_ROWS, band_page, covered, view};
 use support::oracle::assert_matches_full;
 use vapors_dom::Dom;
+use vapors_elements::DamageDecline;
 
 #[test]
 fn removing_rows_of_a_clipped_list_gives_known_damage() {
@@ -87,7 +89,7 @@ fn a_sibling_after_the_list_moved_by_its_height_is_inside_the_damage() {
 }
 
 #[test]
-fn a_keyed_reorder_in_a_clipped_list_gives_known_damage() {
+fn a_keyed_reorder_in_a_clipped_list_still_declines_as_its_order_is_walked() {
     // Given
     let page = band_page(100, &format!("{CLIPPED} {INKED}"), false);
 
@@ -98,8 +100,9 @@ fn a_keyed_reorder_in_a_clipped_list_gives_known_damage() {
             .insert_before(page.list, page.rows[8], Some(page.rows[3]));
     });
 
-    // Then
-    assert_eq!(counts.damage_decline, None, "{counts:#?}");
-    assert!(damage.is_some_and(|rects| !rects.is_empty()));
+    // Then: a full redraw; reorders are outside slice 5 (the paint order
+    // is walked again, a decline of its own), and a later slice flips this
+    assert_eq!(damage, None);
+    assert_eq!(counts.damage_decline, Some(DamageDecline::OrderWalked));
     assert_matches_full(&page.doc, view(), "after the reorder");
 }
