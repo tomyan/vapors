@@ -108,8 +108,23 @@ page under `/vapors/` asks the server root for them and stays at
 `starting`.
 
 `cargo xtask ci` runs `wasm` between `clippy` and `unit`. The package is
-`web.package` in `.config/factory.toml`. Trunk downloads `wasm-opt` on
-the first release build.
+`web.package` in `.config/factory.toml`.
+
+Trunk downloads nothing. The package's `Trunk.toml` sets it offline and
+requires the wasm-bindgen and wasm-opt versions `.config/tools.toml`
+pins; `cargo xtask web` refuses to build when the two files differ.
+`cargo xtask setup` fetches wasm-opt and checks its hashes, and
+`cargo xtask web` puts it first on trunk's PATH. A release
+`trunk build` run by hand in the package needs a `wasm-opt` of that
+version on PATH, or trunk refuses; link the installed one:
+
+```
+mkdir -p target/trunk-tools
+ln -sf ~/.local/share/factory/bin/wasm-opt-version_131 target/trunk-tools/wasm-opt
+PATH="$PWD/target/trunk-tools:$PATH" trunk build --release
+```
+
+A debug build (`trunk build`, `trunk serve`) runs no wasm-opt.
 
 ## Serve on the tailnet
 

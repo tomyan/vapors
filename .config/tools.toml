@@ -46,3 +46,16 @@ chromium.tree = "chrome-linux"
 chromium.sha256 = "7321fac2cbf1f38507da755cda6a02e77585cdf189602294bb45a230e36a838b"
 chromium.member = "chrome-linux/chrome"
 chromium.binary_sha256 = "c620e14927d98bd65fe92a9061486353a0610e45102a010fab4d8f567a84ba4c"
+# The wasm-opt trunk runs on every release web build (binaryen
+# version_131, the version trunk 0.22.0 downloads when none is on PATH:
+# its `default_version`, src/tools.rs). Trunk is offline
+# (crates/web-demo/Trunk.toml) and takes this one from a directory xtask
+# puts first on its PATH (xtask/src/trunk_pins.rs). sha256 is the
+# archive's and equals the release's own .sha256 file; binary_sha256 is
+# bin/wasm-opt's, the same file trunk had downloaded to ~/.cache/trunk
+# on the dev box (both 2026-12-10). One static binary, no library.
+wasm-opt.version = "version_131"
+wasm-opt.url = "https://github.com/WebAssembly/binaryen/releases/download/version_131/binaryen-version_131-x86_64-linux.tar.gz"
+wasm-opt.sha256 = "b5bf1f0eaf17c63ee588ff7a5954dc8f6ce2c26989051c66f24dfe9ece3e46db"
+wasm-opt.member = "binaryen-version_131/bin/wasm-opt"
+wasm-opt.binary_sha256 = "bad4b6524b2c8e4b27b9aa69bde1a4b9a05ec8887c77ef0d34300f5825acd97c"
