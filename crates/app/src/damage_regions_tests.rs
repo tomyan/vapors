@@ -93,3 +93,45 @@ fn regions_of_half_the_target_or_less_are_drawn_as_regions() {
     // Then
     assert_eq!(draw, Draw::Regions(vec![s(0, 0, 100, 50)]));
 }
+
+/// Every order of `items`.
+fn orders(items: &[Rect]) -> Vec<Vec<Rect>> {
+    if items.len() <= 1 {
+        return vec![items.to_vec()];
+    }
+    let mut all = Vec::new();
+    for first in 0..items.len() {
+        let mut rest = items.to_vec();
+        let head = rest.remove(first);
+        for mut order in orders(&rest) {
+            order.insert(0, head);
+            all.push(order);
+        }
+    }
+    all
+}
+
+#[test]
+fn the_regions_are_the_same_set_for_every_order_of_the_rects() {
+    // Given: the first two touch; the third touches neither, and touches
+    // their bounds; the last two are apart from all
+    let rects = [
+        Rect::new(0., 0., 10., 10.),
+        Rect::new(0., 10., 5., 30.),
+        Rect::new(10., 12., 20., 20.),
+        Rect::new(60., 60., 70., 70.),
+        Rect::new(40., 0., 45., 5.),
+    ];
+    let expected = vec![s(0, 0, 20, 30), s(40, 0, 5, 5), s(60, 60, 10, 10)];
+
+    for order in orders(&rects) {
+        // When
+        let Draw::Regions(mut regions) = of(&order, SIZE) else {
+            panic!("{order:?} drew the target whole");
+        };
+        regions.sort_unstable_by_key(|r| (r.x, r.y));
+
+        // Then
+        assert_eq!(regions, expected, "from {order:?}");
+    }
+}

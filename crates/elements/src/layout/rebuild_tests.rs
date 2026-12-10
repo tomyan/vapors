@@ -66,3 +66,39 @@ fn a_new_key_in_a_freed_slot_starts_with_an_empty_cache_layout_and_hoisted_list(
     assert!(fresh.hoisted.is_empty(), "hoisted");
     assert!(fresh.layout.size.width == 0.0, "layout");
 }
+
+/// How many children `fan` gives node 1: enough that the freed slots'
+/// order in the hash map is not ascending (seen: without the sort in
+/// `Taken::unclaimed` the test below fails).
+const FANNED: usize = 64;
+
+/// Node 1 with `FANNED` children, nodes 2 on, each in the slot after
+/// the one before.
+fn fan() -> Placed {
+    let children: Vec<usize> = (1..=FANNED).collect();
+    let mut spec: Vec<(u64, &[usize])> = vec![(1, &children)];
+    spec.extend((2..).take(FANNED).map(|node| (node, &[][..])));
+    Placed::default().slots.place(tree(&spec))
+}
+
+#[test]
+fn the_freed_slots_are_given_in_ascending_order() {
+    // Given: node 1's subtree taken out, its children in slots 1 on
+    let mut placed = fan();
+    let mut taken = Taken::default();
+    placed.take_subtree(0, &mut taken);
+
+    // When: node 1 is built again with no child
+    placed.put_subtree(
+        tree(&[(1, &[])]),
+        &rustc_hash::FxHashMap::default(),
+        &mut taken,
+    );
+    let freed: Vec<usize> = (taken.unclaimed().into_iter())
+        .map(|(slot, _)| slot)
+        .collect();
+
+    // Then
+    let ascending: Vec<usize> = (1..=FANNED).collect();
+    assert_eq!(freed, ascending);
+}
