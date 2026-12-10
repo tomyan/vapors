@@ -23,6 +23,12 @@ pub struct UpdateCounts {
     /// same nodes at any size (`insert_checks_rows.rs`) and each for
     /// the same work.
     pub nodes_checked: usize,
+    /// Nodes the style phase gathered from the subtrees added since the
+    /// last update, before those also marked were merged (`style_checks.rs`,
+    /// `added_subtrees`); 0 when it checks every node. Each insert
+    /// records its child as added, so a subtree built node by node
+    /// records every node in it.
+    pub added_nodes_gathered: usize,
     /// Elements the style phase checked again after restyling: those
     /// restyled, marked or added since the last update; every element
     /// on the first update.

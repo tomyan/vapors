@@ -17,16 +17,20 @@ use crate::kept_checks::KeptChecks;
 impl Document {
     /// The nodes under the root to check again, each once: every one
     /// when nothing was checked yet or every box is marked; else the
-    /// marked nodes and each added subtree, text nodes included.
-    pub(crate) fn touched(&self) -> Vec<NodeId> {
+    /// marked nodes and each added subtree, text nodes included. With
+    /// them, the nodes gathered from the added subtrees (0 when every
+    /// node is checked), for `UpdateCounts::added_nodes_gathered`.
+    pub(crate) fn touched(&self) -> (Vec<NodeId>, usize) {
         if self.checks.all || self.boxes.marks.all {
-            return nodes(&self.arena, self.root());
+            return (nodes(&self.arena, self.root()), 0);
         }
         let mut touched = self.marked();
-        touched.extend(self.added_subtrees());
+        let added = self.added_subtrees();
+        let gathered = added.len();
+        touched.extend(added);
         touched.sort_by_key(|node| node.0);
         touched.dedup();
-        touched
+        (touched, gathered)
     }
 
     /// The box-marked and check-marked nodes still in the tree.
@@ -38,31 +42,20 @@ impl Document {
             .collect()
     }
 
-    /// The nodes of each subtree added since the last update and still
-    /// in the tree.
-    fn added_subtrees(&self) -> Vec<NodeId> {
-        let added = self.checks.added.iter().copied();
-        added
-            .filter(|&node| self.attached(node))
-            .flat_map(|node| nodes(&self.arena, node))
-            .collect()
-    }
-
     /// The elements among `touched`, and the elements restyled, each
     /// once.
     pub(crate) fn rechecked(&self, touched: Vec<NodeId>) -> Vec<NodeId> {
-        let restyled = &self
-            .kept
-            .as_ref()
-            .expect("restyle keeps the styles")
-            .restyled_nodes;
+        let kept = self.kept.as_ref().expect("restyle keeps the styles");
+        // `touched` holds attached nodes only; a restyled one may have
+        // left the tree since
+        let restyled = kept.restyled_nodes.iter().copied();
         let all: HashSet<NodeId> = touched
             .into_iter()
-            .chain(restyled.iter().copied())
+            .chain(restyled.filter(|&node| self.attached(node)))
             .collect();
         let mut nodes: Vec<NodeId> = all
             .into_iter()
-            .filter(|&node| self.is_element(node) && self.attached(node))
+            .filter(|&node| self.is_element(node))
             .collect();
         nodes.sort_by_key(|node| node.0);
         nodes
@@ -74,7 +67,16 @@ impl Document {
 
     /// Whether `node` is in the tree under the root.
     pub(crate) fn attached(&self, node: NodeId) -> bool {
-        self.arena.contains(node) && self.chain(node).last() == Some(&self.root())
+        self.arena.contains(node) && self.top_of(node) == self.root()
+    }
+
+    /// The ancestor of `node` with no parent, or `node`.
+    fn top_of(&self, node: NodeId) -> NodeId {
+        let mut at = node;
+        while let Some(parent) = self.parent(at) {
+            at = parent;
+        }
+        at
     }
 
     /// Checks `nodes`' tags, attributes, text, listeners and `style`
@@ -221,3 +223,6 @@ fn unmarked(node: &str, checks: &str) -> ElementError {
 #[cfg(test)]
 #[path = "style_checks_tests.rs"]
 mod tests;
+
+#[path = "style_checks_added.rs"]
+mod added;
