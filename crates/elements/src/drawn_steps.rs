@@ -119,6 +119,8 @@ impl DrawnSteps {
         IndexCounts {
             moved: self.drawn.take_moved(),
             rebuilds: 0,
+            frames_rebuilt: 0,
+            afresh_many: 0,
             blocks: self.drawn.block_count(),
         }
     }

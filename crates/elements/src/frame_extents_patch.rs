@@ -21,7 +21,11 @@ impl Extents {
         (drawn, slots): (&DrawnSteps, usize),
         boxes: &[Option<KeptBox>],
     ) {
-        if steps.len() > REBUILD.max(self.short / 16) {
+        let many = steps.len() > REBUILD.max(self.short / 16);
+        if many && slots == self.at.len() && self.frames_patched(steps, boxes) {
+            return;
+        }
+        if many {
             let rebuilds = self.rebuilds + 1;
             *self = Self::of(drawn, slots, boxes);
             self.rebuilds = rebuilds;
@@ -46,6 +50,8 @@ impl Extents {
         IndexCounts {
             moved: std::mem::take(&mut self.moved),
             rebuilds: std::mem::take(&mut self.rebuilds),
+            frames_rebuilt: std::mem::take(&mut self.frames_rebuilt),
+            afresh_many: 0,
             blocks: self.blocks,
         }
     }
@@ -67,7 +73,7 @@ impl Extents {
     /// The totals with `entry` counted out, or a panic naming its label
     /// when either would go below zero: an entry counted out that was
     /// never counted in.
-    fn count_out(&mut self, entry: &Entry) {
+    pub(super) fn count_out(&mut self, entry: &Entry) {
         let items = self.items.checked_sub(entry.items);
         let short = self.short.checked_sub(usize::from(!entry.tall()));
         let (Some(items), Some(short)) = (items, short) else {

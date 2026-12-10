@@ -8,8 +8,10 @@
 //! is outside them. A step with a surface (kept in its batch when
 //! culled) or a bound that is not a number spans every view. Patched
 //! for the steps painted again, shifted or freed, in place when a step
-//! keeps its position; made afresh when paint order is walked or more
-//! steps are patched at once than `REBUILD` allows. A debug build
+//! keeps its position; made afresh when paint order is walked, and
+//! frame by frame when more steps are patched at once than `REBUILD`
+//! allows (`frame_extents_touched.rs`), whole if those frames hold over
+//! half the entries. A debug build
 //! compares it with one made afresh after every paint
 //! (`kept_paint_check.rs`). The short entries are kept in blocks
 //! (`blocks.rs`): one put in or taken out moves at most a block's tail.
@@ -25,7 +27,8 @@ use crate::paint_order::Step;
 use crate::scene_view::frame_items;
 
 /// Patching more steps than this, or than a sixteenth of the entries,
-/// makes the index afresh: each patch is a search and a block's move.
+/// makes the frames they touch afresh, or the whole index when those
+/// hold over half its entries: each patch is a search and a block's move.
 pub(crate) const REBUILD: usize = 64;
 
 /// One drawing step in its frame's index.
@@ -68,6 +71,9 @@ pub(crate) struct Extents {
     /// Times a patch made the index afresh since the last take, for
     /// `UpdateCounts`.
     rebuilds: usize,
+    /// Frames a patch made again whole since the last take
+    /// (`frame_extents_touched.rs`), for `UpdateCounts`.
+    frames_rebuilt: usize,
     /// Entries the patches moved since the last take, and the blocks
     /// every frame's entries hold: running totals, so no update sums
     /// over the frames (`IndexCounts`).
@@ -98,6 +104,7 @@ impl Extents {
             frames: FxHashMap::default(),
             at: vec![[None; 3]; slots],
             rebuilds: 0,
+            frames_rebuilt: 0,
             moved: 0,
             blocks: 0,
             spanning: FxHashMap::default(),
@@ -185,6 +192,8 @@ mod query;
 mod spans;
 #[path = "frame_extents_splice.rs"]
 mod splice;
+#[path = "frame_extents_touched.rs"]
+mod touched;
 
 #[cfg(test)]
 #[path = "frame_extents_tests.rs"]
@@ -197,3 +206,7 @@ mod tall_tests;
 #[cfg(test)]
 #[path = "frame_extents_moves_tests.rs"]
 mod moves_tests;
+
+#[cfg(test)]
+#[path = "frame_extents_touched_tests.rs"]
+mod touched_tests;

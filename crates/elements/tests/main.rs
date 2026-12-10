@@ -169,6 +169,7 @@ mod lane_frames;
 mod lane_frames_moved;
 mod lane_ink_spliced;
 mod lane_lend;
+mod lane_rows_index;
 mod lane_scrollers;
 mod lane_shapes;
 mod lane_size_queries;
