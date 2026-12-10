@@ -34,8 +34,12 @@ fn a_lock_with_another_wasm_bindgen_is_refused_naming_both_and_the_fix() {
     );
     assert!(
         refused
-            .contains("cargo update -p wasm-bindgen -p wasm-bindgen-futures -p js-sys -p web-sys"),
-        "the four crates move together: {refused}"
+            .contains("restore a lock that holds 0.2.129: `git checkout <commit> -- Cargo.lock`"),
+        "the fix that takes the lock back to the pin: {refused}"
+    );
+    assert!(
+        refused.contains("helps only when the newest wasm-bindgen is 0.2.129"),
+        "the four-crate update is not offered as a fix: {refused}"
     );
 }
 
@@ -61,6 +65,30 @@ fn a_second_wasm_bindgen_of_another_version_is_refused() {
 }
 
 #[test]
+fn a_first_wasm_bindgen_of_another_version_is_refused() {
+    // Given: the differing entry before the agreeing one
+    let text = format!("{}{}", lock("0.2.130"), lock("0.2.129"));
+
+    // When
+    let refused = agree(&text, "0.2.129").expect_err("the first differs");
+
+    // Then
+    assert!(refused.contains("wasm-bindgen 0.2.130"), "{refused}");
+}
+
+#[test]
+fn a_name_line_spaced_unlike_cargo_writes_it_is_still_compared() {
+    // Given
+    let text = "[[package]]\nname=\"wasm-bindgen\"\nversion = \"0.2.130\"\n";
+
+    // When
+    let refused = agree(text, "0.2.129").expect_err("another version");
+
+    // Then
+    assert!(refused.contains("wasm-bindgen 0.2.130"), "{refused}");
+}
+
+#[test]
 fn a_lock_without_wasm_bindgen_agrees() {
     assert_eq!(agree("version = 4\n", "0.2.129"), Ok(()));
 }
@@ -72,6 +100,15 @@ fn an_entry_with_no_version_line_is_refused_naming_the_line() {
 
     // When
     let refused = agree(text, "0.2.129").expect_err("no version line");
+
+    // Then
+    assert!(refused.contains("Cargo.lock:3:"), "{refused}");
+}
+
+#[test]
+fn a_name_on_the_last_line_is_refused_naming_the_line_after() {
+    // When
+    let refused = agree("[[package]]\nname = \"wasm-bindgen\"", "0.2.129").expect_err("cut off");
 
     // Then
     assert!(refused.contains("Cargo.lock:3:"), "{refused}");
