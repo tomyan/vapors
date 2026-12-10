@@ -19,13 +19,21 @@ const ROWS: usize = 6;
 /// A list of `ROWS` rows of class `r`, each with a cell of class `c`,
 /// mounted under `css` by one update; the list and its rows.
 fn mounted(css: &str) -> (Document, NodeId, Vec<NodeId>) {
+    mounted_with(css, None)
+}
+
+/// As `mounted`, with the row at `other` of class `x` instead.
+fn mounted_with(css: &str, other: Option<usize>) -> (Document, NodeId, Vec<NodeId>) {
     let mut doc = Document::new(FontSystem::bundle_only());
     // unscoped: a scoped sheet's selectors match only its components' elements
     doc.add_stylesheet("rows", css).expect("parses");
     let list = doc.create_element("div");
     doc.append(doc.body(), list);
     let rows = (0..ROWS).map(|_| row(&mut doc)).collect::<Vec<_>>();
-    for &row in &rows {
+    for (at, &row) in rows.iter().enumerate() {
+        if other == Some(at) {
+            doc.set_attribute(row, "class", "x");
+        }
         doc.append(list, row);
     }
     doc.update(viewport()).expect("mounts");
@@ -210,4 +218,25 @@ fn rows_under_sheets_whose_sibling_selectors_key_other_elements_restyle_only_the
         4,
         "two inserted rows of two elements"
     );
+}
+
+#[test]
+fn a_sibling_a_walk_skipped_that_takes_the_key_class_later_in_the_update_restyles() {
+    // Given: the fourth row cannot match `.r ~ .r`
+    let (mut doc, list, rows) = mounted_with(".r ~ .r { color: rgb(1 2 3); }", Some(3));
+    let before = format!("{:?}", doc.computed_style(rows[3]));
+
+    // When: a walk passes it, it takes the class, and a later walk stops there
+    change(&mut doc, (list, &rows), Change::Insert, 0);
+    doc.set_attribute(rows[3], "class", "r");
+    change(&mut doc, (list, &rows), Change::Insert, 1);
+
+    // Then: its style changed, as a full restyle has it
+    doc.update(viewport()).expect("updates");
+    assert_ne!(
+        before,
+        format!("{:?}", doc.computed_style(rows[3])),
+        "the fourth row takes the colour"
+    );
+    assert_fresh(&mut doc, "the fourth row keyed after the first walk");
 }

@@ -19,7 +19,7 @@ fn reaches(keys: &SiblingKeys, tag: &str, id: Option<&str>, class: &str) -> bool
     if let Some(id) = id {
         doc.set_attribute(element, "id", id);
     }
-    keys.reach(&ElementRef::new(&doc.arena, element))
+    keys.may_restyle(&ElementRef::new(&doc.arena, element))
 }
 
 #[test]
@@ -64,4 +64,14 @@ fn compounds_with_no_tag_id_or_class_reach_every_sibling() {
         let keys = keys(&format!("{unkeyed} {{ color: red; }}"));
         assert!(reaches(&keys, "span", None, "z"), "{unkeyed}");
     }
+}
+
+#[test]
+fn an_id_alone_keys_a_compound() {
+    // Given
+    let keys = keys("#x + #y { color: red; }");
+
+    // Then
+    assert!(reaches(&keys, "div", Some("y"), ""));
+    assert!(!reaches(&keys, "div", Some("x"), ""));
 }

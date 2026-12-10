@@ -7,6 +7,9 @@
 //! selector with combinators, keep every reached sibling marked.
 //! Kept once per sheet added, as `SiblingDeps` is; a sheet added marks
 //! every element, so the keys never change within an update's marks.
+//! Which siblings they match changes with a sibling's tag, id or class,
+//! and every such write marks that sibling itself (`mark_changed`), so
+//! one skipped here and keyed later in the update is still restyled.
 
 use vapors_css::ast::Stylesheet;
 use vapors_css::selector::{Compound, Element, Selector};
@@ -46,7 +49,7 @@ impl SiblingKeys {
 
     /// Whether a reached sibling `element` can match a reaching
     /// compound, so its style can change with its siblings.
-    pub(crate) fn reach(&self, element: &impl Element) -> bool {
+    pub(crate) fn may_restyle(&self, element: &impl Element) -> bool {
         self.every || self.keys.iter().any(|key| key.may_match(element))
     }
 }

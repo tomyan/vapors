@@ -44,7 +44,7 @@ impl Document {
         let keys = std::rc::Rc::clone(&self.sheets.sibling_keys);
         for node in reached(element, deps, &mut self.dirty.walked) {
             // a sibling no reaching compound can match keeps its style
-            if !keys.reach(&ElementRef::new(&self.arena, node)) {
+            if !keys.may_restyle(&ElementRef::new(&self.arena, node)) {
                 continue;
             }
             if deps.descendants {
@@ -99,9 +99,11 @@ fn reached(element: ElementRef<'_>, deps: SiblingDeps, walked: &mut Walked) -> V
 /// first one already in `walked`, each added to it.
 ///
 /// The stop holds by this invariant: every sibling past a node in
-/// `walked`, in its direction, that the sheets' `SiblingKeys` reach is
-/// marked this update (the keys change only with a sheet added, which
-/// marks every element). The walk that
+/// `walked`, in its direction, that the sheets' `SiblingKeys` may
+/// restyle is marked this update. The keys change only with a sheet
+/// added, which marks every element; a sibling whose class or id
+/// changes after a walk skipped it is marked by that write
+/// (`mark_changed`). The walk that
 /// added the node went on to the end, or to a walked node past which
 /// the same holds. A child inserted since, a moved one included, is
 /// marked with its subtree and runs its own walk from its new place
