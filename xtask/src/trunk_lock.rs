@@ -5,11 +5,15 @@
 //! would reach the build with the other version; this check refuses it
 //! first, in the tools step and before every trunk run.
 
+use crate::trunk_pins::WASM_BINDGEN_CLI;
+
 /// The crate whose locked version the CLI must equal.
 const CRATE: &str = "wasm-bindgen";
 
-/// The `[tools]` entry that pins the CLI.
-const CLI: &str = "wasm-bindgen-cli";
+/// The command that moves the crate. wasm-bindgen-futures, js-sys and
+/// web-sys each require one exact wasm-bindgen, so cargo refuses to
+/// move it alone (`cargo update -p wasm-bindgen --precise ...` fails).
+const FAMILY: &str = "`cargo update -p wasm-bindgen -p wasm-bindgen-futures -p js-sys -p web-sys`";
 
 /// Refuses unless every `wasm-bindgen` in `lock`, the text of
 /// `Cargo.lock`, has the version `cli`, the pinned CLI's. A lock
@@ -23,11 +27,12 @@ pub fn agree(lock: &str, cli: &str) -> Result<(), String> {
     for locked in versions(lock)? {
         if locked != cli {
             return Err(format!(
-                "Cargo.lock holds {CRATE} {locked} and .config/tools.toml pins wasm-bindgen-cli \
-                 {cli}; the CLI must be the crate's version; fix: change both in one pull \
-                 request (wasm-bindgen-cli in .config/tools.toml and wasm_bindgen in the web \
-                 package's Trunk.toml to {locked}, then `cargo xtask setup`), or keep the crate \
-                 with `cargo update -p {CRATE} --precise {cli}`"
+                "Cargo.lock holds {CRATE} {locked} and .config/tools.toml pins {WASM_BINDGEN_CLI} \
+                 {cli}; the CLI must be the crate's version; fix, in one pull request: set \
+                 {WASM_BINDGEN_CLI} in .config/tools.toml and wasm_bindgen in the web package's \
+                 Trunk.toml to {locked} and run `cargo xtask setup`; or move the lock instead: \
+                 {FAMILY} takes the newest of the four crates, which each require one exact \
+                 {CRATE}, and `git checkout <commit> -- Cargo.lock` takes the lock back"
             ));
         }
     }
@@ -65,25 +70,17 @@ fn quoted<'a>(line: &'a str, key: &str) -> Option<&'a str> {
     rest.trim().strip_prefix('"')?.strip_suffix('"')
 }
 
-/// [`agree`] for the lock and the tools file in the current directory,
-/// the workspace root. A tools file that pins no wasm-bindgen CLI has
-/// nothing for the lock to disagree with (a trunk run refuses it:
-/// `trunk_pins::pinned_in`).
+/// [`agree`] for the lock in the current directory, the workspace
+/// root, against `cli`, the pinned CLI's version.
 ///
 /// # Errors
 ///
-/// As [`agree`]; or either file unread or the tools file malformed,
-/// naming the fix.
-pub fn check() -> Result<(), String> {
-    let read = |file: &str| {
-        std::fs::read_to_string(file)
-            .map_err(|e| format!("could not read {file}: {e}; run from the workspace root"))
-    };
-    let tools = crate::tools::parse(&read(".config/tools.toml")?).map_err(|e| e.to_string())?;
-    match tools.iter().find(|tool| tool.crate_name == CLI) {
-        Some(cli) => agree(&read("Cargo.lock")?, &cli.version),
-        None => Ok(()),
-    }
+/// As [`agree`]; or the lock unread, naming the fix.
+pub fn check(cli: &str) -> Result<(), String> {
+    let file = "Cargo.lock";
+    let lock = std::fs::read_to_string(file)
+        .map_err(|e| format!("could not read {file}: {e}; run from the workspace root"))?;
+    agree(&lock, cli)
 }
 
 #[cfg(test)]

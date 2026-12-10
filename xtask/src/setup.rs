@@ -38,30 +38,42 @@ pub fn check() -> ExitCode {
         Ok(tools) => tools,
         Err(message) => return fail(&message),
     };
-    let mut ok = true;
+    let mut installed = true;
     for tool in &tools {
         match installed_version(tool) {
             Some(version) if version == tool.version => {}
             found => {
-                ok = false;
+                installed = false;
                 println!("{}", mismatch(tool, found.as_deref()));
             }
         }
     }
     if let Err(why) = check_downloads() {
-        ok = false;
+        installed = false;
         println!("FAIL {why}");
     }
-    if let Err(why) = crate::trunk_lock::check() {
-        ok = false;
+    if !installed {
+        println!("fix: run `cargo xtask setup`");
+    }
+    let lock = lock_agrees(&tools);
+    if let Err(why) = &lock {
         println!("FAIL {why}");
     }
-    if ok {
+    if installed && lock.is_ok() {
         ExitCode::SUCCESS
     } else {
-        println!("fix: run `cargo xtask setup`");
         ExitCode::FAILURE
     }
+}
+
+/// `Cargo.lock`'s wasm-bindgen against the CLI `tools` pins
+/// (`trunk_lock.rs`); setup does not fix a disagreement, so its
+/// refusal names its own fix. Tools without the CLI have nothing for
+/// the lock to disagree with (a trunk run refuses them:
+/// `trunk_pins::pinned_in`).
+fn lock_agrees(tools: &[Tool]) -> Result<(), String> {
+    let cli = (tools.iter()).find(|tool| tool.crate_name == crate::trunk_pins::WASM_BINDGEN_CLI);
+    cli.map_or(Ok(()), |cli| crate::trunk_lock::check(&cli.version))
 }
 
 fn load_tools() -> Result<Vec<Tool>, String> {

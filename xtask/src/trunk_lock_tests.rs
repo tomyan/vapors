@@ -29,8 +29,13 @@ fn a_lock_with_another_wasm_bindgen_is_refused_naming_both_and_the_fix() {
         "{refused}"
     );
     assert!(
-        refused.contains("cargo update -p wasm-bindgen --precise 0.2.129"),
+        refused.contains("set wasm-bindgen-cli in .config/tools.toml"),
         "{refused}"
+    );
+    assert!(
+        refused
+            .contains("cargo update -p wasm-bindgen -p wasm-bindgen-futures -p js-sys -p web-sys"),
+        "the four crates move together: {refused}"
     );
 }
 

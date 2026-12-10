@@ -27,7 +27,7 @@ pub const WASM_OPT: &str = "wasm-opt";
 pub const TRUNK_PROVEN: &str = "0.22.0";
 
 /// The `[tools]` entry whose version trunk's wasm-bindgen must have.
-const WASM_BINDGEN_CLI: &str = "wasm-bindgen-cli";
+pub const WASM_BINDGEN_CLI: &str = "wasm-bindgen-cli";
 
 /// Where the directory holding `wasm-opt` for trunk goes, relative to
 /// the workspace root.
@@ -114,7 +114,7 @@ pub fn apply(command: &mut Command, crate_dir: &Path) -> Result<(), String> {
         .map_err(|e| format!("could not read {file}: {e}; run from the workspace root"))?;
     let pinned = pinned_in(&tools)?;
     check_file(&crate_dir.join(TRUNK_FILE), &pinned)?;
-    crate::trunk_lock::check()?;
+    crate::trunk_lock::check(&pinned.wasm_bindgen)?;
     let home = std::env::var_os("HOME").ok_or("HOME is unset; fix: set it")?;
     let downloads = crate::downloads::parse(&tools).map_err(|e| e.to_string())?;
     let download = downloads.into_iter().find(|d| d.name == WASM_OPT);
