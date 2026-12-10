@@ -147,7 +147,10 @@ fn gpu_rows_removed_put_in_and_moved_draw_only_their_damage() {
             .borrow_mut()
             .insert_before(page.list, page.rows[20], Some(page.rows[12]));
     };
-    for edit in [&remove(3) as &dyn Fn(&Page), &put_in, &moved] {
+    // The first row removed changes the list's top row, which a band
+    // starting a row low would miss.
+    let edits = [&remove(0) as &dyn Fn(&Page), &remove(3), &put_in, &moved];
+    for edit in edits {
         frame = step(&gpu, (&mut app, frame), (&page, &twin), edit);
     }
 }
