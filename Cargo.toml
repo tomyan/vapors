@@ -21,9 +21,9 @@ tempfile = "3.27.0"
 # (crates/compiler-examples/tests/compile_fail.rs).
 trybuild = "1.0.122"
 clap = { version = "4", features = ["derive"] }
-wgpu = "30"
+wgpu = "31"
 # wgpu's shader front end, for the tests that read a shader's layout
-naga = { version = "30", features = ["wgsl-in"] }
+naga = { version = "31", features = ["wgsl-in"] }
 pollster = "1"
 # The desktop application thread's runtime: a current_thread Tokio
 # runtime with its timer (docs/plans/desktop-app-thread.md, L1a). Each
