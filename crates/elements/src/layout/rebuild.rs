@@ -95,7 +95,7 @@ fn rebuild_owners(
         .iter()
         .map(|owner| slot_of(placed, owner.node))
         .collect();
-    let mut taken = take_owners(placed, owners, &slots);
+    let mut taken = take_owners(placed, owners, &slots, source.arena);
     let moved = taken.counts();
     let (put, roots) = put_owners(placed, source, owners, &mut taken);
     placed.free_taken(&taken);
@@ -207,12 +207,17 @@ fn put_owners(
 
 /// Takes each owner's boxes, at `slots`, out of `placed`: a shallow
 /// owner's own box and the subtrees of the children it does not keep.
-fn take_owners(placed: &mut Placed, owners: &[Owner], slots: &[usize]) -> Taken {
+fn take_owners(
+    placed: &mut Placed,
+    owners: &[Owner],
+    slots: &[usize],
+    arena: &crate::arena::Arena,
+) -> Taken {
     let mut taken = Taken::default();
     for (owner, &slot) in owners.iter().zip(slots) {
         match &owner.build {
             Build::Shallow(kept, _) => placed.take_shallow(slot, kept, &mut taken),
-            Build::Edited(edits) => placed.take_edited(slot, edits, &mut taken),
+            Build::Edited(edits) => placed.take_edited(slot, (edits, arena), &mut taken),
             Build::Full => placed.take_subtree(slot, &mut taken),
         }
     }

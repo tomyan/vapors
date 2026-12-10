@@ -234,6 +234,8 @@ pub(super) fn keys(boxes: &[LayoutBox]) -> Vec<Key> {
 mod edit;
 #[path = "slots_subtree.rs"]
 mod subtree;
+#[path = "slots_vacate.rs"]
+mod vacate;
 pub(crate) use subtree::Taken;
 
 #[cfg(test)]
