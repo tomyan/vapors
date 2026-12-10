@@ -153,6 +153,8 @@ mod kept_slabs;
 mod key_fields;
 mod key_use;
 mod keys;
+mod lane_band_damage;
+mod lane_band_edges;
 mod lane_batches;
 mod lane_block;
 mod lane_block_stale;

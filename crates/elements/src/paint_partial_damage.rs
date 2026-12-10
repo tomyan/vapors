@@ -3,14 +3,17 @@
 //! are dropped, shifted or painted again, and read again after, unless
 //! the update declines.
 
+use rustc_hash::FxHashSet;
 use vapors_scene::Rect;
 
 use crate::changed_slots::ChangedSlots;
 use crate::damage::{Damage, DamageDecline, Scenes, read_ink};
+use crate::frames::{Frames, LaneBands};
 use crate::kept_box::BoxFrom;
 use crate::kept_order::KeptOrder;
 use crate::kept_shift::Shift;
 use crate::paint::PaintInput;
+use crate::paint_frames::FramesUpdate;
 use crate::painted::Painted;
 
 /// What a repaint has read of its damage so far.
@@ -18,6 +21,9 @@ pub(crate) struct DamageRead {
     replaced: Option<u64>,
     declined: Option<DamageDecline>,
     rects: Vec<Rect>,
+    /// The frames of the children taken out of lanes whose band this
+    /// damage holds: their parts' old ink lay inside it.
+    banded_out: FxHashSet<usize>,
 }
 
 impl DamageRead {
@@ -38,19 +44,29 @@ impl DamageRead {
             replaced: last.map(Painted::revision),
             declined,
             rects: Vec::new(),
+            banded_out: FxHashSet::default(),
         }
     }
 
-    /// Declines when scroll `frames` or framed `lanes` moved: their
-    /// items' old places are not read (the frames now hold the new ones).
-    pub(crate) fn moved(&mut self, frames: bool, lanes: bool) {
-        let reason = [
-            (frames, DamageDecline::FramesMoved),
-            (lanes, DamageDecline::LanesMoved),
-        ]
-        .into_iter()
-        .find_map(|(declines, reason)| declines.then_some(reason));
-        self.declined = self.declined.or(reason);
+    /// Declines when a scroll frame moved: its items' old places are not
+    /// read (the frames now hold the new ones). A framed lane whose base
+    /// changed or whose rows `started` elsewhere damages its clip before
+    /// and after (`frames_lane_band.rs`), or declines.
+    pub(crate) fn moved(
+        &mut self,
+        frames: &Frames,
+        (update, changed): (&FramesUpdate, &ChangedSlots),
+    ) {
+        if update.scroll_moved {
+            self.declined = self.declined.or(Some(DamageDecline::FramesMoved));
+        }
+        if self.declined.is_some() {
+            return;
+        }
+        match frames.lane_bands(&update.rebased, &changed.started) {
+            Ok(bands) => self.banded(bands, &changed.lane_removed),
+            Err(reason) => self.declined = Some(reason),
+        }
     }
 
     /// A debug build's record of the paint about to change, for
@@ -87,11 +103,36 @@ impl DamageRead {
         self.snapshot(painted)
     }
 
-    /// Reads the ink of `slots`, declining when a frame is gone.
+    /// Takes `bands` as damage, and the children `lane_removed` from
+    /// their lanes as read: their parts' old ink lay inside them.
+    fn banded(&mut self, bands: LaneBands, lane_removed: &[(usize, usize)]) {
+        let banded = |out: &&(usize, usize)| bands.containers.contains(&out.1);
+        self.banded_out = lane_removed
+            .iter()
+            .filter(banded)
+            .map(|out| out.0)
+            .collect();
+        self.rects.extend(bands.rects);
+    }
+
+    /// Reads the ink of `slots`, declining when a frame is gone, but for
+    /// a part of a child taken out of a banded lane (`banded_out`).
     fn read(&mut self, painted: &Painted, slots: &[(usize, Scenes)]) {
-        if !read_ink(painted, slots, &mut self.rects) {
+        let banded = |&&(slot, _): &&(usize, Scenes)| self.in_band(painted, slot);
+        let slots: Vec<_> = slots.iter().filter(|s| !banded(s)).copied().collect();
+        if !read_ink(painted, &slots, &mut self.rects) {
             self.declined = Some(DamageDecline::FramesMoved);
         }
+    }
+
+    /// Whether `slot`'s kept parts are in the frame of a child taken out
+    /// of a lane whose band this damage holds, a frame that is gone.
+    fn in_band(&self, painted: &Painted, slot: usize) -> bool {
+        let Some(Some(kept)) = painted.kept_boxes.get(slot) else {
+            return false;
+        };
+        let frame = kept.from.frame;
+        self.banded_out.contains(&frame) && painted.frames.get(frame).is_none()
     }
 
     /// Reads the `thumbs` about to be painted again, before or after.

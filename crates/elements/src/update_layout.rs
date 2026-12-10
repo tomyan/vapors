@@ -150,10 +150,14 @@ impl Document {
         let done = self.placed(&mut placement, (&boxes, &placed.slots), (written, changed));
         (changed.moved, changed.offsets_moved) = (done.moved, done.offsets_moved);
         // only framed lanes: a start change elsewhere moved the slot
-        let framed = |&&(container, _): &&(usize, usize)| {
-            matches!(placement.framing.get(&container), Some(Ok(())))
-        };
-        changed.started = written.started.iter().filter(framed).copied().collect();
+        let framed = |container| matches!(placement.framing.get(&container), Some(Ok(())));
+        let started = written.started.iter().filter(|started| framed(started.0));
+        changed.started = started.copied().collect();
+        let removed = written
+            .lane_removed
+            .iter()
+            .filter(|removed| framed(removed.1));
+        changed.lane_removed = removed.copied().collect();
         changed.scroll_states = done.states_changed;
         changed.reframed = done.reframed;
         self.made_from(placement, viewport.scale)

@@ -77,15 +77,15 @@ impl Frames {
     }
 
     /// The lane frames from now on: those of the children of the
-    /// containers in `bases`, from `shared`; whether any base changed
-    /// (a container moved along its axis moves every frame it holds,
-    /// with no row placed or started again).
+    /// containers in `bases`, from `shared`; the containers whose base
+    /// changed (a container moved along its axis moves every frame it
+    /// holds, with no row placed or started again).
     pub(crate) fn set_lanes(
         &mut self,
         shared: SharedLanes,
         (bases, started): (FxHashMap<usize, LaneBase>, &[(usize, usize)]),
-    ) -> bool {
-        let changed = self.lanes.bases != bases;
+    ) -> Vec<BaseChange> {
+        let changed = band::base_changes(&self.lanes.bases, &bases);
         let mut by_parent: FxHashMap<usize, Vec<usize>> = FxHashMap::default();
         for (&container, base) in &bases {
             by_parent.entry(base.parent).or_default().push(container);
@@ -212,6 +212,9 @@ fn next_epoch() -> u64 {
     NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
+#[path = "frames_lane_band.rs"]
+mod band;
+pub(crate) use band::{BaseChange, LaneBands};
 #[path = "frames_lane_batch.rs"]
 mod batch;
 #[path = "frames_lane_meeting.rs"]
@@ -220,5 +223,8 @@ mod meeting;
 mod seen;
 pub(crate) use meeting::LaneInk;
 pub(crate) use seen::LaneSeen;
+#[cfg(test)]
+#[path = "frames_lane_base_tests.rs"]
+mod base_tests;
 #[path = "frames_lane_prime.rs"]
 mod prime;

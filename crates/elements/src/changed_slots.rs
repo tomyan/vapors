@@ -31,6 +31,9 @@ pub(crate) struct ChangedSlots {
     /// child (`layout/written.rs`): a framed one's frames shift, and no
     /// slot moves (`frames_lane.rs`).
     pub(crate) started: Vec<(usize, usize)>,
+    /// Each child taken out of a framed lane, with its container
+    /// (`Written::lane_removed`): its frame is gone with it.
+    pub(crate) lane_removed: Vec<(usize, usize)>,
     /// The scroll containers whose offset or range, unrounded, differs
     /// from when it was last settled (exact): their thumbs move, even
     /// when no slot is built or moved and no offset as applied moved.
@@ -70,6 +73,7 @@ impl ChangedSlots {
             moved: Vec::new(),
             offsets_moved: Vec::new(),
             started: Vec::new(),
+            lane_removed: Vec::new(),
             scroll_states: Vec::new(),
             reframed: Vec::new(),
             shape_changed: rebuilt.shape_changed || stackings.restacked,
@@ -91,6 +95,7 @@ impl ChangedSlots {
             moved: Vec::new(),
             offsets_moved: Vec::new(),
             started: Vec::new(),
+            lane_removed: Vec::new(),
             scroll_states: Vec::new(),
             reframed: Vec::new(),
             shape_changed: true,
