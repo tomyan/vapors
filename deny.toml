@@ -46,16 +46,37 @@ ignore = true
 # objc2, syn 2 and 3, ...), none from a dependency we name twice. A new
 # one shows in the output for review.
 multiple-versions = "warn"
-# naga is the exception: one version, the one wgpu compiles shaders with.
-# The material check (crates/scene3d/src/material_check.rs) and the
-# shader layout tests parse WGSL with the naga this workspace names; a
-# second naga would be ours beside wgpu's, and the two could disagree on
-# what is valid (#693: naga 31 beside wgpu 30's naga 30). Fix: take naga
-# and wgpu in one pull request (.github/dependabot.yml groups them).
-deny = [{ crate = "naga", deny-multiple-versions = true }]
+# Four crates are exceptions, one version each.
+# naga: the one wgpu compiles shaders with. The material check
+# (crates/scene3d/src/material_check.rs) and the shader layout tests
+# parse WGSL with the naga this workspace names; a second naga would be
+# ours beside wgpu's, and the two could disagree on what is valid (#693:
+# naga 31 beside wgpu 30's naga 30). Fix: take naga and wgpu in one pull
+# request (.github/dependabot.yml groups them).
+# fontique, read-fonts, skrifa: the ones Parley is built with.
+# crates/text names fontique to turn on its system-font features and
+# uses its types as `parley::fontique`; with two fontiques those
+# features could be on the one Parley does not use. crates/text
+# (raster.rs, layout_ink.rs) and Parley (for font metrics) each read
+# the same font bytes with skrifa; with two skrifas they would read
+# them with different releases. Neither is a type error: crates/text
+# names fontique's types only through Parley and passes no skrifa type
+# to it, so the compiler is silent.
+# read-fonts is not named by the workspace; it follows skrifa, fontique
+# and harfrust. Seen: #703 (fontique 0.12 and 0.14, read-fonts 0.41 and
+# 0.47) and #89 (skrifa 0.44 and 0.49, read-fonts 0.41 and 0.46). Fix:
+# take parley, fontique and skrifa in one pull request whose lock holds
+# one of each of the three (.github/dependabot.yml groups parley and
+# fontique; skrifa is added by hand).
+deny = [
+    { crate = "naga", deny-multiple-versions = true },
+    { crate = "fontique", deny-multiple-versions = true },
+    { crate = "read-fonts", deny-multiple-versions = true },
+    { crate = "skrifa", deny-multiple-versions = true },
+]
 # Versions reached only through dev-dependencies count too. Three of the
 # four crates that name naga do so for tests alone (renderer, text,
-# scene3d-gpu); without this line the rule above holds only while
+# scene3d-gpu); without this line naga's rule holds only while
 # scene3d's normal dependency on naga exists.
 multiple-versions-include-dev = true
 wildcards = "deny"

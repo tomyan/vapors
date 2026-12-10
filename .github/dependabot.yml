@@ -74,9 +74,10 @@ updates:
       # require the fontique of their own release (0.12.0 asks for
       # fontique 0.12.0), and crates/text pins both with `=`. A bump of
       # one alone puts two fontiques and two read-fonts in the tree
-      # (vapors #703 and #704, closed). parlance is not in the group: the
-      # 0.12 and the 0.14 crates both take parlance 0.1.2 (one entry in
-      # #704's lock), so it moves on its own (#698).
+      # (vapors #703 and #704, closed); deny.toml's [bans] now refuses
+      # two of either (seen on #703's lock). parlance is not in the
+      # group: the 0.12 and the 0.14 crates both take parlance 0.1.2
+      # (one entry in #704's lock), so it moves on its own (#698).
       parley:
         patterns:
           - parley
