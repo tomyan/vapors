@@ -146,7 +146,8 @@ impl Document {
     /// Checks the tree and restyles what changed, checking again only
     /// the elements changed since the last update (`style_checks`).
     fn styled(&mut self, viewport: Viewport) -> Result<(), Vec<ElementError>> {
-        let touched = self.touched();
+        let (touched, gathered) = self.touched();
+        self.counts.added_nodes_gathered = gathered;
         self.recheck_tree(&touched);
         let mut errors = self.tree_refusals();
         errors.extend_from_slice(self.sheets.refused());

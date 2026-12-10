@@ -16,8 +16,8 @@ impl Document {
     /// in the tree, each once: an added node below another is in that
     /// one's subtree.
     pub(super) fn added_subtrees(&self) -> Vec<NodeId> {
-        let live = self.checks.added.iter().copied();
-        let added: HashSet<NodeId> = live.filter(|&node| self.arena.contains(node)).collect();
+        let recorded = self.checks.added.iter().copied();
+        let added: HashSet<NodeId> = recorded.filter(|&node| self.arena.contains(node)).collect();
         let roots = added
             .iter()
             .copied()

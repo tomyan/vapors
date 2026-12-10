@@ -17,19 +17,20 @@ use crate::kept_checks::KeptChecks;
 impl Document {
     /// The nodes under the root to check again, each once: every one
     /// when nothing was checked yet or every box is marked; else the
-    /// marked nodes and each added subtree, text nodes included.
-    pub(crate) fn touched(&mut self) -> Vec<NodeId> {
-        self.counts.added_nodes_gathered = 0;
+    /// marked nodes and each added subtree, text nodes included. With
+    /// them, the nodes gathered from the added subtrees (0 when every
+    /// node is checked), for `UpdateCounts::added_nodes_gathered`.
+    pub(crate) fn touched(&self) -> (Vec<NodeId>, usize) {
         if self.checks.all || self.boxes.marks.all {
-            return nodes(&self.arena, self.root());
+            return (nodes(&self.arena, self.root()), 0);
         }
         let mut touched = self.marked();
         let added = self.added_subtrees();
-        self.counts.added_nodes_gathered = added.len();
+        let gathered = added.len();
         touched.extend(added);
         touched.sort_by_key(|node| node.0);
         touched.dedup();
-        touched
+        (touched, gathered)
     }
 
     /// The box-marked and check-marked nodes still in the tree.

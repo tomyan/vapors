@@ -24,7 +24,7 @@ pub struct UpdateCounts {
     /// the same work.
     pub nodes_checked: usize,
     /// Nodes the style phase gathered from the subtrees added since the
-    /// last update, before duplicates were dropped (`style_checks.rs`,
+    /// last update, before those also marked were merged (`style_checks.rs`,
     /// `added_subtrees`); 0 when it checks every node. Each insert
     /// records its child as added, so a subtree built node by node
     /// records every node in it.
