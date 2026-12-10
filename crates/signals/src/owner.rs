@@ -51,6 +51,19 @@ impl Owner {
     pub fn dispose(self) {
         dispose_owner(self.id, false);
     }
+
+    /// The entries this owner's lists of child owners and nodes hold,
+    /// disposed ones not yet removed included; 0 once it is disposed.
+    /// For tests that bound its memory (`tests/owner_dispose.rs`).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn held_entries(&self) -> usize {
+        with_runtime(|runtime| {
+            runtime
+                .owner_mut(self.id)
+                .map_or(0, |owner| owner.children.len() + owner.nodes.len())
+        })
+    }
 }
 
 /// Runs `f` with no current owner, then restores it: what `f` creates
@@ -140,6 +153,7 @@ fn unlink_owner(runtime: &mut Runtime, id: OwnerId) {
         .remove(id.index, id.generation)
         .and_then(|owner| owner.parent);
     if let Some(parent) = parent.and_then(|parent| runtime.owner_mut(parent)) {
+        crate::owned::note_scanned(parent.children.len());
         parent.children.retain(|child| *child != id);
     }
     if runtime.current_owner == Some(id) {
@@ -153,6 +167,7 @@ pub(crate) fn dispose_node(id: NodeId) {
     with_runtime(|runtime| {
         let owner = runtime.node(id).and_then(|node| node.owner);
         if let Some(owner) = owner.and_then(|owner| runtime.owner_mut(owner)) {
+            crate::owned::note_scanned(owner.nodes.len());
             owner.nodes.retain(|node| *node != id);
         }
         collect_node(runtime, id, &mut released);
