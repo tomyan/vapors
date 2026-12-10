@@ -52,7 +52,7 @@ fn a_band_that_starts_above_the_view_is_cut_to_the_scroll_container() {
 }
 
 #[test]
-fn a_focused_row_that_moves_keeps_its_focus_and_its_ring_is_damaged() {
+fn a_focused_row_that_moves_keeps_its_focus_with_known_damage() {
     // Given: row 10 holds a focused button
     let page = band_page(100, &format!("{CLIPPED} {INKED}"), false);
     let button = {
@@ -123,7 +123,7 @@ fn a_list_that_does_not_clip_its_rows_still_declines() {
 }
 
 #[test]
-fn a_removed_row_whose_absolute_child_inks_outside_the_list_has_that_ink_damaged() {
+fn a_removed_row_whose_absolute_child_inks_outside_the_list_declines_or_damages_that_ink() {
     // Given: row 3 holds an absolute box placed against the viewport, over
     // the header above the list, outside the list's clip
     let css = format!(

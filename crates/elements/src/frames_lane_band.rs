@@ -16,6 +16,15 @@ use crate::damage::DamageDecline;
 use crate::frames::Frames;
 use crate::layout::BoxRect;
 
+/// The damage of the lanes `Frames::lane_bands` banded, and which they
+/// are: the one answer to which lanes' removed children's ink the bands
+/// cover (`paint_partial_damage.rs`).
+#[derive(Default)]
+pub(crate) struct LaneBands {
+    pub(crate) rects: Vec<Rect>,
+    pub(crate) containers: Vec<usize>,
+}
+
 /// A framed lane container whose base changed this update, with its base
 /// before and after; `None` where it was not framed then.
 pub(crate) type BaseChange = (usize, Option<LaneBase>, Option<LaneBase>);
@@ -46,14 +55,20 @@ impl Frames {
         &self,
         rebased: &[BaseChange],
         started: &[(usize, usize)],
-    ) -> Result<Vec<Rect>, DamageDecline> {
+    ) -> Result<LaneBands, DamageDecline> {
         let unchanged = started
             .iter()
             .filter(|(container, _)| !rebased.iter().any(|change| change.0 == *container));
-        let rebased = rebased.iter().map(|&change| self.rebased_band(change));
-        let started = unchanged.map(|&(container, _)| self.started_band(container));
-        let bands: Result<Vec<_>, _> = rebased.chain(started).collect();
-        Ok(bands?.into_iter().flatten().collect())
+        let rebased = rebased
+            .iter()
+            .map(|&change| (change.0, self.rebased_band(change)));
+        let started = unchanged.map(|&(container, _)| (container, self.started_band(container)));
+        let mut bands = LaneBands::default();
+        for (container, band) in rebased.chain(started) {
+            bands.rects.extend(band?);
+            bands.containers.push(container);
+        }
+        Ok(bands)
     }
 
     /// The band of a lane whose base changed: its clip before and after,

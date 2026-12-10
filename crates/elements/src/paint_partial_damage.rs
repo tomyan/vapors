@@ -8,7 +8,7 @@ use vapors_scene::Rect;
 
 use crate::changed_slots::ChangedSlots;
 use crate::damage::{Damage, DamageDecline, Scenes, read_ink};
-use crate::frames::Frames;
+use crate::frames::{Frames, LaneBands};
 use crate::kept_box::BoxFrom;
 use crate::kept_order::KeptOrder;
 use crate::kept_shift::Shift;
@@ -64,15 +64,9 @@ impl DamageRead {
             return;
         }
         match frames.lane_bands(&update.rebased, &changed.started) {
-            Ok(bands) => self.rects.extend(bands),
+            Ok(bands) => self.banded(bands, &changed.lane_removed),
             Err(reason) => self.declined = Some(reason),
         }
-        let banded = |container: usize| {
-            update.rebased.iter().any(|change| change.0 == container)
-                || changed.started.iter().any(|started| started.0 == container)
-        };
-        let out = changed.lane_removed.iter();
-        self.banded_out = out.filter(|out| banded(out.1)).map(|out| out.0).collect();
     }
 
     /// A debug build's record of the paint about to change, for
@@ -107,6 +101,18 @@ impl DamageRead {
             .collect();
         self.read(painted, &slots);
         self.snapshot(painted)
+    }
+
+    /// Takes `bands` as damage, and the children `lane_removed` from
+    /// their lanes as read: their parts' old ink lay inside them.
+    fn banded(&mut self, bands: LaneBands, lane_removed: &[(usize, usize)]) {
+        let banded = |out: &&(usize, usize)| bands.containers.contains(&out.1);
+        self.banded_out = lane_removed
+            .iter()
+            .filter(banded)
+            .map(|out| out.0)
+            .collect();
+        self.rects.extend(bands.rects);
     }
 
     /// Reads the ink of `slots`, declining when a frame is gone, but for

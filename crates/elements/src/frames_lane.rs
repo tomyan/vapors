@@ -214,7 +214,7 @@ fn next_epoch() -> u64 {
 
 #[path = "frames_lane_band.rs"]
 mod band;
-pub(crate) use band::BaseChange;
+pub(crate) use band::{BaseChange, LaneBands};
 #[path = "frames_lane_batch.rs"]
 mod batch;
 #[path = "frames_lane_meeting.rs"]

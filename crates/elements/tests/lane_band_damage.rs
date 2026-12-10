@@ -1,9 +1,13 @@
 //! Known damage when rows of a framed lane are removed or put in (entry
 //! 321, slice 5): the update names rects rather than declining
 //! (`FramesMoved` when the list's clip follows its rows, `LanesMoved`
-//! when later rows start elsewhere), and the rects cover
-//! every change: a debug build checks them against the scenes before
-//! and after (`damage_check.rs`), and each case matches a full update.
+//! when later rows start elsewhere), and each case matches a full update.
+//! These tests do not pin that the rects cover every change: the debug
+//! check (`damage_check.rs`) reads the scenes through the frames as they
+//! are after the update, so a removed row's parts (its frame is gone) and
+//! a moved row's old place are not in its "before". The GPU tests pin
+//! coverage (`app` `gpu_damage_lane_band_tests.rs`, `gui-bench-app`
+//! `gpu_filter_band_pixels.rs`): each frame equals a full draw.
 //! A reorder still declines (`OrderWalked`), outside the slice.
 
 use crate::support;
