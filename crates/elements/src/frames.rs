@@ -224,6 +224,7 @@ use relative::Relative;
 mod lane;
 #[path = "frames_read.rs"]
 mod read;
+pub(crate) use lane::BaseChange;
 pub(crate) use lane::LaneBase;
 pub(crate) use lane::LaneSeen;
 use lane::{LaneFrames, LaneInk};

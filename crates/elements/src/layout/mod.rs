@@ -130,13 +130,17 @@ pub(crate) fn lay_out(
     let (fonts, cache) = texts;
     let shared = std::rc::Rc::clone(&placed.lanes);
     let mut lanes = shared.borrow_mut();
+    let written = Written {
+        lane_removed: std::mem::take(&mut lanes.removed),
+        ..Written::default()
+    };
     let mut tree = BoxTree {
         boxes: placed.boxes,
         fonts,
         cache,
         scale,
         calcs,
-        written: Written::default(),
+        written,
         calls: 0,
         disowned: 0,
         lanes: &mut lanes,

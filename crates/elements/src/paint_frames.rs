@@ -8,23 +8,37 @@
 use crate::changed_slots::ChangedSlots;
 use rustc_hash::FxHashMap;
 
-use crate::frames::{FrameInputs, Frames, LaneBase};
+use crate::frames::{BaseChange, FrameInputs, Frames, LaneBase};
 use crate::kept_clips::Clips;
 use crate::kept_order::KeptOrder;
 use crate::layout::LayoutBox;
 use crate::paint::PaintInput;
 use crate::painted::Painted;
 
+/// How an update moved the frames: a scroll frame's shift or clip, and
+/// the framed lanes whose base changed.
+pub(crate) struct FramesUpdate {
+    pub(crate) scroll_moved: bool,
+    pub(crate) rebased: Vec<BaseChange>,
+}
+
+impl FramesUpdate {
+    /// Whether any frame's shift or clip changed.
+    pub(crate) fn moved(&self) -> bool {
+        self.scroll_moved || !self.rebased.is_empty()
+    }
+}
+
 /// `painted`'s frames for `order`'s scroll containers, each shifted by
 /// its offset in `input` as `scroll::frame_shift` gives it, after an
 /// update that changed `changed`, from a kept paint when `kept`, with
-/// how many were worked out; whether any frame's shift or clip changed.
+/// how many were worked out; how the frames moved.
 pub(crate) fn updated(
     painted: &mut Painted,
     order: &KeptOrder,
     (boxes, input): (&[LayoutBox], &PaintInput<'_>),
     (changed, kept): (&ChangedSlots, bool),
-) -> bool {
+) -> FramesUpdate {
     // a lane that started or stopped framing moved the scroll containers
     // in its rows to other frames, which a kept update cannot follow
     let reshaped = !kept || order.walks.reshaped() || !changed.reframed.is_empty();
@@ -62,7 +76,10 @@ pub(crate) fn updated(
     let rebased = painted
         .frames
         .set_lanes(std::rc::Rc::clone(input.lanes), lanes);
-    moved || rebased
+    FramesUpdate {
+        scroll_moved: moved,
+        rebased,
+    }
 }
 
 /// Each framed lane's base (`frames_lane.rs`): the frame its

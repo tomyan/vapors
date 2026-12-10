@@ -22,4 +22,9 @@ pub(crate) struct Written {
     /// framed, paint and the a11y take learn of new starts from this
     /// list: one entry per lane, whatever the children.
     pub(crate) started: Vec<(usize, usize)>,
+    /// Each lane child taken out since the last layout, with its lane's
+    /// container (`Lanes::child_removed`): its frame is gone with it, and
+    /// damage reads its old ink as inside its lane's band
+    /// (`frames_lane_band.rs`).
+    pub(crate) lane_removed: Vec<(usize, usize)>,
 }

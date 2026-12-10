@@ -34,6 +34,9 @@ pub(crate) struct Lanes {
     /// is stale at another (`Frames::lane_at` asserts it in a debug
     /// build).
     pub(super) changes: u64,
+    /// Each child taken out of a lane since the last layout took them,
+    /// with its container (`Written::lane_removed`).
+    pub(super) removed: Vec<(usize, usize)>,
 }
 
 impl Lanes {
@@ -218,6 +221,7 @@ impl Lanes {
         if let Some(lane) = self.lane_mut(owner) {
             lane.child_removed(slot, next);
             self.changes += 1;
+            self.removed.push((slot, owner));
         }
     }
 }

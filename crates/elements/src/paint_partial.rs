@@ -50,14 +50,15 @@ pub(crate) fn paint_partial(
     let label_of = &|step| painted.drawn.label_of(step);
     let order = KeptOrder::updated(kept_order, (boxes, rects), input, changed, label_of);
     let scale = input.scale;
-    let frames_moved_now =
+    let frames =
         crate::paint_frames::updated(&mut painted, &order, (boxes, input), (changed, kept));
+    let frames_moved_now = frames.moved();
     let lanes_moved = !changed.started.is_empty();
     let (again, shifts) = to_paint(&order, (boxes, rects), (changed, kept), &mut painted, scale);
     let every_box_kept = kept && painted.kept_boxes.len() == boxes.len();
     let unmoved = every_box_kept && !frames_moved_now && in_place(changed, &shifts, &order);
     let prior = hover.read(&painted, &again, unmoved);
-    damage.moved(frames_moved_now, lanes_moved);
+    damage.moved(&painted.frames, (&frames, changed));
     let checked = damage.before(&painted, (&again, &shifts), changed, boxes.len());
     dropped(&again, changed, boxes.len(), &mut painted);
     let shifted: Vec<usize> = shifts.iter().map(|shift| shift.slot).collect();
