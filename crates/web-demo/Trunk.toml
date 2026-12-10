@@ -1,0 +1,20 @@
+# Trunk never downloads a tool for this page: offline, it refuses a
+# wasm-bindgen or wasm-opt that is missing or of another version
+# (trunk 0.22.0, src/tools.rs `get_info`). The two versions are those
+# of .config/tools.toml ([tools] wasm-bindgen-cli, [downloads]
+# wasm-opt); `cargo xtask web` refuses to build when they differ, and
+# puts the hash-checked wasm-opt on trunk's PATH
+# (xtask/src/trunk_pins.rs). A release `trunk build` run by hand needs
+# that wasm-opt on PATH itself (docs/web.md, Build).
+#
+# Crates still arrive: trunk 0.22.0 runs `cargo metadata` first, which
+# downloads any crate of the lock that is missing and checks it
+# against the lock, and only then builds with `cargo build --offline`
+# (src/config/manifest.rs, src/pipelines/rust/mod.rs). A change of
+# trunk's version reruns the missing-crate check in docs/web.md.
+[build]
+offline = true
+
+[tools]
+wasm_bindgen = "0.2.129"
+wasm_opt = "version_131"

@@ -80,6 +80,7 @@ pub fn build_page(build: &Build) -> Result<String, String> {
         .join(build.dist);
     let mut command = crate::priority::command("trunk")?;
     crate::sccache::apply(&mut command)?;
+    crate::trunk_pins::apply(&mut command, &crate_dir)?;
     command
         .args(build.trunk_args())
         .arg(&dist)
