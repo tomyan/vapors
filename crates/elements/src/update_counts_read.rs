@@ -37,6 +37,8 @@ impl UpdateCounts {
         let indexes = painted.index_counts;
         (self.index_entries_moved, self.index_rebuilds) = (indexes.moved, indexes.rebuilds);
         self.index_blocks = indexes.blocks;
+        (self.index_frames_rebuilt, self.index_afresh_many) =
+            (indexes.frames_rebuilt, indexes.afresh_many);
         let walks = painted.order.walks;
         (self.order_walks, self.chain_walks, self.clips_redone) =
             (walks.order, walks.chains, walks.clips);

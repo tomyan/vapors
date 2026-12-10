@@ -241,15 +241,16 @@ pub struct UpdateCounts {
     /// entries (`blocks.rs`), so a step that starts or stops drawing
     /// moves at most a block's entries in each, plus the block
     /// pointers after a split or an emptied block, whatever the page's
-    /// size. 0 when paint order was walked and both were made afresh
-    /// (`order_walks` is 1), when a patch made the extents index afresh
-    /// (`index_rebuilds` counts it), and when nothing was painted.
+    /// size. An index made afresh, whole or by frame (below), counts 0.
     pub index_entries_moved: usize,
-    /// Times a patch made the extents index afresh instead, because
-    /// more steps were patched at once than it patches one by one
-    /// (`frame_extents.rs` `REBUILD`): 1 or 0. The work is O(drawing
-    /// steps) then, and `index_entries_moved` does not count it.
+    /// 1 when a patch of more steps than `REBUILD` made the extents index afresh,
+    /// O(drawing steps): their frames held over half its entries, or slots changed.
     pub index_rebuilds: usize,
+    /// The frames such a patch made again or dropped instead (`frame_extents_touched.rs`).
+    pub index_frames_rebuilt: usize,
+    /// 1 when a splice patched too many slots, so the indexes were made afresh
+    /// (`paint_partial_drawn.rs` `many`); `order_walks` 1 makes them afresh too.
+    pub index_afresh_many: usize,
     /// Blocks the two indexes hold after the update, which bound the
     /// block pointers one patch can move.
     pub index_blocks: usize,

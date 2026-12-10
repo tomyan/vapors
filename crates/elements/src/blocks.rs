@@ -36,6 +36,12 @@ pub(crate) struct Pos {
 pub(crate) struct IndexCounts {
     pub(crate) moved: usize,
     pub(crate) rebuilds: usize,
+    /// Frames of the extents index made again whole by a patch of more
+    /// steps than it patches one by one (`frame_extents_touched.rs`).
+    pub(crate) frames_rebuilt: usize,
+    /// 1 when a splice patched too many slots, so both were made afresh
+    /// (`paint_partial_drawn.rs` `many`).
+    pub(crate) afresh_many: usize,
     pub(crate) blocks: usize,
 }
 
@@ -45,6 +51,8 @@ impl IndexCounts {
         Self {
             moved: self.moved + other.moved,
             rebuilds: self.rebuilds + other.rebuilds,
+            frames_rebuilt: self.frames_rebuilt + other.frames_rebuilt,
+            afresh_many: self.afresh_many + other.afresh_many,
             blocks: self.blocks + other.blocks,
         }
     }

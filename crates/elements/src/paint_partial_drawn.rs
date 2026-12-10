@@ -23,8 +23,13 @@ pub(crate) fn drawn_updated(
     (patched, with_hits): (&[usize], usize),
 ) {
     let spliced = order.walks.splices > 0;
-    if walked(order) || (spliced && many(patched, painted)) {
+    if walked(order) {
         drawn_afresh(painted, order);
+        return;
+    }
+    if spliced && many(patched, painted) {
+        drawn_afresh(painted, order);
+        painted.index_counts.afresh_many = 1;
         return;
     }
     if spliced {
