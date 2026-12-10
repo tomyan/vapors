@@ -17,7 +17,8 @@ pub(crate) fn note_scanned(entries: usize) {
 
 /// The entries of owners' lists of child owners and nodes scanned on
 /// this thread so far, to remove disposed ones. For tests that pin how
-/// disposal scales (`tests/owner_dispose.rs`).
+/// disposal scales (`tests/owner_dispose.rs`). It counts only the scans
+/// that call `note_scanned`: a scan added without it goes unseen.
 #[doc(hidden)]
 #[must_use]
 pub fn owner_entries_scanned() -> u64 {
@@ -30,7 +31,10 @@ pub fn owner_entries_scanned() -> u64 {
 /// a freed slot's next id has a new generation. Once the stale ids
 /// outnumber the live, one pass removes them and keeps the order, so a
 /// dispose scans about two entries on average, and the list holds at
-/// most twice its live ids and one. The stale count only decides when
+/// most twice its live ids and one. A slot's generation wraps after 2^32
+/// reuses (`node.rs`, `Arena::remove`): a stale id whose slot was reused that
+/// often while it waited would read as live; that hazard is the arena's,
+/// and every kept id shares it. The stale count only decides when
 /// to compact: an id counted that the list no longer holds costs an
 /// early pass, never a wrong disposal.
 pub(crate) struct Owned<T> {
@@ -85,9 +89,11 @@ pub(crate) fn child_disposed(runtime: &mut Runtime, parent: OwnerId) {
     };
     let mut children = std::mem::take(&mut held.children);
     children.disposed(|child| owners.get(child.index, child.generation).is_some());
-    if let Some(held) = owners.get_mut(parent.index, parent.generation) {
-        held.children = children;
-    }
+    // nothing runs between the take and here, so the parent is still held
+    owners
+        .get_mut(parent.index, parent.generation)
+        .expect("the parent whose children were just taken")
+        .children = children;
 }
 
 /// Notes one of `owner`'s nodes disposed, the node already gone from

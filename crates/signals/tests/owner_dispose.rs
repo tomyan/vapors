@@ -133,3 +133,55 @@ fn an_owner_holds_at_most_about_twice_its_live_entries_as_they_are_disposed() {
         );
     }
 }
+
+#[test]
+fn an_owner_leaves_alone_a_signal_that_took_the_slot_of_one_it_disposed_on_its_own() {
+    // Given: owner `a` holds three signals and disposes one on its own,
+    // too few to compact; a signal of owner `b` takes the freed slot
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let (a, b) = (Owner::new(), Owner::new());
+    let signals: Vec<Signal<usize>> = a.with(|| (0..3).map(Signal::new).collect());
+    signals[2].dispose();
+    let reused = b.with(|| Signal::new(Rc::new(Recorded("b", log.clone()))));
+
+    // When
+    a.dispose();
+
+    // Then
+    assert!(
+        log.borrow().is_empty(),
+        "a disposed b's signal: {:?}",
+        log.borrow()
+    );
+    assert!(
+        reused.try_get_untracked().is_ok(),
+        "b's signal no longer reads"
+    );
+}
+
+#[test]
+fn an_owner_leaves_alone_a_child_owner_that_took_the_slot_of_one_it_disposed_on_its_own() {
+    // Given: owner `a` holds three child owners and disposes one on its
+    // own, too few to compact; a child of owner `b` takes the freed slot
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let (a, b) = (Owner::new(), Owner::new());
+    let children: Vec<Owner> = a.with(|| (0..3).map(|_| Owner::new()).collect());
+    children[2].dispose();
+    let cleanup_log = log.clone();
+    b.with(|| {
+        let child = Owner::new();
+        child.with(|| on_cleanup(move || cleanup_log.borrow_mut().push("b")));
+    });
+
+    // When
+    a.dispose();
+
+    // Then: b's child is disposed with b, not with a
+    assert!(
+        log.borrow().is_empty(),
+        "a disposed b's child: {:?}",
+        log.borrow()
+    );
+    b.dispose();
+    assert_eq!(*log.borrow(), ["b"]);
+}
