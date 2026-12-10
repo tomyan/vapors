@@ -22,12 +22,16 @@ use crate::{Drew, ElementsApp};
 const SIZE: u32 = 320;
 /// Rows 2px tall, so the list ends in the view and the sibling shows.
 const CSS: &str = "body { margin: 0; } .head { height: 40px; } \
-    .list { overflow: hidden; border-radius: 12px; background-color: #fff; \
-    border: 1px solid #ccc; box-shadow: 0 4px 12px #0003; } \
+    .list { overflow: hidden; border-radius: 12px; } \
     .row { height: 2px; background-color: #e5e7eb; } \
     .row.odd { background-color: #6366f1; } \
     .after { height: 30px; background-color: #f59e0b; } \
     .scroller { overflow-y: auto; height: 120px; }";
+/// The list's own ink: its repaint as its height changes covers its box,
+/// so a band cut short goes unseen under it (`INKLESS` shows it).
+const INKED: &str = ".list { background-color: #fff; border: 1px solid #ccc; \
+    box-shadow: 0 4px 12px #0003; }";
+const INKLESS: &str = "";
 
 /// The page and its list and rows, under body or a scroll container.
 struct Page {
@@ -38,9 +42,10 @@ struct Page {
 
 /// The page with `rows` rows: at least `FRAMED_CHILDREN` (32), so the
 /// list is a framed lane.
-fn page(scrolled: bool, rows: usize) -> Page {
+fn page(scrolled: bool, rows: usize, ink: &str) -> Page {
     let mut doc = Document::new(FontSystem::bundle_only());
-    doc.add_stylesheet("band.css", CSS).expect("parses");
+    doc.add_stylesheet("band.css", &format!("{CSS} {ink}"))
+        .expect("parses");
     let mut under = |doc: &mut Document, parent: NodeId, class: &str| {
         let node = doc.create_element("div");
         doc.set_attribute(node, "class", class);
@@ -139,7 +144,7 @@ fn gpu_rows_removed_and_put_in_draw_only_their_damage() {
     // 40 rows, so the damage (the list's clip and its own ink, which its
     // height moves) stays under the renderer's cut-over to a whole draw
     // (`damage_regions.rs` `CUT_OVER`, half the target)
-    let (page, twin) = (page(false, 40), page(false, 40));
+    let (page, twin) = (page(false, 40, INKED), page(false, 40, INKED));
     let mut app = ElementsApp::new(page.doc.clone());
     let mut frame = draw(&mut app, &gpu, SIZE);
     let put_in = |page: &Page| {
@@ -159,7 +164,7 @@ fn gpu_rows_removed_and_put_in_draw_only_their_damage() {
 #[test]
 fn gpu_a_row_removed_above_a_scrolled_view_draws_only_its_damage() {
     let gpu = gpu();
-    let (page, twin) = (page(true, 100), page(true, 100));
+    let (page, twin) = (page(true, 100, INKED), page(true, 100, INKED));
     for p in [&page, &twin] {
         let scroller = {
             let doc = p.doc.borrow();
@@ -183,7 +188,7 @@ fn gpu_a_row_removed_above_a_scrolled_view_draws_only_its_damage() {
 #[test]
 fn gpu_a_reordered_row_draws_whole_and_right() {
     let gpu = gpu();
-    let (page, twin) = (page(false, 100), page(false, 100));
+    let (page, twin) = (page(false, 100, INKED), page(false, 100, INKED));
     let mut app = ElementsApp::new(page.doc.clone());
     draw(&mut app, &gpu, SIZE);
     for p in [&page, &twin] {
@@ -198,4 +203,17 @@ fn gpu_a_reordered_row_draws_whole_and_right() {
         after == full_draw(&twin.doc, &gpu, SIZE),
         "the frame differs from a full draw"
     );
+}
+
+#[test]
+fn gpu_rows_removed_from_a_list_with_no_ink_draw_only_their_damage() {
+    // Given: nothing of the list's own repaints as its height changes, so
+    // only the band covers its old last rows and its first row
+    let gpu = gpu();
+    let (page, twin) = (page(false, 40, INKLESS), page(false, 40, INKLESS));
+    let mut app = ElementsApp::new(page.doc.clone());
+    let mut frame = draw(&mut app, &gpu, SIZE);
+    for edit in [remove(0), remove(3)] {
+        frame = step(&gpu, (&mut app, frame), (&page, &twin), edit);
+    }
 }
