@@ -127,7 +127,7 @@ impl Document {
         let (matching, other): (Vec<_>, Vec<_>) = selectors.into_iter().partition(|s| s.1);
         let named = |list: Vec<(String, bool)>| list.into_iter().map(|s| s.0).collect::<Vec<_>>();
         format!(
-            " A child was inserted or removed in this update and its siblings marked by what the sheets reach. If that restyle missed this element: the sheets' sibling-reaching selectors matching it now are {:?}, the others {:?}. Fix: `SiblingDeps::of_selector` (style/sibling_deps.rs) must reach it; reproduce with the test that inserted or removed the child.",
+            " A child was inserted or removed in this update and its siblings marked by what the sheets reach. If that restyle missed this element: the sheets' sibling-reaching selectors matching it now are {:?}, the others {:?}. Fix: `SiblingDeps::of_selector` (style/sibling_deps.rs) must reach it and `SiblingKeys` (style/sibling_keys.rs) must not filter it out; reproduce with the test that inserted or removed the child.",
             named(matching),
             named(other)
         )

@@ -1,7 +1,8 @@
 //! What a child inserted under or removed from a parent restyles
 //! (splice.md (b2)): the inserted subtree, and among the siblings only
 //! those the sheets' sibling combinators and positional pseudo-classes
-//! can reach from the change (`SiblingDeps`, kept per sheet added).
+//! can reach from the change (`SiblingDeps`, kept per sheet added) and
+//! can restyle: those that may match a reaching compound (`SiblingKeys`).
 
 use vapors_css::selector::Element as _;
 use vapors_dom::NodeId;
@@ -35,11 +36,17 @@ impl Document {
         }
     }
 
-    /// Marks the siblings of `child` that `deps` reaches: each alone,
-    /// or with its subtree when a use is in a group before the subject's.
+    /// Marks the siblings of `child` that `deps` reaches and the sheets'
+    /// `SiblingKeys` can restyle: each alone, or with its subtree when a
+    /// use is in a group before the subject's.
     fn mark_siblings(&mut self, child: NodeId, deps: SiblingDeps) {
         let element = ElementRef::new(&self.arena, child);
+        let keys = std::rc::Rc::clone(&self.sheets.sibling_keys);
         for node in reached(element, deps, &mut self.dirty.walked) {
+            // a sibling no reaching compound can match keeps its style
+            if !keys.reach(&ElementRef::new(&self.arena, node)) {
+                continue;
+            }
             if deps.descendants {
                 self.dirty.subtree(node);
             } else {
@@ -92,7 +99,9 @@ fn reached(element: ElementRef<'_>, deps: SiblingDeps, walked: &mut Walked) -> V
 /// first one already in `walked`, each added to it.
 ///
 /// The stop holds by this invariant: every sibling past a node in
-/// `walked`, in its direction, is marked this update. The walk that
+/// `walked`, in its direction, that the sheets' `SiblingKeys` reach is
+/// marked this update (the keys change only with a sheet added, which
+/// marks every element). The walk that
 /// added the node went on to the end, or to a walked node past which
 /// the same holds. A child inserted since, a moved one included, is
 /// marked with its subtree and runs its own walk from its new place
@@ -130,3 +139,7 @@ fn siblings<'a>(
 #[cfg(test)]
 #[path = "restyle_children_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "restyle_children_keyed_tests.rs"]
+mod keyed_tests;

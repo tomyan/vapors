@@ -3,7 +3,7 @@
 //! restyle marks on insert and remove. Over-approximates, never under:
 //! what cannot be placed widens to every child.
 
-use vapors_css::selector::{Combinator, PseudoClass, Selector};
+use vapors_css::selector::{Combinator, Compound, PseudoClass, Selector};
 
 /// The siblings of a changed element whose matching a selector can
 /// change, counted from that element among its parent's element
@@ -45,21 +45,54 @@ impl SiblingDeps {
     /// compounds joined by `+` or `~`.
     pub(crate) fn of_selector(selector: &Selector) -> Self {
         let mut deps = Self::default();
-        let mut group = Group::default();
-        for (i, compound) in selector.compounds.iter().enumerate() {
-            group.add_compound(compound);
-            match selector.combinators.get(i) {
-                Some(Combinator::NextSibling) => group.plus += 1,
-                Some(Combinator::SubsequentSibling) => group.tilde = true,
-                Some(Combinator::Child | Combinator::Descendant) => {
-                    deps.merge(std::mem::take(&mut group).resolve(true));
-                }
-                None => {}
-            }
+        for (group, _, before_subject) in groups(selector) {
+            deps.merge(group.resolve(before_subject));
         }
-        deps.merge(group.resolve(false));
         deps
     }
+}
+
+/// What one group of a selector reaches, for `SiblingKeys`.
+pub(crate) struct GroupReach<'s> {
+    /// Siblings are reached by the group's own compounds.
+    pub(crate) own: bool,
+    /// Siblings are reached by a nested selector with combinators.
+    pub(crate) nested: bool,
+    /// The group's last compound: a sibling the group's own reach
+    /// marks matters only if it can match this.
+    pub(crate) last: &'s Compound,
+}
+
+/// What each group of `selector` reaches.
+pub(crate) fn group_reaches(selector: &Selector) -> Vec<GroupReach<'_>> {
+    groups(selector)
+        .into_iter()
+        .map(|(group, last, _)| GroupReach {
+            own: group.own(),
+            nested: group.nested.any(),
+            last,
+        })
+        .collect()
+}
+
+/// The groups of `selector`'s compounds, split at child and
+/// descendant combinators: each with its last compound and whether it
+/// comes before the subject's group.
+fn groups(selector: &Selector) -> Vec<(Group, &Compound, bool)> {
+    let mut out = Vec::new();
+    let mut group = Group::default();
+    for (i, compound) in selector.compounds.iter().enumerate() {
+        group.add_compound(compound);
+        match selector.combinators.get(i) {
+            Some(Combinator::NextSibling) => group.plus += 1,
+            Some(Combinator::SubsequentSibling) => group.tilde = true,
+            Some(Combinator::Child | Combinator::Descendant) => {
+                out.push((std::mem::take(&mut group), compound, true));
+            }
+            None => out.push((std::mem::take(&mut group), compound, false)),
+        }
+    }
+    out
 }
 
 /// What one group of compounds uses, before it is placed.
@@ -78,7 +111,13 @@ struct Group {
 }
 
 impl Group {
-    fn add_compound(&mut self, compound: &vapors_css::selector::Compound) {
+    /// Whether the group's own compounds reach a sibling: a sibling
+    /// combinator or a positional pseudo-class.
+    fn own(&self) -> bool {
+        self.plus > 0 || self.tilde || self.first || self.previous || self.later || self.earlier
+    }
+
+    fn add_compound(&mut self, compound: &Compound) {
         for pseudo in &compound.pseudo_classes {
             self.add_pseudo(pseudo);
         }
@@ -138,10 +177,9 @@ impl Group {
     /// `earlier` with any sibling combinator every child.
     fn resolve(self, descendants: bool) -> SiblingDeps {
         let combinators = self.plus > 0 || self.tilde;
-        let uses = self.first || self.previous || self.later || self.earlier;
         let mut nested = self.nested;
         nested.descendants |= descendants && nested.any();
-        if !combinators && !uses {
+        if !self.own() {
             return nested;
         }
         let mut deps = if self.earlier && combinators {

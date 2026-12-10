@@ -10,6 +10,7 @@ mod content_rows;
 mod controls_behaviour;
 mod data_colours;
 mod data_colours_oracle;
+mod filter_restyles;
 mod filter_rows;
 mod fixed_text;
 mod gpu_compare_pixels;

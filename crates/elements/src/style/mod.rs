@@ -13,6 +13,7 @@ mod features;
 mod grid_gate;
 #[cfg(feature = "grid")]
 mod grid_style;
+mod sibling_keys;
 
 pub(crate) use grid_gate::is_container;
 mod globals;
@@ -34,6 +35,7 @@ pub(crate) use sheet_hashes::SheetKind;
 mod sibling_deps;
 mod sides;
 pub(crate) use sibling_deps::SiblingDeps;
+pub(crate) use sibling_keys::SiblingKeys;
 mod compiled_add;
 mod compiled_rules;
 mod compiled_shareable;
@@ -81,6 +83,8 @@ pub(crate) struct Sheets {
     cascade: Cascade,
     /// What the selectors use that widens a restyle.
     pub(crate) features: features::Features,
+    /// Which siblings the sibling-reaching selectors can restyle.
+    pub(crate) sibling_keys: std::rc::Rc<SiblingKeys>,
     names: Vec<String>,
     /// Each scope added, with the style it was added with.
     scopes: std::collections::HashMap<String, compiled_add::Registered>,
@@ -102,6 +106,7 @@ impl Sheets {
         // first, at USER_AGENT_SHEET
         Self {
             features: features::Features::default().with(&ua),
+            sibling_keys: std::rc::Rc::new(SiblingKeys::default().with(&ua)),
             cascade: Cascade::new().user_agent(ua),
             names: vec![USER_AGENT_NAME.to_owned()],
             scopes: std::collections::HashMap::new(),
@@ -120,7 +125,7 @@ impl Sheets {
         };
         let sheet = vapors_css::parse(text).map_err(refuse)?;
         vapors_css::scope::refuse_global(&sheet).map_err(refuse)?;
-        self.features = self.features.with(&sheet);
+        self.note_selectors(&sheet);
         self.cascade = std::mem::take(&mut self.cascade).author(sheet);
         self.names.push(name.to_owned());
         Ok(())
@@ -168,10 +173,17 @@ impl Sheets {
             return self.refused.push(refuse(error));
         }
         let sheet = vapors_css::scope::scoped(sheet, SCOPE_ATTRIBUTE, scope);
-        self.features = self.features.with(&sheet);
+        self.note_selectors(&sheet);
         self.cascade = std::mem::take(&mut self.cascade).author(sheet);
         self.names.push(scope.to_owned());
         self.note_sheet(sheet_hashes::SheetKind::Scope, scope, text);
+    }
+
+    /// `sheet`'s selectors in what widens a restyle.
+    fn note_selectors(&mut self, sheet: &vapors_css::ast::Stylesheet) {
+        self.features = self.features.with(sheet);
+        let keys = std::rc::Rc::make_mut(&mut self.sibling_keys);
+        *keys = std::mem::take(keys).with(sheet);
     }
 
     /// Which elements a flip of `flag` restyles, as the sheets use it.
