@@ -21,6 +21,7 @@ use crate::kept_order::KeptOrder;
 use crate::kept_shift::Shift;
 use crate::layout::{BoxRect, LayoutBox};
 use crate::paint::{PaintInput, started};
+use crate::paint_frames;
 use crate::paint_partial_damage::DamageRead;
 use crate::paint_partial_drawn::{batches_unsorted, drawn_updated, walked};
 use crate::paint_partial_read::to_paint;
@@ -50,8 +51,7 @@ pub(crate) fn paint_partial(
     let label_of = &|step| painted.drawn.label_of(step);
     let order = KeptOrder::updated(kept_order, (boxes, rects), input, changed, label_of);
     let scale = input.scale;
-    let frames =
-        crate::paint_frames::updated(&mut painted, &order, (boxes, input), (changed, kept));
+    let frames = paint_frames::updated(&mut painted, &order, (boxes, input), (changed, kept));
     let frames_moved_now = frames.moved();
     let lanes_moved = !changed.started.is_empty();
     let (again, shifts) = to_paint(&order, (boxes, rects), (changed, kept), &mut painted, scale);

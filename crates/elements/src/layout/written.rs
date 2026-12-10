@@ -28,3 +28,14 @@ pub(crate) struct Written {
     /// (`frames_lane_band.rs`).
     pub(crate) lane_removed: Vec<(usize, usize)>,
 }
+
+impl Written {
+    /// Nothing written yet, with the lane children taken out since the
+    /// last layout.
+    pub(crate) fn with_lane_removed(lane_removed: Vec<(usize, usize)>) -> Self {
+        Self {
+            lane_removed,
+            ..Self::default()
+        }
+    }
+}
