@@ -48,9 +48,10 @@ impl Build {
     }
 }
 
-/// How long the trunk build may take. A cold release build with the
-/// wasm-opt download measured 45 s on the dev box on 2026-10-22; CI
-/// runners are slower and download more, hence the margin.
+/// How long the trunk build may take. A cold release build measured
+/// 45 s on the dev box on 2026-10-22, with a wasm-opt download trunk no
+/// longer makes (`trunk_pins.rs`); CI runners are slower, hence the
+/// margin.
 const BUILD_DEADLINE: Duration = Duration::from_secs(600);
 
 /// Build the package named by `web.package` and report the dist directory.
@@ -80,6 +81,7 @@ pub fn build_page(build: &Build) -> Result<String, String> {
         .join(build.dist);
     let mut command = crate::priority::command("trunk")?;
     crate::sccache::apply(&mut command, None)?;
+    crate::trunk_pins::apply(&mut command, &crate_dir)?;
     command
         .args(build.trunk_args())
         .arg(&dist)

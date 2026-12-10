@@ -164,6 +164,8 @@ mod tailscale;
 mod target_cap;
 mod tools;
 mod trunk;
+mod trunk_path;
+mod trunk_pins;
 mod trunk_process;
 mod twin;
 mod ux_answer;
