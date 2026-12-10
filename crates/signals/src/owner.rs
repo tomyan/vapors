@@ -51,6 +51,19 @@ impl Owner {
     pub fn dispose(self) {
         dispose_owner(self.id, false);
     }
+
+    /// The entries this owner's lists of child owners and nodes hold,
+    /// disposed ones not yet removed included; 0 once it is disposed.
+    /// For tests that bound its memory (`tests/owner_dispose.rs`).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn held_entries(&self) -> usize {
+        with_runtime(|runtime| {
+            runtime
+                .owner_mut(self.id)
+                .map_or(0, |owner| owner.children.len() + owner.nodes.len())
+        })
+    }
 }
 
 /// Runs `f` with no current owner, then restores it: what `f` creates
@@ -117,8 +130,8 @@ fn collect_owner(runtime: &mut Runtime, id: OwnerId, keep: bool, released: &mut 
     let Some(owner) = runtime.owner_mut(id) else {
         return;
     };
-    let children = std::mem::take(&mut owner.children);
-    let nodes = std::mem::take(&mut owner.nodes);
+    let children = owner.children.take();
+    let nodes = owner.nodes.take();
     released
         .cleanups
         .extend(std::mem::take(&mut owner.cleanups));
@@ -139,8 +152,8 @@ fn unlink_owner(runtime: &mut Runtime, id: OwnerId) {
         .owners
         .remove(id.index, id.generation)
         .and_then(|owner| owner.parent);
-    if let Some(parent) = parent.and_then(|parent| runtime.owner_mut(parent)) {
-        parent.children.retain(|child| *child != id);
+    if let Some(parent) = parent {
+        crate::owned::child_disposed(runtime, parent);
     }
     if runtime.current_owner == Some(id) {
         runtime.current_owner = parent;
@@ -152,10 +165,10 @@ pub(crate) fn dispose_node(id: NodeId) {
     let mut released = Released::default();
     with_runtime(|runtime| {
         let owner = runtime.node(id).and_then(|node| node.owner);
-        if let Some(owner) = owner.and_then(|owner| runtime.owner_mut(owner)) {
-            owner.nodes.retain(|node| *node != id);
-        }
         collect_node(runtime, id, &mut released);
+        if let Some(owner) = owner {
+            crate::owned::node_disposed(runtime, owner);
+        }
     });
     released.finish();
 }

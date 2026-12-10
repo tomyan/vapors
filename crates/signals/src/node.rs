@@ -56,8 +56,8 @@ pub(crate) type Cleanup = Box<dyn FnOnce()>;
 
 pub(crate) struct OwnerNode {
     pub parent: Option<OwnerId>,
-    pub children: Vec<OwnerId>,
-    pub nodes: Vec<NodeId>,
+    pub children: crate::owned::Owned<OwnerId>,
+    pub nodes: crate::owned::Owned<NodeId>,
     pub cleanups: Vec<Cleanup>,
     pub tasks: Vec<crate::task::TaskId>,
 }

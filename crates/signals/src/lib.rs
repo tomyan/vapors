@@ -28,6 +28,7 @@ mod flush;
 mod guard;
 mod memo;
 mod node;
+mod owned;
 mod owner;
 mod propagate;
 mod read_signal;
@@ -45,6 +46,8 @@ pub use error::{Error, Kind, NodeInfo};
 pub use executor::set_wake_hook;
 pub use flush::batch;
 pub use memo::Memo;
+#[doc(hidden)]
+pub use owned::owner_entries_scanned;
 pub use owner::{Owner, on_cleanup, unowned};
 pub use read_signal::ReadSignal;
 pub use run::{Ran, run_ready};
