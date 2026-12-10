@@ -32,6 +32,9 @@ const CSS: &str = "body { margin: 0; } .head { height: 40px; } \
 const INKED: &str = ".list { background-color: #fff; border: 1px solid #ccc; \
     box-shadow: 0 4px 12px #0003; }";
 const INKLESS: &str = "";
+/// Whether a sibling follows the list: its move as the list's height
+/// changes covers the strip between the old and new clip bottoms too.
+const AFTER: bool = true;
 
 /// The page and its list and rows, under body or a scroll container.
 struct Page {
@@ -42,7 +45,7 @@ struct Page {
 
 /// The page with `rows` rows: at least `FRAMED_CHILDREN` (32), so the
 /// list is a framed lane.
-fn page(scrolled: bool, rows: usize, ink: &str) -> Page {
+fn page(scrolled: bool, rows: usize, (ink, after): (&str, bool)) -> Page {
     let mut doc = Document::new(FontSystem::bundle_only());
     doc.add_stylesheet("band.css", &format!("{CSS} {ink}"))
         .expect("parses");
@@ -63,7 +66,9 @@ fn page(scrolled: bool, rows: usize, ink: &str) -> Page {
     let rows = (0..rows)
         .map(|i| under(&mut doc, list, if i % 2 == 1 { "row odd" } else { "row" }))
         .collect();
-    under(&mut doc, parent, "after");
+    if after {
+        under(&mut doc, parent, "after");
+    }
     Page {
         doc: Rc::new(RefCell::new(doc)),
         list,
@@ -144,7 +149,10 @@ fn gpu_rows_removed_and_put_in_draw_only_their_damage() {
     // 40 rows, so the damage (the list's clip and its own ink, which its
     // height moves) stays under the renderer's cut-over to a whole draw
     // (`damage_regions.rs` `CUT_OVER`, half the target)
-    let (page, twin) = (page(false, 40, INKED), page(false, 40, INKED));
+    let (page, twin) = (
+        page(false, 40, (INKED, AFTER)),
+        page(false, 40, (INKED, AFTER)),
+    );
     let mut app = ElementsApp::new(page.doc.clone());
     let mut frame = draw(&mut app, &gpu, SIZE);
     let put_in = |page: &Page| {
@@ -164,7 +172,10 @@ fn gpu_rows_removed_and_put_in_draw_only_their_damage() {
 #[test]
 fn gpu_a_row_removed_above_a_scrolled_view_draws_only_its_damage() {
     let gpu = gpu();
-    let (page, twin) = (page(true, 100, INKED), page(true, 100, INKED));
+    let (page, twin) = (
+        page(true, 100, (INKED, AFTER)),
+        page(true, 100, (INKED, AFTER)),
+    );
     for p in [&page, &twin] {
         let scroller = {
             let doc = p.doc.borrow();
@@ -188,7 +199,10 @@ fn gpu_a_row_removed_above_a_scrolled_view_draws_only_its_damage() {
 #[test]
 fn gpu_a_reordered_row_draws_whole_and_right() {
     let gpu = gpu();
-    let (page, twin) = (page(false, 100, INKED), page(false, 100, INKED));
+    let (page, twin) = (
+        page(false, 100, (INKED, AFTER)),
+        page(false, 100, (INKED, AFTER)),
+    );
     let mut app = ElementsApp::new(page.doc.clone());
     draw(&mut app, &gpu, SIZE);
     for p in [&page, &twin] {
@@ -207,13 +221,16 @@ fn gpu_a_reordered_row_draws_whole_and_right() {
 
 #[test]
 fn gpu_rows_removed_from_a_list_with_no_ink_draw_only_their_damage() {
-    // Given: nothing of the list's own repaints as its height changes, so
-    // only the band covers its old last rows and its first row
+    // Given: nothing of the list's own repaints as its height changes and
+    // nothing follows it (as the dashboard's orders card is last in its
+    // content), so only the band covers its old last rows and first row
     let gpu = gpu();
-    let (page, twin) = (page(false, 40, INKLESS), page(false, 40, INKLESS));
+    let bare = (INKLESS, !AFTER);
+    let (page, twin) = (page(false, 40, bare), page(false, 40, bare));
     let mut app = ElementsApp::new(page.doc.clone());
     let mut frame = draw(&mut app, &gpu, SIZE);
-    for edit in [remove(0), remove(3)] {
+    // the last row removed: nothing moves, its old pixels just go
+    for edit in [remove(39), remove(0), remove(3)] {
         frame = step(&gpu, (&mut app, frame), (&page, &twin), edit);
     }
 }
