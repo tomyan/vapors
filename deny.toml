@@ -46,6 +46,18 @@ ignore = true
 # objc2, syn 2 and 3, ...), none from a dependency we name twice. A new
 # one shows in the output for review.
 multiple-versions = "warn"
+# naga is the exception: one version, the one wgpu compiles shaders with.
+# The material check (crates/scene3d/src/material_check.rs) and the
+# shader layout tests parse WGSL with the naga this workspace names; a
+# second naga would be ours beside wgpu's, and the two could disagree on
+# what is valid (#693: naga 31 beside wgpu 30's naga 30). Fix: take naga
+# and wgpu in one pull request (.github/dependabot.yml groups them).
+deny = [{ crate = "naga", deny-multiple-versions = true }]
+# Versions reached only through dev-dependencies count too. Three of the
+# four crates that name naga do so for tests alone (renderer, text,
+# scene3d-gpu); without this line the rule above holds only while
+# scene3d's normal dependency on naga exists.
+multiple-versions-include-dev = true
 wildcards = "deny"
 allow-wildcard-paths = true
 

@@ -1,6 +1,6 @@
-# One pull request per dependency, weekly. Nothing merges one on its own:
-# each is reviewed and merged on the local gate, as every PR (CLAUDE.md,
-# Slice loop).
+# One pull request per dependency, weekly; wgpu and naga share one.
+# Nothing merges one on its own: each is reviewed and merged on the local
+# gate, as every PR (CLAUDE.md, Slice loop).
 version: 2
 updates:
   - package-ecosystem: cargo
@@ -17,6 +17,33 @@ updates:
     ignore:
       - dependency-name: skrifa
       - dependency-name: read-fonts
+      # taffy stays on 0.15: the lane layout code (crates/elements/src/
+      # layout/lane_*.rs) copies taffy 0.15.1 and its tests require exact
+      # equality with it, so a bump is scoped layout work, not a version
+      # change (vapors #694, closed:
+      # https://github.com/tomyan/vapors/pull/694#issuecomment-7565025095).
+      # For a 0.x crate the minor bump is the breaking one. Patch updates
+      # within 0.15 still arrive: one edits the `=0.15.1` pin in
+      # Cargo.toml, so before it merges the lane code is read again
+      # against the new taffy and the equality tests must pass. Retire
+      # this entry when that layout work is scheduled.
+      - dependency-name: taffy
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-major
+    # wgpu and naga move together: wgpu's crates require the naga of their
+    # own release (wgpu-core, wgpu-hal and wgpu-naga-bridge 30.0.2 each ask
+    # for naga 30.0.0), and the workspace names naga so that its WGSL
+    # checks parse with wgpu's shader front end. A bump of naga alone puts
+    # two nagas in the tree (vapors #693, closed), which deny.toml's
+    # [bans] now refuses. These are the two names the workspace manifest
+    # holds; wgpu's other crates are not named here and follow wgpu in the
+    # lock.
+    groups:
+      wgpu:
+        patterns:
+          - wgpu
+          - naga
   - package-ecosystem: github-actions
     directory: /
     schedule:
