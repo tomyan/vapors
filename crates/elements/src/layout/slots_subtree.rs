@@ -33,13 +33,14 @@ pub(crate) struct Taken {
 impl Taken {
     /// The taken slots no new box took, with the key each held: those
     /// taken out, in ascending slot order, then the vacated, in the
-    /// order they were vacated. The map's own order is its hasher's,
-    /// which differs between 32-bit and 64-bit targets, and paint keeps
-    /// the order it is given (its dropped parts, its damage rects). The
-    /// vacated are not sorted: they come from a walk with no map in it
-    /// (owners by slot, each owner's removed children as recorded, each
-    /// child's boxes from their `children` lists), and a removed
-    /// subtree vacates a slot for every box it held.
+    /// order they were vacated. The map's own order depends on its
+    /// hasher, which differs between 32-bit and 64-bit targets, and
+    /// paint keeps the order it is given (its dropped parts, its damage
+    /// rects). The vacated are not sorted: no map is iterated on the
+    /// walk that orders them (owners by slot, each owner's removed
+    /// children as recorded, each child's boxes from their `children`
+    /// lists), and a removed subtree vacates a slot for every box of
+    /// it whose node was freed.
     pub(crate) fn unclaimed(&self) -> Vec<(usize, Key)> {
         let mut freed: Vec<(usize, Key)> =
             (self.slots.iter().map(|(&key, &slot)| (slot, key))).collect();
