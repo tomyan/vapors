@@ -6,6 +6,12 @@
 # puts the hash-checked wasm-opt on trunk's PATH
 # (xtask/src/trunk_pins.rs). A release `trunk build` run by hand needs
 # that wasm-opt on PATH itself (docs/web.md, Build).
+#
+# Crates still arrive: trunk 0.22.0 runs `cargo metadata` first, which
+# downloads any crate of the lock that is missing and checks it
+# against the lock, and only then builds with `cargo build --offline`
+# (src/config/manifest.rs, src/pipelines/rust/mod.rs). A change of
+# trunk's version reruns the missing-crate check in docs/web.md.
 [build]
 offline = true
 

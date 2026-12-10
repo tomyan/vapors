@@ -6,14 +6,14 @@
 //! `Cargo.lock` holds, and runs them unchecked (trunk 0.22.0,
 //! src/tools.rs `get_info`).
 
-use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 /// The file trunk reads its settings from, in the web package.
 pub const TRUNK_FILE: &str = "Trunk.toml";
 
-/// The `[downloads]` entry trunk's wasm-opt comes from.
+/// The `[downloads]` entry trunk's wasm-opt comes from, and the name
+/// trunk looks the tool up by.
 pub const WASM_OPT: &str = "wasm-opt";
 
 /// The `[tools]` entry whose version trunk's wasm-bindgen must have.
@@ -90,8 +90,9 @@ fn setting(text: &str, table: &str, key: &str) -> Option<String> {
 }
 
 /// Makes `command`, a trunk run in the web package `crate_dir`, use the
-/// pinned tools: checks the package's Trunk file against the pins, and
-/// puts a directory holding the hash-checked `wasm-opt` first on PATH.
+/// pinned tools: checks the package's Trunk file against the pins, puts
+/// a directory holding the hash-checked `wasm-opt` first on PATH, and
+/// sets trunk's own variables so that the caller's cannot undo either.
 ///
 /// # Errors
 ///
@@ -101,14 +102,35 @@ pub fn apply(command: &mut Command, crate_dir: &Path) -> Result<(), String> {
     let file = ".config/tools.toml";
     let tools = std::fs::read_to_string(file)
         .map_err(|e| format!("could not read {file}: {e}; run from the workspace root"))?;
-    check_file(&crate_dir.join(TRUNK_FILE), &pinned_in(&tools)?)?;
+    let pinned = pinned_in(&tools)?;
+    check_file(&crate_dir.join(TRUNK_FILE), &pinned)?;
     let home = std::env::var_os("HOME").ok_or("HOME is unset; fix: set it")?;
     let download = crate::downloads::pinned(WASM_OPT)?;
     let binary = crate::download_install::verified(&download, Path::new(&home))?;
     let root = std::env::current_dir().map_err(|e| format!("no current directory: {e}"))?;
-    let dir = linked(&binary, &root.join(TOOLS_DIR))?;
-    command.env("PATH", path_with(&dir, std::env::var_os("PATH"))?);
+    let dir = crate::trunk_path::linked(&binary, &root.join(TOOLS_DIR))?;
+    let path = crate::trunk_path::path_with(&dir, std::env::var_os("PATH"))?;
+    command.env("PATH", path);
+    for (name, value) in env_pins(&pinned) {
+        command.env(name, value);
+    }
+    // the file checked above is the one trunk reads
+    command.env_remove("TRUNK_CONFIG");
     Ok(())
+}
+
+/// Trunk's environment for a run with the pinned tools. Each of these
+/// variables, where set, wins over the Trunk file (trunk 0.22.0,
+/// src/cmd/build.rs and src/config/models/tools.rs), so a
+/// `TRUNK_OFFLINE=false` in the caller's environment would let trunk
+/// download; xtask sets all three itself.
+#[must_use]
+pub fn env_pins(pinned: &Pinned) -> [(&'static str, String); 3] {
+    [
+        ("TRUNK_OFFLINE", "true".to_owned()),
+        ("TRUNK_TOOLS_WASM_BINDGEN", pinned.wasm_bindgen.clone()),
+        ("TRUNK_TOOLS_WASM_OPT", pinned.wasm_opt.clone()),
+    ]
 }
 
 /// Refuses the Trunk file at `file` unless it is there and agrees with
@@ -149,34 +171,6 @@ pub fn pinned_in(tools: &str) -> Result<Pinned, String> {
             .ok_or_else(|| missing("downloads", WASM_OPT))?
             .version,
     })
-}
-
-/// `dir` holding one entry, `wasm-opt`, a link to `binary`: trunk looks
-/// the tool up by that name. An entry there already is replaced.
-///
-/// # Errors
-///
-/// The directory or the link not made.
-pub fn linked(binary: &Path, dir: &Path) -> Result<PathBuf, String> {
-    let named = |e: std::io::Error| format!("{}: {e}", dir.display());
-    std::fs::create_dir_all(dir).map_err(named)?;
-    let link = dir.join(WASM_OPT);
-    if std::fs::read_link(&link).is_ok_and(|to| to == binary) {
-        return Ok(dir.to_owned());
-    }
-    match std::fs::remove_file(&link) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(named(e)),
-        _ => {}
-    }
-    std::os::unix::fs::symlink(binary, &link).map_err(named)?;
-    Ok(dir.to_owned())
-}
-
-/// `path` with `dir` before everything in it.
-fn path_with(dir: &Path, path: Option<OsString>) -> Result<OsString, String> {
-    let rest = path.unwrap_or_default();
-    let all = std::iter::once(dir.to_owned()).chain(std::env::split_paths(&rest));
-    std::env::join_paths(all).map_err(|e| format!("PATH with {}: {e}", dir.display()))
 }
 
 #[cfg(test)]

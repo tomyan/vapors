@@ -115,16 +115,32 @@ requires the wasm-bindgen and wasm-opt versions `.config/tools.toml`
 pins; `cargo xtask web` refuses to build when the two files differ.
 `cargo xtask setup` fetches wasm-opt and checks its hashes, and
 `cargo xtask web` puts it first on trunk's PATH. A release
-`trunk build` run by hand in the package needs a `wasm-opt` of that
-version on PATH, or trunk refuses; link the installed one:
+`trunk build` run by hand needs a `wasm-opt` of that version on PATH,
+or trunk refuses. From the workspace root, link the installed one and
+build in the package:
 
 ```
 mkdir -p target/trunk-tools
 ln -sf ~/.local/share/factory/bin/wasm-opt-version_131 target/trunk-tools/wasm-opt
-PATH="$PWD/target/trunk-tools:$PATH" trunk build --release
+cd crates/web-demo
+PATH="$OLDPWD/target/trunk-tools:$PATH" trunk build --release --dist "$OLDPWD/target/web"
 ```
 
 A debug build (`trunk build`, `trunk serve`) runs no wasm-opt.
+Crates still arrive when cargo's registry lacks one. Trunk 0.22.0 runs
+`cargo metadata` before it builds, which downloads any crate of the
+lock that is missing and checks it against the lock's checksum; the
+build itself is `cargo build --offline`. Seen on 2026-12-10 with js-sys
+moved out of `~/.cargo/registry` (its `.crate` under `cache/` and its
+directory under `src/`): `cargo build --offline --release --target
+wasm32-unknown-unknown` in the package failed, "failed to download
+`js-sys`", and `trunk build --release` then built, with the `.crate`
+back and its sha256 the same. This is trunk's behaviour, not a setting
+here: when `.config/tools.toml` changes trunk's version, repeat that
+check, and if the build fails, have `cargo xtask web` fetch first.
+`TRUNK_OFFLINE`, `TRUNK_TOOLS_WASM_BINDGEN` and `TRUNK_TOOLS_WASM_OPT`
+in the environment win over `Trunk.toml` in a run by hand;
+`cargo xtask web` sets all three itself.
 
 ## Serve on the tailnet
 

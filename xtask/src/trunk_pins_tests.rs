@@ -112,32 +112,32 @@ fn the_checked_in_trunk_file_agrees_with_the_checked_in_tools_file() {
 }
 
 #[test]
-fn the_link_is_named_wasm_opt_and_replaces_what_was_there() {
-    // Given: a stale entry where the link goes
+fn a_trunk_file_that_is_not_there_is_refused_naming_the_fix() {
+    // Given
     let scratch = tempfile::tempdir().expect("a scratch directory");
-    let binary = scratch.path().join("wasm-opt-version_9");
-    std::fs::write(&binary, "binary").expect("the binary");
-    let dir = scratch.path().join("tools");
-    std::fs::create_dir_all(&dir).expect("the directory");
-    std::fs::write(dir.join(WASM_OPT), "stale").expect("the stale entry");
 
-    // When: linked twice, the second finding the link in place
-    linked(&binary, &dir).expect("linked");
-    let returned = linked(&binary, &dir).expect("linked again");
+    // When
+    let refused = check_file(&scratch.path().join(TRUNK_FILE), &pinned()).expect_err("no file");
 
     // Then
-    assert_eq!(returned, dir);
-    assert_eq!(
-        std::fs::read_link(dir.join(WASM_OPT)).expect("a link"),
-        binary
+    assert!(
+        refused.contains("fix: add it with [build] offline = true"),
+        "{refused}"
     );
 }
 
 #[test]
-fn the_tools_directory_comes_first_on_the_path() {
+fn trunk_is_told_offline_and_both_versions_whatever_its_environment_holds() {
     // When
-    let path = path_with(Path::new("/pinned"), Some("/usr/bin:/bin".into())).expect("a path");
+    let env = env_pins(&pinned());
 
     // Then
-    assert_eq!(path, OsString::from("/pinned:/usr/bin:/bin"));
+    assert_eq!(
+        env,
+        [
+            ("TRUNK_OFFLINE", "true".to_owned()),
+            ("TRUNK_TOOLS_WASM_BINDGEN", "0.2.1".to_owned()),
+            ("TRUNK_TOOLS_WASM_OPT", "version_9".to_owned()),
+        ]
+    );
 }
