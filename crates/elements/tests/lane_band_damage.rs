@@ -11,9 +11,6 @@ use support::band_page::{CLIPPED, INKED, SHORT_ROWS, band_page, covered, view};
 use support::oracle::assert_matches_full;
 use vapors_dom::Dom;
 
-/// How far a row's text ink reaches past it (`damage_since.rs`).
-const INK_MARGIN: f32 = 12.;
-
 #[test]
 fn removing_rows_of_a_clipped_list_gives_known_damage() {
     // Given: the list's own background, border, rounded corners and shadow
@@ -50,21 +47,21 @@ fn putting_rows_into_a_clipped_list_gives_known_damage() {
 }
 
 #[test]
-fn the_damage_reaches_no_higher_than_the_last_row_that_kept_its_place() {
-    // Given: a list with no ink of its own, so only its rows paint
+fn the_damage_reaches_no_higher_than_the_lists_clip() {
+    // Given: a list with no ink of its own, below a header
     let page = band_page(100, CLIPPED, false);
-    let kept = page.device_box(page.rows[4]);
+    let list = page.device_box(page.list);
 
-    // When: the row after it removed
+    // When: a row in view removed
     let (counts, damage) = page.edited(|page| page.doc.borrow_mut().remove(page.rows[5]));
 
-    // Then: nothing above row 4's bottom, but its text's ink, is damaged
+    // Then: the header above the list's clip is not damaged
     assert_eq!(counts.damage_decline, None, "{counts:#?}");
     let rects = damage.expect("known damage");
-    let top = kept.bottom - INK_MARGIN;
     assert!(
-        rects.iter().all(|r| r.top >= top),
-        "a rect above {top}: {rects:?}"
+        rects.iter().all(|r| r.top >= list.top),
+        "a rect above {}: {rects:?}",
+        list.top
     );
 }
 

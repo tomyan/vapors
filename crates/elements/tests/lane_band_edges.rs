@@ -106,3 +106,16 @@ fn a_list_whose_clip_narrows_still_declines() {
     assert_eq!(damage, None);
     assert_eq!(counts.damage_decline, Some(DamageDecline::FramesMoved));
 }
+
+#[test]
+fn a_list_that_does_not_clip_its_rows_still_declines() {
+    // Given: the list's rows' ink is not cut by it
+    let page = band_page(100, INKED, false);
+
+    // When
+    let (counts, damage) = page.edited(|page| page.doc.borrow_mut().remove(page.rows[3]));
+
+    // Then: a full redraw (its base holds no clip, so only its rows start elsewhere)
+    assert_eq!(damage, None);
+    assert_eq!(counts.damage_decline, Some(DamageDecline::LanesMoved));
+}
