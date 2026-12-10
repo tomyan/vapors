@@ -35,8 +35,8 @@ pub(crate) struct Rebuilt {
     /// The boxes lending the taken caches visited (`Lender::lend_from`).
     pub(crate) lend_visits: usize,
     /// The boxes taken out of their slots into `Taken`, and those vacated
-    /// where they were (`Taken`, `slots_subtree.rs`).
-    pub(crate) moved: TakenCounts,
+    /// where they were (`Taken`, `slots_vacate.rs`).
+    pub(crate) take_counts: TakenCounts,
     /// Each owner edited in place, by slot, with the slots placement must
     /// chain to it (`Placement::chain_children`): the children it
     /// inserted, and each other owner rebuilt directly under it (a row
@@ -103,7 +103,7 @@ impl Rebuilt {
             changed: Vec::new(),
             edits: EditCounts::default(),
             lend_visits: 0,
-            moved: TakenCounts::default(),
+            take_counts: TakenCounts::default(),
             to_chain: rustc_hash::FxHashMap::default(),
             children_scanned: 0,
         }
@@ -133,7 +133,7 @@ impl Rebuilt {
             changed: Vec::new(),
             edits: EditCounts::default(),
             lend_visits: 0,
-            moved: TakenCounts::default(),
+            take_counts: TakenCounts::default(),
             to_chain: rustc_hash::FxHashMap::default(),
             children_scanned: compared,
         }

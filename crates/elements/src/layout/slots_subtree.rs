@@ -188,6 +188,14 @@ impl Placed {
 
     /// Frees the taken slots no new box took, once every subtree is put.
     pub(crate) fn free_taken(&mut self, taken: &Taken) {
+        debug_assert!(
+            taken
+                .vacated
+                .iter()
+                .all(|&(_, key)| self.slots.of(key).is_none()),
+            "a vacated box's key holds a slot: a box built this update has the key of a freed \
+             node, or the vacate kept its key (`slots_vacate.rs`)"
+        );
         let vacated = taken.vacated.iter().map(|&(slot, _)| slot);
         let freed: Vec<usize> = taken.slots.values().copied().chain(vacated).collect();
         for &slot in &freed {
