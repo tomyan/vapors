@@ -1,4 +1,5 @@
-# One pull request per dependency, weekly; wgpu and naga share one.
+# One pull request per dependency, weekly; wgpu and naga share one, and
+# parley and fontique share one.
 # Nothing merges one on its own: each is reviewed and merged on the local
 # gate, as every PR (CLAUDE.md, Slice loop).
 version: 2
@@ -31,6 +32,31 @@ updates:
         update-types:
           - version-update:semver-minor
           - version-update:semver-major
+      # wgpu and naga stay on 30: the 31 upgrade needs code changes
+      # (wgpu::TextureDescriptor gained a field; crates/renderer did not
+      # compile) and is planned work after the current benchmark campaign
+      # (vapors #701, closed). Minor and patch updates within 30 still
+      # arrive, in the group below. Retire these two entries when that
+      # upgrade is scheduled; its acceptance is in #701's closing comment.
+      - dependency-name: wgpu
+        update-types:
+          - version-update:semver-major
+      - dependency-name: naga
+        update-types:
+          - version-update:semver-major
+      # parley and fontique stay on 0.12: 0.14 needs crates/text migrated
+      # (parley::Layout::align is gone) and is planned text work after the
+      # current campaign (vapors #703 and #704, closed). For a 0.x crate
+      # the minor bump is the breaking one. Patch updates within 0.12
+      # still arrive, in the group below; each edits an `=0.12.0` pin in
+      # crates/text/Cargo.toml. Retire these two entries when that work
+      # is scheduled; its acceptance is in #704's closing comment.
+      - dependency-name: parley
+        update-types:
+          - version-update:semver-minor
+      - dependency-name: fontique
+        update-types:
+          - version-update:semver-minor
     # wgpu and naga move together: wgpu's crates require the naga of their
     # own release (wgpu-core, wgpu-hal and wgpu-naga-bridge 30.0.2 each ask
     # for naga 30.0.0), and the workspace names naga so that its WGSL
@@ -44,6 +70,17 @@ updates:
         patterns:
           - wgpu
           - naga
+      # parley and fontique move together: parley and parley_engine
+      # require the fontique of their own release (0.12.0 asks for
+      # fontique 0.12.0), and crates/text pins both with `=`. A bump of
+      # one alone puts two fontiques and two read-fonts in the tree
+      # (vapors #703 and #704, closed). parlance is not in the group: the
+      # 0.12 and the 0.14 crates both take parlance 0.1.2 (one entry in
+      # #704's lock), so it moves on its own (#698).
+      parley:
+        patterns:
+          - parley
+          - fontique
   - package-ecosystem: github-actions
     directory: /
     schedule:
