@@ -110,37 +110,59 @@ page under `/vapors/` asks the server root for them and stays at
 `cargo xtask ci` runs `wasm` between `clippy` and `unit`. The package is
 `web.package` in `.config/factory.toml`.
 
-Trunk downloads nothing. The package's `Trunk.toml` sets it offline and
-requires the wasm-bindgen and wasm-opt versions `.config/tools.toml`
+Trunk downloads no tool. The package's `Trunk.toml` sets it offline
+and requires the wasm-bindgen and wasm-opt versions `.config/tools.toml`
 pins; `cargo xtask web` refuses to build when the two files differ.
 `cargo xtask setup` fetches wasm-opt and checks its hashes, and
-`cargo xtask web` puts it first on trunk's PATH. A release
-`trunk build` run by hand needs a `wasm-opt` of that version on PATH,
-or trunk refuses. From the workspace root, link the installed one and
-build in the package:
+`cargo xtask web` puts it first on trunk's PATH, as
+`target/trunk-tools/wasm-opt`. The tools step of `cargo xtask ci`, and
+every trunk run xtask starts, also refuse a `Cargo.lock` whose
+wasm-bindgen is not the pinned CLI's version: the two change in one
+pull request.
+
+A release `trunk build` run by hand needs that `wasm-opt` on PATH, or
+trunk refuses. After one `cargo xtask web`, which makes the link, from
+the workspace root:
 
 ```
-mkdir -p target/trunk-tools
-ln -sf ~/.local/share/factory/bin/wasm-opt-version_131 target/trunk-tools/wasm-opt
 cd crates/web-demo
-PATH="$OLDPWD/target/trunk-tools:$PATH" trunk build --release --dist "$OLDPWD/target/web"
+PATH="$OLDPWD/target/trunk-tools:$PATH" trunk build --release --public-url ./ --dist "$OLDPWD/target/web-by-hand"
 ```
 
 A debug build (`trunk build`, `trunk serve`) runs no wasm-opt.
+`TRUNK_OFFLINE`, `TRUNK_TOOLS_WASM_BINDGEN` and `TRUNK_TOOLS_WASM_OPT`
+in the environment win over `Trunk.toml` in a run by hand;
+`cargo xtask web` and `cargo xtask dev` set all three themselves.
+
 Crates still arrive when cargo's registry lacks one. Trunk 0.22.0 runs
 `cargo metadata` before it builds, which downloads any crate of the
 lock that is missing and checks it against the lock's checksum; the
-build itself is `cargo build --offline`. Seen on 2026-12-10 with js-sys
-moved out of `~/.cargo/registry` (its `.crate` under `cache/` and its
-directory under `src/`): `cargo build --offline --release --target
-wasm32-unknown-unknown` in the package failed, "failed to download
-`js-sys`", and `trunk build --release` then built, with the `.crate`
-back and its sha256 the same. This is trunk's behaviour, not a setting
-here: when `.config/tools.toml` changes trunk's version, repeat that
-check, and if the build fails, have `cargo xtask web` fetch first.
-`TRUNK_OFFLINE`, `TRUNK_TOOLS_WASM_BINDGEN` and `TRUNK_TOOLS_WASM_OPT`
-in the environment win over `Trunk.toml` in a run by hand;
-`cargo xtask web` sets all three itself.
+build itself is `cargo build --offline`.
+
+### When trunk's version changes
+
+Everything above is trunk 0.22.0's behaviour, read in its source and
+seen on 2026-12-10. A test in xtask holds `.config/tools.toml`'s trunk
+to the version these were seen with (`TRUNK_PROVEN`,
+`xtask/src/trunk_pins.rs`). Before changing it, see each again with
+the new trunk, in `crates/web-demo` with `target/trunk-tools` first on
+PATH unless said otherwise:
+
+- no `wasm-opt` on PATH: `trunk build --release` fails, "unable to
+  download in offline mode", and `~/.cache/trunk` gains nothing;
+- a `wasm-opt` answering another version first on PATH: the same
+  refusal, naming both versions;
+- `TRUNK_OFFLINE=false TRUNK_TOOLS_WASM_OPT=version_130 cargo xtask web`
+  from the workspace root: builds, and `target/web` equals a build
+  without them;
+- a crate of the lock moved out of `~/.cargo/registry` (its `.crate`
+  under `cache/` and its directory under `src/`; js-sys was used):
+  `cargo build --offline --release --target wasm32-unknown-unknown`
+  fails, "failed to download", and `trunk build --release` then builds,
+  with the `.crate` back and its sha256 the same. If trunk no longer
+  fetches it, have `cargo xtask web` run `cargo fetch --locked` first;
+- trunk's `--help` and its source for any other variable or flag that
+  decides offline, the config file or a tool's version.
 
 ## Serve on the tailnet
 

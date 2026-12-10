@@ -52,6 +52,10 @@ pub fn check() -> ExitCode {
         ok = false;
         println!("FAIL {why}");
     }
+    if let Err(why) = crate::trunk_lock::check() {
+        ok = false;
+        println!("FAIL {why}");
+    }
     if ok {
         ExitCode::SUCCESS
     } else {

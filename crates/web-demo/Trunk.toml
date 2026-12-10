@@ -11,7 +11,8 @@
 # downloads any crate of the lock that is missing and checks it
 # against the lock, and only then builds with `cargo build --offline`
 # (src/config/manifest.rs, src/pipelines/rust/mod.rs). A change of
-# trunk's version reruns the missing-crate check in docs/web.md.
+# trunk's version repeats the checks in docs/web.md ("When trunk's
+# version changes"); a test in xtask stops it until then.
 [build]
 offline = true
 

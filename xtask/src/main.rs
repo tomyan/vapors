@@ -164,6 +164,7 @@ mod tailscale;
 mod target_cap;
 mod tools;
 mod trunk;
+mod trunk_lock;
 mod trunk_path;
 mod trunk_pins;
 mod trunk_process;

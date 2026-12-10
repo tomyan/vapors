@@ -16,6 +16,16 @@ pub const TRUNK_FILE: &str = "Trunk.toml";
 /// trunk looks the tool up by.
 pub const WASM_OPT: &str = "wasm-opt";
 
+/// The trunk version whose behaviour the pins rest on: offline it
+/// refuses a missing or mismatched tool, the three variables of
+/// [`env_pins`] are all that override the Trunk file, and it fetches
+/// missing crates through `cargo metadata` before its offline build
+/// (read in its source and seen, docs/web.md "Build"). A test holds
+/// `.config/tools.toml`'s trunk to this version; after a change of
+/// trunk, repeat the checks docs/web.md lists and then change this.
+#[cfg(test)]
+pub const TRUNK_PROVEN: &str = "0.22.0";
+
 /// The `[tools]` entry whose version trunk's wasm-bindgen must have.
 const WASM_BINDGEN_CLI: &str = "wasm-bindgen-cli";
 
@@ -104,19 +114,28 @@ pub fn apply(command: &mut Command, crate_dir: &Path) -> Result<(), String> {
         .map_err(|e| format!("could not read {file}: {e}; run from the workspace root"))?;
     let pinned = pinned_in(&tools)?;
     check_file(&crate_dir.join(TRUNK_FILE), &pinned)?;
+    crate::trunk_lock::check()?;
     let home = std::env::var_os("HOME").ok_or("HOME is unset; fix: set it")?;
-    let download = crate::downloads::pinned(WASM_OPT)?;
+    let downloads = crate::downloads::parse(&tools).map_err(|e| e.to_string())?;
+    let download = downloads.into_iter().find(|d| d.name == WASM_OPT);
+    let download = download.ok_or_else(|| format!("{file} pins no {WASM_OPT}; fix: add it"))?;
     let binary = crate::download_install::verified(&download, Path::new(&home))?;
     let root = std::env::current_dir().map_err(|e| format!("no current directory: {e}"))?;
     let dir = crate::trunk_path::linked(&binary, &root.join(TOOLS_DIR))?;
     let path = crate::trunk_path::path_with(&dir, std::env::var_os("PATH"))?;
+    pin(command, &pinned, path);
+    Ok(())
+}
+
+/// Sets `command`'s environment for a run with the pinned tools: `path`
+/// as its PATH, trunk's three variables ([`env_pins`]), and no
+/// `TRUNK_CONFIG`, so that the Trunk file checked is the one trunk reads.
+pub fn pin(command: &mut Command, pinned: &Pinned, path: std::ffi::OsString) {
     command.env("PATH", path);
-    for (name, value) in env_pins(&pinned) {
+    for (name, value) in env_pins(pinned) {
         command.env(name, value);
     }
-    // the file checked above is the one trunk reads
     command.env_remove("TRUNK_CONFIG");
-    Ok(())
 }
 
 /// Trunk's environment for a run with the pinned tools. Each of these
