@@ -49,7 +49,7 @@ fn page(scrolled: bool, rows: usize, (ink, after): (&str, bool)) -> Page {
     let mut doc = Document::new(FontSystem::bundle_only());
     doc.add_stylesheet("band.css", &format!("{CSS} {ink}"))
         .expect("parses");
-    let mut under = |doc: &mut Document, parent: NodeId, class: &str| {
+    let under = |doc: &mut Document, parent: NodeId, class: &str| {
         let node = doc.create_element("div");
         doc.set_attribute(node, "class", class);
         doc.append(parent, node);
@@ -88,7 +88,11 @@ fn outside(before: &[u8], after: &[u8], damage: &[Rect]) -> Option<(usize, usize
             .iter()
             .any(|r| x + 1.0 > r.left && x < r.right && y + 1.0 > r.top && y < r.bottom)
     };
-    let pixels = before.chunks_exact(4).zip(after.chunks_exact(4));
+    let pixels = before
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(after.as_chunks::<4>().0);
     pixels
         .enumerate()
         .find(|(i, (a, b))| a != b && !inside(i % size, i / size))

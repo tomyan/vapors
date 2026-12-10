@@ -77,8 +77,10 @@ fn outside(before: &[u8], after: &[u8], damage: &[Rect]) -> Option<(usize, usize
             .any(|r| x + 1.0 > r.left && x < r.right && y + 1.0 > r.top && y < r.bottom)
     };
     let pairs = before
-        .chunks_exact(4)
-        .zip(after.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(after.as_chunks::<4>().0)
         .enumerate();
     pairs
         .filter(|(_, (a, b))| a != b)
@@ -120,16 +122,7 @@ fn gpu_filter_and_sort_frames_draw_only_their_damage() {
         let drew = app.frame_counts().drew;
         if banded {
             let damage = doc.painted().expect("painted").damage_since(drawn);
-            assert!(
-                matches!(drew, Drew::Regions(n) if n > 0),
-                "{step}: drew {drew:?}, {counts:#?}"
-            );
-            let damage = damage.expect("known damage");
-            assert_eq!(
-                outside(&before, &after, damage),
-                None,
-                "{step}: a pixel changed outside {damage:?}"
-            );
+            assert_drew_inside(step, (drew, damage), (&before, &after));
         } else {
             assert!(matches!(drew, Drew::Whole(_)), "{step}: drew {drew:?}");
             assert_eq!(
@@ -145,4 +138,23 @@ fn gpu_filter_and_sort_frames_draw_only_their_damage() {
         app = ElementsApp::new(mounted.document.clone());
         before = draw(&mut app, &gpu);
     }
+}
+
+/// Asserts the frame `step` drew regions and changed no pixel from
+/// `before` to `after` outside `damage`.
+fn assert_drew_inside(
+    step: &str,
+    (drew, damage): (Drew, Option<&[Rect]>),
+    (before, after): (&[u8], &[u8]),
+) {
+    assert!(
+        matches!(drew, Drew::Regions(n) if n > 0),
+        "{step}: drew {drew:?}"
+    );
+    let damage = damage.expect("known damage");
+    assert_eq!(
+        outside(before, after, damage),
+        None,
+        "{step}: a pixel changed outside {damage:?}"
+    );
 }

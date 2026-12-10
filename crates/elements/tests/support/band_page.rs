@@ -40,12 +40,12 @@ pub struct BandPage {
 }
 
 /// `div.head`, `div.list` of `count` rows and `div.after` under body,
-/// or under `div.scroller` when `scrolled`, styled by `css` besides the
+/// or under `div.scroller` when `in_scroller`, styled by `css` besides the
 /// rows, updated once.
-pub fn band_page(count: usize, css: &str, scrolled: bool) -> BandPage {
+pub fn band_page(count: usize, css: &str, in_scroller: bool) -> BandPage {
     let mut doc = document();
     let body = doc.body();
-    let scroller = scrolled.then(|| element(&mut doc, body, "div", "scroller"));
+    let scroller = in_scroller.then(|| element(&mut doc, body, "div", "scroller"));
     let parent = scroller.unwrap_or(body);
     let head = element(&mut doc, parent, "div", "head");
     let list = element(&mut doc, parent, "div", "list");
