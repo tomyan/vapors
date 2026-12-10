@@ -33,6 +33,14 @@ impl Taken {
         self.slots.iter().map(|(&key, &slot)| (slot, key)).collect()
     }
 
+    /// The boxes taken out into `self`, and those vacated in place.
+    pub(crate) fn counts(&self) -> super::super::rebuilt::TakenCounts {
+        super::super::rebuilt::TakenCounts {
+            taken: self.boxes.len(),
+            vacated: 0,
+        }
+    }
+
     /// The slot `key` held, when its box was taken and not put back.
     pub(crate) fn held(&self, key: Key) -> Option<usize> {
         self.slots.get(&key).copied()

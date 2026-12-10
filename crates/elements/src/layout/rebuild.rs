@@ -96,6 +96,7 @@ fn rebuild_owners(
         .map(|owner| slot_of(placed, owner.node))
         .collect();
     let mut taken = take_owners(placed, owners, &slots);
+    let moved = taken.counts();
     let (put, roots) = put_owners(placed, source, owners, &mut taken);
     placed.free_taken(&taken);
     let derived = std::mem::take(&mut taken.reshaped);
@@ -105,6 +106,7 @@ fn rebuild_owners(
     let (changed, visits) = lend_owners(placed, (&nodes, &slots, &roots), &taken, may_keep);
     rebuilt.to_chain = to_chain(placed, source, (owners, &slots, &roots));
     rebuilt.lend_visits = visits;
+    rebuilt.moved = moved;
     rebuilt.children_scanned += placed.scanned.get();
     placed.drop_lanes();
     rebuilt.changed = changed_owners(placed, source.arena, &changed, (taken, may_keep));

@@ -34,6 +34,9 @@ pub(crate) struct Rebuilt {
     pub(crate) edits: EditCounts,
     /// The boxes lending the taken caches visited (`Lender::lend_from`).
     pub(crate) lend_visits: usize,
+    /// The boxes taken out of their slots into `Taken`, and those vacated
+    /// where they were (`Taken`, `slots_subtree.rs`).
+    pub(crate) moved: TakenCounts,
     /// Each owner edited in place, by slot, with the slots placement must
     /// chain to it (`Placement::chain_children`): the children it
     /// inserted, and each other owner rebuilt directly under it (a row
@@ -100,6 +103,7 @@ impl Rebuilt {
             changed: Vec::new(),
             edits: EditCounts::default(),
             lend_visits: 0,
+            moved: TakenCounts::default(),
             to_chain: rustc_hash::FxHashMap::default(),
             children_scanned: 0,
         }
@@ -129,6 +133,7 @@ impl Rebuilt {
             changed: Vec::new(),
             edits: EditCounts::default(),
             lend_visits: 0,
+            moved: TakenCounts::default(),
             to_chain: rustc_hash::FxHashMap::default(),
             children_scanned: compared,
         }
@@ -159,4 +164,12 @@ fn run_of(
         .get(&slot)
         .map_or(0, |(_, old)| old.children.len());
     reshaped(boxes, slot, taken)
+}
+
+/// The boxes a narrowed rebuild took out of their slots into `Taken`,
+/// and those it vacated in place without moving them.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct TakenCounts {
+    pub(crate) taken: usize,
+    pub(crate) vacated: usize,
 }

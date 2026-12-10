@@ -176,6 +176,12 @@ pub struct UpdateCounts {
     /// rebuilt box with the box taken from its slot (`Lender::lend_from`);
     /// 0 when every box was built.
     pub boxes_lend_visited: usize,
+    /// Boxes the narrowed rebuild moved out to read again: the owners',
+    /// and those of removed children still in the document (a move).
+    pub boxes_taken: usize,
+    /// Boxes of removed children whose nodes were freed, dropped in
+    /// their slots unmoved (`layout/slots_subtree.rs`).
+    pub boxes_vacated: usize,
     /// Child entries the narrowed rebuild searched or compared one by one:
     /// where an owner's lane holds every child, its edits are found
     /// through it in O(log n) and none is counted (4h).

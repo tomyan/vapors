@@ -1,0 +1,131 @@
+//! Removing rows whose nodes are freed vacates their boxes where they
+//! were: none is moved out to be read again, as no box built in the same
+//! update can have their keys. A row moved to another element is still in
+//! the document, and its boxes are taken as before. Each case also
+//! matches a full update.
+
+use crate::support;
+
+use support::element;
+use support::narrow_list::{ROWS, VIEW, list, row};
+use support::oracle::assert_matches_full;
+use vapors_dom::Dom;
+
+#[test]
+fn removing_rows_vacates_their_boxes_and_takes_only_the_lists() {
+    // Given
+    let list = list(20, ROWS);
+
+    // When: five rows removed, none beside another (as a filter hides
+    // rows among kept ones), each freed with its cell and text. Removed
+    // rows side by side decline the edit (`TextBeside`: a removed
+    // neighbour is freed) and build the list shallow.
+    {
+        let mut doc = list.doc.borrow_mut();
+        for &removed in list.rows[5..15].iter().step_by(2) {
+            doc.remove(removed);
+        }
+    }
+    let counts = list.update();
+
+    // Then: the list edited in place, its own box taken, the rows' 15
+    // boxes vacated
+    assert_eq!(
+        counts.children_edited, 1,
+        "the list was not edited in place"
+    );
+    assert_eq!((counts.boxes_taken, counts.boxes_vacated), (1, 15));
+    assert_matches_full(&list.doc, VIEW(), "five rows removed");
+}
+
+#[test]
+fn a_row_moved_to_another_list_is_taken_not_vacated() {
+    // Given: a second, empty list after the first, laid out
+    let list = list(20, ROWS);
+    let other = {
+        let mut doc = list.doc.borrow_mut();
+        let body = doc.body();
+        element(&mut doc, body, "div", "list")
+    };
+    list.update();
+
+    // When: row 15 moved into the other list. A move within one list is
+    // declined as `Moved` and built shallow, its rows kept in place, so
+    // only a move out of the list reaches a removed child still in the
+    // document.
+    list.doc.borrow_mut().append(other, list.rows[15]);
+    let counts = list.update();
+
+    // Then: both lists' boxes and the row's three taken, none vacated
+    assert_eq!((counts.boxes_taken, counts.boxes_vacated), (5, 0));
+    assert_matches_full(&list.doc, VIEW(), "a row moved to another list");
+}
+
+#[test]
+fn a_row_moved_out_of_a_removed_wrapper_is_taken_and_lent() {
+    // Given: a wrapper in the list holding an inner row, laid out
+    let list = list(20, ROWS);
+    let (wrapper, inner) = {
+        let mut doc = list.doc.borrow_mut();
+        let wrapper = doc.create_element("div");
+        doc.insert_before(list.parent, wrapper, Some(list.rows[3]));
+        let inner = row(&mut doc, "inner");
+        doc.append(wrapper, inner);
+        (wrapper, inner)
+    };
+    list.update();
+
+    // When: the inner row moved into a new row, then the wrapper removed
+    // and freed, in one update: the wrapper's box still holds inner's
+    {
+        let mut doc = list.doc.borrow_mut();
+        let fresh = row(&mut doc, "new");
+        doc.insert_before(list.parent, fresh, Some(list.rows[6]));
+        doc.append(fresh, inner);
+        doc.remove(wrapper);
+    }
+    let counts = list.update();
+
+    // Then: the list's box and inner's three taken, the wrapper's one
+    // vacated, and inner's boxes lent to its new place
+    assert_eq!(
+        counts.children_edited, 1,
+        "the list was not edited in place"
+    );
+    assert_eq!((counts.boxes_taken, counts.boxes_vacated), (4, 1));
+    assert!(
+        counts.boxes_lend_visited >= 3,
+        "inner's three boxes were not lent: {} visited",
+        counts.boxes_lend_visited
+    );
+    assert_matches_full(&list.doc, VIEW(), "a row moved out of a removed wrapper");
+}
+
+#[test]
+fn a_new_row_in_a_freed_rows_node_slot_is_built_fresh() {
+    // Given
+    let list = list(20, ROWS);
+
+    // When: row 10 removed, then a new row made, whose element takes the
+    // freed row's arena slot at the next generation, put in its place
+    let (old, new) = {
+        let mut doc = list.doc.borrow_mut();
+        let old = list.rows[10];
+        doc.remove(old);
+        let new = row(&mut doc, "new");
+        doc.insert_before(list.parent, new, Some(list.rows[11]));
+        (old, new)
+    };
+    let counts = list.update();
+
+    // Then: the ids share an index and differ; the old row's three boxes
+    // vacated, the new row's three and the list's built
+    assert_eq!(
+        old.0 & 0xffff_ffff,
+        new.0 & 0xffff_ffff,
+        "the new row took another slot"
+    );
+    assert_ne!(old, new);
+    assert_eq!((counts.boxes_vacated, counts.boxes_built), (3, 4));
+    assert_matches_full(&list.doc, VIEW(), "a row replaced in its node slot");
+}
