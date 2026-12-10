@@ -36,9 +36,11 @@ fn a_band_that_starts_above_the_view_is_cut_to_the_scroll_container() {
     // When: row 10, above the view, removed
     let (counts, damage) = page.edited(|page| page.doc.borrow_mut().remove(page.rows[10]));
 
-    // Then: every rect lies in the scroll container's box
+    // Then: every rect lies in the scroll container's box, grown by the
+    // pixel an item's ink is cut to beyond its clip (`damage.rs` `item_ink`)
     assert_eq!(counts.damage_decline, None, "{counts:#?}");
     let rects = damage.expect("known damage");
+    let clip = clip.grown(1.);
     let inside = |r: &vapors_scene::Rect| {
         r.left >= clip.left && r.top >= clip.top && r.right <= clip.right && r.bottom <= clip.bottom
     };

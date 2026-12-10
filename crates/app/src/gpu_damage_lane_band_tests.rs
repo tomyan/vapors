@@ -20,7 +20,7 @@ use crate::gpu_hover_tests::{draw, full_draw};
 use crate::{Drew, ElementsApp};
 
 const SIZE: u32 = 320;
-/// Rows 2px tall, so 100 of them end in the view and the sibling shows.
+/// Rows 2px tall, so the list ends in the view and the sibling shows.
 const CSS: &str = "body { margin: 0; } .head { height: 40px; } \
     .list { overflow: hidden; border-radius: 12px; background-color: #fff; \
     border: 1px solid #ccc; box-shadow: 0 4px 12px #0003; } \
@@ -36,7 +36,9 @@ struct Page {
     rows: Vec<NodeId>,
 }
 
-fn page(scrolled: bool) -> Page {
+/// The page with `rows` rows: at least `FRAMED_CHILDREN` (32), so the
+/// list is a framed lane.
+fn page(scrolled: bool, rows: usize) -> Page {
     let mut doc = Document::new(FontSystem::bundle_only());
     doc.add_stylesheet("band.css", CSS).expect("parses");
     let mut under = |doc: &mut Document, parent: NodeId, class: &str| {
@@ -53,7 +55,7 @@ fn page(scrolled: bool) -> Page {
     };
     under(&mut doc, parent, "head");
     let list = under(&mut doc, parent, "list");
-    let rows = (0..100)
+    let rows = (0..rows)
         .map(|i| under(&mut doc, list, if i % 2 == 1 { "row odd" } else { "row" }))
         .collect();
     under(&mut doc, parent, "after");
@@ -134,7 +136,10 @@ fn remove(at: usize) -> impl Fn(&Page) {
 #[test]
 fn gpu_rows_removed_and_put_in_draw_only_their_damage() {
     let gpu = gpu();
-    let (page, twin) = (page(false), page(false));
+    // 40 rows, so the damage (the list's clip and its own ink, which its
+    // height moves) stays under the renderer's cut-over to a whole draw
+    // (`damage_regions.rs` `CUT_OVER`, half the target)
+    let (page, twin) = (page(false, 40), page(false, 40));
     let mut app = ElementsApp::new(page.doc.clone());
     let mut frame = draw(&mut app, &gpu, SIZE);
     let put_in = |page: &Page| {
@@ -154,7 +159,7 @@ fn gpu_rows_removed_and_put_in_draw_only_their_damage() {
 #[test]
 fn gpu_a_row_removed_above_a_scrolled_view_draws_only_its_damage() {
     let gpu = gpu();
-    let (page, twin) = (page(true), page(true));
+    let (page, twin) = (page(true, 100), page(true, 100));
     for p in [&page, &twin] {
         let scroller = {
             let doc = p.doc.borrow();
@@ -178,7 +183,7 @@ fn gpu_a_row_removed_above_a_scrolled_view_draws_only_its_damage() {
 #[test]
 fn gpu_a_reordered_row_draws_whole_and_right() {
     let gpu = gpu();
-    let (page, twin) = (page(false), page(false));
+    let (page, twin) = (page(false, 100), page(false, 100));
     let mut app = ElementsApp::new(page.doc.clone());
     draw(&mut app, &gpu, SIZE);
     for p in [&page, &twin] {
