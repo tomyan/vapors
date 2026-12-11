@@ -56,6 +56,8 @@ pub struct Document {
     pub(crate) boxes: crate::layout::KeptBoxes,
     /// The style phase's checks, kept between updates.
     pub(crate) checks: crate::kept_checks::KeptChecks,
+    /// The tree checks' answers kept per template (`check_answers`).
+    pub(crate) check_answers: crate::check_answers::CheckAnswers,
     /// The last update's structural counts.
     pub(crate) counts: crate::UpdateCounts,
     /// Whether every element computed from compiled winners is held
@@ -154,6 +156,7 @@ impl Document {
             kept: None,
             boxes: crate::layout::KeptBoxes::default(),
             checks: crate::kept_checks::KeptChecks::default(),
+            check_answers: crate::check_answers::CheckAnswers::default(),
             counts: crate::UpdateCounts::default(),
             compare_every_element: cfg!(debug_assertions),
             scroll: crate::scroll::Offsets::default(),

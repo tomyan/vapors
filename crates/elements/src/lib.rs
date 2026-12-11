@@ -39,6 +39,7 @@ mod canvas;
 mod chain;
 mod changed_slots;
 mod check;
+mod check_answers;
 mod check_inputs;
 mod checkbox;
 mod checkbox_paint;
