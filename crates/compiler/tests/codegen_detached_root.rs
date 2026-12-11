@@ -42,7 +42,15 @@ fn a_root_with_nothing_below_that_sees_nodes_is_built_detached() {
 
 /// What below a root can see a node during the build, and a template
 /// with it.
-const SEEING: [(&str, &str); 15] = [
+const SEEING: [(&str, &str); 17] = [
+    (
+        "a hole naming r#dom",
+        r"<div><span>{note(r#dom.borrow().body())}</span></div>",
+    ),
+    (
+        "a hole naming a generated node raw",
+        r"<div><span>{note(r#div0)}</span></div>",
+    ),
     (
         "bind:this below the root",
         r"<div><span bind:this={field}>x</span></div>",

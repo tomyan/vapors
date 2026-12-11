@@ -30,8 +30,9 @@ impl<'a> Passes<'a> {
             &names,
             "{}: the emission knowing its names made others; the detached-root rule would \
              judge by the wrong ones. Fix the emitter so a name does not depend on \
-             `known_names` (cargo nextest run -p vapors-compiler -E 'test(detached_root)')",
-            self.component.site_name()
+             `known_names` (cargo run -p vapors-compiler --bin wisp-check -- {})",
+            self.component.site_name(),
+            self.component.path
         );
         Ok(emitter)
     }

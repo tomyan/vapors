@@ -17,15 +17,19 @@
 //!   nested block; `roots`; ...) or one the emitter made for this
 //!   component (its node locals such as `div0`, anchors, props locals,
 //!   snippets: `Emitter::generated`, as found by an earlier pass at the
-//!   same width; see `codegen::generated`). Binding these is refused
-//!   (`names.rs`); reading them is not. Code that cannot be read as
+//!   same width; see `passes.rs`), also when written raw (`r#dom`).
+//!   Binding these is refused (`names.rs`); reading them is not. Code
+//!   that cannot be read as
 //!   tokens counts as naming one, and so does any code when the names
 //!   are not known (a counting pass). A script with a `#[dispatcher]`
 //!   names `dom` (its generated `Dispatcher::new(dom.dyn_dom(), ..)`),
 //!   so its component keeps the old order.
 //!
-//! Only the component's own code is judged: a closure passed in as a
-//! prop, or an effect of the host's on a prop signal, is not.
+//! Only the component's own code is judged: a closure, a Dom handle or
+//! a node passed in as a prop, or an effect of the host's on a prop
+//! signal, is not. The host's code cannot see this component's nodes
+//! but through a `bind:this` or a prop, and a prop's value is opaque
+//! here; a rule across components would retire this.
 //!
 //! What cannot, from the generated code: creating, attributes, class
 //! directives, style bindings, text and properties write to the node
@@ -125,8 +129,10 @@ impl Rule<'_> {
     fn tokens_name_node_handle(&self, tokens: TokenStream) -> bool {
         tokens.into_iter().any(|tree| match tree {
             TokenTree::Ident(ident) => {
+                // `r#dom` reads `dom`: proc_macro2 prints the prefix
                 let name = ident.to_string();
-                super::names::is_reserved(&name) || self.generated.contains(&name)
+                let name = name.strip_prefix("r#").unwrap_or(&name);
+                super::names::is_reserved(name) || self.generated.contains(name)
             }
             TokenTree::Group(group) => self.tokens_name_node_handle(group.stream()),
             TokenTree::Punct(_) | TokenTree::Literal(_) => false,

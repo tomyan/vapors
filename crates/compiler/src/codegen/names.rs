@@ -27,7 +27,15 @@ const RESERVED: &[(&str, &str)] = &[
 
 /// Whether the generated code always binds `name` (`RESERVED`).
 pub(crate) fn is_reserved(name: &str) -> bool {
-    RESERVED.iter().any(|(reserved, _)| *reserved == name)
+    reserved_use(name).is_some()
+}
+
+/// What the generated code uses `name` for, when it is `RESERVED`.
+fn reserved_use(name: &str) -> Option<&'static str> {
+    RESERVED
+        .iter()
+        .find(|(reserved, _)| *reserved == name)
+        .map(|(_, use_)| *use_)
 }
 
 /// Every name a pattern binds, in order.
@@ -56,8 +64,8 @@ pub(crate) fn check_declared(
             format!("`{name}` is a raw identifier, which a .wisp does not support: rename it to a plain name"),
         ));
     }
-    match RESERVED.iter().find(|(reserved, _)| *reserved == name) {
-        Some((_, use_)) => Err(source.error(
+    match reserved_use(name) {
+        Some(use_) => Err(source.error(
             offset,
             format!("`{name}` is a name the generated code uses for {use_}: rename it"),
         )),

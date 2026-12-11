@@ -15,6 +15,20 @@ use crate::CompileError;
 use crate::ast::{AttrValue, Attribute, Attributes, Element, Expr};
 
 impl Emitter<'_> {
+    /// A builder's root is placed once it is whole when nothing in its
+    /// subtree can see a node during the build (`detached_root.rs`): its
+    /// attributes and children are made while it is detached, so the
+    /// document styles, lays out and mirrors the subtree once, at the
+    /// root's insert. Any other element is placed first.
+    fn builds_detached(&self, element: &Element, place: &Place) -> bool {
+        place.roots
+            && super::detached_root::may_build_detached(
+                element,
+                &self.script.statements,
+                self.known_names.as_ref(),
+            )
+    }
+
     pub fn emit_element(&mut self, element: &Element, place: &Place) -> Result<(), CompileError> {
         let var = self.fresh(&element.tag);
         for attribute in &element.attributes.0 {
@@ -23,16 +37,7 @@ impl Emitter<'_> {
         }
         super::basic_shape_attributes::refuse_basic_shape(self.source, element)?;
         self.emit_keyed_create(element, &var)?;
-        // A builder's root is placed once it is whole when nothing in its subtree can see
-        // a node during the build (`detached_root.rs`): its attributes and children are made
-        // while it is detached, so the document styles, lays out and mirrors the subtree
-        // once, at the root's insert. Any other element is placed first.
-        let detached = place.roots
-            && super::detached_root::may_build_detached(
-                element,
-                &self.script.statements,
-                self.known_names.as_ref(),
-            );
+        let detached = self.builds_detached(element, place);
         if !detached {
             self.attach(&var, place);
         }
