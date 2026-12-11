@@ -161,11 +161,7 @@ impl InPlace {
     }
 
     fn in_document(&self, node: NodeId) -> bool {
-        let mut at = node;
-        while let Some(parent) = self.doc.parent(at) {
-            at = parent;
-        }
-        at == self.doc.root()
+        super::tree::in_document(&self.doc, node)
     }
 
     /// Delivers a click to `target` and its ancestors, as the document

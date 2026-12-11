@@ -47,7 +47,8 @@ impl Dom for InPlace {
         }
     }
     fn hint_hover_fill(&mut self, node: NodeId) {
-        Dom::hint_hover_fill(self.doc_mut(), node);
+        // not counted: it follows a creation in either order (`style_key.rs`)
+        Dom::hint_hover_fill(&mut self.doc, node);
     }
     fn toggle_classes(&mut self, node: NodeId, toggles: &[(&str, bool)]) {
         Dom::toggle_classes(self.doc_mut(), node, toggles);

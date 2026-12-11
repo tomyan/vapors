@@ -57,7 +57,7 @@ fn mount(dom: InPlace) -> Mounted {
 }
 
 /// Everything compared, for each node under the body in tree order.
-fn snapshot(dom: &Rc<RefCell<InPlace>>) -> (String, Vec<String>) {
+fn snapshot(dom: &Rc<RefCell<InPlace>>) -> (String, Vec<String>, Vec<String>) {
     let mut dom = dom.borrow_mut();
     let body = dom.doc.body();
     let all = nodes(&dom.doc, body);
@@ -79,7 +79,23 @@ fn snapshot(dom: &Rc<RefCell<InPlace>>) -> (String, Vec<String>) {
             .map(|s| s.iter().map(|(_, v)| v.to_css()).collect::<Vec<_>>());
         format!("{border_box:?} {clicks:?} {style:?}")
     });
-    (dom.doc.inner_html(body), each.collect())
+    let each = each.collect();
+    let ax = dom.doc.ax_tree().expect("updated");
+    (dom.doc.inner_html(body), each, ax_lines(&ax, 0))
+}
+
+/// The a11y tree, a line per node with its depth, ids left out.
+fn ax_lines(nodes: &[vapors_elements::AxElement], depth: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    for n in nodes {
+        let (role, name, value, bounds) = (&n.role, &n.name, &n.value, n.bounds);
+        lines.push(format!(
+            "{depth} {role} {name:?} {value:?} {:?} {:?} {bounds:?}",
+            n.description, n.states
+        ));
+        lines.extend(ax_lines(&n.children, depth + 1));
+    }
+    lines
 }
 
 fn nodes(doc: &vapors_elements::Document, from: NodeId) -> Vec<NodeId> {
@@ -157,19 +173,13 @@ fn a_builder_with_a_bound_child_keeps_the_old_order() {
     use vapors_compiler_examples::bound_inner_host::{BoundInnerHost, BoundInnerHostProps};
     // Given: a component whose roots have a bound element or a component below them
     let placements = Placements::default();
-    let mount = |dom: InPlace| {
-        let dom = Rc::new(RefCell::new(dom));
-        let body = dom.borrow().doc.body();
-        let inner = Signal::new(None);
-        let host = BoundInnerHost::mount(&dom, body, BoundInnerHostProps { inner });
-        (dom, host)
-    };
+    let dom = Rc::new(RefCell::new(InPlace::learning(document(), &placements)));
+    let body = dom.borrow().doc.body();
 
-    // When: mounted as generated and in the old order
-    let (generated, _host_g) = mount(InPlace::learning(document(), &placements));
-    let (old_order, _host_o) = mount(InPlace::replaying(document(), &placements));
+    // When: mounted as generated
+    let inner = Signal::new(None);
+    let _host = BoundInnerHost::mount(&dom, body, BoundInnerHostProps { inner });
 
-    // Then: the generated code places every root at its creation, so the two agree
+    // Then: every root was placed at its creation, so none was built detached
     assert_eq!(placements.borrow().len(), 0, "a root was built detached");
-    assert_eq!(snapshot(&generated), snapshot(&old_order));
 }

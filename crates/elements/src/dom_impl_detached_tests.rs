@@ -26,15 +26,15 @@ fn page() -> (Document, NodeId) {
     let body = doc.body();
     doc.append(body, list);
     for class in ["row x", "row"] {
-        let (row, _) = build(&mut doc, class);
+        let row = build(&mut doc, class);
         doc.append(list, row);
     }
     doc.update(VIEWPORT).expect("updates");
     (doc, list)
 }
 
-/// A row of two cells, one with a name and text, under a detached root; the root and its nodes.
-fn build(doc: &mut Document, class: &str) -> (NodeId, Vec<NodeId>) {
+/// A row of two cells, one with a name and text, under a detached root; the root.
+fn build(doc: &mut Document, class: &str) -> NodeId {
     let row = doc.create_element("div");
     doc.set_attribute(row, "class", class);
     let first = doc.create_element("div");
@@ -49,7 +49,7 @@ fn build(doc: &mut Document, class: &str) -> (NodeId, Vec<NodeId>) {
     let text = doc.create_text("");
     doc.append(name, text);
     doc.set_text(text, "Ada");
-    (row, vec![row, first, second, name])
+    row
 }
 
 /// The same row built in the live document: its root inserted first, then each node.
@@ -100,7 +100,7 @@ fn a_row_built_detached_and_inserted_once_matches_one_built_in_the_live_document
         let before = |doc: &Document, list| at.map(|i| doc.children(list)[i]);
 
         // When: a row built detached is inserted once in one, and built node by node in the other
-        let (row, _) = build(&mut detached, "row");
+        let row = build(&mut detached, "row");
         let before_d = before(&detached, list_d);
         detached.insert_before(list_d, row, before_d);
         let before_l = before(&live, list_l);
@@ -128,7 +128,7 @@ fn detached_inserts_record_nothing_and_the_top_insert_records_only_the_root() {
     let added_before = doc.checks.added.len();
 
     // When: a row is built detached
-    let (row, _) = build(&mut doc, "row");
+    let row = build(&mut doc, "row");
 
     // Then: nothing below its root was recorded as added, until the root goes in
     assert_eq!(

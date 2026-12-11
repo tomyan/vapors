@@ -28,3 +28,13 @@ pub fn is_inside(doc: &Document, node: NodeId, ancestor: NodeId) -> bool {
     }
     false
 }
+
+/// Whether `node` hangs from `doc`'s root (`Document::attached` is the
+/// crate's own).
+pub fn in_document(doc: &Document, node: NodeId) -> bool {
+    let mut at = node;
+    while let Some(parent) = doc.parent(at) {
+        at = parent;
+    }
+    at == doc.root()
+}

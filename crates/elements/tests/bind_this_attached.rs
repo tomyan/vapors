@@ -10,21 +10,13 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use support::document;
+use support::tree::in_document;
 use vapors_compiler_examples::bound_inner::{BoundInner, BoundInnerProps};
 use vapors_compiler_examples::bound_inner_host::{BoundInnerHost, BoundInnerHostProps};
 use vapors_compiler_examples::bound_render::{BoundRender, BoundRenderProps};
 use vapors_dom::NodeId;
 use vapors_elements::Document;
 use vapors_signals::{Effect, Signal};
-
-/// Whether `node` hangs from the document's root.
-fn in_document(doc: &Document, node: NodeId) -> bool {
-    let mut at = node;
-    while let Some(parent) = doc.parent(at) {
-        at = parent;
-    }
-    at == doc.root()
-}
 
 /// For each node the signal held when an effect read it: whether it was
 /// in the document then.
