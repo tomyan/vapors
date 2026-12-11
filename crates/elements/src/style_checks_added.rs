@@ -1,8 +1,9 @@
 //! The subtrees added since the last update, for the style phase's
-//! checks (`style_checks.rs`). Every insert records its child as added
-//! (`dom_impl.rs`, `insert_before`), so a component that builds a row
-//! node by node records every node in it; each node is gathered once,
-//! from the outermost added node above it.
+//! checks (`style_checks.rs`). An insert into the document records its
+//! child as added (`dom_impl.rs`, `insert_before`); an insert under a
+//! parent outside it records nothing, so a subtree built detached is
+//! recorded once, by its root's insert. Each node is gathered once, from
+//! the outermost added node above it.
 
 use std::collections::HashSet;
 

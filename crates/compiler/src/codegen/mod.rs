@@ -15,6 +15,7 @@ mod bind_this_shape;
 mod blocks;
 mod component_anchor;
 mod component_tag;
+mod detached_root;
 mod element;
 mod element_bind;
 mod element_bind_this;
@@ -28,6 +29,7 @@ pub(crate) mod key_parts;
 mod key_winners;
 mod names;
 mod paint_attributes;
+mod passes;
 mod prop_suggestion;
 mod props_index;
 mod render_dynamic;
@@ -51,6 +53,8 @@ mod text;
 mod unwrap;
 mod window;
 
+use std::collections::HashSet;
+
 use crate::CompileError;
 use crate::ast::Component;
 use crate::source::Source;
@@ -64,10 +68,14 @@ fn emit_template<'a>(
     source: &'a Source,
     info: &'a script::ScriptInfo,
     (width, index): (usize, Option<&'a PropsIndex>),
-    winners: Option<&'a key_winners::Winners<'a>>,
+    (winners, known_names): (
+        Option<&'a key_winners::Winners<'a>>,
+        Option<HashSet<String>>,
+    ),
 ) -> Result<Emitter<'a>, Vec<CompileError>> {
     let mut emitter = Emitter::new(source, info).with_width(width);
     emitter.winners = winners;
+    emitter.known_names = known_names;
     component.site_name().clone_into(&mut emitter.site_name);
     if let Some(index) = index {
         emitter = emitter.with_index(index);
@@ -83,15 +91,11 @@ fn emit_template<'a>(
     Ok(emitter)
 }
 
-/// Decimal digits in `n`: 1 for 0 to 9.
-fn digits(n: usize) -> usize {
-    n.checked_ilog10().map_or(1, |log| log as usize + 1)
-}
-
 /// Generates the Rust for a parsed component. Node names are a stem and
 /// a counter of one width for the whole component (`text03`, `text13`
 /// in a template of more than ten), found by emitting once to count
-/// them; a component of ten names or fewer is emitted once.
+/// them, and once more at that width when it is over 1. A last
+/// emission knows those names, which `detached_root` judges by.
 ///
 /// # Errors
 /// A [`CompileError`] for a script or expression that does not parse,
@@ -161,18 +165,21 @@ fn generated(
         .map_err(|err| vec![err])?;
     let analysis = crate::styles::analyse(component, &others.sheets).map_err(|refusal| {
         // the template's own refusal, worded for it, when codegen has one
-        emit_template(component, &source, &info, (1, index), None)
+        emit_template(component, &source, &info, (1, index), (None, None))
             .map_or_else(|own| own, |_| vec![refusal])
     })?;
     let hashes = others.hashes_for(component);
     let own = component.style.as_ref().and(component.scope.as_deref());
     let styled = component.style.is_some();
     let winners = key_winners::Winners::new(&analysis, &hashes, (own, styled));
-    let mut emitter = emit_template(component, &source, &info, (1, index), Some(&winners))?;
-    let width = digits(emitter.names_made().saturating_sub(1));
-    if width > 1 {
-        emitter = emit_template(component, &source, &info, (width, index), Some(&winners))?;
-    }
+    let passes = passes::Passes {
+        component,
+        source: &source,
+        info: &info,
+        index,
+        winners: &winners,
+    };
+    let mut emitter = passes.emit()?;
     names::check_generated(&source, &emitter.declared(), emitter.generated())
         .map_err(|err| vec![err])?;
     let tags = std::mem::take(&mut emitter.tags);

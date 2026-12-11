@@ -51,6 +51,9 @@ pub(crate) struct Emitter<'a> {
     pub site_name: String,
     /// The styles analysis each element's `KeyWinners` is made from.
     pub winners: Option<&'a super::key_winners::Winners<'a>>,
+    /// The names this emission binds, from an earlier pass (`passes.rs`);
+    /// `None` in a counting pass, where no root is built detached.
+    pub known_names: Option<HashSet<String>>,
 }
 
 impl<'a> Emitter<'a> {
@@ -73,6 +76,7 @@ impl<'a> Emitter<'a> {
             keys: Vec::new(),
             site_name: source.path.clone(),
             winners: None,
+            known_names: None,
         }
     }
 

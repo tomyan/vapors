@@ -16,6 +16,8 @@ pub mod flex_list;
 pub mod focus_page;
 pub mod frame_page;
 pub mod hidden_page;
+pub mod in_place;
+mod in_place_dom;
 pub mod lane_page;
 pub mod layers_page;
 pub mod link_page;
