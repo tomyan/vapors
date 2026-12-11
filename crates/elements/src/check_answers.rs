@@ -34,8 +34,33 @@ pub(crate) struct CheckAnswers {
 #[derive(Default)]
 struct KeyAnswers {
     tree: Option<TreeAnswer>,
-    /// By the element's `style` text; `None` for an element without one.
-    style: HashMap<Option<String>, bool>,
+    /// The style check's answer for an element without a `style` text.
+    unstyled: Option<bool>,
+    /// The style check's answers by `style` text.
+    styled: HashMap<String, bool>,
+}
+
+impl KeyAnswers {
+    /// The style check's kept answer for `text`, looked up without
+    /// copying it.
+    fn style(&self, text: Option<&str>) -> Option<bool> {
+        match text {
+            None => self.unstyled,
+            Some(text) => self.styled.get(text).copied(),
+        }
+    }
+
+    /// Keeps the style check's answer for `text`, unless the key keeps
+    /// `STYLE_TEXTS_PER_KEY` texts already.
+    fn keep_style(&mut self, text: Option<&str>, refuses: bool) {
+        match text {
+            None => self.unstyled = Some(refuses),
+            Some(text) if self.styled.len() < STYLE_TEXTS_PER_KEY => {
+                self.styled.insert(text.to_owned(), refuses);
+            }
+            Some(_) => {}
+        }
+    }
 }
 
 /// What `check_node` reads of a keyed element, and its answer. The
@@ -134,9 +159,9 @@ impl CheckAnswers {
         let Some((key, element)) = keyed(arena, node).filter(|(_, e)| !is_svg(e)) else {
             return fresh();
         };
-        let text = element.attributes.get("style").cloned();
+        let text = element.attributes.get("style").map(String::as_str);
         let entry = self.keys.entry(address(key)).or_default();
-        if let Some(&refuses) = entry.style.get(&text) {
+        if let Some(refuses) = entry.style(text) {
             self.counts[3] += 1;
             verify(refuses, fresh, "style attribute", key, || {
                 describe(arena, node)
@@ -145,9 +170,7 @@ impl CheckAnswers {
         }
         self.counts[2] += 1;
         let refuses = fresh();
-        if entry.style.len() < STYLE_TEXTS_PER_KEY {
-            entry.style.insert(text, refuses);
-        }
+        entry.keep_style(text, refuses);
         refuses
     }
 
