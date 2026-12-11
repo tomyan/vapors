@@ -151,3 +151,25 @@ fn keyed_rows_built_detached_match_rows_built_in_place_node_for_node() {
         "the old order placed {moved} roots at creation; every row and nested row is one"
     );
 }
+
+#[test]
+fn a_builder_with_a_bound_child_keeps_the_old_order() {
+    use vapors_compiler_examples::bound_inner_host::{BoundInnerHost, BoundInnerHostProps};
+    // Given: a component whose roots have a bound element or a component below them
+    let placements = Placements::default();
+    let mount = |dom: InPlace| {
+        let dom = Rc::new(RefCell::new(dom));
+        let body = dom.borrow().doc.body();
+        let inner = Signal::new(None);
+        let host = BoundInnerHost::mount(&dom, body, BoundInnerHostProps { inner });
+        (dom, host)
+    };
+
+    // When: mounted as generated and in the old order
+    let (generated, _host_g) = mount(InPlace::learning(document(), &placements));
+    let (old_order, _host_o) = mount(InPlace::replaying(document(), &placements));
+
+    // Then: the generated code places every root at its creation, so the two agree
+    assert_eq!(placements.borrow().len(), 0, "a root was built detached");
+    assert_eq!(snapshot(&generated), snapshot(&old_order));
+}

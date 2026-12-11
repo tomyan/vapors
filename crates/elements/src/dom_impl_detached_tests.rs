@@ -100,11 +100,11 @@ fn a_row_built_detached_and_inserted_once_matches_one_built_in_the_live_document
         let before = |doc: &Document, list| at.map(|i| doc.children(list)[i]);
 
         // When: a row built detached is inserted once in one, and built node by node in the other
-        let (row, nodes_d) = build(&mut detached, "row");
+        let (row, _) = build(&mut detached, "row");
         let before_d = before(&detached, list_d);
         detached.insert_before(list_d, row, before_d);
         let before_l = before(&live, list_l);
-        let nodes_l = build_live(&mut live, list_l, before_l, "row");
+        build_live(&mut live, list_l, before_l, "row");
         // Then: every node of every row has the same style and border box
         let (all_d, all_l) = (all_nodes(&detached, list_d), all_nodes(&live, list_l));
         assert_eq!(all_d.len(), all_l.len(), "inserted at {at:?}: node counts");
@@ -118,18 +118,17 @@ fn a_row_built_detached_and_inserted_once_matches_one_built_in_the_live_document
                 "inserted at {at:?}: style of {d:?}"
             );
         }
-        assert_eq!(nodes_d.len(), nodes_l.len());
     }
 }
 
 #[test]
-fn a_detached_insert_makes_no_marks_and_the_top_insert_marks_the_subtree() {
+fn detached_inserts_record_nothing_and_the_top_insert_records_only_the_root() {
     // Given
     let (mut doc, list) = page();
     let added_before = doc.checks.added.len();
 
     // When: a row is built detached
-    let (row, nodes) = build(&mut doc, "row");
+    let (row, _) = build(&mut doc, "row");
 
     // Then: nothing below its root was recorded as added, until the root goes in
     assert_eq!(
@@ -143,8 +142,9 @@ fn a_detached_insert_makes_no_marks_and_the_top_insert_marks_the_subtree() {
         Some(&row),
         "the root's insert is recorded"
     );
-    assert!(
-        nodes.iter().all(|&n| doc.attached(n)),
-        "its subtree is attached with it"
+    assert_eq!(
+        doc.checks.added.len(),
+        added_before + 1,
+        "only the root is recorded; its subtree is gathered from it"
     );
 }

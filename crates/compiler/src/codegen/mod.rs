@@ -15,6 +15,7 @@ mod bind_this_shape;
 mod blocks;
 mod component_anchor;
 mod component_tag;
+mod detached_root;
 mod element;
 mod element_bind;
 mod element_bind_this;

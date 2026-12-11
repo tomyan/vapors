@@ -36,6 +36,7 @@ mod codegen_class_directive;
 mod codegen_clones;
 mod codegen_component;
 mod codegen_component_anchor;
+mod codegen_detached_root;
 mod codegen_dispatcher;
 mod codegen_events;
 mod codegen_key_winners;

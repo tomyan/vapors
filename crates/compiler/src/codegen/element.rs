@@ -1,5 +1,7 @@
-//! Elements: created from their `StyleKey` (`style_key`), attached,
-//! then each attribute by its kind (`attribute_kind`): the key's own
+//! Elements: created from their `StyleKey` (`style_key`), attached
+//! (a builder's root that nothing below it can see during the build,
+//! only once it is whole: `detached_root`), then
+//! each attribute by its kind (`attribute_kind`): the key's own
 //! (classes, directives, style, literals) need nothing more, an
 //! expression is patched in an effect, `on<event>` is a listener,
 //! `bind:` a listener plus a property effect, `bind:this` is set once
@@ -21,10 +23,13 @@ impl Emitter<'_> {
         }
         super::basic_shape_attributes::refuse_basic_shape(self.source, element)?;
         self.emit_keyed_create(element, &var)?;
-        // A builder's root is placed once it is whole: its attributes and children are
-        // made while it is detached, so the document styles, lays out and mirrors the
-        // subtree once, at the root's insert. An element below a root is placed first.
-        if !place.roots {
+        // A builder's root is placed once it is whole when nothing in its subtree can see
+        // a node during the build (`detached_root.rs`): its attributes and children are made
+        // while it is detached, so the document styles, lays out and mirrors the subtree
+        // once, at the root's insert. Any other element is placed first.
+        let detached = place.roots
+            && super::detached_root::may_build_detached(element, &self.script.statements);
+        if !detached {
             self.attach(&var, place);
         }
         for attribute in element.attributes.iter() {
@@ -33,7 +38,7 @@ impl Emitter<'_> {
         self.emit_class_directives(&element.attributes, &var)?;
         self.emit_style_bindings(&element.attributes, &var)?;
         self.emit_nodes(&element.children, &Place::child_of(&var))?;
-        if place.roots {
+        if detached {
             self.attach(&var, place);
         }
         // once the element is whole, so what reads the signal sees it built

@@ -105,32 +105,46 @@ impl InPlace {
         node
     }
 
-    /// Whether the generated insert of `child` is to be made: learning,
-    /// it notes a root's; replaying, it drops the one made at creation,
-    /// which must have gone to the same place.
+    /// Whether the generated insert of `child` is to be made: replaying,
+    /// not when it was made at creation; learning, always, noting a root's.
     pub(super) fn inserts(
         &mut self,
         parent: NodeId,
         child: NodeId,
         before: Option<NodeId>,
     ) -> bool {
-        if self.placed.remove(&child) {
-            let index = self.index[&child].0;
-            let placement = self.placements.borrow()[&index];
-            let here = (self.named(parent), before.map(|b| self.named(b)));
-            assert_eq!(
-                placement, here,
-                "creation {index}: the generated insert goes elsewhere"
-            );
+        if self.replaying {
+            return !self.made_at_creation(parent, child, before);
+        }
+        self.note_root(parent, child, before);
+        true
+    }
+
+    /// Replaying: whether `child`'s insert was made at its creation, which
+    /// must have gone where the generated one goes.
+    fn made_at_creation(&mut self, parent: NodeId, child: NodeId, before: Option<NodeId>) -> bool {
+        if !self.placed.remove(&child) {
             return false;
         }
+        let index = self.index[&child].0;
+        let placement = self.placements.borrow()[&index];
+        let here = (self.named(parent), before.map(|b| self.named(b)));
+        assert_eq!(
+            placement, here,
+            "creation {index}: the generated insert goes elsewhere"
+        );
+        true
+    }
+
+    /// Learning: notes where `child` goes when it is a new node whose
+    /// insert is not the call right after its creation (a builder's root).
+    fn note_root(&mut self, parent: NodeId, child: NodeId, before: Option<NodeId>) {
         let fresh = self.doc.parent(child).is_none();
         let (index, at) = *self.index.get(&child).expect("a node the mount created");
-        if !self.replaying && fresh && at != self.calls {
+        if fresh && at != self.calls {
             let placement = (self.named(parent), before.map(|b| self.named(b)));
             self.placements.borrow_mut().insert(index, placement);
         }
-        true
     }
 
     fn named(&self, node: NodeId) -> Named {
