@@ -29,7 +29,18 @@
 //! a node passed in as a prop, or an effect of the host's on a prop
 //! signal, is not. The host's code cannot see this component's nodes
 //! but through a `bind:this` or a prop, and a prop's value is opaque
-//! here; a rule across components would retire this.
+//! here; a rule across components would retire this. Nor is code that
+//! reaches a name without spelling it as a token: `include!`, a
+//! procedural macro whose output names `dom` with call-site hygiene,
+//! an argument a rendering component passes to a snippet, or a name
+//! captured in a format string (`{div0:?}`, which gives an id, as `Dom`
+//! is not `Debug`). Reading these would take expanding the code; none
+//! is in the repository's components.
+//!
+//! The names are those the emitter reserves; a mounted component's
+//! unread binding (`_{var}`, `component_tag.rs`) is not among them, and
+//! needs not be, as a component tag keeps every root above it in the
+//! old order.
 //!
 //! What cannot, from the generated code: creating, attributes, class
 //! directives, style bindings, text and properties write to the node

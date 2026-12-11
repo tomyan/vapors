@@ -2,7 +2,8 @@
 //! (entry 321). Mounted as generated and in the old order, where each
 //! root was placed at its creation (`support/in_place.rs`), the same
 //! component gives the same document node for node: markup, computed
-//! style, border box and click listeners. This holds after mounting,
+//! style, border box, click listeners and the a11y tree, and each a11y
+//! mirror kept from the document's takes matches a first take. This holds after mounting,
 //! after keyed rows and their nested keyed rows are inserted, moved and
 //! removed, and after a click runs a row's handler.
 
@@ -12,6 +13,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use support::in_place::{InPlace, Placements};
+use support::mirror_model::Model;
 use support::{document, viewport};
 use vapors_compiler_examples::detached_rows::{DetachedRows, DetachedRowsProps};
 use vapors_dom::{Listeners, NodeId};
@@ -39,6 +41,8 @@ fn steps() -> Vec<Rows> {
 
 struct Mounted {
     dom: Rc<RefCell<InPlace>>,
+    /// The a11y mirror as a platform keeps it, from the document's takes.
+    mirror: RefCell<Option<Model>>,
     rows: Signal<Rows>,
     _component: DetachedRows,
 }
@@ -51,6 +55,7 @@ fn mount(dom: InPlace) -> Mounted {
     let component = DetachedRows::mount(&dom, body, props);
     Mounted {
         dom,
+        mirror: RefCell::new(None),
         rows,
         _component: component,
     }
@@ -82,6 +87,23 @@ fn snapshot(dom: &Rc<RefCell<InPlace>>) -> (String, Vec<String>, Vec<String>) {
     let each = each.collect();
     let ax = dom.doc.ax_tree().expect("updated");
     (dom.doc.inner_html(body), each, ax_lines(&ax, 0))
+}
+
+/// `mounted`'s snapshot, once its a11y mirror has taken the update and
+/// matches what a first take would hold now.
+fn observed(mounted: &Mounted) -> (String, Vec<String>, Vec<String>) {
+    let snapshot = snapshot(&mounted.dom);
+    let mut dom = mounted.dom.borrow_mut();
+    let update = dom.doc.take_ax_update().expect("takes");
+    let mut mirror = mounted.mirror.borrow_mut();
+    match (mirror.as_mut(), update) {
+        (None, Some(update)) => *mirror = Some(Model::from_every(&update)),
+        (Some(model), Some(update)) => model.apply(&update),
+        (_, None) => {}
+    }
+    let model = mirror.as_ref().expect("the first take holds every node");
+    model.assert_mirrors(&dom.doc);
+    snapshot
 }
 
 /// The a11y tree, a line per node with its depth, ids left out.
@@ -128,11 +150,7 @@ fn keyed_rows_built_detached_match_rows_built_in_place_node_for_node() {
     let placements = Placements::default();
     let detached = mount(InPlace::learning(document(), &placements));
     let in_place = mount(InPlace::replaying(document(), &placements));
-    assert_eq!(
-        snapshot(&detached.dom),
-        snapshot(&in_place.dom),
-        "after mounting"
-    );
+    assert_eq!(observed(&detached), observed(&in_place), "after mounting");
 
     // When: the rows change, then a row's name is clicked
     for (step, rows) in steps().into_iter().enumerate().skip(1) {
@@ -141,16 +159,22 @@ fn keyed_rows_built_detached_match_rows_built_in_place_node_for_node() {
 
         // Then: the documents agree after each
         assert_eq!(
-            snapshot(&detached.dom),
-            snapshot(&in_place.dom),
+            observed(&detached),
+            observed(&in_place),
             "after step {step}"
         );
     }
     let (name_d, name_p) = (name_of(&detached.dom, 4), name_of(&in_place.dom, 4));
     InPlace::click(&detached.dom, name_d);
     InPlace::click(&in_place.dom, name_p);
-    let (after_d, after_p) = (snapshot(&detached.dom), snapshot(&in_place.dom));
+    let (after_d, after_p) = (observed(&detached), observed(&in_place));
     assert_eq!(after_d, after_p, "after the click");
+    let links = after_d
+        .2
+        .iter()
+        .filter(|line| line.contains(" link \"open\""))
+        .count();
+    assert_eq!(links, 2, "each row's textless link is in the a11y tree");
     assert!(
         after_d.0.contains("row picked"),
         "the click ran the row's handler: {}",

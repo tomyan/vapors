@@ -28,7 +28,10 @@ pub enum Named {
 }
 
 /// Where each root went: its creation's index, to (parent, before).
-pub type Placements = Rc<RefCell<BTreeMap<usize, (Named, Option<Named>)>>>;
+/// Where a root went: its parent and the node it went before.
+type Placement = (Named, Option<Named>);
+
+pub type Placements = Rc<RefCell<BTreeMap<usize, Placement>>>;
 
 pub struct InPlace {
     pub doc: Document,
@@ -79,30 +82,34 @@ impl InPlace {
 
     /// Notes `node`'s creation; replaying, places it where its twin went.
     pub(super) fn created(&mut self, node: NodeId) -> NodeId {
-        self.index.insert(node, (self.created, self.calls));
-        self.by_index.insert(self.created, node);
+        let creation = self.created;
+        self.index.insert(node, (creation, self.calls));
+        self.by_index.insert(creation, node);
         self.created += 1;
-        let placement = self.placements.borrow().get(&(self.created - 1)).copied();
-        if let (true, Some((parent, before))) = (self.replaying, placement) {
-            let (parent, before) = (self.node(parent), before.map(|b| self.node(b)));
-            assert!(
-                self.in_document(parent),
-                "creation {}: {parent:?} is not in the document",
-                self.created - 1
-            );
-            if let Some(before) = before {
-                assert_eq!(
-                    self.doc.parent(before),
-                    Some(parent),
-                    "creation {}: {before:?} is not yet under {parent:?}",
-                    self.created - 1
-                );
-            }
-            vapors_dom::Dom::insert_before(&mut self.doc, parent, node, before);
-            self.placed.insert(node);
-            self.moved += 1;
+        let placement = self.placements.borrow().get(&creation).copied();
+        if let (true, Some(placement)) = (self.replaying, placement) {
+            self.place_at_creation(creation, node, placement);
         }
         node
+    }
+
+    /// Places the `creation`th node where its twin's root insert went.
+    fn place_at_creation(&mut self, creation: usize, node: NodeId, (parent, before): Placement) {
+        let (parent, before) = (self.node(parent), before.map(|b| self.node(b)));
+        assert!(
+            self.in_document(parent),
+            "creation {creation}: {parent:?} is not in the document"
+        );
+        if let Some(before) = before {
+            assert_eq!(
+                self.doc.parent(before),
+                Some(parent),
+                "creation {creation}: {before:?} is not yet under {parent:?}"
+            );
+        }
+        vapors_dom::Dom::insert_before(&mut self.doc, parent, node, before);
+        self.placed.insert(node);
+        self.moved += 1;
     }
 
     /// Whether the generated insert of `child` is to be made: replaying,
