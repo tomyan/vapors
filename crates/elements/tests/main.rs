@@ -84,6 +84,7 @@ mod damage_since_unknown;
 mod declared_events;
 mod decoration;
 mod deep_scroll_rows;
+mod detached_build;
 mod dispatcher;
 mod dom_agreement;
 mod equal_writes_bindings;

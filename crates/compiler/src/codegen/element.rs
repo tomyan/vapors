@@ -21,13 +21,21 @@ impl Emitter<'_> {
         }
         super::basic_shape_attributes::refuse_basic_shape(self.source, element)?;
         self.emit_keyed_create(element, &var)?;
-        self.attach(&var, place);
+        // A builder's root is placed once it is whole: its attributes and children are
+        // made while it is detached, so the document styles, lays out and mirrors the
+        // subtree once, at the root's insert. An element below a root is placed first.
+        if !place.roots {
+            self.attach(&var, place);
+        }
         for attribute in element.attributes.iter() {
             self.emit_attribute(element, &var, attribute)?;
         }
         self.emit_class_directives(&element.attributes, &var)?;
         self.emit_style_bindings(&element.attributes, &var)?;
         self.emit_nodes(&element.children, &Place::child_of(&var))?;
+        if place.roots {
+            self.attach(&var, place);
+        }
         // once the element is whole, so what reads the signal sees it built
         (element.attributes.iter())
             .filter(|attribute| kind(attribute) == AttributeKind::BindThis)

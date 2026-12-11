@@ -166,6 +166,15 @@ impl Dom for Document {
     /// Also marks what the move restyles: the child, and both parents'
     /// children where the sheets make siblings matter.
     fn insert_before(&mut self, parent: NodeId, child: NodeId, before: Option<NodeId>) {
+        // A new node put under a parent outside the document is only placed: nothing in a
+        // detached tree is styled, laid out, painted or mirrored. When its top goes into the
+        // document, that insert records it as added (its subtree is gathered from it,
+        // `style_checks_added.rs`), marks it and its subtree restyled, and notes it inserted,
+        // so its boxes are built with their descendants.
+        if self.parent(child).is_none() && !self.attached(parent) {
+            self.arena.place("insert_before", parent, child, before);
+            return;
+        }
         self.note_replaced(child);
         if let Some(old) = self.parent(child) {
             self.boxes.note_removed(&self.arena, old, child);
@@ -303,3 +312,7 @@ impl vapors_dom::Listeners for Document {
             .then(|| self.listeners_chain(target, name))
     }
 }
+
+#[cfg(test)]
+#[path = "dom_impl_detached_tests.rs"]
+mod detached_tests;

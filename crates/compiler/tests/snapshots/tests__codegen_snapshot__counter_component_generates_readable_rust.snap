@@ -350,8 +350,6 @@ impl Counter {
                 let increment = move || count.update(|n| *n += 1);
                 let mut roots = Vec::new();
                 let button0 = dom.borrow_mut().create_keyed_element(&KEY_BUTTON0);
-                dom.borrow_mut().insert_before(parent, button0, before);
-                roots.push(Root::Node(button0));
                 {
                     #[allow(
                         clippy::clone_on_copy,
@@ -385,6 +383,8 @@ impl Counter {
                 }
                 let text3 = dom.borrow_mut().create_text(" times");
                 dom.borrow_mut().append(button0, text3);
+                dom.borrow_mut().insert_before(parent, button0, before);
+                roots.push(Root::Node(button0));
                 (count, roots)
             });
         Counter {
