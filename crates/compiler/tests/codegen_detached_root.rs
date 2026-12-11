@@ -14,7 +14,8 @@ fn built_detached(script: &str, template: &str) -> bool {
     root_built_detached(script, template, "div0")
 }
 
-/// Whether the root named `root` is not placed at its creation.
+/// Whether the root named `root` is inserted after a child is created,
+/// so is built detached.
 fn root_built_detached(script: &str, template: &str, root: &str) -> bool {
     // a hover hint follows a creation in either order (`style_key.rs`)
     let code = squashed(&generated_with(script, template))
@@ -26,7 +27,10 @@ fn root_built_detached(script: &str, template: &str, root: &str) -> bool {
         code.contains(&created) && code.contains(&placed),
         "no root {root} placed in:\n{code}"
     );
-    !code.contains(&format!("{created}{placed}"))
+    // built detached: a child is created between the root's creation and its insert
+    let after_creation = &code[code.find(&created).expect("found") + created.len()..];
+    let before_insert = &after_creation[..after_creation.find(&placed).expect("inserted after")];
+    before_insert.contains("create_")
 }
 
 #[test]

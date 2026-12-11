@@ -27,10 +27,10 @@ pub enum Named {
     Existing(NodeId),
 }
 
-/// Where each root went: its creation's index, to (parent, before).
 /// Where a root went: its parent and the node it went before.
 type Placement = (Named, Option<Named>);
 
+/// Where each root went: its creation's index, to its placement.
 pub type Placements = Rc<RefCell<BTreeMap<usize, Placement>>>;
 
 pub struct InPlace {
@@ -40,7 +40,8 @@ pub struct InPlace {
     created: usize,
     /// Calls that change the document, so far.
     calls: usize,
-    /// The creation index of each node, while it lives, and `calls` then.
+    /// The creation index of each node made, and `calls` then; a removed
+    /// node's entry stays until a new node is given its id.
     index: HashMap<NodeId, (usize, usize)>,
     /// Each creation's node, by index.
     by_index: HashMap<usize, NodeId>,

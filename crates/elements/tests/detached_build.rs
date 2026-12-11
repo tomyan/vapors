@@ -174,7 +174,10 @@ fn keyed_rows_built_detached_match_rows_built_in_place_node_for_node() {
         .iter()
         .filter(|line| line.contains(" link \"open\""))
         .count();
-    assert_eq!(links, 2, "each row's textless link is in the a11y tree");
+    assert_eq!(
+        links, 2,
+        "each row's open link (a flex item) is in the a11y tree"
+    );
     assert!(
         after_d.0.contains("row picked"),
         "the click ran the row's handler: {}",
