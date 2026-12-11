@@ -11,18 +11,22 @@ const SCRIPT: &str = "let field: Signal<Option<NodeId>> = Signal::new(None);\nle
 /// Whether the root `div0` is not placed at its creation, so goes into
 /// the document once it is whole.
 fn built_detached(script: &str, template: &str) -> bool {
+    root_built_detached(script, template, "div0")
+}
+
+/// Whether the root named `root` is not placed at its creation.
+fn root_built_detached(script: &str, template: &str, root: &str) -> bool {
     // a hover hint follows a creation in either order (`style_key.rs`)
     let code = squashed(&generated_with(script, template))
-        .replace("dom.borrow_mut().hint_hover_fill(div0);", "");
-    let created = "letdiv0=dom.borrow_mut().create_keyed_element(&KEY_DIV0);";
-    let placed = "dom.borrow_mut().insert_before(parent,div0,before);";
+        .replace(&format!("dom.borrow_mut().hint_hover_fill({root});"), "");
+    let key = root.to_uppercase();
+    let created = format!("let{root}=dom.borrow_mut().create_keyed_element(&KEY_{key});");
+    let placed = format!("dom.borrow_mut().insert_before(parent,{root},before);");
     assert!(
-        code.contains(created) && code.contains(placed),
-        "no root div0 placed in:\n{code}"
+        code.contains(&created) && code.contains(&placed),
+        "no root {root} placed in:\n{code}"
     );
-    !code.contains(&format!(
-        "{created}dom.borrow_mut().insert_before(parent,div0,before);"
-    ))
+    !code.contains(&format!("{created}{placed}"))
 }
 
 #[test]
@@ -127,4 +131,29 @@ fn a_script_naming_dom_places_every_root_first() {
 
     // Then
     assert!(!built_detached(&script, r"<div><span>x</span></div>"));
+}
+
+/// A root with twelve `<i>` below it: thirteen names or more, so each
+/// has two digits (`div00`, `i05`), where the counting pass made `i5`.
+fn wide(hole: &str) -> String {
+    format!("<div><b>{{{hole}}}</b>{}</div>", "<i>x</i>".repeat(12))
+}
+
+#[test]
+fn a_name_the_emitted_code_binds_places_the_root_first() {
+    // Given: a hole naming a node local of the emitted code
+    let template = wide("note(i05)");
+
+    // Then
+    assert!(!root_built_detached(SCRIPT, &template, "div00"));
+}
+
+#[test]
+fn a_name_only_a_counting_pass_made_does_not_place_the_root_first() {
+    // Given: a script name that the emitted code does not bind (it binds `i05`)
+    let script = format!("{SCRIPT}\nlet i5 = 5;");
+    let template = wide("i5");
+
+    // Then
+    assert!(root_built_detached(&script, &template, "div00"));
 }

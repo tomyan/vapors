@@ -28,7 +28,11 @@ impl Emitter<'_> {
         // while it is detached, so the document styles, lays out and mirrors the subtree
         // once, at the root's insert. Any other element is placed first.
         let detached = place.roots
-            && super::detached_root::may_build_detached(element, &self.script.statements);
+            && super::detached_root::may_build_detached(
+                element,
+                &self.script.statements,
+                self.known_names.as_ref(),
+            );
         if !detached {
             self.attach(&var, place);
         }

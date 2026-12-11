@@ -25,6 +25,11 @@ const RESERVED: &[(&str, &str)] = &[
     ),
 ];
 
+/// Whether the generated code always binds `name` (`RESERVED`).
+pub(crate) fn is_reserved(name: &str) -> bool {
+    RESERVED.iter().any(|(reserved, _)| *reserved == name)
+}
+
 /// Every name a pattern binds, in order.
 pub(crate) fn bound_names(pat: &syn::Pat) -> Vec<String> {
     struct Names(Vec<String>);
