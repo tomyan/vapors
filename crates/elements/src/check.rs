@@ -26,7 +26,7 @@ pub(crate) fn elements(arena: &Arena, root: NodeId) -> Vec<NodeId> {
             continue;
         }
         out.push(node);
-        stack.extend(arena.children(node).into_iter().rev());
+        stack.extend(arena.each_child_reversed(node));
     }
     out
 }
@@ -37,7 +37,7 @@ pub(crate) fn nodes(arena: &Arena, root: NodeId) -> Vec<NodeId> {
     let mut stack = vec![root];
     while let Some(node) = stack.pop() {
         out.push(node);
-        stack.extend(arena.children(node).into_iter().rev());
+        stack.extend(arena.each_child_reversed(node));
     }
     out
 }
@@ -212,3 +212,7 @@ pub(crate) fn is_scene_anchor(arena: &Arena, node: NodeId) -> bool {
         .element()
         .is_some_and(|element| tags::is_scene_anchor(&element.tag))
 }
+
+#[cfg(test)]
+#[path = "check_walk_tests.rs"]
+mod walk_tests;

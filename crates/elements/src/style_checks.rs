@@ -156,7 +156,7 @@ impl Document {
     /// tree.
     pub(crate) fn forget_subtree(&mut self, node: NodeId, freed: bool) {
         for node in nodes(&self.arena, node) {
-            if freed {
+            if freed && !self.hover_fill_sites.is_empty() {
                 self.hover_fill_sites.remove(&node);
             }
             self.checks.forget(node);

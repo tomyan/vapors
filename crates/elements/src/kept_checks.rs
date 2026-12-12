@@ -42,12 +42,21 @@ impl Default for KeptChecks {
 }
 
 impl KeptChecks {
-    /// Drops what is kept for `node`, which leaves the tree.
+    /// Drops what is kept for `node`, which leaves the tree. A set that
+    /// holds nothing is not looked in: the sets hold refusing elements
+    /// and this update's marks, so on most removals all four are empty,
+    /// and a removal calls this for every node of its subtree.
     pub(crate) fn forget(&mut self, node: NodeId) {
-        self.marked.remove(&node);
-        self.tree.remove(&node);
-        self.style_attribute.remove(&node);
-        self.styled.remove(&node);
+        for set in [
+            &mut self.marked,
+            &mut self.tree,
+            &mut self.style_attribute,
+            &mut self.styled,
+        ] {
+            if !set.is_empty() {
+                set.remove(&node);
+            }
+        }
     }
 
     /// Clears the marks, once the checks after styling ran for them.

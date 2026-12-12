@@ -62,6 +62,11 @@ impl Calcs {
     /// Drops `node`'s calcs. An address another element's calc took
     /// since is that element's, and stays.
     pub(crate) fn forget(&mut self, node: NodeId) {
+        // no element has a calc on most pages, and every element styled
+        // or removed comes through here
+        if self.by_node.is_empty() {
+            return;
+        }
         for handle in self.by_node.remove(&node).unwrap_or_default() {
             if self
                 .by_handle
@@ -138,3 +143,8 @@ fn context(basis: f32) -> Context {
         percent_base: Some(f64::from(basis)),
     }
 }
+
+// `handles` is a debug build's
+#[cfg(all(test, debug_assertions))]
+#[path = "calcs_forget_tests.rs"]
+mod forget_tests;
