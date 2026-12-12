@@ -148,3 +148,26 @@ fn a_card_that_gets_shorter_while_rounded_keeps_rows_redone_by_its_rounding_alon
         counts.clips_redone
     );
 }
+
+#[test]
+fn rows_that_become_a_lane_while_their_card_gets_shorter_are_redone() {
+    // Given: a card with an out-of-flow child, so its rows are not a lane
+    let mut page = page(true, false);
+
+    // When: the child goes and rows go with it, in one update
+    let child = page
+        .doc
+        .children(page.card)
+        .last()
+        .copied()
+        .expect("the child");
+    page.doc.remove(child);
+    let counts = shorten(&mut page, 40);
+
+    // Then: the rows are framed now, so each is redone for its new frame
+    assert!(
+        counts.clips_redone >= 40,
+        "{} clips redone",
+        counts.clips_redone
+    );
+}
