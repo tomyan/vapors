@@ -32,6 +32,23 @@ impl ShadowPipeline {
         ))
     }
 
+    /// The pipeline over another shader `source`, whole: the tests' way
+    /// to draw over the straight-line clip shader (`fast_paths_tests.rs`).
+    #[cfg(test)]
+    pub(crate) fn with_source(
+        device: &wgpu::Device,
+        pass: impl Into<crate::PassFormat>,
+        source: &str,
+    ) -> Self {
+        Self(Instanced::new(
+            device,
+            pass.into(),
+            "shadows",
+            source,
+            Self::VEC4S,
+        ))
+    }
+
     /// Draw `shadows` into `target`, in one draw call.
     pub fn draw(&mut self, target: &Target<'_>, shadows: &[Shadow]) {
         self.0.draw(target, &Self::bytes(shadows));

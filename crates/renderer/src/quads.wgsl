@@ -78,25 +78,37 @@ fn border_color(in: Out) -> vec4<f32> {
 
 @fragment
 fn fs_main(in: Out) -> @location(0) vec4<f32> {
-    let outer = clamp(0.5 - rounded_distance(in.pixel, in.rect, in.radii), 0.0, 1.0);
-    let inner_rect = in.rect + vec4(in.border.w, in.border.x, -in.border.y, -in.border.z);
     let widest = max(max(in.border.x, in.border.y), max(in.border.z, in.border.w));
-    // Each inner corner is its outer radius less the borders that meet
-    // there; the element tree refuses a rounded corner whose two widths
-    // differ (that inner corner would be an ellipse), so they are equal.
-    let meeting = vec4(
-        max(in.border.x, in.border.w),
-        max(in.border.x, in.border.y),
-        max(in.border.z, in.border.y),
-        max(in.border.z, in.border.w),
-    );
-    let inner_radii = max(in.radii - meeting, vec4(0.0));
-    let in_border = clamp(0.5 + rounded_distance(in.pixel, inner_rect, inner_radii), 0.0, 1.0);
-    let edge = select(vec4(0.0), border_color(in), widest > 0.0);
-    let m = select(0.0, in_border, widest > 0.0);
+    // A box with no border has no inner edge and no border colour to
+    // find (`straight/quads.wgsl` is the form that takes every step for
+    // every fragment, which the tests hold this to).
+    var edge = vec4(0.0);
+    var m = 0.0;
+    if (widest > 0.0) {
+        let inner_rect = in.rect + vec4(in.border.w, in.border.x, -in.border.y, -in.border.z);
+        // Each inner corner is its outer radius less the borders that meet
+        // there; the element tree refuses a rounded corner whose two widths
+        // differ (that inner corner would be an ellipse), so they are equal.
+        let meeting = vec4(
+            max(in.border.x, in.border.w),
+            max(in.border.x, in.border.y),
+            max(in.border.z, in.border.y),
+            max(in.border.z, in.border.w),
+        );
+        let inner_radii = max(in.radii - meeting, vec4(0.0));
+        m = clamp(0.5 + rounded_distance(in.pixel, inner_rect, inner_radii), 0.0, 1.0);
+        edge = border_color(in);
+    }
     // Mix premultiplied, so a border over a transparent background has
     // no dark fringe.
     let a = mix(in.background.a, edge.a, m);
     let rgb = mix(in.background.rgb * in.background.a, edge.rgb * edge.a, m) / max(a, 0.0001);
+    // A fragment with no alpha blends nothing, whatever its coverage and
+    // its clips: a transparent box with a border on one side is this on
+    // every pixel but the border's.
+    if (a <= 0.0) {
+        return vec4(rgb, 0.0);
+    }
+    let outer = clamp(0.5 - rounded_distance(in.pixel, in.rect, in.radii), 0.0, 1.0);
     return vec4(rgb, a * outer * clip_coverage(in.position.xy, in.clip, in.row, view.rows_base));
 }
