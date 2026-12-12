@@ -21,6 +21,7 @@ const CSS: &str = "body { margin: 0; } \
     .list { width: 200px; height: 100px; overflow: auto; } \
     .card { position: relative; overflow: hidden; background-color: #fff; } \
     .round { border-radius: 12px; } \
+    .big { border-radius: 40px; } \
     .row { height: 40px; box-sizing: border-box; background-color: #eee; }";
 
 struct Page {
@@ -167,6 +168,28 @@ fn rows_that_become_a_lane_while_their_card_gets_shorter_are_redone() {
     // Then: the rows are framed now, so each is redone for its new frame
     assert!(
         counts.clips_redone >= 40,
+        "{} clips redone",
+        counts.clips_redone
+    );
+}
+
+#[test]
+fn lane_rows_are_redone_when_their_card_grows_until_its_corners_fit() {
+    // Given: a card whose corners (40 px radii) do not fit its 50 px height
+    let mut page = page(false, false);
+    let card = page.card;
+    page.doc.set_attribute(card, "class", "card big");
+    page.doc.set_attribute(card, "style", "height: 50px");
+    page.doc.update(VIEWPORT).expect("updates");
+
+    // When: it grows to hold them, which changes its rounding and moves no row
+    page.doc.set_attribute(card, "style", "height: 300px");
+    page.doc.update(VIEWPORT).expect("updates");
+    let counts = page.doc.update_counts();
+
+    // Then: each row is redone for the rounding of its frame
+    assert!(
+        counts.clips_redone >= ROWS,
         "{} clips redone",
         counts.clips_redone
     );
