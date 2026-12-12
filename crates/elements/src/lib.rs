@@ -112,6 +112,7 @@ mod kept_shift_items;
 mod keyed_texts_tests;
 mod keys;
 mod keys_activate;
+mod label_places;
 mod lane_decline;
 mod lay_out_text;
 mod layout;

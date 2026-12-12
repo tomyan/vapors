@@ -17,6 +17,8 @@ use crate::paint_labels::Label;
 use crate::paint_order::{Step, paint_steps_and_top};
 use crate::scroll_chains::Chains;
 pub(crate) use labels::LabelOf;
+#[cfg(test)]
+pub(crate) use labels::POSITION_CALLS;
 pub(crate) use walks::OrderWalks;
 
 /// The steps of painting, where each box's clip comes from, each box's
@@ -120,6 +122,8 @@ impl KeptOrder {
             up: &input.placement.up,
             top: &self.top,
             order: &self.steps,
+            labels: &self.labels,
+            label_of,
         };
         let splice =
             match crate::order_splice::plan((boxes, &kept), input.stackings, changed, &place) {
