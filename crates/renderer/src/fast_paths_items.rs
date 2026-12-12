@@ -1,0 +1,109 @@
+//! What `fast_paths_tests.rs` draws: boxes of each kind the quad shader's
+//! fast paths tell apart, boxes on those paths' edges, and two shadows.
+
+use vapors_scene::{Color, Quad, Rect, Shadow};
+
+pub(crate) fn colour([red, green, blue, alpha]: [u8; 4]) -> Color {
+    Color::from_rgba8(red, green, blue, alpha)
+}
+
+/// A box filling `rect` (left, top, right, bottom) with `rgba`.
+fn filled(rect: [f32; 4], rgba: [u8; 4]) -> Quad {
+    Quad::fill(Rect::new(rect[0], rect[1], rect[2], rect[3]), colour(rgba))
+}
+
+/// Boxes of each kind the fast paths tell apart, on fractional edges.
+pub(crate) fn quads() -> Vec<Quad> {
+    let none = Color::from_rgba8(0, 0, 0, 0);
+    let mut quads = vec![
+        // opaque, no border, square corners
+        filled([2.25, 2.5, 30.0, 14.0], [200, 30, 30, 255]),
+        // opaque, no border, each corner its own radius, one of them none
+        Quad {
+            radii: [6.0, 0.0, 3.5, 10.0],
+            ..filled([33.5, 3.0, 61.0, 20.0], [30, 200, 30, 255])
+        },
+        // a row: transparent, a 1 px rule under it
+        Quad {
+            border: [0.0, 0.0, 1.0, 0.0],
+            border_colors: [none, none, colour([243, 244, 246, 255]), none],
+            ..filled([0.0, 22.0, 64.0, 31.0], [0, 0, 0, 0])
+        },
+        // transparent, four borders of their own widths and colours, rounded
+        Quad {
+            border: [1.0, 2.0, 3.0, 4.0],
+            border_colors: [
+                colour([255, 0, 0, 255]),
+                colour([0, 255, 0, 255]),
+                colour([0, 0, 255, 255]),
+                colour([255, 255, 255, 200]),
+            ],
+            radii: [5.0; 4],
+            ..filled([4.5, 33.0, 28.25, 60.0], [0, 0, 0, 0])
+        },
+        // translucent fill under a translucent border
+        Quad {
+            border: [2.0; 4],
+            border_colors: [colour([250, 120, 0, 128]); 4],
+            radii: [8.0, 2.0, 8.0, 2.0],
+            ..filled([31.0, 34.5, 62.0, 61.0], [10, 20, 200, 128])
+        },
+        // nothing to see: a transparent fill and transparent borders
+        Quad {
+            border: [3.0; 4],
+            border_colors: [none; 4],
+            ..filled([20.0, 8.0, 44.0, 50.0], [0, 0, 0, 0])
+        },
+        // opaque with one translucent border, over the others
+        Quad {
+            border: [0.0, 0.0, 0.0, 4.0],
+            border_colors: [none, none, none, colour([0, 0, 0, 64])],
+            radii: [0.0, 3.0, 0.0, 0.0],
+            ..filled([10.0, 26.0, 54.0, 40.0], [250, 250, 250, 255])
+        },
+    ];
+    quads.extend(edge_quads());
+    quads
+}
+
+/// Boxes on the fast paths' edges: the narrowest border, the smallest
+/// radius, and corner squares that end on pixel centres.
+fn edge_quads() -> Vec<Quad> {
+    vec![
+        // a border half a pixel wide
+        Quad {
+            border: [0.5; 4],
+            border_colors: [colour([255, 255, 0, 255]); 4],
+            ..filled([46.0, 22.0, 62.0, 32.0], [0, 0, 0, 0])
+        },
+        // a radius of a thousandth of a pixel: a corner, though nothing shows it
+        Quad {
+            radii: [0.001; 4],
+            ..filled([2.0, 16.0, 12.0, 21.0], [120, 0, 200, 255])
+        },
+        // corner squares whose inner edges lie on pixel centres (10 + 4.5, 44 + 4.5)
+        Quad {
+            radii: [4.5; 4],
+            ..filled([10.0, 44.0, 26.0, 60.0], [0, 180, 180, 255])
+        },
+    ]
+}
+
+/// A blurred and a sharp shadow, rounded, each under its caster's edge.
+pub(crate) fn shadows() -> Vec<Shadow> {
+    let shadow = |at: [f32; 2], blur: f32, radii: [f32; 4]| {
+        let caster = Rect::new(at[0], at[1], at[0] + 24.5, at[1] + 20.0);
+        Shadow {
+            rect: caster.offset([1.5, 2.0]),
+            radii,
+            blur,
+            color: colour([0, 0, 0, 200]),
+            caster,
+            caster_radii: radii,
+        }
+    };
+    vec![
+        shadow([4.25, 5.0], 6.0, [6.0, 0.0, 6.0, 3.0]),
+        shadow([34.0, 36.5], 0.0, [0.0, 8.0, 2.0, 0.0]),
+    ]
+}

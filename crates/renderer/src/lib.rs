@@ -55,6 +55,10 @@ mod upload;
 mod word_hash;
 
 #[cfg(test)]
+mod fast_paths_items;
+#[cfg(test)]
+mod fast_paths_tests;
+#[cfg(test)]
 mod gpu_uniform_slots_tests;
 mod work;
 

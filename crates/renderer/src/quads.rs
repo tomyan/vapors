@@ -31,6 +31,23 @@ impl QuadPipeline {
         ))
     }
 
+    /// The pipeline over another shader `source`, whole: the tests' way
+    /// to draw with the straight-line shaders (`fast_paths_tests.rs`).
+    #[cfg(test)]
+    pub(crate) fn with_source(
+        device: &wgpu::Device,
+        pass: impl Into<crate::PassFormat>,
+        source: &str,
+    ) -> Self {
+        Self(Instanced::new(
+            device,
+            pass.into(),
+            "quads",
+            source,
+            Self::VEC4S,
+        ))
+    }
+
     /// Draw `quads` into `target`, later quads over earlier ones, in one
     /// draw call. Nothing is recorded for an empty slice.
     pub fn draw(&mut self, target: &Target<'_>, quads: &[Quad]) {

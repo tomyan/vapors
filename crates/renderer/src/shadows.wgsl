@@ -103,13 +103,19 @@ fn blurred(p: vec2<f32>, rect: vec4<f32>, radii: vec4<f32>, sigma: f32) -> f32 {
 
 @fragment
 fn fs_main(in: Out) -> @location(0) vec4<f32> {
+    let outside_caster = clamp(0.5 + rounded_distance(in.pixel, in.caster, in.caster_radii), 0.0, 1.0);
+    // Under the caster the shadow's alpha is 0 whatever its coverage, so
+    // neither the blur nor the clips are worked out there. A card's shadow
+    // quad covers the whole card, so this is most of its pixels.
+    if (outside_caster <= 0.0) {
+        return vec4(in.color.rgb, 0.0);
+    }
     var coverage: f32;
     if (in.sigma < 0.01) {
         coverage = clamp(0.5 - rounded_distance(in.pixel, in.shape, in.radii), 0.0, 1.0);
     } else {
         coverage = blurred(in.pixel, in.shape, in.radii, in.sigma);
     }
-    let outside_caster = clamp(0.5 + rounded_distance(in.pixel, in.caster, in.caster_radii), 0.0, 1.0);
     let clipped = clip_coverage(in.position.xy, in.clip, in.row, view.rows_base);
     return vec4(in.color.rgb, in.color.a * coverage * outside_caster * clipped);
 }

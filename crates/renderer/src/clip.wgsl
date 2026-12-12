@@ -24,10 +24,18 @@ struct Clip {
 
 // The distance past one corner's arc, for a point in that corner's
 // square (the r x r square at the corner); otherwise none.
+// A corner with no radius, and a point outside the corner's square, take
+// no square root: most fragments are in neither (`straight/clip.wgsl` is
+// the form without the branches, which the tests hold this to).
 fn corner_term(p: vec2<f32>, corner: vec2<f32>, inward: vec2<f32>, r: f32) -> f32 {
+    if (r <= 0.0) {
+        return -1e9;
+    }
     let centre = corner + inward * r;
-    let in_square = all((p - centre) * inward < vec2(0.0));
-    return select(-1e9, length(p - centre) - r, r > 0.0 && in_square);
+    if (!all((p - centre) * inward < vec2(0.0))) {
+        return -1e9;
+    }
+    return length(p - centre) - r;
 }
 
 // Signed distance from `p` to a rectangle with circular corners of the
