@@ -1,14 +1,16 @@
-//! GPU tier: the quad and clip shaders' fast paths (`quads.wgsl`,
-//! `clip.wgsl`) draw what the straight-line shaders draw
-//! (`straight/quads.wgsl`, `straight/clip.wgsl`, the same shaders with
-//! every fragment taking every step), byte for byte, alpha included: on
-//! an opaque target and a translucent one, drawn plainly and kept under
-//! a chain of rounded clips in rows. A fast path that returns another
-//! value, or returns for a fragment it should not, changes a byte here.
+//! GPU tier: the quad, shadow and clip shaders' fast paths (`quads.wgsl`,
+//! `shadows.wgsl`, `clip.wgsl`) draw what the straight-line shaders draw
+//! (`straight/quads.wgsl`, `straight/shadows.wgsl`, `straight/clip.wgsl`,
+//! the same shaders with every fragment taking every step), byte for
+//! byte, alpha included: on an opaque target and a translucent one, drawn
+//! plainly and kept under a chain of rounded clips in rows. A fast path
+//! that returns another value, or returns for a fragment it should not,
+//! changes a byte here. The items drawn are in `fast_paths_items.rs`.
 
 use vapors_gpu_harness::{Gpu, gpu, read_rgba8};
-use vapors_scene::{Color, Quad, Rect, Shadow, Size};
+use vapors_scene::Size;
 
+use crate::fast_paths_items::{colour, quads, shadows};
 use crate::{
     ClipEntry, ClipTable, FrameEncoder, QuadPipeline, ShadowPipeline, Target, TransformTable,
     clear, translation,
@@ -35,10 +37,6 @@ enum Drawn {
     UnderClips,
 }
 
-fn colour([red, green, blue, alpha]: [u8; 4]) -> Color {
-    Color::from_rgba8(red, green, blue, alpha)
-}
-
 /// An instanced pipeline's source over the straight-line clip shader,
 /// as `instanced_source` builds it over the shipped one.
 fn over_straight_clips(own: &str) -> String {
@@ -62,9 +60,6 @@ fn quad_pipeline(gpu: &Gpu, source: Source) -> QuadPipeline {
     }
 }
 
-/// The shadow shader has no straight-line copy of its own: its fast path
-/// has its own test (`tests/gpu_shadow_under_caster.rs`). Here it is
-/// built over the straight-line clip shader, whose distance it calls.
 fn shadow_pipeline(gpu: &Gpu, source: Source) -> ShadowPipeline {
     let format = wgpu::TextureFormat::Rgba8Unorm;
     match source {
@@ -72,83 +67,9 @@ fn shadow_pipeline(gpu: &Gpu, source: Source) -> ShadowPipeline {
         Source::Straight => ShadowPipeline::with_source(
             &gpu.device,
             format,
-            &over_straight_clips(include_str!("shadows.wgsl")),
+            &over_straight_clips(include_str!("straight/shadows.wgsl")),
         ),
     }
-}
-
-/// Boxes of each kind the fast paths tell apart, on fractional edges.
-fn quads() -> Vec<Quad> {
-    let none = Color::from_rgba8(0, 0, 0, 0);
-    let fill = |rect: [f32; 4], rgba: [u8; 4]| {
-        Quad::fill(Rect::new(rect[0], rect[1], rect[2], rect[3]), colour(rgba))
-    };
-    vec![
-        // opaque, no border, square corners
-        fill([2.25, 2.5, 30.0, 14.0], [200, 30, 30, 255]),
-        // opaque, no border, each corner its own radius, one of them none
-        Quad {
-            radii: [6.0, 0.0, 3.5, 10.0],
-            ..fill([33.5, 3.0, 61.0, 20.0], [30, 200, 30, 255])
-        },
-        // a row: transparent, a 1 px rule under it
-        Quad {
-            border: [0.0, 0.0, 1.0, 0.0],
-            border_colors: [none, none, colour([243, 244, 246, 255]), none],
-            ..fill([0.0, 22.0, 64.0, 31.0], [0, 0, 0, 0])
-        },
-        // transparent, four borders of their own widths and colours, rounded
-        Quad {
-            border: [1.0, 2.0, 3.0, 4.0],
-            border_colors: [
-                colour([255, 0, 0, 255]),
-                colour([0, 255, 0, 255]),
-                colour([0, 0, 255, 255]),
-                colour([255, 255, 255, 200]),
-            ],
-            radii: [5.0; 4],
-            ..fill([4.5, 33.0, 28.25, 60.0], [0, 0, 0, 0])
-        },
-        // translucent fill under a translucent border
-        Quad {
-            border: [2.0; 4],
-            border_colors: [colour([250, 120, 0, 128]); 4],
-            radii: [8.0, 2.0, 8.0, 2.0],
-            ..fill([31.0, 34.5, 62.0, 61.0], [10, 20, 200, 128])
-        },
-        // nothing to see: a transparent fill and transparent borders
-        Quad {
-            border: [3.0; 4],
-            border_colors: [none; 4],
-            ..fill([20.0, 8.0, 44.0, 50.0], [0, 0, 0, 0])
-        },
-        // opaque with one translucent border, over the others
-        Quad {
-            border: [0.0, 0.0, 0.0, 4.0],
-            border_colors: [none, none, none, colour([0, 0, 0, 64])],
-            radii: [0.0, 3.0, 0.0, 0.0],
-            ..fill([10.0, 26.0, 54.0, 40.0], [250, 250, 250, 255])
-        },
-    ]
-}
-
-/// A blurred and a sharp shadow, rounded, each under its caster's edge.
-fn shadows() -> Vec<Shadow> {
-    let shadow = |at: [f32; 2], blur: f32, radii: [f32; 4]| {
-        let caster = Rect::new(at[0], at[1], at[0] + 24.5, at[1] + 20.0);
-        Shadow {
-            rect: caster.offset([1.5, 2.0]),
-            radii,
-            blur,
-            color: colour([0, 0, 0, 200]),
-            caster,
-            caster_radii: radii,
-        }
-    };
-    vec![
-        shadow([4.25, 5.0], 6.0, [6.0, 0.0, 6.0, 3.0]),
-        shadow([34.0, 36.5], 0.0, [0.0, 8.0, 2.0, 0.0]),
-    ]
 }
 
 /// The tables of a kept draw: a frame shifted by 1.5, 0.25, two rows,
@@ -287,7 +208,7 @@ fn hold_equal(what: &str, image: impl Fn(&Gpu, Source, Drawn, [u8; 4]) -> Vec<u8
             let difference = first_difference(&shipped, &straight);
             assert!(
                 difference.is_none(),
-                "{what} {drawn:?} over {back:?}: the shipped shader draws other bytes than the straight-line one (a fast path in quads.wgsl or clip.wgsl is wrong): {}",
+                "{what} {drawn:?} over {back:?}: the shipped shader draws other bytes than the straight-line one (a fast path in quads.wgsl, shadows.wgsl or clip.wgsl is wrong): {}",
                 difference.unwrap_or_default()
             );
         }
@@ -300,6 +221,6 @@ fn gpu_quads_drawn_through_the_fast_paths_equal_the_straight_line_shader_s_byte_
 }
 
 #[test]
-fn gpu_shadows_over_the_fast_clip_distance_equal_those_over_the_straight_line_one() {
+fn gpu_shadows_drawn_through_the_fast_paths_equal_the_straight_line_shader_s_byte_for_byte() {
     hold_equal("shadows", shadows_image);
 }
