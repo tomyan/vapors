@@ -216,10 +216,36 @@ impl Clips {
         if !redo.first_visit(slot) {
             return false;
         }
+        let rounding = self.rounding_box(slot);
         if self.redo(slot, tree, inner) || matches!(redo, Redo::Every) {
-            open.extend_from_slice(tree.dependents(slot));
+            // A lane row reads its parent only through the box that rounds it
+            // (`redo`, `round_frame`), so when that is unchanged and the row
+            // holds what a redo gives, a change of the parent's clip
+            // rectangle does not reach it; nor does a full descent skip any.
+            let skips = matches!(redo, Redo::Changed(_)) && self.rounding_box(slot) == rounding;
+            let dependents = tree.dependents(slot).iter().copied();
+            open.extend(
+                dependents
+                    .filter(|&dependent| !(skips && self.lane_row_holds(dependent, tree, inner))),
+            );
         }
         true
+    }
+
+    /// The box whose rounded padding box `slot`'s inner clip is, if any.
+    fn rounding_box(&self, slot: usize) -> Option<usize> {
+        self.inner[slot].and_then(|clip| clip.rounded_by())
+    }
+
+    /// Whether `slot` is a lane row that already holds what `redo` would
+    /// give it from an unchanged rounding box: its frame is itself, its own
+    /// clip none, its rounding box the one it is in now.
+    fn lane_row_holds(&self, slot: usize, tree: &ClipTree, inner: Inner<'_>) -> bool {
+        let round = self.round[slot].map(|by| by.get() as usize - 1);
+        inner.lane_frame(slot)
+            && self.frame[slot] == slot
+            && self.own[slot].is_none()
+            && round == self.round_frame(slot, tree, inner)
     }
 
     /// Box `slot`'s clips and frame worked out again from its clip
@@ -313,3 +339,7 @@ impl Redo {
 
 #[path = "kept_clips_round.rs"]
 mod round;
+
+#[cfg(test)]
+#[path = "kept_clips_lane_rows_tests.rs"]
+mod lane_rows_tests;
