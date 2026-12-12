@@ -29,6 +29,11 @@ pub(crate) trait ClipInputs {
     /// box and everything below it are in that frame
     /// (`docs/plans/splice-layout.md`, section 11).
     fn lane_frame(&self, slot: usize) -> bool;
+    /// Whether box `slot` cannot clip what it holds or scroll it: it gives its content the clip
+    /// it is under, so a redo of it need not compute one. In a rounded lane frame (`in_round`)
+    /// it also draws nothing the frame refuses (an image, a surface, shapes) and is not a frame
+    /// itself.
+    fn plain(&self, slot: usize, in_round: bool) -> bool;
 }
 
 /// What a box gives its content, as [`ClipInputs::inner`] works it out.
@@ -262,7 +267,16 @@ impl Clips {
         };
         let round = self.round_frame(frame, tree, inner);
         let round_changed = self.set_round(slot, round);
-        let new = self.note(slot, inner.inner(slot, own, round));
+        let plain = !is_rounded(own) && !self.noted(slot) && inner.plain(slot, round.is_some());
+        let new = if plain {
+            // gives its content what it is under and refuses nothing: what the full computation
+            // returns for a box that does not clip or sit in a rounded frame, and that holds no
+            // rounding or nested entry to clear (a refused entry cannot outlive an update: a
+            // refusal fails it and its paint is dropped, `update.rs`)
+            own
+        } else {
+            self.note(slot, inner.inner(slot, own, round))
+        };
         self.own[slot] = own;
         let was = (self.inner[slot], self.frame[slot]);
         (self.inner[slot], self.frame[slot]) = (new, frame);
@@ -311,6 +325,11 @@ impl Clips {
     }
 }
 
+/// Whether `clip` is a rounded one.
+fn is_rounded(clip: Option<BoxClip>) -> bool {
+    clip.is_some_and(|clip| clip.rounded_by().is_some())
+}
+
 /// Which boxes a descent redoes.
 enum Redo {
     /// Every box below the start, once.
@@ -336,3 +355,7 @@ mod round;
 #[cfg(test)]
 #[path = "kept_clips_lane_rows_tests.rs"]
 mod lane_rows_tests;
+
+#[cfg(test)]
+#[path = "kept_clips_plain_tests.rs"]
+mod plain_tests;
