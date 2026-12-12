@@ -76,8 +76,17 @@ impl DocumentShapes {
     /// the shapes route or is hidden, or a checkbox drawing no shape
     /// tick): its shapes are released.
     pub(crate) fn release(&mut self, node: NodeId) {
-        self.svgs.remove(&node);
-        self.ticks.remove(&node);
+        // each looked in only when it holds something: this runs for
+        // every node of a removed subtree
+        if !self.svgs.is_empty() {
+            self.svgs.remove(&node);
+        }
+        if !self.ticks.is_empty() {
+            self.ticks.remove(&node);
+        }
+        if self.uses.is_empty() {
+            return;
+        }
         for at in self.uses.remove(&node).unwrap_or_default() {
             self.cache.release(at);
         }
