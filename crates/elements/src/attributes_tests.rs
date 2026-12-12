@@ -117,13 +117,13 @@ fn attributes_collected_from_pairs_read_as_written_one_by_one() {
 }
 
 #[test]
-fn a_name_borrowed_from_the_program_and_one_written_at_run_time_read_alike() {
+fn a_key_s_shared_texts_and_texts_written_at_run_time_read_alike() {
     for writes in WRITES {
-        // Given: the same writes, every name borrowed in one and owned in the other
+        // Given: the same writes, every text shared in one and owned in the other
         let (owned, _) = both(writes);
         let mut borrowed = Attributes::default();
         for (name, text) in writes {
-            borrowed.set_static(name, (*text).to_owned());
+            borrowed.set_shared(name, std::rc::Rc::from(*text));
         }
 
         // When, Then
@@ -141,10 +141,35 @@ fn a_name_written_at_run_time_is_kept_after_its_source_is_gone() {
     // When
     attributes.set(&name, "1".to_owned());
     drop(name);
-    attributes.set_static("class", "row".to_owned());
+    attributes.set_shared("class", std::rc::Rc::from("row"));
     attributes.set("data-made", "2".to_owned());
 
     // Then
     let listed: Vec<(&str, &str)> = attributes.iter().collect();
     assert_eq!(listed, [("class", "row"), ("data-made", "2")]);
+}
+
+#[test]
+fn writing_a_shared_attribute_gives_this_element_its_own_text_and_leaves_the_copy() {
+    // Given: a key's attributes and a copy of them, as a second element of the key takes
+    let mut first = Attributes::default();
+    first.set_shared("class", std::rc::Rc::from("row"));
+    first.set_shared("style", std::rc::Rc::from("height: 4px"));
+    let second = first.clone();
+    assert!(first.shares(&second, "class") && first.shares(&second, "style"));
+
+    // When
+    first.set("class", "row marked".to_owned());
+
+    // Then
+    assert_eq!(first.get("class"), Some("row marked"));
+    assert_eq!(second.get("class"), Some("row"));
+    assert!(
+        !first.shares(&second, "class"),
+        "a written text is the element's own"
+    );
+    assert!(
+        first.shares(&second, "style"),
+        "an unwritten text stays shared"
+    );
 }

@@ -6,15 +6,36 @@
 //! so a lookup is a short search, and the list is one allocation where
 //! a map allocates a node and each name. A name a template's key
 //! carries is borrowed from the key; a name written at run time is
-//! owned.
+//! owned. A text a key carries is shared by every element of the key
+//! (`keyed_texts.rs`) until that element's attribute is written, which
+//! gives the element a text of its own; a shared text is never changed.
 
 use std::borrow::Cow;
+use std::rc::Rc;
+
+/// One attribute's text.
+#[derive(Debug, Clone)]
+enum Text {
+    /// The element's own.
+    Own(String),
+    /// A template key's, shared by the elements of the key.
+    Shared(Rc<str>),
+}
+
+impl Text {
+    fn as_str(&self) -> &str {
+        match self {
+            Self::Own(text) => text,
+            Self::Shared(text) => text,
+        }
+    }
+}
 
 /// The attributes of one element.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub(crate) struct Attributes {
     /// Sorted by name, each name once.
-    held: Vec<(Cow<'static, str>, String)>,
+    held: Vec<(Cow<'static, str>, Text)>,
 }
 
 impl Attributes {
@@ -26,7 +47,7 @@ impl Attributes {
     /// The text of `name`, when the element has it.
     pub(crate) fn get(&self, name: &str) -> Option<&str> {
         let at = self.place(name).ok()?;
-        Some(&self.held[at].1)
+        Some(self.held[at].1.as_str())
     }
 
     pub(crate) fn contains_key(&self, name: &str) -> bool {
@@ -47,18 +68,31 @@ impl Attributes {
     /// name and takes the text, else it is added.
     pub(crate) fn set(&mut self, name: &str, text: String) {
         match self.place(name) {
-            Ok(at) => self.held[at].1 = text,
-            Err(at) => self.held.insert(at, (Cow::Owned(name.to_owned()), text)),
+            Ok(at) => self.held[at].1 = Text::Own(text),
+            Err(at) => (self.held).insert(at, (Cow::Owned(name.to_owned()), Text::Own(text))),
         }
     }
 
-    /// As `set`, for a name that lives as long as the program (a
-    /// template key's): the name is borrowed, not copied.
-    pub(crate) fn set_static(&mut self, name: &'static str, text: String) {
+    /// Gives `name`, a template key's, the key's shared `text`.
+    pub(crate) fn set_shared(&mut self, name: &'static str, text: Rc<str>) {
         match self.place(name) {
-            Ok(at) => self.held[at].1 = text,
-            Err(at) => self.held.insert(at, (Cow::Borrowed(name), text)),
+            Ok(at) => self.held[at].1 = Text::Shared(text),
+            Err(at) => (self.held).insert(at, (Cow::Borrowed(name), Text::Shared(text))),
         }
+    }
+
+    /// Whether `name` reads from one text in `self` and `other`: both
+    /// share a key's text, for tests.
+    #[cfg(test)]
+    pub(crate) fn shares(&self, other: &Self, name: &str) -> bool {
+        let text = |attributes: &Self| match attributes.place(name) {
+            Ok(at) => match &attributes.held[at].1 {
+                Text::Shared(text) => Some(Rc::clone(text)),
+                Text::Own(_) => None,
+            },
+            Err(_) => None,
+        };
+        matches!((text(self), text(other)), (Some(a), Some(b)) if Rc::ptr_eq(&a, &b))
     }
 }
 

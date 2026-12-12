@@ -113,6 +113,7 @@ mod kept_part;
 mod kept_scene_check;
 mod kept_shift;
 mod kept_shift_items;
+mod keyed_texts;
 #[cfg(test)]
 mod keyed_texts_tests;
 mod keys;

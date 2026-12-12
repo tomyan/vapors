@@ -63,13 +63,11 @@ impl Element {
         }
     }
 
-    /// An element of `key`'s tag with the key's attributes set, and
+    /// An element of `key`'s tag with `attributes`, the key's, and
     /// the key's shape refusal, if any, recorded.
-    pub(crate) fn keyed(key: &'static StyleKey) -> Self {
+    pub(crate) fn keyed(key: &'static StyleKey, attributes: Attributes) -> Self {
         let mut element = Self::tagged(Cow::Borrowed(key.tag));
-        key.each_attribute(|name, value| {
-            element.attributes.set_static(name, value);
-        });
+        element.attributes = attributes;
         element.key = Some(key);
         let refusal = key.shape_refusal();
         (element.refused).extend(refusal.map(|r| format!("create_keyed_element: {r}")));
