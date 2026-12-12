@@ -59,9 +59,7 @@ fn a_shared_style_that_differs_from_the_elements_own_names_the_site() {
         .get_mut(rows[1], "forge")
         .element_mut()
         .expect("an element");
-    element
-        .attributes
-        .insert("class".to_owned(), "other".to_owned());
+    element.attributes.set("class", "other".to_owned());
     doc.mark_changed(rows[1]);
 
     // When: it is restyled and takes the first row's style

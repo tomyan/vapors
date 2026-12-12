@@ -32,6 +32,9 @@ mod a11y_target;
 mod a11y_title;
 mod a11y_tree;
 mod arena;
+mod attributes;
+#[cfg(test)]
+mod attributes_tests;
 mod bidi;
 mod blocks;
 mod bound_style;

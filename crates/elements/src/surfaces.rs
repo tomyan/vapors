@@ -68,6 +68,6 @@ pub(crate) fn name(arena: &Arena, node: NodeId) -> Option<&str> {
     if element.tag != TAG {
         return None;
     }
-    let name = element.attributes.get("name").map(String::as_str);
+    let name = element.attributes.get("name");
     name.filter(|name| !name.is_empty())
 }

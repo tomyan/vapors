@@ -139,7 +139,7 @@ pub(crate) fn src(arena: &Arena, node: NodeId) -> Option<&str> {
     if element.tag != "img" {
         return None;
     }
-    element.attributes.get("src").map(String::as_str)
+    element.attributes.get("src")
 }
 
 /// Paints the image `layout_box` shows over its content box (border box

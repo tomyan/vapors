@@ -6,7 +6,7 @@ use vapors_dom::PropertyValue;
 
 use super::{Range, written};
 
-fn attributes(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+fn attributes(pairs: &[(&str, &str)]) -> crate::attributes::Attributes {
     pairs
         .iter()
         .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))

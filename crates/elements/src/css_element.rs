@@ -82,7 +82,7 @@ impl CssElement for ElementRef<'_> {
     }
 
     fn attribute(&self, name: &str) -> Option<&str> {
-        self.data().attributes.get(name).map(String::as_str)
+        self.data().attributes.get(name)
     }
 
     fn parent(&self) -> Option<Self> {

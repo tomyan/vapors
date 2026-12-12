@@ -5,7 +5,7 @@
 //! element's style per element as well and panic on a difference,
 //! naming the template site.
 
-use std::collections::BTreeMap;
+use crate::attributes::Attributes;
 use std::rc::Rc;
 
 use vapors_css::selector::Element as _;
@@ -167,19 +167,14 @@ impl Document {
     /// presentation attributes, which set styles, are fixed by the key
     /// too: `StyleKey::refusal` refuses setting them on a keyed svg or
     /// path, so they are literals of the key.
-    fn selected_attributes(
-        &self,
-        attributes: &BTreeMap<String, String>,
-    ) -> Box<[(String, String)]> {
+    fn selected_attributes(&self, attributes: &Attributes) -> Box<[(String, String)]> {
         let selected = self.sheets.selected_attributes();
         attributes
             .iter()
             .filter(|(name, _)| {
-                selected.contains(*name)
-                    && name.as_str() != "class"
-                    && name.as_str() != SCOPE_ATTRIBUTE
+                selected.contains(*name) && *name != "class" && *name != SCOPE_ATTRIBUTE
             })
-            .map(|(name, value)| (name.clone(), value.clone()))
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
             .collect()
     }
 

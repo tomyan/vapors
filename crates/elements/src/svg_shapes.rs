@@ -85,7 +85,7 @@ fn parsed(arena: &Arena, shape: NodeId) -> Option<Part> {
             .ok()
             .map(Part::Drawn);
     }
-    let attribute = |name: &str| element.attributes.get(name).map(String::as_str);
+    let attribute = |name: &str| element.attributes.get(name);
     let outline = vapors_shapes::outline(&element.tag, attribute)
         .unwrap_or_else(|reason| panic!("the svg checks passed this shape: {reason}"));
     match outline {

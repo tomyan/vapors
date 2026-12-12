@@ -243,7 +243,6 @@ impl Document {
             .element()?
             .attributes
             .get(name)
-            .map(String::as_str)
     }
 
     /// The text of a text node, or `None` for an element.

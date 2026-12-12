@@ -19,12 +19,7 @@ impl Document {
     pub(crate) fn write_attribute_text(&mut self, node: NodeId, name: &str, value: String) {
         self.note_change();
         let attributes = &mut self.element_mut(node, "set_attribute").attributes;
-        match attributes.get_mut(name) {
-            Some(held) => *held = value,
-            None => {
-                attributes.insert(name.to_owned(), value);
-            }
-        }
+        attributes.set(name, value);
         self.mark_changed(node);
         self.boxes.marks.mark(node);
         if crate::a11y_mirror_index::INDEXED.contains(&name) {

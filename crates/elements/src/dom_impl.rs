@@ -259,7 +259,6 @@ impl Dom for Document {
             .element()?
             .attributes
             .get(name)
-            .map(String::as_str)
     }
 
     /// The properties map, which the person's edits also write: a typed

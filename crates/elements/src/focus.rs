@@ -173,7 +173,7 @@ impl Document {
 /// A `tabindex` the tree refuses: a positive one (it orders focus by
 /// number, which the WAI-ARIA Authoring Practices advise against) or one
 /// that is not a whole number.
-pub(crate) fn tabindex_refusal(value: Option<&String>) -> Option<String> {
+pub(crate) fn tabindex_refusal(value: Option<&str>) -> Option<String> {
     let value = value?;
     match value.trim().parse::<i32>() {
         Ok(0 | -1) => None,

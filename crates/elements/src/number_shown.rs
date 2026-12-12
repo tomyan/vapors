@@ -16,6 +16,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::attributes::Attributes;
+
 use vapors_dom::PropertyValue;
 
 use crate::number::Field;
@@ -27,7 +29,7 @@ const MOST_DECIMALS: i32 = 6;
 /// What `field`, described by `attributes` and `properties`, shows.
 pub(crate) fn shown(
     field: &Field,
-    attributes: &BTreeMap<String, String>,
+    attributes: &Attributes,
     properties: &BTreeMap<String, PropertyValue>,
 ) -> String {
     let Some(PropertyValue::Number(value)) = properties.get("value") else {
@@ -41,7 +43,7 @@ pub(crate) fn shown(
 
 /// The decimals the `step` attribute has, when it is a positive number
 /// with at most [`MOST_DECIMALS`].
-fn declared_decimals(attributes: &BTreeMap<String, String>) -> Option<i32> {
+fn declared_decimals(attributes: &Attributes) -> Option<i32> {
     let step = attributes
         .get("step")
         .and_then(|text| parse(text.trim()))
