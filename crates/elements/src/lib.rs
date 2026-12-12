@@ -125,6 +125,8 @@ mod link;
 #[cfg(test)]
 mod restyle_pass_order_tests;
 mod switch;
+#[cfg(test)]
+mod switch_is_tests;
 mod viewport_signals;
 pub use link::{Navigation, Opened};
 mod media_checks;
