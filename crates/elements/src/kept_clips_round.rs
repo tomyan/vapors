@@ -74,6 +74,12 @@ impl Clips {
         made.clip
     }
 
+    /// Whether box `slot` holds a rounding or a nested entry, which a redo that gives it neither
+    /// must clear.
+    pub(super) fn noted(&self, slot: usize) -> bool {
+        self.rounding.contains_key(&slot) || self.nested.contains_key(&slot)
+    }
+
     /// The frames and the boxes rounding what they hold in a rounded lane
     /// frame, with the box rounding it, in slot order.
     pub(crate) fn nested(&self) -> Vec<(usize, usize)> {

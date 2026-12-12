@@ -9,7 +9,7 @@ use std::collections::HashSet;
 
 use vapors_dom::NodeId;
 
-use crate::check::{check_node, check_tree, describe, elements, nodes, style_attribute_refusal};
+use crate::check::{check_tree, describe, elements, nodes};
 use crate::document::Document;
 use crate::error::ElementError;
 use crate::kept_checks::KeptChecks;
@@ -84,9 +84,10 @@ impl Document {
     pub(crate) fn recheck_tree(&mut self, nodes: &[NodeId]) {
         self.counts.nodes_checked = nodes.len();
         for &node in nodes {
-            let refuses = !check_node(&self.arena, node, &self.declared_events).is_empty();
+            let answers = &mut self.check_answers;
+            let refuses = answers.tree_refuses(&self.arena, node, &self.declared_events);
             KeptChecks::note(&mut self.checks.tree, node, refuses);
-            let refuses = style_attribute_refusal(&self.arena, node).is_some();
+            let refuses = answers.style_refuses(&self.arena, node);
             KeptChecks::note(&mut self.checks.style_attribute, node, refuses);
         }
     }
@@ -156,7 +157,7 @@ impl Document {
     /// tree.
     pub(crate) fn forget_subtree(&mut self, node: NodeId, freed: bool) {
         for node in nodes(&self.arena, node) {
-            if freed {
+            if freed && !self.hover_fill_sites.is_empty() {
                 self.hover_fill_sites.remove(&node);
             }
             self.checks.forget(node);

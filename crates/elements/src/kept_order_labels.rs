@@ -16,6 +16,8 @@ impl KeptOrder {
     /// debug build checks (`kept_order_check.rs`): in a release build a
     /// duplicate label gives one of its equal steps here, not a panic.
     pub(crate) fn position_of(&self, label: Label) -> usize {
+        #[cfg(test)]
+        POSITION_CALLS.with(|calls| calls.set(calls.get() + 1));
         self.labels.binary_search(&label).unwrap_or_else(|_| {
             panic!(
                 "label {label} names no step of the kept paint order: the drawing steps were \
@@ -23,6 +25,12 @@ impl KeptOrder {
             )
         })
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many times `position_of` ran on this thread, for the tests that count the searches of a splice.
+    pub(crate) static POSITION_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]

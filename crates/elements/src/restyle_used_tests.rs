@@ -77,7 +77,7 @@ fn a_row_whose_place_differs_derives_its_own_used_style() {
     // computed style is a div's (ua.css) and which refuses padding
     let (mut doc, rows) = rows_styled(".row { padding: 4px; }");
     let element = doc.arena.get_mut(rows[1], "forge").element_mut();
-    element.expect("an element").tag = "gpu-surface".to_owned();
+    element.expect("an element").tag = "gpu-surface".into();
     doc.mark_changed(rows[1]);
 
     // When

@@ -8,7 +8,6 @@
 use vapors_dom::NodeId;
 
 use crate::arena::Arena;
-use crate::check::describe;
 use crate::error::ElementError;
 use crate::images::{Images, src};
 use crate::style::{Used, UsedMap};
@@ -23,7 +22,7 @@ pub(crate) fn refusals(
     let imgs = nodes.iter().copied().filter(|&node| is_img(arena, node));
     imgs.flat_map(|node| {
         let reasons = reasons(images, arena, node, used.get(&node).map(AsRef::as_ref));
-        let element = describe(arena, node);
+        let element = crate::check::described_if_any(arena, node, &reasons);
         reasons
             .into_iter()
             .map(move |reason| ElementError::UnsupportedAttribute(format!("{element}: {reason}")))

@@ -50,6 +50,10 @@ pub(crate) struct Kept<'a> {
     pub(crate) up: &'a SlotList<usize>,
     pub(crate) top: &'a [(usize, i32)],
     pub(crate) order: &'a [Step],
+    /// The labels of `order`, strictly increasing, and each kept step's label: what `removals` finds
+    /// places from, in one pass.
+    pub(crate) labels: &'a [crate::paint_labels::Label],
+    pub(crate) label_of: crate::kept_order::LabelOf<'a>,
 }
 
 /// The change cannot be spliced, for this reason: the whole tree is
@@ -76,7 +80,7 @@ pub(crate) fn plan(
         splice.edits.extend(edits);
     }
     layers::check_freed(changed, kept.order, place)?;
-    splice.edits.extend(removals(changed, place));
+    splice.edits.extend(removals(changed, kept));
     // last: a plain run's outlines can also go at the end of the steps,
     // where the owner's layer closes the order, and they paint before
     // the root context's layers; `spliced_steps` sorts stably
@@ -126,15 +130,17 @@ fn owner_edits(
 /// The freed slots' box and outline steps taken out (after every decline
 /// check, as `placed` panics on a step with no place): one edit per run
 /// of consecutive places.
-fn removals(changed: &ChangedSlots, place: Place<'_>) -> Vec<Edit> {
+fn removals(changed: &ChangedSlots, kept: &Kept<'_>) -> Vec<Edit> {
     let steps = |&(slot, _): &(usize, _)| [Step::Box(slot), Step::Outline(slot)];
-    let mut places: Vec<usize> = changed
+    let mut wanted: Vec<crate::paint_labels::Label> = changed
         .freed
         .iter()
         .flat_map(steps)
-        .map(|step| placed(place, step))
+        .map(|step| labelled(kept, step))
         .collect();
-    places.sort_unstable();
+    wanted.sort_unstable();
+    // labels increase along the order, so the places come out in order
+    let places = crate::label_places::positions_of_sorted(kept.labels, &wanted);
     let mut edits: Vec<Edit> = Vec::new();
     for at in places {
         match edits.last_mut() {
@@ -197,6 +203,17 @@ fn flow_and_stacked(
     Walked { flow, stacked }
 }
 
+/// The label of `step`, which every kept box's box and outline step has.
+fn labelled(kept: &Kept<'_>, step: Step) -> crate::paint_labels::Label {
+    (kept.label_of)(step).unwrap_or_else(|| {
+        panic!(
+            "{step:?} has no place in the kept paint order: the slot-to-step index \
+             (drawn_steps.rs) is not from the kept steps (kept_order.rs); reproduce with \
+             `cargo xtask test`"
+        )
+    })
+}
+
 /// The place of `step`, which every kept box's box and outline step has.
 fn placed(place: Place<'_>, step: Step) -> usize {
     place(step).unwrap_or_else(|| {
@@ -210,6 +227,9 @@ fn placed(place: Place<'_>, step: Step) -> usize {
 
 #[path = "order_splice_anchors.rs"]
 mod anchors;
+#[cfg(test)]
+#[path = "order_splice_removals_tests.rs"]
+mod removals_tests;
 
 #[path = "order_splice_children.rs"]
 mod children;

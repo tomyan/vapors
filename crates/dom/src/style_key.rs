@@ -77,29 +77,54 @@ impl StyleKey {
     #[must_use]
     pub fn attributes(&self) -> Vec<(&'static str, String)> {
         let mut out = Vec::new();
+        self.each_attribute(|name, value| out.push((name, value)));
+        out
+    }
+
+    /// Calls `take` with each of [`StyleKey::attributes`], in its
+    /// order, without collecting them: an element made from the key
+    /// takes each straight into its own attributes.
+    pub fn each_attribute(&self, mut take: impl FnMut(&'static str, String)) {
         if let Some(scope) = self.scope {
-            out.push((SCOPE_ATTRIBUTE, scope.to_owned()));
+            take(SCOPE_ATTRIBUTE, scope.to_owned());
         }
         if !self.classes.is_empty() || !self.toggles.is_empty() {
-            out.push(("class", self.class_attribute(0)));
+            take("class", self.class_attribute(0));
         }
         if let Some(style) = self.style {
-            out.push(("style", style.to_owned()));
+            take("style", style.to_owned());
         }
         for (name, value) in self.attributes {
-            out.push((name, (*value).to_owned()));
+            take(name, (*value).to_owned());
         }
-        out
     }
 
     /// The `class` text: the literal names, then each directive whose
     /// bit is set in `mask`, in key order.
     #[must_use]
     pub fn class_attribute(&self, mask: u64) -> String {
-        let on: Vec<(&str, bool)> = (self.toggles.iter().enumerate())
-            .map(|(index, name)| (*name, mask & bit(index) != 0))
-            .collect();
-        crate::class_names(&self.classes.join(" "), &on)
+        // Built once, as `class_names(&classes.join(" "), toggles)` reads
+        // (the tests hold it to that): the literal names with a space
+        // between each two, then each directive that is on, after a
+        // space when anything came before it. Every keyed element's
+        // creation comes through here.
+        let on = (self.toggles.iter().enumerate())
+            .filter(|(index, _)| mask & bit(*index) != 0)
+            .map(|(_, name)| *name);
+        let mut value = String::new();
+        for (index, name) in self.classes.iter().enumerate() {
+            if index > 0 {
+                value.push(' ');
+            }
+            value.push_str(name);
+        }
+        for name in on {
+            if !value.is_empty() {
+                value.push(' ');
+            }
+            value.push_str(name);
+        }
+        value
     }
 
     /// `mask` with each named directive turned on or off.

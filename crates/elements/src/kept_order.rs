@@ -17,6 +17,14 @@ use crate::paint_labels::Label;
 use crate::paint_order::{Step, paint_steps_and_top};
 use crate::scroll_chains::Chains;
 pub(crate) use labels::LabelOf;
+#[cfg(test)]
+thread_local! {
+    /// How many full clip computations (`BoxClips::inner`) ran on this thread, for the tests that
+    /// count them (`kept_clips_plain_tests.rs`).
+    pub(crate) static FULL_CLIPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+#[cfg(test)]
+pub(crate) use labels::POSITION_CALLS;
 pub(crate) use walks::OrderWalks;
 
 /// The steps of painting, where each box's clip comes from, each box's
@@ -120,6 +128,8 @@ impl KeptOrder {
             up: &input.placement.up,
             top: &self.top,
             order: &self.steps,
+            labels: &self.labels,
+            label_of,
         };
         let splice =
             match crate::order_splice::plan((boxes, &kept), input.stackings, changed, &place) {
@@ -176,6 +186,8 @@ impl ClipInputs for BoxClips<'_, '_> {
         own: Option<crate::clip::BoxClip>,
         round: Option<usize>,
     ) -> crate::kept_clips::InnerClip {
+        #[cfg(test)]
+        FULL_CLIPS.with(|calls| calls.set(calls.get() + 1));
         let inner = crate::clip::inner(self.boxes, self.rects, slot, own, self.input);
         // a framed lane under a rounded clip rounds its frame's clip
         // (`frames_lane_prime.rs`); a scroller's stays refused
@@ -203,6 +215,20 @@ impl ClipInputs for BoxClips<'_, '_> {
 
     fn scrolls(&self, slot: usize) -> bool {
         self.input.stackings.scrolls(slot)
+    }
+
+    /// A scroll container clips (`overflow` other than `visible`), so asking whether the box clips
+    /// covers it: the mutation that left out `scrolls` failed no test.
+    fn plain(&self, slot: usize, in_round: bool) -> bool {
+        if crate::clip::clipping(self.boxes, slot, self.input) {
+            return false;
+        }
+        let layout_box = &self.boxes[slot];
+        let refused = layout_box.image.is_some()
+            || layout_box.surface.is_some()
+            || layout_box.svg_shapes.is_some();
+        let framed = matches!(self.input.placement.framing.get(&slot), Some(Ok(())));
+        !in_round || !(refused || framed)
     }
 
     fn lane_frame(&self, slot: usize) -> bool {

@@ -29,6 +29,11 @@ pub(crate) trait ClipInputs {
     /// box and everything below it are in that frame
     /// (`docs/plans/splice-layout.md`, section 11).
     fn lane_frame(&self, slot: usize) -> bool;
+    /// Whether box `slot` cannot clip what it holds or scroll it: it gives its content the clip
+    /// it is under, so a redo of it need not compute one. In a rounded lane frame (`in_round`)
+    /// it also draws nothing the frame refuses (an image, a surface, shapes) and is not a frame
+    /// itself.
+    fn plain(&self, slot: usize, in_round: bool) -> bool;
 }
 
 /// What a box gives its content, as [`ClipInputs::inner`] works it out.
@@ -118,25 +123,6 @@ impl Clips {
         }
     }
 
-    /// Clips of slots with these `inner` clips in these frames, for
-    /// tests.
-    #[cfg(test)]
-    pub(crate) fn with(inner: Vec<Option<crate::layout::BoxRect>>, frame: Vec<usize>) -> Self {
-        Self {
-            own: vec![None; inner.len()].into(),
-            round: vec![None; inner.len()].into(),
-            inner: inner
-                .into_iter()
-                .map(|clip| clip.map(BoxClip::square))
-                .collect::<Vec<_>>()
-                .into(),
-            frame: frame.into(),
-            refused: FxHashMap::default(),
-            rounding: FxHashMap::default(),
-            nested: FxHashMap::default(),
-        }
-    }
-
     /// Box `slot`'s own clip: the one it paints under.
     pub(crate) fn own(&self, slot: usize) -> Option<BoxClip> {
         self.own[slot]
@@ -162,12 +148,6 @@ impl Clips {
     /// part is painted in, or `PAGE`.
     pub(crate) fn frame(&self, slot: usize) -> usize {
         self.frame[slot]
-    }
-
-    /// Sets box `slot`'s frame, for tests of a broken frame chain.
-    #[cfg(test)]
-    pub(crate) fn set_frame(&mut self, slot: usize, frame: usize) {
-        self.frame[slot] = frame;
     }
 
     /// Redoes the clips of the `changed` slots and below them where an
@@ -217,9 +197,28 @@ impl Clips {
             return false;
         }
         if self.redo(slot, tree, inner) || matches!(redo, Redo::Every) {
-            open.extend_from_slice(tree.dependents(slot));
+            // A lane row reads its parent only through the box that rounds it
+            // (`redo`, `round_frame`): when it already holds what a redo gives,
+            // a change of the parent's clip rectangle does not reach it.
+            let dependents = tree.dependents(slot).iter().copied();
+            open.extend(
+                dependents.filter(|&dependent| !self.lane_row_holds(dependent, tree, inner)),
+            );
         }
         true
+    }
+
+    /// Whether `slot` is a lane row that already holds what `redo` would
+    /// give it: its frame is itself (a lane row's is; its own clip is none)
+    /// and its rounding box is the one it is in now. Whether it is a lane row
+    /// now is not asked: a lane that starts or stops framing is placed again
+    /// whole (`placement_frames.rs` `frame_lane`), so its rows are start
+    /// slots of their own and are redone whatever this says; the two tests
+    /// of that (`..become_a_lane..`, `..stop_being_a_lane..`) pass with or
+    /// without the question, so it was dropped.
+    fn lane_row_holds(&self, slot: usize, tree: &ClipTree, inner: Inner<'_>) -> bool {
+        let round = self.round[slot].map(|by| by.get() as usize - 1);
+        self.frame[slot] == slot && round == self.round_frame(slot, tree, inner)
     }
 
     /// Box `slot`'s clips and frame worked out again from its clip
@@ -243,7 +242,16 @@ impl Clips {
         };
         let round = self.round_frame(frame, tree, inner);
         let round_changed = self.set_round(slot, round);
-        let new = self.note(slot, inner.inner(slot, own, round));
+        let plain = !is_rounded(own) && !self.noted(slot) && inner.plain(slot, round.is_some());
+        let new = if plain {
+            // gives its content what it is under and refuses nothing: what the full computation
+            // returns for a box that does not clip or sit in a rounded frame, and that holds no
+            // rounding or nested entry to clear (a refused entry cannot outlive an update: a
+            // refusal fails it and its paint is dropped, `update.rs`)
+            own
+        } else {
+            self.note(slot, inner.inner(slot, own, round))
+        };
         self.own[slot] = own;
         let was = (self.inner[slot], self.frame[slot]);
         (self.inner[slot], self.frame[slot]) = (new, frame);
@@ -259,37 +267,11 @@ impl Clips {
             self.frame[slot]
         }
     }
+}
 
-    /// The first slot whose clips differ from `other`'s, with both.
-    pub(crate) fn first_differing(&self, other: &Self) -> Option<String> {
-        let at = |clips: &Self, slot: usize| {
-            let get = |clips: &[Option<BoxClip>]| clips.get(slot).copied();
-            (
-                get(&clips.own),
-                get(&clips.inner),
-                clips.frame.get(slot).copied(),
-                clips.refused.get(&slot).copied(),
-                clips.rounding.get(&slot).copied(),
-                clips.nested.get(&slot).copied(),
-                clips.round.get(slot).copied().flatten(),
-            )
-        };
-        // the refusals, roundings and nested frames of slots past both lists' ends too
-        let past = self.refused.keys().chain(other.refused.keys());
-        let past = past
-            .chain(self.rounding.keys())
-            .chain(other.rounding.keys());
-        let past = past.chain(self.nested.keys()).chain(other.nested.keys());
-        let slots = past
-            .map(|&slot| slot + 1)
-            .fold(self.own.len().max(other.own.len()), usize::max);
-        let slot = (0..slots).find(|&slot| at(self, slot) != at(other, slot))?;
-        Some(format!(
-            "clips at slot {slot}: kept (own, inner, frame, refused, rounding, nested, round) {:?}, fresh {:?}",
-            at(self, slot),
-            at(other, slot)
-        ))
-    }
+/// Whether `clip` is a rounded one.
+fn is_rounded(clip: Option<BoxClip>) -> bool {
+    clip.is_some_and(|clip| clip.rounded_by().is_some())
 }
 
 /// Which boxes a descent redoes.
@@ -313,3 +295,14 @@ impl Redo {
 
 #[path = "kept_clips_round.rs"]
 mod round;
+
+#[path = "kept_clips_compare.rs"]
+mod compare;
+
+#[cfg(test)]
+#[path = "kept_clips_lane_rows_tests.rs"]
+mod lane_rows_tests;
+
+#[cfg(test)]
+#[path = "kept_clips_plain_tests.rs"]
+mod plain_tests;

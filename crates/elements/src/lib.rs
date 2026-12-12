@@ -39,6 +39,7 @@ mod canvas;
 mod chain;
 mod changed_slots;
 mod check;
+mod check_answers;
 mod check_inputs;
 mod checkbox;
 mod checkbox_paint;
@@ -56,11 +57,14 @@ mod corners;
 mod css_element;
 mod damage;
 mod damage_check;
+#[cfg(test)]
+mod describe_counts_tests;
 mod document;
 mod document_images;
 mod document_shapes;
 mod dom_impl;
 mod dom_keyed;
+mod dom_write;
 mod drawn_steps;
 mod edit_decline;
 mod error;
@@ -104,8 +108,11 @@ mod kept_part;
 mod kept_scene_check;
 mod kept_shift;
 mod kept_shift_items;
+#[cfg(test)]
+mod keyed_texts_tests;
 mod keys;
 mod keys_activate;
+mod label_places;
 mod lane_decline;
 mod lay_out_text;
 mod layout;
@@ -158,6 +165,9 @@ mod range;
 mod range_drag;
 mod range_input;
 mod range_paint;
+// `Calcs::handles` is a debug build's
+#[cfg(all(test, debug_assertions))]
+mod removal_forgets_tests;
 mod repaint;
 #[cfg(debug_assertions)]
 mod repaint_check;

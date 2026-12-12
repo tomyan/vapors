@@ -50,12 +50,11 @@ pub(crate) fn refusals(
     nodes
         .iter()
         .flat_map(|&node| {
-            let element = describe(arena, node);
-            reasons(arena, node, used, scale)
-                .into_iter()
-                .map(move |reason| {
-                    ElementError::UnsupportedAttribute(format!("{element}: {reason}"))
-                })
+            let reasons = reasons(arena, node, used, scale);
+            let element = crate::check::described_if_any(arena, node, &reasons);
+            reasons.into_iter().map(move |reason| {
+                ElementError::UnsupportedAttribute(format!("{element}: {reason}"))
+            })
         })
         .collect()
 }
@@ -98,7 +97,7 @@ fn reasons(arena: &Arena, node: NodeId, used: &UsedMap, scale: f32) -> Vec<Strin
     let Some(element) = arena.get(node, "svg_checks").element() else {
         return Vec::new();
     };
-    let mut found = match element.tag.as_str() {
+    let mut found = match &*element.tag {
         "svg" => svg_reasons(arena, (node, used), &element.attributes, scale),
         "path" => crate::svg_path_checks::reasons(arena, node, &element.attributes),
         tag @ ("rect" | "circle") => {
@@ -232,7 +231,7 @@ fn child_reason(arena: &Arena, child: NodeId) -> Option<String> {
         Kind::Text(text) => Some(format!(
             "holds the text {text:?}, and an svg holds <path>, <rect> and <circle> elements and whitespace only; remove the text, or name the icon with aria-label"
         )),
-        Kind::Element(element) if SHAPE_TAGS.contains(&element.tag.as_str()) => None,
+        Kind::Element(element) if SHAPE_TAGS.contains(&&*element.tag) => None,
         Kind::Element(_) => Some(format!(
             "holds {}, and an svg holds <path>, <rect> and <circle> elements and whitespace only; move it out of the svg",
             describe(arena, child)

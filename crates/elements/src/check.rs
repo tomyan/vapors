@@ -26,7 +26,7 @@ pub(crate) fn elements(arena: &Arena, root: NodeId) -> Vec<NodeId> {
             continue;
         }
         out.push(node);
-        stack.extend(arena.children(node).into_iter().rev());
+        stack.extend(arena.each_child_reversed(node));
     }
     out
 }
@@ -37,7 +37,7 @@ pub(crate) fn nodes(arena: &Arena, root: NodeId) -> Vec<NodeId> {
     let mut stack = vec![root];
     while let Some(node) = stack.pop() {
         out.push(node);
-        stack.extend(arena.children(node).into_iter().rev());
+        stack.extend(arena.each_child_reversed(node));
     }
     out
 }
@@ -179,6 +179,8 @@ fn presentation_reason(element: &crate::node::Element) -> Option<String> {
 /// The element as errors name it: `<div class="panel">`; a text node
 /// by its id under its parent.
 pub(crate) fn describe(arena: &Arena, node: NodeId) -> String {
+    #[cfg(test)]
+    DESCRIBED.with(|count| count.set(count.get() + 1));
     let found = arena.get(node, "describe");
     let Some(element) = found.element() else {
         return match found.parent {
@@ -194,6 +196,30 @@ pub(crate) fn describe(arena: &Arena, node: NodeId) -> String {
     }
     out.push('>');
     out
+}
+
+/// `node` described for its refusals' messages, or nothing when it has
+/// no reason to refuse: the checks after styling are given every element
+/// styled, and nearly none of them is media with something to refuse.
+pub(crate) fn described_if_any(arena: &Arena, node: NodeId, reasons: &[String]) -> String {
+    if reasons.is_empty() {
+        String::new()
+    } else {
+        describe(arena, node)
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    static DESCRIBED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many times this thread has called `describe`: a description is
+/// text for a refusal's message, so the tests hold that a check which
+/// refuses nothing builds none (`describe_counts_tests.rs`).
+#[cfg(test)]
+pub(crate) fn described() -> usize {
+    DESCRIBED.with(std::cell::Cell::get)
 }
 
 /// Whether the element's tag is implemented; an unimplemented tag is
@@ -212,3 +238,7 @@ pub(crate) fn is_scene_anchor(arena: &Arena, node: NodeId) -> bool {
         .element()
         .is_some_and(|element| tags::is_scene_anchor(&element.tag))
 }
+
+#[cfg(test)]
+#[path = "check_walk_tests.rs"]
+mod walk_tests;

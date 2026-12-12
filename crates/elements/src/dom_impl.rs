@@ -57,7 +57,7 @@ impl Dom for Document {
 
     fn toggle_classes(&mut self, node: NodeId, toggles: &[(&str, bool)]) {
         match self.toggled_class(node, toggles) {
-            Ok(Some(class)) => self.write_attribute(node, "class", &class),
+            Ok(Some(class)) => self.write_attribute_text(node, "class", class),
             Ok(None) => {}
             Err(refusal) => self.refuse(node, format!("toggle_classes: {refusal}")),
         }
@@ -65,7 +65,7 @@ impl Dom for Document {
 
     fn bind_style(&mut self, node: NodeId, property: BoundProperty, value: BoundValue) {
         match self.bound_style(node, property, value) {
-            Ok(Some(style)) => self.write_attribute(node, "style", &style),
+            Ok(Some(style)) => self.write_attribute_text(node, "style", style),
             Ok(None) => {}
             Err(refusal) => self.refuse(node, format!("bind_style: {refusal}")),
         }
@@ -271,34 +271,6 @@ impl Dom for Document {
             .element()?
             .properties
             .get(name)
-    }
-}
-
-impl Document {
-    /// Writes the attribute and marks what follows it.
-    fn write_attribute(&mut self, node: NodeId, name: &str, value: &str) {
-        self.note_change();
-        self.element_mut(node, "set_attribute")
-            .attributes
-            .insert(name.to_owned(), value.to_owned());
-        self.mark_changed(node);
-        self.boxes.marks.mark(node);
-        if crate::a11y_mirror_index::INDEXED.contains(&name) {
-            self.ax.touch_indexed(node);
-        }
-        // a text field's editor follows its `value` attribute until the
-        // field is edited, as the DOM's value does (E6a); a number
-        // field's shown text also follows `step`, `min` and `max`
-        self.editor_from_text(node);
-    }
-
-    pub(crate) fn element_mut(&mut self, node: NodeId, call: &str) -> &mut Element {
-        match &mut self.arena.get_mut(node, call).kind {
-            Kind::Element(element) => element,
-            Kind::Text(text) => {
-                panic!("{call}: {node:?} is a text node ({text:?}), not an element")
-            }
-        }
     }
 }
 

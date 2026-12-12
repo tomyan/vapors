@@ -70,18 +70,37 @@ impl Arena {
         (n.parent, n.previous, n.next) = (None, None, None);
     }
 
-    /// Frees `node` and every descendant.
+    /// Frees `node` and every descendant, each node after its children
+    /// and the children in order: the order the freed slots are taken
+    /// again in, so the ids later nodes get, follows it.
     pub(crate) fn free_subtree(&mut self, node: NodeId) {
-        for child in self.children(node) {
-            self.free_subtree(child);
+        // One list for the subtree, not one per node. Popping a stack
+        // the children were pushed on in order visits each node before
+        // its children and the children last first: the freeing order,
+        // backwards.
+        let mut backwards = Vec::new();
+        let mut stack = vec![node];
+        while let Some(at) = stack.pop() {
+            backwards.push(at);
+            stack.extend(self.each_child(at));
         }
-        self.free(node);
+        for at in backwards.into_iter().rev() {
+            self.free(at);
+        }
     }
 
     /// The children of `node`, in order, without collecting them.
     pub(crate) fn each_child(&self, node: NodeId) -> impl Iterator<Item = NodeId> + '_ {
         let first = self.get(node, "each_child").first_child;
         std::iter::successors(first, |&child| self.get(child, "each_child").next)
+    }
+
+    /// The children of `node`, last first, without collecting them.
+    pub(crate) fn each_child_reversed(&self, node: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+        let last = self.get(node, "each_child_reversed").last_child;
+        std::iter::successors(last, |&child| {
+            self.get(child, "each_child_reversed").previous
+        })
     }
 
     /// The children of `node`, in order.
@@ -124,3 +143,7 @@ impl Arena {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tree_free_tests.rs"]
+mod free_tests;
