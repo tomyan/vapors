@@ -45,8 +45,7 @@ impl Document {
                 .get(n, "in_disabled_button")
                 .element()
                 .is_some_and(|e| {
-                    matches!(e.tag.as_str(), "button" | "input")
-                        && e.attributes.contains_key("disabled")
+                    matches!(&*e.tag, "button" | "input") && e.attributes.contains_key("disabled")
                 })
         })
     }

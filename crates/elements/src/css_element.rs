@@ -116,7 +116,7 @@ impl CssElement for ElementRef<'_> {
     /// field whether it is invalid.
     fn states(&self) -> States {
         let data = self.data();
-        if !matches!(data.tag.as_str(), "button" | "input") {
+        if !matches!(&*data.tag, "button" | "input") {
             return data.states;
         }
         let control = if data.attributes.contains_key("disabled") {

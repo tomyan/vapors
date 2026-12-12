@@ -107,6 +107,8 @@ mod kept_part;
 mod kept_scene_check;
 mod kept_shift;
 mod kept_shift_items;
+#[cfg(test)]
+mod keyed_texts_tests;
 mod keys;
 mod keys_activate;
 mod lane_decline;

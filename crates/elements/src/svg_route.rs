@@ -92,7 +92,7 @@ pub(crate) fn shape_site(arena: &Arena, node: NodeId, index: usize) -> String {
     let tag = arena
         .get(node, "svg_route")
         .element()
-        .map_or("shape", |element| element.tag.as_str());
+        .map_or("shape", |element| &*element.tag);
     format!("{tag} {}", index + 1)
 }
 

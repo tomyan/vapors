@@ -228,10 +228,7 @@ impl Document {
     /// The element's tag, or `None` for a text node.
     #[must_use]
     pub fn tag(&self, node: NodeId) -> Option<&str> {
-        self.arena
-            .get(node, "tag")
-            .element()
-            .map(|e| e.tag.as_str())
+        self.arena.get(node, "tag").element().map(|e| &*e.tag)
     }
 
     /// An element's attribute, or `None` when it has none of that name

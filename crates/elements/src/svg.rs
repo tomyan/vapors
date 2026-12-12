@@ -27,7 +27,7 @@ pub(crate) fn is_shape(arena: &Arena, node: NodeId) -> bool {
     arena
         .get(node, "svg")
         .element()
-        .is_some_and(|element| SHAPE_TAGS.contains(&element.tag.as_str()))
+        .is_some_and(|element| SHAPE_TAGS.contains(&&*element.tag))
 }
 
 /// `text` as a positive, finite number with no unit; `None` otherwise.
