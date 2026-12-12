@@ -27,7 +27,6 @@ mod live_switch;
 mod long_search;
 mod menu;
 mod menu_anchor;
-mod paint_counts;
 mod order_parts;
 mod order_rows;
 mod orders_behaviour;
