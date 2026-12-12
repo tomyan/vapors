@@ -63,6 +63,7 @@ mod document_images;
 mod document_shapes;
 mod dom_impl;
 mod dom_keyed;
+mod dom_write;
 mod drawn_steps;
 mod edit_decline;
 mod error;
