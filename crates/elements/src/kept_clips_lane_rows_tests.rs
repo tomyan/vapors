@@ -194,3 +194,26 @@ fn lane_rows_are_redone_when_their_card_grows_until_its_corners_fit() {
         counts.clips_redone
     );
 }
+
+#[test]
+fn rows_that_stop_being_a_lane_while_their_card_gets_shorter_are_redone() {
+    // Given: a card whose rows are a lane, each its own frame
+    let mut page = page(false, false);
+
+    // When: an out-of-flow child comes and rows go, in one update, so the rows
+    // are not framed any more and the card's clip changes
+    let child = element(&mut page.doc, page.card, "");
+    page.doc.set_attribute(
+        child,
+        "style",
+        "position: absolute; width: 1px; height: 1px",
+    );
+    let counts = shorten(&mut page, 40);
+
+    // Then: each row's frame is the card's again, so each is redone
+    assert!(
+        counts.clips_redone >= 40,
+        "{} clips redone",
+        counts.clips_redone
+    );
+}
