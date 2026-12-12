@@ -229,14 +229,16 @@ impl Clips {
     }
 
     /// Whether `slot` is a lane row that already holds what `redo` would
-    /// give it: its frame is itself (its own clip is none, as a lane
-    /// frame's is) and its rounding box is the one it is in now. A box that
-    /// is not a lane row, or was not one when its clips were made, is not.
+    /// give it: its frame is itself (a lane row's is; its own clip is none)
+    /// and its rounding box is the one it is in now. Whether it is a lane row
+    /// now is not asked: a lane that starts or stops framing is placed again
+    /// whole (`placement_frames.rs` `frame_lane`), so its rows are start
+    /// slots of their own and are redone whatever this says; the two tests
+    /// of that (`..become_a_lane..`, `..stop_being_a_lane..`) pass with or
+    /// without the question, so it was dropped.
     fn lane_row_holds(&self, slot: usize, tree: &ClipTree, inner: Inner<'_>) -> bool {
         let round = self.round[slot].map(|by| by.get() as usize - 1);
-        inner.lane_frame(slot)
-            && self.frame[slot] == slot
-            && round == self.round_frame(slot, tree, inner)
+        self.frame[slot] == slot && round == self.round_frame(slot, tree, inner)
     }
 
     /// Box `slot`'s clips and frame worked out again from its clip
