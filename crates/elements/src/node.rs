@@ -68,7 +68,7 @@ impl Element {
     pub(crate) fn keyed(key: &'static StyleKey) -> Self {
         let mut element = Self::tagged(Cow::Borrowed(key.tag));
         key.each_attribute(|name, value| {
-            element.attributes.set(name, value);
+            element.attributes.set_static(name, value);
         });
         element.key = Some(key);
         let refusal = key.shape_refusal();

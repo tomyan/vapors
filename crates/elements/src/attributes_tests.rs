@@ -115,3 +115,36 @@ fn attributes_collected_from_pairs_read_as_written_one_by_one() {
     let listed: Vec<(&str, &str)> = collected.iter().collect();
     assert_eq!(listed, written.iter().collect::<Vec<_>>());
 }
+
+#[test]
+fn a_name_borrowed_from_the_program_and_one_written_at_run_time_read_alike() {
+    for writes in WRITES {
+        // Given: the same writes, every name borrowed in one and owned in the other
+        let (owned, _) = both(writes);
+        let mut borrowed = Attributes::default();
+        for (name, text) in writes {
+            borrowed.set_static(name, (*text).to_owned());
+        }
+
+        // When, Then
+        let listed: Vec<(&str, &str)> = borrowed.iter().collect();
+        assert_eq!(listed, owned.iter().collect::<Vec<_>>(), "{writes:?}");
+    }
+}
+
+#[test]
+fn a_name_written_at_run_time_is_kept_after_its_source_is_gone() {
+    // Given
+    let mut attributes = Attributes::default();
+    let name = String::from("data-") + "made";
+
+    // When
+    attributes.set(&name, "1".to_owned());
+    drop(name);
+    attributes.set_static("class", "row".to_owned());
+    attributes.set("data-made", "2".to_owned());
+
+    // Then
+    let listed: Vec<(&str, &str)> = attributes.iter().collect();
+    assert_eq!(listed, [("class", "row"), ("data-made", "2")]);
+}
