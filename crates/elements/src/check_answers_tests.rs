@@ -250,3 +250,39 @@ fn an_attribute_on_one_row_of_a_key_still_refuses() {
         "expected the tabindex refused, got {errors:?}"
     );
 }
+
+#[test]
+fn a_removed_row_whose_refusal_came_from_a_kept_answer_leaves_the_kept_checks() {
+    // Given: two rows forged with one style text that does not parse, so
+    // the second row's refusal is the first's kept answer
+    let (mut doc, made) = three_rows();
+    doc.update(viewport()).expect("updates");
+    forge(&mut doc, made[0], "style", "color: ;");
+    forge(&mut doc, made[1], "style", "color: ;");
+    let reused_before = doc.check_answers.counts().3;
+    assert!(!refusals(&mut doc).is_empty(), "the forged rows refuse");
+    assert_eq!(
+        doc.check_answers.counts().3 - reused_before,
+        1,
+        "one of the two rows takes the other's kept style answer"
+    );
+    for row in [made[0], made[1]] {
+        assert!(
+            doc.checks.style_attribute.contains(&row),
+            "the kept checks hold each refusing row"
+        );
+    }
+
+    // When: one refusing row is removed, then the other
+    doc.remove(made[1]);
+    let after_one: Vec<bool> = [made[0], made[1]]
+        .map(|row| doc.checks.style_attribute.contains(&row))
+        .to_vec();
+    doc.remove(made[0]);
+
+    // Then: each left the kept checks with its removal, and the page updates
+    assert_eq!(after_one, [true, false]);
+    assert_eq!(doc.checks.style_attribute.len(), 0);
+    doc.update(viewport())
+        .expect("the refusing rows left with their removal");
+}
