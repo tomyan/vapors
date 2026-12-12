@@ -123,25 +123,6 @@ impl Clips {
         }
     }
 
-    /// Clips of slots with these `inner` clips in these frames, for
-    /// tests.
-    #[cfg(test)]
-    pub(crate) fn with(inner: Vec<Option<crate::layout::BoxRect>>, frame: Vec<usize>) -> Self {
-        Self {
-            own: vec![None; inner.len()].into(),
-            round: vec![None; inner.len()].into(),
-            inner: inner
-                .into_iter()
-                .map(|clip| clip.map(BoxClip::square))
-                .collect::<Vec<_>>()
-                .into(),
-            frame: frame.into(),
-            refused: FxHashMap::default(),
-            rounding: FxHashMap::default(),
-            nested: FxHashMap::default(),
-        }
-    }
-
     /// Box `slot`'s own clip: the one it paints under.
     pub(crate) fn own(&self, slot: usize) -> Option<BoxClip> {
         self.own[slot]
@@ -167,12 +148,6 @@ impl Clips {
     /// part is painted in, or `PAGE`.
     pub(crate) fn frame(&self, slot: usize) -> usize {
         self.frame[slot]
-    }
-
-    /// Sets box `slot`'s frame, for tests of a broken frame chain.
-    #[cfg(test)]
-    pub(crate) fn set_frame(&mut self, slot: usize, frame: usize) {
-        self.frame[slot] = frame;
     }
 
     /// Redoes the clips of the `changed` slots and below them where an
@@ -292,37 +267,6 @@ impl Clips {
             self.frame[slot]
         }
     }
-
-    /// The first slot whose clips differ from `other`'s, with both.
-    pub(crate) fn first_differing(&self, other: &Self) -> Option<String> {
-        let at = |clips: &Self, slot: usize| {
-            let get = |clips: &[Option<BoxClip>]| clips.get(slot).copied();
-            (
-                get(&clips.own),
-                get(&clips.inner),
-                clips.frame.get(slot).copied(),
-                clips.refused.get(&slot).copied(),
-                clips.rounding.get(&slot).copied(),
-                clips.nested.get(&slot).copied(),
-                clips.round.get(slot).copied().flatten(),
-            )
-        };
-        // the refusals, roundings and nested frames of slots past both lists' ends too
-        let past = self.refused.keys().chain(other.refused.keys());
-        let past = past
-            .chain(self.rounding.keys())
-            .chain(other.rounding.keys());
-        let past = past.chain(self.nested.keys()).chain(other.nested.keys());
-        let slots = past
-            .map(|&slot| slot + 1)
-            .fold(self.own.len().max(other.own.len()), usize::max);
-        let slot = (0..slots).find(|&slot| at(self, slot) != at(other, slot))?;
-        Some(format!(
-            "clips at slot {slot}: kept (own, inner, frame, refused, rounding, nested, round) {:?}, fresh {:?}",
-            at(self, slot),
-            at(other, slot)
-        ))
-    }
 }
 
 /// Whether `clip` is a rounded one.
@@ -351,6 +295,9 @@ impl Redo {
 
 #[path = "kept_clips_round.rs"]
 mod round;
+
+#[path = "kept_clips_compare.rs"]
+mod compare;
 
 #[cfg(test)]
 #[path = "kept_clips_lane_rows_tests.rs"]
