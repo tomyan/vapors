@@ -23,12 +23,13 @@ impl Document {
         property: BoundProperty,
         value: BoundValue,
     ) -> Result<Option<String>, String> {
-        self.element_mut(node, "bind_style");
-        let what = describe(&self.arena, node);
-        let element = self.element_mut(node, "bind_style");
-        let Some(key) = element.key else {
+        // described only to refuse: a row's mount binds each of its
+        // styles through here
+        let Some(key) = self.element_mut(node, "bind_style").key else {
+            let what = describe(&self.arena, node);
             return Err(vapors_dom::unkeyed_binding_refusal(&what));
         };
+        let element = self.element_mut(node, "bind_style");
         let declared = key.bound_declaration(property, value)?;
         match element.bound.iter_mut().find(|(set, _)| *set == property) {
             Some((_, text)) if *text == declared => return Ok(None),

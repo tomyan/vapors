@@ -56,6 +56,8 @@ mod corners;
 mod css_element;
 mod damage;
 mod damage_check;
+#[cfg(test)]
+mod describe_counts_tests;
 mod document;
 mod document_images;
 mod document_shapes;

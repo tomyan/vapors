@@ -179,6 +179,8 @@ fn presentation_reason(element: &crate::node::Element) -> Option<String> {
 /// The element as errors name it: `<div class="panel">`; a text node
 /// by its id under its parent.
 pub(crate) fn describe(arena: &Arena, node: NodeId) -> String {
+    #[cfg(test)]
+    DESCRIBED.with(|count| count.set(count.get() + 1));
     let found = arena.get(node, "describe");
     let Some(element) = found.element() else {
         return match found.parent {
@@ -194,6 +196,30 @@ pub(crate) fn describe(arena: &Arena, node: NodeId) -> String {
     }
     out.push('>');
     out
+}
+
+/// `node` described for its refusals' messages, or nothing when it has
+/// no reason to refuse: the checks after styling are given every element
+/// styled, and nearly none of them is media with something to refuse.
+pub(crate) fn described_if_any(arena: &Arena, node: NodeId, reasons: &[String]) -> String {
+    if reasons.is_empty() {
+        String::new()
+    } else {
+        describe(arena, node)
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    static DESCRIBED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many times this thread has called `describe`: a description is
+/// text for a refusal's message, so the tests hold that a check which
+/// refuses nothing builds none (`describe_counts_tests.rs`).
+#[cfg(test)]
+pub(crate) fn described() -> usize {
+    DESCRIBED.with(std::cell::Cell::get)
 }
 
 /// Whether the element's tag is implemented; an unimplemented tag is

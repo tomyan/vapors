@@ -50,12 +50,11 @@ pub(crate) fn refusals(
     nodes
         .iter()
         .flat_map(|&node| {
-            let element = describe(arena, node);
-            reasons(arena, node, used, scale)
-                .into_iter()
-                .map(move |reason| {
-                    ElementError::UnsupportedAttribute(format!("{element}: {reason}"))
-                })
+            let reasons = reasons(arena, node, used, scale);
+            let element = crate::check::described_if_any(arena, node, &reasons);
+            reasons.into_iter().map(move |reason| {
+                ElementError::UnsupportedAttribute(format!("{element}: {reason}"))
+            })
         })
         .collect()
 }
