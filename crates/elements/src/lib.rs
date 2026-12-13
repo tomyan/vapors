@@ -37,6 +37,8 @@ mod blocks;
 mod bound_style;
 mod canvas;
 mod chain;
+#[cfg(test)]
+mod chain_tests;
 mod changed_slots;
 mod check;
 mod check_answers;
@@ -117,6 +119,8 @@ mod lane_decline;
 mod lay_out_text;
 mod layout;
 mod link;
+#[cfg(test)]
+mod restyle_pass_order_tests;
 mod switch;
 mod viewport_signals;
 pub use link::{Navigation, Opened};

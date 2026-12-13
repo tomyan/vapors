@@ -118,7 +118,7 @@ impl Document {
 
     /// The marked subtree roots still in the tree, none inside another,
     /// and the marked elements inside none of them, parents first.
-    fn dirty_roots(&self) -> (Vec<NodeId>, Vec<NodeId>) {
+    pub(crate) fn dirty_roots(&self) -> (Vec<NodeId>, Vec<NodeId>) {
         let marked: HashSet<NodeId> = self
             .dirty
             .roots
@@ -127,10 +127,9 @@ impl Document {
             .filter(|&n| self.attached(n))
             .collect();
         let covered = |node: NodeId, skip: usize| {
-            self.chain(node)
-                .iter()
+            self.each_in_chain(node)
                 .skip(skip)
-                .any(|a| marked.contains(a))
+                .any(|a| marked.contains(&a))
         };
         let mut roots: Vec<NodeId> = marked.iter().copied().filter(|n| !covered(*n, 1)).collect();
         roots.sort_by_key(|node| node.0);
@@ -141,7 +140,7 @@ impl Document {
             .copied()
             .filter(|&n| self.attached(n) && !covered(n, 0))
             .collect();
-        singles.sort_by_key(|node| (self.chain(*node).len(), node.0));
+        singles.sort_by_key(|node| (self.each_in_chain(*node).count(), node.0));
         singles.dedup();
         (roots, singles)
     }

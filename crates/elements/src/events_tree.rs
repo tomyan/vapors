@@ -11,6 +11,12 @@ use crate::document::Document;
 use crate::node::Kind;
 
 impl Document {
+    /// `node` and its ancestors, the node first, without collecting
+    /// them: the restyle pass asks this of every marked node.
+    pub(crate) fn each_in_chain(&self, node: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+        std::iter::successors(Some(node), |&at| self.parent(at))
+    }
+
     /// `node` and its ancestors, the node first.
     pub(crate) fn chain(&self, node: NodeId) -> Vec<NodeId> {
         let mut chain = vec![node];
