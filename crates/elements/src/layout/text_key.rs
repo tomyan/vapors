@@ -39,14 +39,14 @@ pub(crate) struct ShapeParts {
 }
 
 #[derive(Clone, Hash, PartialEq, Eq)]
-struct SpanKey {
+pub(crate) struct SpanKey {
     range: std::ops::Range<usize>,
     visible: bool,
     style: StyleKey,
 }
 
 #[derive(Clone, Hash, PartialEq, Eq)]
-struct StyleKey {
+pub(crate) struct StyleKey {
     face: Discriminant<Face>,
     /// Size, weight and letter spacing.
     numbers: [u32; 3],
@@ -57,13 +57,44 @@ struct StyleKey {
     align: Discriminant<Align>,
 }
 
-impl<P: Hash> Hashed<P> {
-    fn new(parts: P) -> Self {
-        Self {
-            hash: FxBuildHasher.hash_one(&parts),
-            parts,
-        }
+/// The hash of a shape key with these parts. An owned key and a
+/// borrowed one (`text_key_borrowed.rs`) both take theirs from here, so
+/// a lookup by either finds what the other keeps.
+fn shape_hash(
+    text: &str,
+    style: &StyleKey,
+    visible: bool,
+    spans: impl ExactSizeIterator<Item = SpanKey>,
+    scale: u32,
+) -> u64 {
+    let mut state = FxBuildHasher.build_hasher();
+    text.hash(&mut state);
+    style.hash(&mut state);
+    visible.hash(&mut state);
+    spans.len().hash(&mut state);
+    for span in spans {
+        span.hash(&mut state);
     }
+    scale.hash(&mut state);
+    state.finish()
+}
+
+/// The hash of a layout key: its shape key's hash and the width.
+fn key_hash(shape: u64, width: Option<u32>) -> u64 {
+    FxBuildHasher.hash_one((shape, width))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many owned shape keys this thread has built.
+    static OWNED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many owned shape keys this thread has built, for tests of the
+/// lookups that must build none.
+#[cfg(test)]
+pub(crate) fn owned_keys_built() -> usize {
+    OWNED.with(std::cell::Cell::get)
 }
 
 impl Key {
@@ -73,7 +104,11 @@ impl Key {
 
     /// The layout of what `shape` keys, at `width`.
     pub(crate) fn at(shape: ShapeKey, width: Option<f32>) -> Self {
-        Self::new((shape, width.map(f32::to_bits)))
+        let width = width.map(f32::to_bits);
+        Self {
+            hash: key_hash(shape.hash, width),
+            parts: (shape, width),
+        }
     }
 
     /// What this layout's run is shaped by.
@@ -84,13 +119,21 @@ impl Key {
 
 impl ShapeKey {
     pub(crate) fn of(run: &InlineRun, scale: f32) -> Self {
-        Self::new(ShapeParts {
-            text: run.text.clone(),
-            style: StyleKey::of(&run.style),
-            visible: run.visible,
-            spans: run.spans.iter().map(SpanKey::of).collect(),
-            scale: scale.to_bits(),
-        })
+        #[cfg(test)]
+        OWNED.with(|built| built.set(built.get() + 1));
+        let style = StyleKey::of(&run.style);
+        let spans = run.spans.iter().map(SpanKey::of);
+        let scale = scale.to_bits();
+        Self {
+            hash: shape_hash(&run.text, &style, run.visible, spans.clone(), scale),
+            parts: ShapeParts {
+                text: run.text.clone(),
+                style,
+                visible: run.visible,
+                spans: spans.collect(),
+                scale,
+            },
+        }
     }
 }
 
@@ -136,6 +179,14 @@ impl StyleKey {
     }
 }
 
+#[path = "text_key_borrowed.rs"]
+mod borrowed;
+pub(crate) use borrowed::{KeyLike, KeyRef, ShapeLike, ShapeRef};
+
 #[cfg(test)]
 #[path = "text_key_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "text_key_borrowed_tests.rs"]
+mod borrowed_tests;

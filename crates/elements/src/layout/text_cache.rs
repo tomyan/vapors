@@ -52,7 +52,7 @@ use super::measure::text_layout;
 use super::measure::text_shaped;
 use super::text_kept::Kept;
 pub(crate) use super::text_key::Key;
-use super::text_key::ShapeKey;
+use super::text_key::{KeyLike, KeyRef, ShapeKey, ShapeLike, ShapeRef};
 
 /// The layouts kept, and the shaped runs they were broken from.
 #[derive(Clone, Default)]
@@ -73,12 +73,19 @@ impl TextCache {
         run: &InlineRun,
         width: Option<f32>,
     ) -> Rc<Layout> {
-        let key = Key::of(run, width, scale);
-        if let Some(layout) = self.kept(&key).or_else(|| self.unwrapped(run, &key, width)) {
+        // asked by the run as it stands: a kept layout is found without
+        // an owned key, which copies the run's text
+        let shape = ShapeRef::of(run, scale);
+        let found = self
+            .kept(&KeyRef::at(&shape, width))
+            .or_else(|| self.unwrapped(run, &shape, width));
+        if let Some(layout) = found {
             // a live layout keeps its shaping live, for the next width
-            self.shapes.asked(key.shape());
+            let shape: &dyn ShapeLike = &shape;
+            self.shapes.asked(shape);
             return layout;
         }
+        let key = Key::of(run, width, scale);
         let shaped = self.shaped_run(fonts, scale, run, key.shape());
         self.built += 1;
         let layout = Rc::new(shaped.lay_out(width, run.style.align));
@@ -117,17 +124,23 @@ impl TextCache {
     /// breaks. The layout's `layout_max_advance` and each line's
     /// `inline_max_coord` are those of the max-content layout, not of
     /// one built at `width`.
-    fn unwrapped(&mut self, run: &InlineRun, key: &Key, width: Option<f32>) -> Option<Rc<Layout>> {
+    fn unwrapped(
+        &mut self,
+        run: &InlineRun,
+        shape: &ShapeRef<'_>,
+        width: Option<f32>,
+    ) -> Option<Rc<Layout>> {
         let width = width?;
         if !reusable(run) {
             return None;
         }
-        let layout = self.kept(&Key::at(key.shape().clone(), None))?;
+        let layout = self.kept(&KeyRef::at(shape, None))?;
         fits(layout.width(), width * layout.scale()).then_some(layout)
     }
 
     /// The layout kept by `key`, recorded as asked for this update.
-    fn kept(&mut self, key: &Key) -> Option<Rc<Layout>> {
+    fn kept(&mut self, key: &KeyRef<'_>) -> Option<Rc<Layout>> {
+        let key: &dyn KeyLike = key;
         self.layouts.asked(key).map(Rc::clone)
     }
 
