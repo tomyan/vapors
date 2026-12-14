@@ -164,10 +164,11 @@ impl KeptHits {
         for (label, slot) in box_labels(slots, drawn) {
             changed.extend(self.take(label));
             let kept = boxes.get(slot).and_then(Option::as_ref);
-            let hits: Vec<FramedHit> = kept.into_iter().flat_map(framed).collect();
-            changed.extend_from_slice(&hits);
+            // read from the kept box twice, not listed in between
+            let hits = || kept.into_iter().flat_map(framed);
+            changed.extend(hits());
             let under = (kept.and_then(rounded_by), kept.and_then(shape));
-            self.put(label, hits.into_iter(), under);
+            self.put(label, hits(), under);
         }
         changed
     }
