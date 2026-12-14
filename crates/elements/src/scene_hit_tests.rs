@@ -61,3 +61,27 @@ fn the_surface_index_naming_a_scene_without_a_source_panics_naming_the_invariant
     // When
     let _ = doc.hit([50.0, 50.0]);
 }
+
+#[test]
+fn an_update_refused_before_styling_reports_zero_work() {
+    // Given
+    let (mut doc, surface) = watched();
+    assert!(doc.update_counts().boxes_built > 0);
+    doc.kept.as_mut().expect("updated").used.remove(&surface);
+    assert_eq!(doc.hit([50.0, 50.0]), Some(surface));
+
+    // When
+    let refusal = doc.update(Viewport {
+        width: 200.0,
+        height: 200.0,
+        scale: 1.0,
+    });
+
+    // Then
+    assert!(refusal.is_err_and(|errors| {
+        errors
+            .iter()
+            .any(|e| e.to_string().contains("could not be read"))
+    }));
+    assert_eq!(doc.update_counts(), crate::UpdateCounts::default());
+}
