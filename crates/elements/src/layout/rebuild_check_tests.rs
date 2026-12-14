@@ -113,3 +113,25 @@ fn a_slot_whose_key_is_not_its_boxs_panics() {
     // When, then
     check(&doc);
 }
+
+#[test]
+#[should_panic(
+    expected = "layout reached <div id=\"missing-style\"> without a used style after restyle"
+)]
+fn a_child_without_a_used_style_names_the_element_and_the_failed_invariant() {
+    // Given
+    let (mut doc, child) = two_divs();
+    doc.set_attribute(child, "id", "missing-style");
+    doc.update(VIEWPORT).expect("updates");
+    assert!(
+        doc.kept
+            .as_mut()
+            .expect("updated")
+            .used
+            .remove(&child)
+            .is_some()
+    );
+
+    // When, then
+    check(&doc);
+}

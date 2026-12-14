@@ -115,8 +115,14 @@ impl<T> Arena<T> {
             return None;
         }
         let item = slot.item.take()?;
-        slot.generation = slot.generation.wrapping_add(1);
-        self.free.push(index);
+        if let Some(next) = slot.generation.checked_add(1) {
+            slot.generation = next;
+            self.free.push(index);
+        }
         Some(item)
     }
 }
+
+#[cfg(test)]
+#[path = "node_tests.rs"]
+mod tests;
