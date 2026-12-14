@@ -82,19 +82,35 @@ pub(crate) struct LaneTree<S> {
 impl<S: Summary> LaneTree<S> {
     /// No children, `gap` between neighbours.
     pub(crate) fn new(gap: f64) -> Self {
-        let root = Node {
-            leaf: true,
-            ..Node::default()
-        };
-        Self {
-            nodes: vec![root],
+        let mut tree = Self {
+            nodes: Vec::new(),
             free_nodes: Vec::new(),
             root: 0,
             leaf_of: Vec::new(),
             free_handles: Vec::new(),
             gap,
-            sizes: vec![0],
-        }
+            sizes: Vec::new(),
+        };
+        tree.clear(gap);
+        tree
+    }
+
+    /// Empties the tree, as `new(gap)` makes it, keeping its lists'
+    /// storage: a lane filled again reuses it.
+    pub(crate) fn clear(&mut self, gap: f64) {
+        let root = Node {
+            leaf: true,
+            ..Node::default()
+        };
+        self.nodes.clear();
+        self.nodes.push(root);
+        self.free_nodes.clear();
+        self.root = 0;
+        self.leaf_of.clear();
+        self.free_handles.clear();
+        self.gap = gap;
+        self.sizes.clear();
+        self.sizes.push(0);
     }
 
     /// Puts a child with `summary` in after `previous`, or first.

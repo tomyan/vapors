@@ -44,6 +44,7 @@ mod lane_layout;
 mod lane_location;
 #[cfg(test)]
 mod lane_page;
+mod lane_refill;
 mod lane_set;
 mod lane_share;
 mod lane_tree;

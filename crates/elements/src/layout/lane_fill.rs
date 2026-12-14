@@ -35,12 +35,7 @@ impl BoxTree<'_> {
         c: &K::Container,
         lane: &mut Lane<K>,
     ) -> Result<(), LaneDecline> {
-        *lane = Lane {
-            share: lane.share.take(),
-            heights: lane.heights.take(),
-            all: false,
-            ..Lane::new(K::gap(c))
-        };
+        lane.refill(K::gap(c));
         let mut previous = None;
         for child in self.boxes[slot].children.clone() {
             let leaf = self.leaf_of(child, c, lane)?;
