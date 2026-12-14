@@ -96,7 +96,7 @@ fn add_element(
             Kind::Element(_) if crate::check::is_scene_anchor(source.arena, child) => {}
             Kind::Element(_) if source.used_style(child).layout.display == Display::None => {}
             Kind::Element(_) if source.used_style(child).inline => {
-                add_inline(source, child, &mut run)
+                add_inline(source, child, &mut run);
             }
             Kind::Element(_) => {
                 let ended = std::mem::replace(&mut run, Collector::new(style.text, style.visible));
