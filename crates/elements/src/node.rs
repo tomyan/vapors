@@ -4,6 +4,8 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
+use crate::attributes::Attributes;
+
 use vapors_css::tree::States;
 use vapors_dom::{NodeId, PropertyValue, StyleKey};
 
@@ -20,7 +22,7 @@ pub(crate) struct Element {
     /// The key's own text for a keyed element, else the text it was
     /// created with.
     pub(crate) tag: Cow<'static, str>,
-    pub(crate) attributes: BTreeMap<String, String>,
+    pub(crate) attributes: Attributes,
     pub(crate) properties: BTreeMap<String, PropertyValue>,
     /// Shared so dispatch can call them with the document unborrowed.
     pub(crate) listeners: Vec<(String, vapors_dom::Listener)>,
@@ -48,7 +50,7 @@ impl Element {
     fn tagged(tag: Cow<'static, str>) -> Self {
         Self {
             tag,
-            attributes: BTreeMap::new(),
+            attributes: Attributes::default(),
             properties: BTreeMap::new(),
             listeners: Vec::new(),
             states: States::NONE,
@@ -61,13 +63,11 @@ impl Element {
         }
     }
 
-    /// An element of `key`'s tag with the key's attributes set, and
+    /// An element of `key`'s tag with `attributes`, the key's, and
     /// the key's shape refusal, if any, recorded.
-    pub(crate) fn keyed(key: &'static StyleKey) -> Self {
+    pub(crate) fn keyed(key: &'static StyleKey, attributes: Attributes) -> Self {
         let mut element = Self::tagged(Cow::Borrowed(key.tag));
-        key.each_attribute(|name, value| {
-            element.attributes.insert(name.to_owned(), value);
-        });
+        element.attributes = attributes;
         element.key = Some(key);
         let refusal = key.shape_refusal();
         (element.refused).extend(refusal.map(|r| format!("create_keyed_element: {r}")));

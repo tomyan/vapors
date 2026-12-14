@@ -168,7 +168,7 @@ fn style_reason(element: &crate::node::Element) -> Option<String> {
 }
 
 fn presentation_reason(element: &crate::node::Element) -> Option<String> {
-    let attribute = |name: &str| element.attributes.get(name).map(String::as_str);
+    let attribute = |name: &str| element.attributes.get(name);
     let error = vapors_css::cascade::declarations_of(&element.tag, attribute).err()?;
     let site = element.key.map_or(String::new(), |key| {
         format!(" (its template at {})", key.site)

@@ -52,7 +52,7 @@ fn attributes(arena: &Arena, node: NodeId) -> Vec<String> {
     };
     ["width", "height", "srcset"]
         .into_iter()
-        .filter(|name| element.attributes.contains_key(*name))
+        .filter(|name| element.attributes.contains_key(name))
         .map(|name| format!("its {name} attribute is not read; size an img with CSS, and register one image per name"))
         .collect()
 }

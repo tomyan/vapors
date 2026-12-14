@@ -171,11 +171,15 @@ fn placeholder(child: NodeId, boxes: &mut Vec<LayoutBox>) -> usize {
 
 /// The children of `node` that may have boxes: none for an `svg`,
 /// whose paths are drawn as its content (docs/icons.md, Layout).
-fn box_children(arena: &Arena, node: NodeId) -> Vec<NodeId> {
-    if crate::svg::is(arena, node, "svg") {
-        return Vec::new();
-    }
-    arena.children(node)
+///
+/// Walked along the sibling links, not collected: the build comes
+/// through here for every element it makes a box for.
+fn box_children(arena: &Arena, node: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+    let drawn_as_content = crate::svg::is(arena, node, "svg");
+    (!drawn_as_content)
+        .then(|| arena.each_child(node))
+        .into_iter()
+        .flatten()
 }
 
 /// An inline element's text into `run`, its inline descendants' too.
@@ -186,7 +190,7 @@ fn add_inline(source: &Source<'_>, node: NodeId, run: &mut Collector) {
         return;
     }
     let (slot, start) = (run.open(), run.position());
-    for child in source.arena.children(node) {
+    for child in source.arena.each_child(node) {
         match &source.arena.get(child, "build").kind {
             Kind::Text(text) => run.push_text(text),
             Kind::Element(_) => add_inline(source, child, run),
@@ -213,3 +217,7 @@ fn add_run(run: Collector, parent: usize, boxes: &mut Vec<LayoutBox>) {
     boxes.push(LayoutBox::new(Content::Text(run), box_style));
     boxes[parent].children.push(index);
 }
+
+#[cfg(test)]
+#[path = "boxes_children_tests.rs"]
+mod children_tests;

@@ -5,8 +5,6 @@
 //! not its every child (M10b: a list's every row was scanned on every
 //! edit, about 55 instructions a row).
 
-use rustc_hash::FxHashMap;
-
 use crate::layout::Written;
 use crate::placement::{Changes, LaidOut, NO_SLOT, Placement};
 use crate::placement_walk::Mark;
@@ -20,7 +18,50 @@ pub(crate) struct Marked {
     /// Every slot marked, for clearing the marks after the walk.
     pub(crate) slots: Vec<usize>,
     /// The marked slots placed in each slot, in the order marked.
-    pub(crate) under: FxHashMap<usize, Vec<usize>>,
+    pub(crate) under: Under,
+}
+
+/// The marked slots placed in each slot, in the order marked: one list
+/// of (the slot placed in, the marked slot), sorted by the first once
+/// the marking is done. A list per slot placed in was an allocation for
+/// every one of them, and a row put in marks every box it holds.
+#[derive(Default)]
+pub(crate) struct Under {
+    pairs: Vec<(usize, usize)>,
+    /// Whether `pairs` is sorted: `of` reads it only then.
+    settled: bool,
+}
+
+impl Under {
+    fn note(&mut self, up: usize, slot: usize) {
+        self.pairs.push((up, slot));
+        self.settled = false;
+    }
+
+    /// Sorts the pairs by the slot placed in, keeping the order marked
+    /// within each (the sort is stable).
+    fn settle(&mut self) {
+        self.pairs.sort_by_key(|&(up, _)| up);
+        self.settled = true;
+    }
+
+    /// The marked slots placed in `slot`, in the order marked.
+    ///
+    /// # Panics
+    /// Slots were noted since the last `settle`: the pairs are not
+    /// sorted, and a search of them would miss some.
+    pub(crate) fn of(&self, slot: usize) -> impl Iterator<Item = usize> + '_ {
+        assert!(
+            self.settled || self.pairs.is_empty(),
+            "the marked slots under slot {slot} were asked for before the marks were settled \
+             (placement_marks.rs, `mark`)"
+        );
+        let from = self.pairs.partition_point(|&(up, _)| up < slot);
+        self.pairs[from..]
+            .iter()
+            .take_while(move |&&(up, _)| up == slot)
+            .map(|&(_, marked)| marked)
+    }
 }
 
 impl Marked {
@@ -41,7 +82,7 @@ impl Marked {
             );
             return;
         }
-        self.under.entry(up).or_default().push(slot);
+        self.under.note(up, slot);
     }
 }
 
@@ -65,6 +106,7 @@ impl Placement {
         for &slot in changes.rebuilt {
             self.mark_up(slot, Mark::Rebuilt, &mut marked);
         }
+        marked.under.settle();
         marked
     }
 
@@ -128,3 +170,7 @@ fn children_after(children: &[usize], (container, first): (usize, usize)) -> Vec
 #[cfg(test)]
 #[path = "placement_marks_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "placement_marks_under_tests.rs"]
+mod under_tests;

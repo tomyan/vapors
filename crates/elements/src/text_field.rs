@@ -67,7 +67,11 @@ pub(crate) fn text_of(element: &Element) -> String {
         Some(PropertyValue::Number(n)) => crate::range::written(*n),
         // a Bool is refused by `check`
         Some(PropertyValue::Bool(_)) => String::new(),
-        None => element.attributes.get("value").cloned().unwrap_or_default(),
+        None => element
+            .attributes
+            .get("value")
+            .map(str::to_owned)
+            .unwrap_or_default(),
     }
 }
 

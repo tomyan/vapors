@@ -18,9 +18,9 @@ impl Dom for Document {
     }
 
     fn create_keyed_element(&mut self, key: &'static StyleKey) -> NodeId {
-        let node = self
-            .arena
-            .insert(Node::new(Kind::Element(Element::keyed(key))));
+        let attributes = self.keyed_texts.of(key);
+        let element = Element::keyed(key, attributes);
+        let node = self.arena.insert(Node::new(Kind::Element(element)));
         if let Some(refusal) = self.sheets.keyed_refusal(key) {
             self.refuse(node, format!("create_keyed_element: {refusal}"));
         }
@@ -259,7 +259,6 @@ impl Dom for Document {
             .element()?
             .attributes
             .get(name)
-            .map(String::as_str)
     }
 
     /// The properties map, which the person's edits also write: a typed

@@ -5,7 +5,7 @@
 //! which its presentation attributes and CSS give, is checked on its
 //! used style (`svg_style_checks.rs`).
 
-use std::collections::BTreeMap;
+use crate::attributes::Attributes;
 
 use vapors_dom::NodeId;
 use vapors_shapes::IconPath;
@@ -17,11 +17,7 @@ use crate::svg_checks::outside;
 const ATTRIBUTES: [&str; 4] = ["d", "fill", "stroke", "stroke-width"];
 
 /// Why `node`, a `path` with `attributes`, is refused.
-pub(crate) fn reasons(
-    arena: &Arena,
-    node: NodeId,
-    attributes: &BTreeMap<String, String>,
-) -> Vec<String> {
+pub(crate) fn reasons(arena: &Arena, node: NodeId, attributes: &Attributes) -> Vec<String> {
     let mut found = Vec::new();
     let parent = arena.get(node, "svg_path_checks").parent;
     if !parent.is_some_and(|parent| crate::svg::is(arena, parent, "svg")) {
@@ -35,7 +31,7 @@ pub(crate) fn reasons(
     found
 }
 
-fn data(d: Option<&String>) -> Option<String> {
+fn data(d: Option<&str>) -> Option<String> {
     let Some(d) = d else {
         return Some(
             "its d attribute is required: the path data, such as d=\"M2 8h12\"".to_owned(),

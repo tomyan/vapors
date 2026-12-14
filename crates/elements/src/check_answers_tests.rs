@@ -71,7 +71,7 @@ fn forge(doc: &mut Document, node: NodeId, name: &str, value: &str) {
         .get_mut(node, "forge")
         .element_mut()
         .expect("an element");
-    element.attributes.insert(name.to_owned(), value.to_owned());
+    element.attributes.set(name, value.to_owned());
     doc.mark_changed(node);
     doc.checks.marked.insert(node);
 }

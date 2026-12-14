@@ -9,6 +9,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::attributes::Attributes;
+
 use vapors_dom::{NodeId, PropertyValue};
 
 use crate::arena::Arena;
@@ -45,7 +47,7 @@ pub(crate) struct Range {
 impl Range {
     /// The range an element's attributes and properties describe.
     pub(crate) fn of(
-        attributes: &BTreeMap<String, String>,
+        attributes: &Attributes,
         properties: &BTreeMap<String, PropertyValue>,
     ) -> Self {
         let mut range = Self::bounds(attributes);
@@ -53,20 +55,20 @@ impl Range {
         // the live value: the attribute is only the initial one
         let given = match properties.get("value") {
             Some(property) => property_number(property),
-            None => attributes.get("value").and_then(|text| parse(text)),
+            None => attributes.get("value").and_then(parse),
         };
         range.value = range.snapped(given.unwrap_or_else(|| range.middle()));
         range
     }
 
     /// The range's `min`, `max`, `step` and base, before its value.
-    fn bounds(attributes: &BTreeMap<String, String>) -> Self {
-        let number = |name: &str| attributes.get(name).and_then(|text| parse(text));
+    fn bounds(attributes: &Attributes) -> Self {
+        let number = |name: &str| attributes.get(name).and_then(parse);
         let min = number("min").unwrap_or(0.0);
         Self {
             min,
             max: number("max").unwrap_or(100.0).max(min),
-            step: step_of(attributes.get("step").map(String::as_str)),
+            step: step_of(attributes.get("step")),
             base: min_or_value_base(attributes),
             value: 0.0,
         }
@@ -185,10 +187,10 @@ fn step_of(attribute: Option<&str>) -> Option<f64> {
 
 /// The step base: `min` when it parses, else the `value` attribute
 /// when it does, else 0 (HTML's step base algorithm).
-fn min_or_value_base(attributes: &BTreeMap<String, String>) -> f64 {
+fn min_or_value_base(attributes: &Attributes) -> f64 {
     ["min", "value"]
         .into_iter()
-        .find_map(|name| attributes.get(name).and_then(|text| parse(text)))
+        .find_map(|name| attributes.get(name).and_then(parse))
         .unwrap_or(0.0)
 }
 

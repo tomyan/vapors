@@ -9,11 +9,11 @@ use crate::node::Element;
 /// expression would get exactly that. Refused where `disabled` has an
 /// effect, a button or an input (elsewhere HTML ignores it), until the
 /// tree can remove an attribute (a `Dom` change).
-pub(crate) fn disabled_value(tag: &str, value: Option<&String>) -> Option<String> {
+pub(crate) fn disabled_value(tag: &str, value: Option<&str>) -> Option<String> {
     if !matches!(tag, "button" | "input") {
         return None;
     }
-    match value.map(String::as_str) {
+    match value {
         Some("false") => Some(format!(
             "<{tag} disabled=\"false\"> is disabled: an HTML boolean attribute disables by being present; leave it out to enable, since the tree cannot remove an attribute yet"
         )),
@@ -28,7 +28,7 @@ pub(crate) fn is_type(element: &Element, kind: &str) -> bool {
     element
         .attributes
         .get("type")
-        .map_or("text", String::as_str)
+        .unwrap_or("text")
         .eq_ignore_ascii_case(kind)
 }
 
@@ -82,10 +82,7 @@ fn placeholder_refusal(element: &Element) -> Option<String> {
 
 /// The `type` attribute as written, `text` when absent.
 fn type_name(element: &Element) -> &str {
-    element
-        .attributes
-        .get("type")
-        .map_or("text", String::as_str)
+    element.attributes.get("type").unwrap_or("text")
 }
 
 /// `data-scrub` is a number field's: empty for the default px per
@@ -110,10 +107,7 @@ fn input_type_refusal(element: &Element) -> Option<String> {
         .iter()
         .find(|(kind, _)| is_type(element, kind))
         .map_or(Some("no slice yet"), |(_, slice)| *slice)?;
-    let kind = element
-        .attributes
-        .get("type")
-        .map_or("text", String::as_str);
+    let kind = element.attributes.get("type").unwrap_or("text");
     let built: Vec<&str> = INPUT_TYPES
         .iter()
         .filter(|(_, s)| s.is_none())

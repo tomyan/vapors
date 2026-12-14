@@ -171,9 +171,11 @@ impl Lender<'_> {
         if boxes[at].kept {
             return true;
         }
-        let children = boxes[at].children.clone();
+        // by index, not over a copy of the list: lending to a child
+        // does not change which children its parent has
         let mut clean = true;
-        for &child in &children {
+        for child_at in 0..boxes[at].children.len() {
+            let child = boxes[at].children[child_at];
             clean &= self.lend_from(boxes, child);
         }
         let Some((key, before)) = (self.before)(at) else {
@@ -198,7 +200,7 @@ impl Lender<'_> {
                 Content::Vacant => unreachable!("slot {at} is vacant, and no box's child"),
             };
         if !(clean
-            && before.children == children
+            && before.children == boxes[at].children
             && keepable
             && before.style == boxes[at].style
             && before.fixed_text == boxes[at].fixed_text

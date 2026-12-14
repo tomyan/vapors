@@ -3,11 +3,10 @@
 //! placed in a box whose content moved, by containing block as
 //! `chain::by_containing_block` walks.
 
-use rustc_hash::FxHashMap;
-
 use crate::layout::BoxRect;
 use crate::node_map::NodeSet;
 use crate::placement::{LaidOut, Placed, Placement};
+use crate::placement_marks::Under;
 use crate::scroll::Offsets;
 
 /// Why the walk visits a slot.
@@ -37,7 +36,7 @@ pub(crate) struct Walk<'a, 'b> {
     /// The scroll containers settled, when `every`.
     settled: NodeSet,
     /// The marked slots placed in each slot (`placement_marks.rs`).
-    under: &'a FxHashMap<usize, Vec<usize>>,
+    under: &'a Under,
     placed: Placed,
 }
 
@@ -47,7 +46,7 @@ impl<'a, 'b> Walk<'a, 'b> {
         boxes: &'a LaidOut<'b>,
         scroll: &'a mut Offsets,
         every: bool,
-        under: &'a FxHashMap<usize, Vec<usize>>,
+        under: &'a Under,
     ) -> Self {
         Self {
             kept,
@@ -148,7 +147,7 @@ impl<'a, 'b> Walk<'a, 'b> {
     /// move; each is chained to it already (`placement_marks.rs`).
     fn visit_marked_in(&mut self, slot: usize, inner: (f32, f32)) {
         let under = self.under;
-        for &child in under.get(&slot).map_or(&[][..], Vec::as_slice) {
+        for child in under.of(slot) {
             assert!(
                 self.kept.marks[child] != Mark::None,
                 "slot {child}, listed under slot {slot} as marked, holds no mark: it was \

@@ -64,13 +64,13 @@ impl Collector {
     /// Appends a text node's text: each run of whitespace becomes one
     /// space, and none starts the run or follows another space.
     pub(crate) fn push_text(&mut self, text: &str) {
-        for c in text.chars() {
-            if !is_collapsible(c) {
-                self.run.text.push(c);
-            } else if !self.run.text.is_empty() && !self.run.text.ends_with(' ') {
-                self.run.text.push(' ');
-            }
-        }
+        // Room for exactly what is kept, counted first: a text grown a
+        // character at a time is moved as it grows, and room for the
+        // whole input would be held for whitespace that is dropped.
+        let blank = self.run.text.is_empty() || self.run.text.ends_with(' ');
+        let room: usize = kept(text, blank).map(char::len_utf8).sum();
+        self.run.text.reserve(room);
+        self.run.text.extend(kept(text, blank));
     }
 
     /// Opens an inline element; returns where its bytes start, for
@@ -109,6 +109,23 @@ impl Collector {
 
 /// White space `white-space: normal` collapses; a no-break space is
 /// not one of these.
+/// The characters of `text` a run keeps: each run of whitespace as one
+/// space, and no space where the run is `blank` (it holds nothing yet,
+/// or ends with a space).
+fn kept(text: &str, mut blank: bool) -> impl Iterator<Item = char> + '_ {
+    text.chars().filter_map(move |c| {
+        if !is_collapsible(c) {
+            blank = false;
+            Some(c)
+        } else if blank {
+            None
+        } else {
+            blank = true;
+            Some(' ')
+        }
+    })
+}
+
 fn is_collapsible(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}')
 }

@@ -81,7 +81,7 @@ impl TreeAnswer {
             declared,
             tag: element.tag.to_string(),
             attributes: without_style(element)
-                .map(|(k, v)| (k.clone(), v.clone()))
+                .map(|(k, v)| (k.to_owned(), v.to_owned()))
                 .collect(),
             refused: element.refused.clone(),
             events: element.listeners.iter().map(|(e, _)| e.clone()).collect(),
@@ -100,16 +100,16 @@ impl TreeAnswer {
             && self
                 .attributes
                 .iter()
-                .map(|(k, v)| (k, v))
+                .map(|(k, v)| (k.as_str(), v.as_str()))
                 .eq(without_style(element))
     }
 }
 
-fn without_style(element: &Element) -> impl Iterator<Item = (&String, &String)> {
+fn without_style(element: &Element) -> impl Iterator<Item = (&str, &str)> {
     element
         .attributes
         .iter()
-        .filter(|(name, _)| name.as_str() != "style")
+        .filter(|(name, _)| *name != "style")
 }
 
 /// `node`'s key and element, when a keyed element of its key's tag.
@@ -159,7 +159,7 @@ impl CheckAnswers {
         let Some((key, element)) = keyed(arena, node).filter(|(_, e)| !is_svg(e)) else {
             return fresh();
         };
-        let text = element.attributes.get("style").map(String::as_str);
+        let text = element.attributes.get("style");
         let entry = self.keys.entry(address(key)).or_default();
         if let Some(refuses) = entry.style(text) {
             self.counts[3] += 1;

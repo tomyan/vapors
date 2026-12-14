@@ -153,3 +153,83 @@ fn a_run_advances_forward_unless_a_spacing_is_negative_or_not_a_number() {
         assert_eq!(on_span.advances_forward(), forward, "{spacing} on a span");
     }
 }
+
+#[test]
+fn a_text_s_room_is_taken_for_what_is_kept_not_grown_into() {
+    // Given: 40 bytes of text after two leading spaces
+    let text = format!("  {}", "abcd".repeat(10));
+    let mut collector = Collector::new(style(400.0), true);
+
+    // When
+    collector.push_text(&text);
+
+    // Then: the text is as collapsing leaves it, in room near its size.
+    // A bound, not an exact capacity: an allocator may round up. A text
+    // grown a character at a time from nothing would end in 64 bytes.
+    assert_eq!(collector.run.text, "abcd".repeat(10));
+    let capacity = collector.run.text.capacity();
+    assert!(
+        (40..=60).contains(&capacity),
+        "capacity {capacity} for 40 bytes"
+    );
+}
+
+#[test]
+fn a_text_that_is_mostly_whitespace_takes_room_for_what_is_kept_only() {
+    // Given: a character, a megabyte of whitespace, a character
+    let text = format!("x{}y", " \n".repeat(512 * 1024));
+    let mut collector = Collector::new(style(400.0), true);
+
+    // When
+    collector.push_text(&text);
+
+    // Then: three bytes kept, and no room held for the megabyte dropped
+    assert_eq!(collector.run.text, "x y");
+    let capacity = collector.run.text.capacity();
+    assert!(capacity <= 64, "capacity {capacity} for a text of 3 bytes");
+}
+
+#[test]
+fn a_text_added_to_a_run_takes_room_bounded_by_the_run_s_size() {
+    // Given: a run that holds a word
+    let mut collector = Collector::new(style(400.0), true);
+    collector.push_text("one");
+
+    // When: a text that is mostly whitespace is added
+    collector.push_text(&format!(
+        "{}two{}",
+        " ".repeat(100_000),
+        "\t".repeat(100_000)
+    ));
+
+    // Then
+    assert_eq!(collector.run.text, "one two ");
+    let capacity = collector.run.text.capacity();
+    assert!(capacity <= 64, "capacity {capacity} for a text of 8 bytes");
+}
+
+#[test]
+fn a_text_of_whitespace_alone_takes_no_room() {
+    // Given
+    let mut collector = Collector::new(style(400.0), true);
+
+    // When
+    collector.push_text(" \n\t  ");
+
+    // Then
+    assert_eq!(collector.run.text, "");
+    assert_eq!(collector.run.text.capacity(), 0);
+}
+
+#[test]
+fn a_second_text_adds_after_the_first_with_whitespace_collapsed_between() {
+    // Given
+    let mut collector = Collector::new(style(400.0), true);
+
+    // When
+    collector.push_text("one  ");
+    collector.push_text("  two\nthree");
+
+    // Then
+    assert_eq!(collector.run.text, "one two three");
+}

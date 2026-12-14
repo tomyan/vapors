@@ -9,13 +9,11 @@
 //! read differently from a bare one in viewBox units (a unit, a
 //! percentage); a negative size or radius; an absent size; content.
 
-use std::collections::BTreeMap;
-
 use vapors_dom::{NodeId, SCOPE_ATTRIBUTE};
 
 use crate::arena::Arena;
 
-type Attributes = BTreeMap<String, String>;
+use crate::attributes::Attributes;
 
 /// Why `node`, a `tag` element (`rect` or `circle`) with `attributes`,
 /// is refused.
@@ -51,7 +49,7 @@ fn not_taken(tag: &str, attributes: &Attributes) -> Vec<String> {
     let allowed = vapors_shapes::allowed(tag).expect("a basic shape");
     attributes
         .keys()
-        .filter(|name| !allowed.contains(&name.as_str()) && *name != SCOPE_ATTRIBUTE)
+        .filter(|name| !allowed.contains(name) && *name != SCOPE_ATTRIBUTE)
         .map(|name| vapors_shapes::not_taken(tag, name))
         .collect()
 }
@@ -61,6 +59,6 @@ fn numbers(tag: &str, attributes: &Attributes) -> Vec<String> {
     let names = vapors_shapes::geometry_names(tag).expect("a basic shape");
     names
         .iter()
-        .filter_map(|name| vapors_shapes::refusal(name, attributes.get(*name).map(String::as_str)))
+        .filter_map(|name| vapors_shapes::refusal(name, attributes.get(name)))
         .collect()
 }

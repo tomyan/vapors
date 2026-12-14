@@ -123,3 +123,59 @@ fn two_elements_of_one_key_have_their_own_attributes() {
     );
     assert_eq!(doc.current_attribute(second, "class"), Some("row tall"));
 }
+
+fn attributes(doc: &Document, node: vapors_dom::NodeId) -> &crate::attributes::Attributes {
+    &doc.arena
+        .get(node, "test")
+        .element()
+        .expect("an element")
+        .attributes
+}
+
+#[test]
+fn elements_of_one_key_share_the_key_s_texts_and_a_later_one_reads_them_unchanged() {
+    // Given
+    let mut doc = document();
+    let first = doc.create_keyed_element(&ROW);
+    let second = doc.create_keyed_element(&ROW);
+    for name in [SCOPE_ATTRIBUTE, "class", "style", "role", "aria-label"] {
+        assert!(
+            attributes(&doc, first).shares(attributes(&doc, second), name),
+            "{name} is shared"
+        );
+    }
+
+    // When: one is written to, then a third is made
+    doc.toggle_classes(first, &[("marked", true)]);
+    let third = doc.create_keyed_element(&ROW);
+
+    // Then
+    assert_eq!(
+        doc.current_attribute(first, "class"),
+        Some("row tall marked")
+    );
+    assert!(!attributes(&doc, first).shares(attributes(&doc, second), "class"));
+    for node in [second, third] {
+        assert_eq!(doc.current_attribute(node, "class"), Some("row tall"));
+        assert_eq!(doc.current_attribute(node, "role"), Some("row"));
+    }
+    assert!(attributes(&doc, second).shares(attributes(&doc, third), "class"));
+}
+
+#[test]
+fn an_element_takes_its_own_key_s_attributes_whichever_key_was_seen_first() {
+    for order in [[&ROW, &BARE], [&BARE, &ROW]] {
+        // Given
+        let mut doc = document();
+
+        // When
+        let made = order.map(|key| (key.tag, doc.create_keyed_element(key)));
+
+        // Then
+        for (tag, node) in made {
+            let class = (tag == "section").then_some("row tall");
+            assert_eq!(doc.current_attribute(node, "class"), class, "<{tag}>");
+            assert_eq!(doc.tag(node), Some(tag));
+        }
+    }
+}

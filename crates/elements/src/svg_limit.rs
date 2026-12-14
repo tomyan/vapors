@@ -3,7 +3,7 @@
 //! in the glyph atlas's 1024 px page, so a large icon fails the frame
 //! at draw time. Refused before layout instead, naming the element.
 
-use std::collections::BTreeMap;
+use crate::attributes::Attributes;
 
 use crate::svg::positive;
 
@@ -16,7 +16,7 @@ pub(crate) const MAX_DEVICE_PX: f32 = 256.0;
 /// A refusal when the svg's `width` or `height` times `scale` is over
 /// [`MAX_DEVICE_PX`]; none when either is missing or unreadable, which
 /// `svg_checks` refuses on its own.
-pub(crate) fn reason(attributes: &BTreeMap<String, String>, scale: f32) -> Option<String> {
+pub(crate) fn reason(attributes: &Attributes, scale: f32) -> Option<String> {
     let [width, height] = ["width", "height"].map(|name| positive(attributes.get(name)?));
     let (width, height) = (width?, height?);
     if width.max(height) * scale <= MAX_DEVICE_PX {

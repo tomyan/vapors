@@ -16,6 +16,7 @@ use crate::style::Sheets;
 pub struct Document {
     pub(crate) arena: Arena,
     pub(crate) hover_fill_sites: std::collections::HashSet<NodeId>,
+    pub(crate) keyed_texts: crate::keyed_texts::KeyedTexts,
     root: NodeId,
     body: NodeId,
     pub(crate) sheets: Sheets,
@@ -134,6 +135,7 @@ impl Document {
         Self {
             arena,
             hover_fill_sites: std::collections::HashSet::default(),
+            keyed_texts: crate::keyed_texts::KeyedTexts::default(),
             root,
             body,
             sheets: Sheets::new(),
@@ -243,7 +245,6 @@ impl Document {
             .element()?
             .attributes
             .get(name)
-            .map(String::as_str)
     }
 
     /// The text of a text node, or `None` for an element.

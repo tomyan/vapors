@@ -50,7 +50,15 @@ impl<K, V> Default for Kept<K, V> {
 
 impl<K: Hash + Eq, V: Held> Kept<K, V> {
     /// The value kept by `key`, recorded as asked for this update.
-    pub(crate) fn asked(&mut self, key: &K) -> Option<&V> {
+    ///
+    /// `key` may be the key's own type or one it borrows as: a text
+    /// lookup asks by a borrowed key that copies nothing
+    /// (`text_key_borrowed.rs`).
+    pub(crate) fn asked<Q>(&mut self, key: &Q) -> Option<&V>
+    where
+        K: std::borrow::Borrow<Q>,
+        Q: Hash + Eq + ?Sized,
+    {
         let entry = self.entries.get_mut(key)?;
         if entry.asked != self.update {
             entry.asked = self.update;

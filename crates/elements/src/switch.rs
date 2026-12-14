@@ -21,8 +21,10 @@ const INSET: f32 = 1.0 / 11.0;
 
 /// Whether `element` is a checkbox with the `switch` attribute.
 pub(crate) fn is_switch(element: &Element) -> bool {
-    element.attributes.contains_key("switch")
-        && element.tag == "input"
+    // the tag first: layout asks this of every element it builds a box
+    // for, and almost none is an input
+    element.tag == "input"
+        && element.attributes.contains_key("switch")
         && crate::check::is_type(element, "checkbox")
 }
 

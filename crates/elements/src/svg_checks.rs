@@ -6,7 +6,7 @@
 //! `svg_path_checks`; on a `rect` or `circle`, `svg_basic_shape_checks`;
 //! CSS on any, `svg_style_checks`.
 
-use std::collections::BTreeMap;
+use crate::attributes::Attributes;
 
 use vapors_dom::{NodeId, SCOPE_ATTRIBUTE};
 
@@ -112,7 +112,7 @@ fn reasons(arena: &Arena, node: NodeId, used: &UsedMap, scale: f32) -> Vec<Strin
 fn svg_reasons(
     arena: &Arena,
     (node, used): (NodeId, &UsedMap),
-    attributes: &BTreeMap<String, String>,
+    attributes: &Attributes,
     scale: f32,
 ) -> Vec<String> {
     let mut found = outside(attributes, &ATTRIBUTES, "<svg>");
@@ -131,20 +131,16 @@ fn svg_reasons(
 /// The compiler's scoping attribute is always accepted: a component with
 /// a `<style>` tags every element with it, and it is not painted or
 /// exposed to the a11y tree.
-pub(crate) fn outside(
-    attributes: &BTreeMap<String, String>,
-    allowed: &[&str],
-    tag: &str,
-) -> Vec<String> {
+pub(crate) fn outside(attributes: &Attributes, allowed: &[&str], tag: &str) -> Vec<String> {
     attributes
         .keys()
-        .filter(|name| !allowed.contains(&name.as_str()) && *name != SCOPE_ATTRIBUTE)
+        .filter(|name| !allowed.contains(name) && *name != SCOPE_ATTRIBUTE)
         .map(|name| format!("its {name} attribute is not in the icon subset (docs/icons.md), which takes {} on an {tag}; remove it", allowed.join(", ")))
         .collect()
 }
 
 /// The `viewBox`, `width` and `height`, and that the two agree.
-fn sizes(attributes: &BTreeMap<String, String>) -> Vec<String> {
+fn sizes(attributes: &Attributes) -> Vec<String> {
     let view = attributes.get("viewBox").map(|text| (text, view_box(text)));
     let mut found: Vec<String> = view_box_reason(view).into_iter().collect();
     let size = ["width", "height"].map(|name| size(attributes, name));
@@ -156,7 +152,7 @@ fn sizes(attributes: &BTreeMap<String, String>) -> Vec<String> {
 }
 
 /// Why the `viewBox` (its text and numbers, when given) is refused.
-fn view_box_reason(view: Option<(&String, Option<[f32; 4]>)>) -> Option<String> {
+fn view_box_reason(view: Option<(&str, Option<[f32; 4]>)>) -> Option<String> {
     match view {
         None => Some("its viewBox attribute is required: four numbers, min-x min-y width height, such as viewBox=\"0 0 16 16\"".to_owned()),
         Some((text, None)) => Some(format!("its viewBox {text:?} is not four numbers (min-x min-y width height, separated by spaces or one comma); write it as viewBox=\"0 0 16 16\"")),
@@ -165,7 +161,7 @@ fn view_box_reason(view: Option<(&String, Option<[f32; 4]>)>) -> Option<String> 
     }
 }
 
-fn size(attributes: &BTreeMap<String, String>, name: &str) -> Result<f32, String> {
+fn size(attributes: &Attributes, name: &str) -> Result<f32, String> {
     let Some(text) = attributes.get(name) else {
         return Err(format!(
             "its {name} attribute is required: the icon's {name} in CSS px, such as {name}=\"16\""
@@ -187,8 +183,8 @@ fn ratio([w, h]: [f32; 2], [vw, vh]: [f32; 2]) -> Option<String> {
 }
 
 /// How the icon is named to the a11y tree: decorative or a named image.
-fn named(attributes: &BTreeMap<String, String>) -> Option<String> {
-    let get = |name| attributes.get(name).map(String::as_str);
+fn named(attributes: &Attributes) -> Option<String> {
+    let get = |name| attributes.get(name);
     if get("aria-hidden") == Some("true") {
         return None;
     }
@@ -199,7 +195,7 @@ fn named(attributes: &BTreeMap<String, String>) -> Option<String> {
     label.is_empty().then(|| "has role=\"img\" and no aria-label; name it with a non-empty aria-label, or mark it decorative with aria-hidden=\"true\"".to_owned())
 }
 
-fn namespace(attributes: &BTreeMap<String, String>) -> Option<String> {
+fn namespace(attributes: &Attributes) -> Option<String> {
     let xmlns = attributes
         .get("xmlns")
         .filter(|value| *value != NAMESPACE)?;

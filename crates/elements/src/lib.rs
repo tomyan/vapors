@@ -32,11 +32,16 @@ mod a11y_target;
 mod a11y_title;
 mod a11y_tree;
 mod arena;
+mod attributes;
+#[cfg(test)]
+mod attributes_tests;
 mod bidi;
 mod blocks;
 mod bound_style;
 mod canvas;
 mod chain;
+#[cfg(test)]
+mod chain_tests;
 mod changed_slots;
 mod check;
 mod check_answers;
@@ -108,6 +113,7 @@ mod kept_part;
 mod kept_scene_check;
 mod kept_shift;
 mod kept_shift_items;
+mod keyed_texts;
 #[cfg(test)]
 mod keyed_texts_tests;
 mod keys;
@@ -117,7 +123,11 @@ mod lane_decline;
 mod lay_out_text;
 mod layout;
 mod link;
+#[cfg(test)]
+mod restyle_pass_order_tests;
 mod switch;
+#[cfg(test)]
+mod switch_is_tests;
 mod viewport_signals;
 pub use link::{Navigation, Opened};
 mod media_checks;

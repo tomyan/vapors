@@ -26,7 +26,7 @@ impl Document {
             Kind::Text(text) => out.push_str(text),
             Kind::Element(element) => {
                 let _ = write!(out, "<{}", element.tag);
-                for (name, value) in &element.attributes {
+                for (name, value) in element.attributes.iter() {
                     let _ = write!(out, " {name}=\"{value}\"");
                 }
                 out.push('>');

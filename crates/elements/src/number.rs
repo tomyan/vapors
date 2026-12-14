@@ -13,6 +13,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::attributes::Attributes;
+
 use vapors_dom::PropertyValue;
 
 use crate::range::{aligned, parse, written};
@@ -35,14 +37,14 @@ pub(crate) struct Field {
 impl Field {
     /// The field an element's attributes and properties describe.
     pub(crate) fn of(
-        attributes: &BTreeMap<String, String>,
+        attributes: &Attributes,
         properties: &BTreeMap<String, PropertyValue>,
     ) -> Self {
-        let number = |name: &str| attributes.get(name).and_then(|text| parse(text));
+        let number = |name: &str| attributes.get(name).and_then(parse);
         let mut field = Self {
             min: number("min"),
             max: number("max"),
-            step: step_of(attributes.get("step").map(String::as_str)),
+            step: step_of(attributes.get("step")),
             text: text_of(attributes, properties),
             shown: String::new(),
         };
@@ -167,16 +169,16 @@ impl Field {
 }
 
 /// The text: the `value` property once set, else the attribute.
-fn text_of(
-    attributes: &BTreeMap<String, String>,
-    properties: &BTreeMap<String, PropertyValue>,
-) -> String {
+fn text_of(attributes: &Attributes, properties: &BTreeMap<String, PropertyValue>) -> String {
     match properties.get("value") {
         Some(PropertyValue::Number(n)) if n.is_finite() => written(*n),
         Some(PropertyValue::Text(text)) => text.clone(),
         // a non-finite number and a Bool are refused by `check`
         Some(PropertyValue::Number(_) | PropertyValue::Bool(_)) => String::new(),
-        None => attributes.get("value").cloned().unwrap_or_default(),
+        None => attributes
+            .get("value")
+            .map(str::to_owned)
+            .unwrap_or_default(),
     }
 }
 
