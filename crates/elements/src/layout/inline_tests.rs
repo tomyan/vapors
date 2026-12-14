@@ -155,7 +155,7 @@ fn a_run_advances_forward_unless_a_spacing_is_negative_or_not_a_number() {
 }
 
 #[test]
-fn a_text_s_room_is_taken_once_at_its_first_kept_character() {
+fn a_text_s_room_is_taken_for_what_is_kept_not_grown_into() {
     // Given: 40 bytes of text after two leading spaces
     let text = format!("  {}", "abcd".repeat(10));
     let mut collector = Collector::new(style(400.0), true);
@@ -163,10 +163,49 @@ fn a_text_s_room_is_taken_once_at_its_first_kept_character() {
     // When
     collector.push_text(&text);
 
-    // Then: the text is as collapsing leaves it, held in room taken once
-    // for it (growing by doubling from the first character would leave 64)
+    // Then: the text is as collapsing leaves it, in room near its size.
+    // A bound, not an exact capacity: an allocator may round up. A text
+    // grown a character at a time from nothing would end in 64 bytes.
     assert_eq!(collector.run.text, "abcd".repeat(10));
-    assert_eq!(collector.run.text.capacity(), 40);
+    let capacity = collector.run.text.capacity();
+    assert!(
+        (40..=60).contains(&capacity),
+        "capacity {capacity} for 40 bytes"
+    );
+}
+
+#[test]
+fn a_text_that_is_mostly_whitespace_takes_room_for_what_is_kept_only() {
+    // Given: a character, a megabyte of whitespace, a character
+    let text = format!("x{}y", " \n".repeat(512 * 1024));
+    let mut collector = Collector::new(style(400.0), true);
+
+    // When
+    collector.push_text(&text);
+
+    // Then: three bytes kept, and no room held for the megabyte dropped
+    assert_eq!(collector.run.text, "x y");
+    let capacity = collector.run.text.capacity();
+    assert!(capacity <= 64, "capacity {capacity} for a text of 3 bytes");
+}
+
+#[test]
+fn a_text_added_to_a_run_takes_room_bounded_by_the_run_s_size() {
+    // Given: a run that holds a word
+    let mut collector = Collector::new(style(400.0), true);
+    collector.push_text("one");
+
+    // When: a text that is mostly whitespace is added
+    collector.push_text(&format!(
+        "{}two{}",
+        " ".repeat(100_000),
+        "\t".repeat(100_000)
+    ));
+
+    // Then
+    assert_eq!(collector.run.text, "one two ");
+    let capacity = collector.run.text.capacity();
+    assert!(capacity <= 64, "capacity {capacity} for a text of 8 bytes");
 }
 
 #[test]
