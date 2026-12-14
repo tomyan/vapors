@@ -115,8 +115,8 @@ pub struct UpdateCounts {
     /// summed in the lane's tree, the rest neither asked nor placed by
     /// the lane.
     pub lanes: usize,
-    /// Times a block or flex container was laid out by Taffy because
-    /// its style, place or a child kept it out of a lane.
+    /// Times a block or flex container was laid out by Taffy because its style, place or a child
+    /// kept it out of a lane. One `layout/lane_lone.rs` skips counts neither here nor in `lanes`.
     pub lanes_declined: usize,
     /// The condition that declined the first of those, when
     /// `lanes_declined` is above 0, else `None`.
