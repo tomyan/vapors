@@ -29,6 +29,38 @@ impl Text {
             Self::Shared(text) => text,
         }
     }
+
+    /// Whether the two read alike: at once when both share one text,
+    /// else by their characters.
+    fn same(&self, other: &Self) -> bool {
+        if let (Self::Shared(a), Self::Shared(b)) = (self, other)
+            && Rc::ptr_eq(a, b)
+        {
+            return true;
+        }
+        #[cfg(test)]
+        COMPARED.with(|compared| compared.set(compared.get() + 1));
+        self.as_str() == other.as_str()
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many texts this thread has compared by their characters.
+    static COMPARED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many attribute texts this thread has compared by their
+/// characters, for tests of the comparisons that must need none.
+#[cfg(test)]
+pub(crate) fn texts_compared() -> usize {
+    COMPARED.with(std::cell::Cell::get)
+}
+
+/// Whether two names read alike: at once when they are one text (a
+/// key's name borrowed twice), else by their characters.
+fn same_name(a: &str, b: &str) -> bool {
+    (std::ptr::eq(a.as_ptr(), b.as_ptr()) && a.len() == b.len()) || a == b
 }
 
 /// The attributes of one element.
@@ -52,6 +84,30 @@ impl Attributes {
 
     pub(crate) fn contains_key(&self, name: &str) -> bool {
         self.place(name).is_ok()
+    }
+
+    /// A copy without `name`: a key's shared texts are shared by the
+    /// copy too.
+    pub(crate) fn without(&self, name: &str) -> Self {
+        let kept = self.held.iter().filter(|(held, _)| **held != *name);
+        Self {
+            held: kept.cloned().collect(),
+        }
+    }
+
+    /// Whether `self`, a copy made `without(name)`, holds what `other`
+    /// holds apart from `name`: the same names with texts that read
+    /// alike. Elements of one key that were not written to share their
+    /// texts, so comparing them reads no text.
+    pub(crate) fn matches_without(&self, other: &Self, name: &str) -> bool {
+        let mut theirs = other.held.iter().filter(|(held, _)| **held != *name);
+        let alike = self.held.iter().all(|(held, text)| {
+            let their = theirs.next();
+            their.is_some_and(|(their_name, their_text)| {
+                same_name(held, their_name) && text.same(their_text)
+            })
+        });
+        alike && theirs.next().is_none()
     }
 
     /// Each (name, text), in name order.

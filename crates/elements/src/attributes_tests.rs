@@ -173,3 +173,85 @@ fn writing_a_shared_attribute_gives_this_element_its_own_text_and_leaves_the_cop
         "an unwritten text stays shared"
     );
 }
+
+/// A key's attributes as two elements of the key hold them (the texts
+/// shared), and the same written as an element's own.
+fn shared_and_own() -> (Attributes, Attributes, Attributes) {
+    let mut shared = Attributes::default();
+    let mut own = Attributes::default();
+    for (name, text) in [
+        ("class", "row tall"),
+        ("data-wisp", "a.wisp"),
+        ("style", "height: 4px"),
+    ] {
+        shared.set_shared(name, std::rc::Rc::from(text));
+        own.set(name, text.to_owned());
+    }
+    let second = shared.clone();
+    (shared, second, own)
+}
+
+#[test]
+fn a_copy_without_a_name_matches_what_it_was_made_from_and_reads_no_shared_text() {
+    // Given: two elements of one key, and the kept copy of the first without its style
+    let (first, second, own) = shared_and_own();
+    let kept = first.without("style");
+    assert_eq!(
+        kept.iter().collect::<Vec<_>>(),
+        [("class", "row tall"), ("data-wisp", "a.wisp")]
+    );
+    let before = crate::attributes::texts_compared();
+
+    // When, Then: the other element of the key matches, with no text read
+    assert!(kept.matches_without(&second, "style"));
+    assert!(kept.matches_without(&first, "style"));
+    assert_eq!(
+        crate::attributes::texts_compared(),
+        before,
+        "a shared text was compared by its characters"
+    );
+
+    // and an element holding equal texts of its own matches too, by reading them
+    assert!(kept.matches_without(&own, "style"));
+    assert_eq!(crate::attributes::texts_compared(), before + 2);
+}
+
+#[test]
+fn a_copy_does_not_match_attributes_that_differ_in_a_text_a_name_or_their_number() {
+    // Given
+    let (first, second, _) = shared_and_own();
+    let kept = first.without("style");
+    let with = |change: fn(&mut Attributes)| {
+        let mut other = second.clone();
+        change(&mut other);
+        other
+    };
+
+    // When, Then
+    assert!(
+        !kept.matches_without(&with(|a| a.set("class", "row".to_owned())), "style"),
+        "a text"
+    );
+    assert!(
+        !kept.matches_without(&with(|a| a.set("id", "x".to_owned())), "style"),
+        "one more"
+    );
+    assert!(
+        !kept.matches_without(&with(|a| a.set("zz", "x".to_owned())), "style"),
+        "one more, last"
+    );
+    assert!(
+        !kept.matches_without(&first.without("class"), "style"),
+        "one fewer"
+    );
+    // a name that sorts where `class` does, with the same texts in the same places
+    let renamed: Attributes = [("clasz", "row tall"), ("data-wisp", "a.wisp")]
+        .iter()
+        .map(|(name, text)| ((*name).to_owned(), (*text).to_owned()))
+        .collect();
+    assert!(!kept.matches_without(&renamed, "style"), "a name");
+    // the name left out is left out of the other side too, whatever its text
+    assert!(kept.matches_without(&with(|a| a.set("style", "width: 9px".to_owned())), "style"));
+    // and is not ignored when another name is the one left out
+    assert!(!kept.matches_without(&second, "class"));
+}
