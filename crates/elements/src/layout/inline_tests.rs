@@ -153,3 +153,44 @@ fn a_run_advances_forward_unless_a_spacing_is_negative_or_not_a_number() {
         assert_eq!(on_span.advances_forward(), forward, "{spacing} on a span");
     }
 }
+
+#[test]
+fn a_text_s_room_is_taken_once_at_its_first_kept_character() {
+    // Given: 40 bytes of text after two leading spaces
+    let text = format!("  {}", "abcd".repeat(10));
+    let mut collector = Collector::new(style(400.0), true);
+
+    // When
+    collector.push_text(&text);
+
+    // Then: the text is as collapsing leaves it, held in room taken once
+    // for it (growing by doubling from the first character would leave 64)
+    assert_eq!(collector.run.text, "abcd".repeat(10));
+    assert_eq!(collector.run.text.capacity(), 40);
+}
+
+#[test]
+fn a_text_of_whitespace_alone_takes_no_room() {
+    // Given
+    let mut collector = Collector::new(style(400.0), true);
+
+    // When
+    collector.push_text(" \n\t  ");
+
+    // Then
+    assert_eq!(collector.run.text, "");
+    assert_eq!(collector.run.text.capacity(), 0);
+}
+
+#[test]
+fn a_second_text_adds_after_the_first_with_whitespace_collapsed_between() {
+    // Given
+    let mut collector = Collector::new(style(400.0), true);
+
+    // When
+    collector.push_text("one  ");
+    collector.push_text("  two\nthree");
+
+    // Then
+    assert_eq!(collector.run.text, "one two three");
+}

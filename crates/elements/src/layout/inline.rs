@@ -64,8 +64,17 @@ impl Collector {
     /// Appends a text node's text: each run of whitespace becomes one
     /// space, and none starts the run or follows another space.
     pub(crate) fn push_text(&mut self, text: &str) {
-        for c in text.chars() {
+        // Room for the rest of it at the first character kept: the run
+        // takes at most these bytes, and a text grown a character at a
+        // time is moved as it grows. Not before, so that a text of
+        // whitespace alone, which adds nothing, allocates nothing.
+        let mut reserved = false;
+        for (at, c) in text.char_indices() {
             if !is_collapsible(c) {
+                if !reserved {
+                    self.run.text.reserve(text.len() - at);
+                    reserved = true;
+                }
                 self.run.text.push(c);
             } else if !self.run.text.is_empty() && !self.run.text.ends_with(' ') {
                 self.run.text.push(' ');
