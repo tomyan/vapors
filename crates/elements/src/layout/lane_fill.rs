@@ -37,7 +37,10 @@ impl BoxTree<'_> {
     ) -> Result<(), LaneDecline> {
         lane.refill(K::gap(c));
         let mut previous = None;
-        for child in self.boxes[slot].children.clone() {
+        // by index, not over a copy of the list: laying a child out does
+        // not change which children its parent has
+        for at in 0..self.boxes[slot].children.len() {
+            let child = self.boxes[slot].children[at];
             let leaf = self.leaf_of(child, c, lane)?;
             previous = Some(lane.put(child, previous, leaf));
         }
