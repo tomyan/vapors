@@ -63,14 +63,18 @@ pub(super) fn put_in(
     added: &mut Vec<(usize, usize)>,
 ) -> Result<Edit, Declined> {
     let mut inserted = Vec::new();
+    // one walk's lists for every slot: a row put in is a layer, and its
+    // runs listed apart were several lists for each row
+    let mut walk = LayerWalk::default();
     for &slot in &children.new[part.clone()] {
-        for run in layer(boxes, stackings, children.owner, slot)? {
+        walk.layer(boxes, stackings, children.owner, slot)?;
+        for run in walk.runs() {
             if run.iter().any(|&(s, _)| place(Step::Box(s)).is_some()) {
                 return Err(Declined::InsertedHasPlace);
             }
             inserted.extend(run.iter().map(|&(s, _)| Step::Box(s)));
             inserted.extend(run.iter().map(|&(s, _)| Step::Outline(s)));
-            added.extend(run);
+            added.extend_from_slice(run);
         }
     }
     let next = children.next_layer(stackings, part.end)?;
@@ -81,36 +85,58 @@ pub(super) fn put_in(
     })
 }
 
-/// The runs of `slot`, a new child of `owner`, in paint order: `slot`
-/// and its in-flow descendants, then each positioned descendant's own
-/// run in tree order; each box with its parent. `Declined` unless every
-/// box among them with a stacking other than the default is an auto
-/// layer its parent holds (a static box that scrolls declines too).
-fn layer(
-    boxes: &[LayoutBox],
-    stackings: &Stackings,
-    owner: usize,
-    slot: usize,
-) -> Result<Vec<Vec<(usize, usize)>>, Declined> {
-    let mut runs = Vec::new();
-    run(boxes, stackings, (slot, owner), &mut runs)?;
-    Ok(runs)
+/// The runs of one new layer, each box with its parent, kept in lists
+/// that the next layer's walk uses again.
+#[derive(Default)]
+struct LayerWalk {
+    /// Every run's boxes, one run after another, in paint order.
+    boxes: Vec<(usize, usize)>,
+    /// Where each run ends in `boxes`.
+    ends: Vec<usize>,
+    /// The boxes a flow walk has still to visit; empty between walks.
+    open: Vec<(usize, usize)>,
 }
 
-/// `slot`'s run pushed onto `runs`, then its positioned descendants'.
-fn run(
-    boxes: &[LayoutBox],
-    stackings: &Stackings,
-    (slot, parent): (usize, usize),
-    runs: &mut Vec<Vec<(usize, usize)>>,
-) -> Result<(), Declined> {
-    held_layer(boxes, stackings, (slot, parent))?;
-    let walked = flow_and_stacked(boxes, stackings, slot, &boxes[slot].children);
-    runs.push(std::iter::once((slot, parent)).chain(walked.flow).collect());
-    walked
-        .stacked
-        .into_iter()
-        .try_for_each(|layer| run(boxes, stackings, layer, runs))
+impl LayerWalk {
+    /// Walks the runs of `slot`, a new child of `owner`, in paint order:
+    /// `slot` and its in-flow descendants, then each positioned
+    /// descendant's own run in tree order. `Declined` unless every box
+    /// among them with a stacking other than the default is an auto
+    /// layer its parent holds (a static box that scrolls declines too).
+    fn layer(
+        &mut self,
+        boxes: &[LayoutBox],
+        stackings: &Stackings,
+        owner: usize,
+        slot: usize,
+    ) -> Result<(), Declined> {
+        self.boxes.clear();
+        self.ends.clear();
+        self.run(boxes, stackings, (slot, owner))
+    }
+
+    /// `slot`'s run added, then its positioned descendants'.
+    fn run(
+        &mut self,
+        boxes: &[LayoutBox],
+        stackings: &Stackings,
+        (slot, parent): (usize, usize),
+    ) -> Result<(), Declined> {
+        held_layer(boxes, stackings, (slot, parent))?;
+        self.boxes.push((slot, parent));
+        let below = (slot, boxes[slot].children.as_slice());
+        let stacked = flow_and_stacked(boxes, stackings, below, (&mut self.open, &mut self.boxes));
+        self.ends.push(self.boxes.len());
+        (stacked.into_iter()).try_for_each(|layer| self.run(boxes, stackings, layer))
+    }
+
+    /// The runs of the layer last walked, in paint order.
+    fn runs(&self) -> impl Iterator<Item = &[(usize, usize)]> {
+        let starts = std::iter::once(0).chain(self.ends.iter().copied());
+        starts
+            .zip(&self.ends)
+            .map(|(from, &to)| &self.boxes[from..to])
+    }
 }
 
 /// `Declined` unless `slot` is an auto layer `parent` holds.

@@ -165,32 +165,42 @@ fn in_flow_subtrees(
     parent: usize,
     roots: &[usize],
 ) -> Result<Vec<(usize, usize)>, Declined> {
-    let walked = flow_and_stacked(boxes, stackings, parent, roots);
-    if !walked.stacked.is_empty() {
+    let mut flow = Vec::new();
+    let stacked = flow_and_stacked(
+        boxes,
+        stackings,
+        (parent, roots),
+        (&mut Vec::new(), &mut flow),
+    );
+    if !stacked.is_empty() {
         return Err(Declined::InsertedStacked);
     }
-    Ok(walked.flow)
+    Ok(flow)
 }
 
-/// The boxes [`flow_and_stacked`] reaches, each with its parent, in tree
-/// order.
-struct Walked {
-    /// Boxes with the default stacking, reached through such boxes alone.
-    flow: Vec<(usize, usize)>,
-    /// Boxes with another stacking met on the way, not descended into.
-    stacked: Vec<(usize, usize)>,
-}
+/// Boxes, each with its parent.
+type Boxes = Vec<(usize, usize)>;
 
 /// `roots`, children of `parent`, and the boxes below them, walked in
-/// tree order down through boxes with the default stacking only.
+/// tree order down through boxes with the default stacking only. Each
+/// such box is added to `flow` with its parent; the boxes with another
+/// stacking met on the way, not descended into, are returned.
+///
+/// `open` is the caller's list of boxes still to visit, given empty and
+/// left empty: a caller that walks once for every inserted row hands
+/// the same list, and the same `flow`, to each walk.
 fn flow_and_stacked(
     boxes: &[LayoutBox],
     stackings: &Stackings,
-    parent: usize,
-    roots: &[usize],
-) -> Walked {
-    let mut open: Vec<_> = roots.iter().rev().map(|&slot| (slot, parent)).collect();
-    let (mut flow, mut stacked) = (Vec::new(), Vec::new());
+    (parent, roots): (usize, &[usize]),
+    (open, flow): (&mut Boxes, &mut Boxes),
+) -> Vec<(usize, usize)> {
+    assert!(
+        open.is_empty(),
+        "boxes {open:?} were left to visit by an earlier walk"
+    );
+    open.extend(roots.iter().rev().map(|&slot| (slot, parent)));
+    let mut stacked = Vec::new();
     while let Some((slot, parent)) = open.pop() {
         if stackings.get(slot) != Stacking::default() {
             stacked.push((slot, parent));
@@ -200,7 +210,7 @@ fn flow_and_stacked(
         let children = boxes[slot].children.iter().rev();
         open.extend(children.map(|&child| (child, slot)));
     }
-    Walked { flow, stacked }
+    stacked
 }
 
 /// The label of `step`, which every kept box's box and outline step has.
