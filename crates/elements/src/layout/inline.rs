@@ -68,8 +68,7 @@ impl Collector {
         // character at a time is moved as it grows, and room for the
         // whole input would be held for whitespace that is dropped.
         let blank = self.run.text.is_empty() || self.run.text.ends_with(' ');
-        let room: usize = kept(text, blank).map(char::len_utf8).sum();
-        self.run.text.reserve(room);
+        self.run.text.reserve(room(text, blank));
         self.run.text.extend(kept(text, blank));
     }
 
@@ -109,6 +108,12 @@ impl Collector {
 
 /// White space `white-space: normal` collapses; a no-break space is
 /// not one of these.
+/// The bytes `text` adds to a run that is `blank` or not: what
+/// `push_text` reserves before it appends.
+fn room(text: &str, blank: bool) -> usize {
+    kept(text, blank).map(char::len_utf8).sum()
+}
+
 /// The characters of `text` a run keeps: each run of whitespace as one
 /// space, and no space where the run is `blank` (it holds nothing yet,
 /// or ends with a space).

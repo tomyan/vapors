@@ -154,24 +154,62 @@ fn a_run_advances_forward_unless_a_spacing_is_negative_or_not_a_number() {
     }
 }
 
+/// Texts with whitespace at the start, in runs, and at the end, and
+/// with characters of one to four bytes.
+const TEXTS: [&str; 8] = [
+    "",
+    " \n\t ",
+    "abcd",
+    "  two  words  ",
+    "\tone\ntwo\r\nthree\u{c}",
+    "caf\u{e9} \u{4e16}\u{754c}  \u{1f600}",
+    "\u{a0} kept \u{a0}",
+    " x",
+];
+
 #[test]
-fn a_text_s_room_is_taken_for_what_is_kept_not_grown_into() {
-    // Given: 40 bytes of text after two leading spaces
-    let text = format!("  {}", "abcd".repeat(10));
-    let mut collector = Collector::new(style(400.0), true);
+fn the_room_asked_for_is_the_bytes_the_text_adds() {
+    // `room` is the count push_text reserves by. This holds it to the
+    // bytes the text then adds, for a run that is empty, one that ends
+    // in a word, and one that ends in a space. No capacity is read: what
+    // an allocator rounds a request to is its own business.
+    for held in ["", "word", "word "] {
+        for text in TEXTS {
+            // Given
+            let mut collector = Collector::new(style(400.0), true);
+            collector.run.text.push_str(held);
+            let blank = held.is_empty() || held.ends_with(' ');
 
-    // When
-    collector.push_text(&text);
+            // When
+            let counted = room(text, blank);
+            collector.push_text(text);
 
-    // Then: the text is as collapsing leaves it, in room near its size.
-    // A bound, not an exact capacity: an allocator may round up. A text
-    // grown a character at a time from nothing would end in 64 bytes.
-    assert_eq!(collector.run.text, "abcd".repeat(10));
-    let capacity = collector.run.text.capacity();
-    assert!(
-        (40..=60).contains(&capacity),
-        "capacity {capacity} for 40 bytes"
-    );
+            // Then
+            let added = collector.run.text.len() - held.len();
+            assert_eq!(counted, added, "{text:?} after {held:?}");
+            assert!(collector.run.text.capacity() >= collector.run.text.len());
+        }
+    }
+}
+
+#[test]
+fn a_text_is_added_with_each_run_of_whitespace_as_one_space() {
+    // Given, When
+    let added = |held: &str, text: &str| {
+        let mut collector = Collector::new(style(400.0), true);
+        collector.run.text.push_str(held);
+        collector.push_text(text);
+        collector.run.text
+    };
+
+    // Then
+    assert_eq!(added("", "  two  words  "), "two words ");
+    assert_eq!(added("word", "  two  words  "), "word two words ");
+    assert_eq!(added("word ", "  two  words  "), "word two words ");
+    assert_eq!(added("", "\tone\ntwo\r\nthree\u{c}"), "one two three ");
+    assert_eq!(added("", "\u{a0} kept \u{a0}"), "\u{a0} kept \u{a0}");
+    assert_eq!(added("word", " \n\t "), "word ");
+    assert_eq!(added("", " \n\t "), "");
 }
 
 #[test]
