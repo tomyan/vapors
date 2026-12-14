@@ -56,9 +56,11 @@ impl Walk<'_, '_> {
     /// None today: a lane declines a child that hoists (`HoistedThrough`,
     /// `OutOfFlowChild`).
     pub(crate) fn visit_hoisted_along(&mut self, slot: usize, inner: (f32, f32)) {
-        let marked = self.under.get(&slot).map_or(&[][..], Vec::as_slice);
+        let under = self.under;
         let hoisted = self.boxes.boxes[slot].hoisted.iter().copied();
-        let unmarked: Vec<usize> = hoisted.filter(|child| !marked.contains(child)).collect();
+        let unmarked: Vec<usize> = hoisted
+            .filter(|&child| !under.of(slot).any(|marked| marked == child))
+            .collect();
         for child in unmarked {
             self.kept.up[child] = slot;
             self.visit(child, inner, true);
