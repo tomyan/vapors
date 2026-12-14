@@ -48,6 +48,7 @@ mod lane_refill;
 mod lane_set;
 mod lane_share;
 mod lane_tree;
+mod lane_unmade;
 mod lane_view;
 mod lane_write;
 #[cfg(debug_assertions)]

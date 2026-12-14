@@ -140,6 +140,10 @@ impl BoxTree<'_> {
         let slot = usize::from(id);
         let held = K::lanes(self.lanes).remove(&slot);
         let existed = held.is_some();
+        // no lane is made to be dropped at its first child (`lane_unmade.rs`)
+        if !existed && let Some(decline) = self.declined_unmade::<K>(slot) {
+            return Err(decline);
+        }
         let mut lane = held.unwrap_or_else(|| Lane::new(K::gap(c)));
         let aside = self.answers_aside(c, &lane);
         let run = if aside {

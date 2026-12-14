@@ -80,6 +80,8 @@ impl<K: LaneKind> Lane<K> {
     /// An empty lane whose children sit `gap` apart, every child to be
     /// laid out at its first layout.
     pub(super) fn new(gap: f64) -> Self {
+        #[cfg(test)]
+        super::lane_unmade::note_made();
         Self {
             tree: LaneTree::new(gap),
             handles: FxHashMap::default(),
