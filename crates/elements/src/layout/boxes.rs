@@ -26,6 +26,19 @@ pub(crate) struct Source<'a> {
     pub(crate) text_marks: Option<(NodeId, crate::text_marks::TextMarks)>,
 }
 
+impl Source<'_> {
+    fn used_style(&self, node: NodeId) -> &crate::style::Used {
+        self.used.get(&node).unwrap_or_else(|| {
+            let element = crate::check::describe(self.arena, node);
+            panic!(
+                "layout reached {element} without a used style after restyle ({node:?}): \
+                 check that restyle either keeps its style or refuses the element before layout; \
+                 reproduce with cargo test -p vapors-elements a_child_without_a_used_style"
+            );
+        })
+    }
+}
+
 /// Builds the boxes under `root`; box 0 is the root's.
 pub(crate) fn build(source: &Source<'_>, root: NodeId) -> Vec<LayoutBox> {
     let mut boxes = Vec::new();
@@ -61,7 +74,7 @@ fn add_element(
     boxes: &mut Vec<LayoutBox>,
     kept: Option<&KeptChildren>,
 ) -> Option<usize> {
-    let style = &source.used[&node];
+    let style = source.used_style(node);
     if style.layout.display == Display::None {
         return None;
     }
@@ -81,8 +94,10 @@ fn add_element(
             // 2.5: `display: none` generates nothing); a scene anchor
             // keeps a `SceneUsed`, not a `Used` (`restyle_scene`).
             Kind::Element(_) if crate::check::is_scene_anchor(source.arena, child) => {}
-            Kind::Element(_) if source.used[&child].layout.display == Display::None => {}
-            Kind::Element(_) if source.used[&child].inline => add_inline(source, child, &mut run),
+            Kind::Element(_) if source.used_style(child).layout.display == Display::None => {}
+            Kind::Element(_) if source.used_style(child).inline => {
+                add_inline(source, child, &mut run)
+            }
             Kind::Element(_) => {
                 let ended = std::mem::replace(&mut run, Collector::new(style.text, style.visible));
                 add_run(ended, index, boxes);
@@ -104,7 +119,7 @@ fn add_element(
 /// `node`'s own box, with no children, and the text of a text or
 /// number field, which is its run.
 pub(super) fn element_box(source: &Source<'_>, node: NodeId) -> (LayoutBox, Option<String>) {
-    let style = &source.used[&node];
+    let style = source.used_style(node);
     let range = crate::range::of_element(source.arena, node);
     let checked = source
         .arena
@@ -166,7 +181,7 @@ fn box_children(arena: &Arena, node: NodeId) -> Vec<NodeId> {
 /// An inline element's text into `run`, its inline descendants' too.
 /// A block inside one is refused when styles are read.
 fn add_inline(source: &Source<'_>, node: NodeId, run: &mut Collector) {
-    let style = &source.used[&node];
+    let style = source.used_style(node);
     if style.layout.display == Display::None {
         return;
     }
