@@ -102,7 +102,12 @@ impl Clips {
         };
         let mut redone = Vec::new();
         if tree.len() > 0 {
-            clips.descend(0, (tree, inner), &mut Redo::Every, &mut redone);
+            clips.descend(
+                0,
+                (tree, inner),
+                &mut Redo::Every,
+                (&mut redone, &mut Vec::new()),
+            );
         }
         (clips, redone)
     }
@@ -161,24 +166,30 @@ impl Clips {
         changed.sort_unstable_by_key(|&slot| tree.depth(slot));
         let mut done = Redo::Changed(FxHashSet::default());
         let mut redone = Vec::new();
+        // one list for every start: a row put in makes each box a start
+        let mut open = Vec::new();
         for slot in changed {
-            self.descend(slot, (tree, inner), &mut done, &mut redone);
+            self.descend(slot, (tree, inner), &mut done, (&mut redone, &mut open));
         }
         redone
     }
 
-    /// Redoes `start` and the boxes below it that `redo` reaches,
-    /// noting each in `redone`.
+    /// Redoes `start` and the boxes below it that `redo` reaches, noting
+    /// each in `redone`. `open`, the slots still to visit, is given empty.
     fn descend(
         &mut self,
         start: usize,
         (tree, inner): (&ClipTree, Inner<'_>),
         redo: &mut Redo,
-        redone: &mut Vec<usize>,
+        (redone, open): (&mut Vec<usize>, &mut Vec<usize>),
     ) {
-        let mut open = vec![start];
+        assert!(
+            open.is_empty(),
+            "slots {open:?} were left to visit by an earlier descent"
+        );
+        open.push(start);
         while let Some(slot) = open.pop() {
-            if self.visit(slot, (tree, inner), redo, &mut open) {
+            if self.visit(slot, (tree, inner), redo, open) {
                 redone.push(slot);
             }
         }
