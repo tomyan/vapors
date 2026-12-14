@@ -59,6 +59,7 @@ fn asked(doc: &mut Document, children: usize, ask: impl FnOnce(&mut BoxTree<'_>,
         stale: rustc_hash::FxHashSet::default(),
         lane_counts: LaneCounts::default(),
         asides: crate::layout::lane_aside::Asides::default(),
+        under_many: 0,
     };
     ask(&mut tree, found[0]);
 }

@@ -47,6 +47,10 @@ pub(crate) struct BoxTree<'f> {
     /// The lanes kept from size queries answered aside in this layout
     /// (`lane_aside.rs`).
     pub(crate) asides: super::lane_aside::Asides,
+    /// How many lanes of 32 or more children are laying a child out
+    /// around the box being laid out, within its scroll frame
+    /// (`lane_lone.rs`).
+    pub(crate) under_many: usize,
 }
 
 impl BoxTree<'_> {
@@ -76,12 +80,15 @@ impl BoxTree<'_> {
                 tree.note_asked(id, Asked::of(inputs, in_block, &answer));
                 return answer;
             }
-            let mut output = tree.dispatch(id, inputs, block);
-            if inputs.run_mode == RunMode::PerformLayout {
-                compute_oof_layout(tree, id, &mut output);
-                if tree.node(id).baseline_row_site {
-                    tree.remember_baseline_row(id, &inputs, &output);
+            let output = tree.in_scroll_frame(usize::from(id), |tree| {
+                let mut output = tree.dispatch(id, inputs, block);
+                if inputs.run_mode == RunMode::PerformLayout {
+                    compute_oof_layout(tree, id, &mut output);
                 }
+                output
+            });
+            if inputs.run_mode == RunMode::PerformLayout && tree.node(id).baseline_row_site {
+                tree.remember_baseline_row(id, &inputs, &output);
             }
             tree.note_asked(id, Asked::of(inputs, in_block, &output));
             output

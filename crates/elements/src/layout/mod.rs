@@ -42,6 +42,7 @@ mod lane_frame;
 mod lane_kind;
 mod lane_layout;
 mod lane_location;
+mod lane_lone;
 #[cfg(test)]
 mod lane_page;
 mod lane_refill;
@@ -147,13 +148,13 @@ pub(crate) fn lay_out(
         stale: settling.built.into_iter().collect(),
         lane_counts: LaneCounts::default(),
         asides: lane_aside::Asides::default(),
+        under_many: 0,
     };
-    let changed = settling.changed;
     let available = Size {
         width: AvailableSpace::Definite(size.0),
         height: AvailableSpace::Definite(size.1),
     };
-    let settled = tree.settle(changed);
+    let settled = tree.settle(settling.changed);
     // With html `display: none` there is no box, so no root to lay out.
     if !tree.boxes.is_empty() {
         compute_root_layout(&mut tree, NodeId::from(0usize), available);

@@ -88,9 +88,14 @@ fn a_definite_column_inside_a_flex_column_lays_out_its_reading_rows_on_every_ask
 
 /// The pinned counts of the case above, measured at this commit (the
 /// review measured 373 and 3523 before each child was laid out once per
-/// ask).
-const KNOWN_AT_50: usize = 366;
-const KNOWN_AT_500: usize = 3516;
+/// ask). They were 366 and 3516 while each row, a block holding its
+/// text, kept a lane of its own: a row laid out again was answered from
+/// its lane's one leaf. Under a list of 32 or more rows a row holds no
+/// lane now (`layout/lane_lone.rs`), so Taffy asks its text again: two
+/// more calls a row. Accepted for what the lanes cost a list being
+/// shown; kept here so a later change to either is seen.
+const KNOWN_AT_50: usize = 466;
+const KNOWN_AT_500: usize = 4516;
 
 #[test]
 fn a_column_of_wrapping_columns_is_declined_as_space_dependent() {

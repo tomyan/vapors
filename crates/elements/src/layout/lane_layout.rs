@@ -51,7 +51,10 @@ impl BoxTree<'_> {
         inputs: LayoutInput,
         block: Option<&mut BlockContext<'_>>,
     ) -> LayoutOutput {
-        if !self.lanes_enabled || usize::from(id) == 0 {
+        // the root, and a one-child container under a lane that frames
+        // by its count (`lane_lone.rs`, a relaxed guard declared there)
+        let skips = usize::from(id) == 0 || self.lone_child_skips_lane(usize::from(id));
+        if !self.lanes_enabled || skips {
             return compute_block_layout(self, id, inputs, block);
         }
         let settled = match self.qualifies(id) {
@@ -186,11 +189,13 @@ impl BoxTree<'_> {
             lane.all = true;
         }
         let heights_changed = lane.heights.replace(K::heights(c)) != Some(K::heights(c));
-        if lane.all {
-            self.fill_all(slot, c, lane)?;
-        } else {
-            self.fill_changed(c, lane, heights_changed)?;
-        }
+        self.under_lane(slot, |tree| {
+            if lane.all {
+                tree.fill_all(slot, c, lane)
+            } else {
+                tree.fill_changed(c, lane, heights_changed)
+            }
+        })?;
         let run = lane.tree.total();
         if K::writes(c) {
             lane.facts.top = K::top(c, &run);

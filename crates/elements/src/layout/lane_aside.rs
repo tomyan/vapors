@@ -84,7 +84,7 @@ impl BoxTree<'_> {
         let mut lane = Lane::<K>::new(K::gap(c));
         lane.share = Some(K::share(c));
         lane.heights = Some(heights);
-        self.fill_all(slot, c, &mut lane)?;
+        self.under_lane(slot, |tree| tree.fill_all(slot, c, &mut lane))?;
         let total = lane.tree.total();
         K::asides(&mut self.asides).insert(slot, AsideLane { lane });
         Ok(total)
