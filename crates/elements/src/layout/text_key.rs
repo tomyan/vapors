@@ -79,6 +79,42 @@ fn shape_hash(
     state.finish()
 }
 
+/// `run`'s shape hash at `scale`: noted with the run at its first
+/// lookup and read from there after (`ShapeHash`). In a debug build the
+/// note is held to a fresh hash every time, so a run changed after its
+/// first lookup panics here and is not looked up by a stale hash.
+fn run_hash(run: &InlineRun, scale: u32) -> u64 {
+    let fresh = || {
+        let style = StyleKey::of(&run.style);
+        let spans = run.spans.iter().map(SpanKey::of);
+        shape_hash(&run.text, &style, run.visible, spans, scale)
+    };
+    let noted = run.hashed.at(scale, || {
+        #[cfg(test)]
+        HASHED.with(|hashed| hashed.set(hashed.get() + 1));
+        fresh()
+    });
+    debug_assert!(
+        noted == fresh(),
+        "the run {:?} was changed after its shape hash was noted",
+        run.text
+    );
+    noted
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many runs' shape hashes this thread has computed to note.
+    static HASHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many shape hashes this thread has computed to note with a run,
+/// for tests of the lookups that must compute none.
+#[cfg(test)]
+pub(crate) fn hashes_noted() -> usize {
+    HASHED.with(std::cell::Cell::get)
+}
+
 /// The hash of a layout key: its shape key's hash and the width.
 fn key_hash(shape: u64, width: Option<u32>) -> u64 {
     FxBuildHasher.hash_one((shape, width))
@@ -125,7 +161,7 @@ impl ShapeKey {
         let spans = run.spans.iter().map(SpanKey::of);
         let scale = scale.to_bits();
         Self {
-            hash: shape_hash(&run.text, &style, run.visible, spans.clone(), scale),
+            hash: run_hash(run, scale),
             parts: ShapeParts {
                 text: run.text.clone(),
                 style,

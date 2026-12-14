@@ -39,6 +39,7 @@ fn run() -> InlineRun {
         style,
         visible: true,
         spans: Vec::new(),
+        hashed: crate::layout::ShapeHash::default(),
     }
 }
 

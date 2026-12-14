@@ -37,6 +37,7 @@ fn base() -> InlineRun {
         style: style(),
         visible: true,
         spans: vec![span],
+        hashed: crate::layout::ShapeHash::default(),
     }
 }
 
@@ -241,4 +242,78 @@ fn a_layout_asked_for_by_a_borrowed_key_is_kept_through_a_sweep_like_one_asked_f
 
     // Then: the run's layout was kept, not built again
     assert_eq!(cache.built(), before);
+}
+
+#[test]
+fn a_run_s_hash_is_computed_at_its_first_lookup_and_read_after() {
+    // Given
+    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::default());
+    let run = base();
+    let before = super::super::text_key::hashes_noted();
+
+    // When: laid out, then asked for again at that width, at another, and unwrapped
+    cache.layout(&mut fonts, 1.0, &run, Some(20.0));
+    let first = super::super::text_key::hashes_noted();
+    cache.layout(&mut fonts, 1.0, &run, Some(20.0));
+    cache.layout(&mut fonts, 1.0, &run, Some(30.0));
+    cache.layout(&mut fonts, 1.0, &run, None);
+
+    // Then: one hash for all of them
+    assert_eq!(first, before + 1);
+    assert_eq!(super::super::text_key::hashes_noted(), before + 1);
+}
+
+#[test]
+fn a_run_asked_for_at_another_scale_is_hashed_for_that_scale() {
+    // Given: a run looked up at scale 1
+    let run = base();
+    let at_one = KeyLike::hash(&KeyRef::at(&ShapeRef::of(&run, 1.0), Some(80.0)));
+    let before = super::super::text_key::hashes_noted();
+
+    // When
+    let at_two = KeyLike::hash(&KeyRef::at(&ShapeRef::of(&run, 2.0), Some(80.0)));
+    let back = KeyLike::hash(&KeyRef::at(&ShapeRef::of(&run, 1.0), Some(80.0)));
+
+    // Then: each change of scale computes the hash again, and each gives its own
+    assert_eq!(super::super::text_key::hashes_noted(), before + 2);
+    assert_ne!(at_one, at_two);
+    assert_eq!(back, at_one);
+}
+
+#[test]
+fn a_copy_of_a_run_and_an_equal_run_built_apart_take_the_same_hash() {
+    // Given: a run that has noted its hash, a copy of it, and an equal run that has noted none
+    let run = base();
+    let noted = KeyLike::hash(&KeyRef::at(&ShapeRef::of(&run, 1.0), None));
+    let copy = run.clone();
+    let apart = base();
+
+    // When, Then
+    assert_eq!(
+        KeyLike::hash(&KeyRef::at(&ShapeRef::of(&copy, 1.0), None)),
+        noted
+    );
+    assert_eq!(
+        KeyLike::hash(&KeyRef::at(&ShapeRef::of(&apart, 1.0), None)),
+        noted
+    );
+    // and a run that has noted a hash equals one that has noted none
+    assert_eq!(
+        run,
+        base(),
+        "what a run has noted is not part of what it is"
+    );
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "was changed after its shape hash was noted")]
+fn a_run_changed_after_its_hash_was_noted_is_refused() {
+    // Given
+    let mut run = base();
+    let _ = ShapeRef::of(&run, 1.0);
+
+    // When: its text changes, and it is looked up again
+    run.text.push('!');
+    let _ = ShapeRef::of(&run, 1.0);
 }

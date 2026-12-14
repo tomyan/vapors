@@ -30,6 +30,7 @@ fn run(node: u64) -> InlineRun {
         style,
         visible: true,
         spans: vec![span],
+        hashed: crate::layout::ShapeHash::default(),
     }
 }
 

@@ -13,7 +13,7 @@
 use std::borrow::Borrow;
 use std::hash::{Hash, Hasher};
 
-use super::{InlineRun, Key, ShapeKey, SpanKey, StyleKey, key_hash, shape_hash};
+use super::{InlineRun, Key, ShapeKey, SpanKey, StyleKey, key_hash, run_hash};
 
 /// What a run is shaped by, read from an owned key or from the run.
 pub(crate) trait ShapeLike {
@@ -50,9 +50,7 @@ pub(crate) struct KeyRef<'a> {
 impl<'a> ShapeRef<'a> {
     pub(crate) fn of(run: &'a InlineRun, scale: f32) -> Self {
         let scale = scale.to_bits();
-        let style = StyleKey::of(&run.style);
-        let spans = run.spans.iter().map(SpanKey::of);
-        let hash = shape_hash(&run.text, &style, run.visible, spans, scale);
+        let hash = run_hash(run, scale);
         Self { run, scale, hash }
     }
 }

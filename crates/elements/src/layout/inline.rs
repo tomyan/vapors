@@ -31,6 +31,38 @@ pub(crate) struct InlineRun {
     pub(crate) style: TextStyle,
     pub(crate) visible: bool,
     pub(crate) spans: Vec<InlineSpan>,
+    /// The hash its text cache keys take (`text_key.rs`), kept from the
+    /// first lookup: a run is asked for by every measure and paint, and
+    /// hashing its text each time was most of a lookup that hits.
+    pub(crate) hashed: ShapeHash,
+}
+
+/// A run's shape hash at one scale, once it has been asked for. It is a
+/// note about the run, not part of it: two runs are equal whatever they
+/// have noted, and a run changed after it noted a hash is refused in
+/// debug builds (`text_key.rs`), since it would be looked up by the hash
+/// of what it held before.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ShapeHash(std::cell::Cell<Option<(u32, u64)>>);
+
+impl PartialEq for ShapeHash {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl ShapeHash {
+    /// The hash noted for `scale`, or `hash()`, which is then noted.
+    pub(crate) fn at(&self, scale: u32, hash: impl FnOnce() -> u64) -> u64 {
+        match self.0.get() {
+            Some((noted, held)) if noted == scale => held,
+            _ => {
+                let fresh = hash();
+                self.0.set(Some((scale, fresh)));
+                fresh
+            }
+        }
+    }
 }
 
 impl InlineRun {
@@ -57,6 +89,7 @@ impl Collector {
                 style,
                 visible,
                 spans: Vec::new(),
+                hashed: ShapeHash::default(),
             },
         }
     }

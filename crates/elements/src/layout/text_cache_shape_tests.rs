@@ -22,6 +22,7 @@ fn spanned(node: u64) -> InlineRun {
     };
     InlineRun {
         spans: vec![span],
+        hashed: crate::layout::ShapeHash::default(),
         ..base
     }
 }
