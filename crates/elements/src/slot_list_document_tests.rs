@@ -86,3 +86,43 @@ fn the_kept_hits_grow_by_a_quarter_when_a_patch_adds_one() {
     let hits = painted.kept_hits().slot_lists()[0];
     assert!(hits.2 * 4 <= hits.1 * 5 + 4, "{hits:?}");
 }
+
+#[test]
+fn the_kept_hits_keep_within_a_quarter_when_a_patch_replaces_half_the_hits() {
+    // Given: 200 divs with a background in one row, so that their hits
+    // are one frame's list (a column's children are a frame each), the
+    // hits gathered
+    let mut doc = Document::new(FontSystem::bundle_only());
+    doc.add_stylesheet(
+        "t.css",
+        ".row { display: flex; } .row div { width: 1px; height: 4px; background-color: #eee; } \
+         .row .on { background-color: #ddd; }",
+    )
+    .expect("parses");
+    let body = doc.body();
+    let row = doc.create_element("div");
+    doc.set_attribute(row, "class", "row");
+    doc.append(body, row);
+    let made: Vec<NodeId> = (0..200)
+        .map(|_| {
+            let div = doc.create_element("div");
+            doc.append(row, div);
+            div
+        })
+        .collect();
+    doc.update(VIEWPORT).expect("updates");
+    doc.painted.as_ref().expect("painted").kept_hits();
+
+    // When: every second div is painted again, a patch that takes out
+    // and puts in a hundred hits of the one list
+    for div in made.iter().step_by(2) {
+        doc.set_attribute(*div, "class", "on");
+    }
+    doc.update(VIEWPORT).expect("updates");
+
+    // Then: the list holds what it held, with no more room than a quarter
+    let painted = doc.painted.as_ref().expect("painted");
+    let hits = painted.kept_hits().slot_lists()[0];
+    assert!(hits.1 >= 200, "{hits:?}");
+    assert!(hits.2 * 4 <= hits.1 * 5 + 4, "{hits:?}");
+}
