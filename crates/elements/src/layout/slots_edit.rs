@@ -93,7 +93,7 @@ impl Placed {
         for &(child, previous) in sequence {
             let after = previous.map(|p| self.slot_held(p, taken));
             build_into(source, child, scratch);
-            let root = self.put_subtree(scratch, &FxHashMap::default(), (taken, put));
+            let root = self.put_subtree((child, scratch), &FxHashMap::default(), (taken, put));
             inserted.put_after(after, root);
             self.lanes.borrow_mut().child_inserted(owner, root, after);
         }

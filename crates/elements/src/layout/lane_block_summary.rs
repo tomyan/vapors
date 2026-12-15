@@ -147,10 +147,9 @@ impl Summary for BlockSummary {
     // every node it refolds, and whether the compiler inlined it there
     // changed with unrelated edits to the crate. Left as a call it is
     // about 7 million instructions of a frame that hides 750 rows of a
-    // 3,000-row block list, a twentieth of the frame. Read 2026-12-15 with
-    // `cargo test --release -p vapors-gui-bench-app --bin vapors-bench
-    // filter_counts`, user instructions counted around each frame; that
-    // test is a probe and is not in this repository.
+    // 3,000-row block list, a twentieth of the frame (read 2026-12-15 with a
+    // probe test not kept, which counted user instructions around each
+    // frame of the benchmark's filter clicks, in a release build).
     #[inline]
     fn combine(&self, right: &Self, _gap: f64) -> Self {
         let (Some(left), Some(right)) = (self.0, right.0) else {

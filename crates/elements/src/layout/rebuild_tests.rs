@@ -40,19 +40,24 @@ fn the_ancestor_slots_are_those_of_the_ancestors_holding_a_box_nearest_first() {
     assert_eq!(slots, [1, 0]);
 }
 
-/// Puts the subtree `boxes` into `placed`, with no kept placeholder.
-fn put(placed: &mut Placed, boxes: Vec<LayoutBox>, taken: &mut Taken) {
+/// Puts `boxes`, node `root`'s subtree, into `placed`, with no kept
+/// placeholder.
+fn put(placed: &mut Placed, (root, boxes): (u64, Vec<LayoutBox>), taken: &mut Taken) {
     let mut scratch = BuildScratch::new();
     scratch.boxes = boxes;
     let kept = rustc_hash::FxHashMap::default();
-    placed.put_subtree(&mut scratch, &kept, (taken, &mut Vec::new()));
+    placed.put_subtree(
+        (NodeId(root), &mut scratch),
+        &kept,
+        (taken, &mut Vec::new()),
+    );
 }
 
 /// Builds node 2's subtree again in `placed` as `built`.
 fn rebuilt_at_node_2(placed: &mut Placed, built: &[(u64, &[usize])]) -> Taken {
     let mut taken = Taken::default();
     placed.take_subtree(1, &mut taken);
-    put(placed, tree(built), &mut taken);
+    put(placed, (2, tree(built)), &mut taken);
     placed.free_taken(&taken);
     taken
 }
@@ -97,7 +102,7 @@ fn the_freed_slots_are_given_in_ascending_order() {
     placed.take_subtree(0, &mut taken);
 
     // When: node 1 is built again with no child
-    put(&mut placed, tree(&[(1, &[])]), &mut taken);
+    put(&mut placed, (1, tree(&[(1, &[])])), &mut taken);
     let freed: Vec<usize> = (taken.unclaimed().into_iter())
         .map(|(slot, _)| slot)
         .collect();
@@ -109,8 +114,8 @@ fn the_freed_slots_are_given_in_ascending_order() {
 
 #[test]
 #[should_panic(
-    expected = "with no box: expected its root's first; the slots taken out and not \
-                           yet put back are [(1, Element(NodeId(2))), (2, Element(NodeId(3)))]"
+    expected = "the subtree of NodeId(2) was put with no box: expected its root's first; \
+                the slots taken out and not yet put back are [(1, Element(NodeId(2))), (2, Element(NodeId(3)))]"
 )]
 fn a_subtree_put_with_no_box_is_refused_naming_the_slots_taken_out() {
     // Given: node 2's subtree taken out of slots 1 and 2
@@ -119,13 +124,13 @@ fn a_subtree_put_with_no_box_is_refused_naming_the_slots_taken_out() {
     placed.take_subtree(1, &mut taken);
 
     // When: it is put back as nothing
-    put(&mut placed, Vec::new(), &mut taken);
+    put(&mut placed, (2, Vec::new()), &mut taken);
 }
 
 #[test]
 #[should_panic(
-    expected = "whose first box stands for the kept box in slot 1: expected its \
-                           root's, built again"
+    expected = "the subtree of NodeId(2) was put with a first box that stands for the kept \
+                box in slot 1: expected its root's, built again"
 )]
 fn a_subtree_put_with_a_kept_box_for_its_root_is_refused_naming_its_slot() {
     // Given: node 2's box kept in slot 1
@@ -136,5 +141,9 @@ fn a_subtree_put_with_a_kept_box_for_its_root_is_refused_naming_its_slot() {
 
     // When: a subtree is put whose first box stands for it
     let mut taken = Taken::default();
-    placed.put_subtree(&mut scratch, &kept, (&mut taken, &mut Vec::new()));
+    placed.put_subtree(
+        (NodeId(2), &mut scratch),
+        &kept,
+        (&mut taken, &mut Vec::new()),
+    );
 }

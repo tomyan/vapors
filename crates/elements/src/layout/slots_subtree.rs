@@ -4,6 +4,7 @@
 //! vacant. Slots outside the taken subtrees are not touched.
 
 use rustc_hash::{FxHashMap, FxHashSet};
+use vapors_dom::NodeId;
 
 use super::super::build_scratch::BuildScratch;
 use super::super::owners::KeptChildren;
@@ -102,10 +103,10 @@ impl Placed {
         children
     }
 
-    /// Puts `scratch`'s boxes, in pre-order with the subtree's root
-    /// first, into slots, leaving the list empty with its storage: a key
-    /// `taken` holds takes its slot, a new key the lowest vacant slot or
-    /// a new one. A box at an index `kept` names
+    /// Puts `scratch`'s boxes, those of `root`'s subtree in pre-order with
+    /// its own first, into slots, leaving the list empty with its
+    /// storage: a key `taken` holds takes its slot, a new key the lowest
+    /// vacant slot or a new one. A box at an index `kept` names
     /// is a placeholder for the kept box in the slot it gives, which
     /// stays as it is. Appends the slot of each box built to `put`, in
     /// the subtree's order, and returns its root's. The keys and slots
@@ -117,14 +118,14 @@ impl Placed {
     /// for the first (`root_slot`).
     pub(crate) fn put_subtree(
         &mut self,
-        scratch: &mut BuildScratch,
+        (root, scratch): (NodeId, &mut BuildScratch),
         kept: &FxHashMap<usize, usize>,
         (taken, put): (&mut Taken, &mut Vec<usize>),
     ) -> usize {
         let BuildScratch { boxes, keys, to } = scratch;
         keys_into(boxes, keys);
         self.targets((keys, kept), taken, to);
-        let root = root_slot(to, kept, taken);
+        let root_slot = root_slot(root, (to, kept), taken);
         put.reserve(boxes.len() - kept.len());
         for (index, layout_box) in boxes.drain(..).enumerate() {
             if !kept.contains_key(&index) {
@@ -134,7 +135,7 @@ impl Placed {
         }
         keys.clear();
         to.clear();
-        root
+        root_slot
     }
 
     /// The slot each of the boxes with `keys` goes to, written into
@@ -233,20 +234,26 @@ impl Placed {
     }
 }
 
-/// The slot of a subtree's root, the first of `to`, or a panic naming
-/// the slots there are: a subtree is put with its root's box first, built
-/// again, never one that stands for a `kept` box.
-fn root_slot(to: &[usize], kept: &FxHashMap<usize, usize>, taken: &Taken) -> usize {
+/// The slot of `root`'s box, the first of `to`, or a panic naming `root`
+/// and the slots there are: a subtree is put with its root's box first,
+/// built again, never one that stands for a `kept` box.
+fn root_slot(
+    root: NodeId,
+    (to, kept): (&[usize], &FxHashMap<usize, usize>),
+    taken: &Taken,
+) -> usize {
     if let Some(slot) = kept.get(&0) {
         panic!(
-            "a subtree was put whose first box stands for the kept box in slot {slot}: expected \
-             its root's, built again (layout/slots_subtree.rs); reproduce with `cargo xtask test`"
+            "the subtree of {root:?} was put with a first box that stands for the kept box in \
+             slot {slot}: expected its root's, built again (layout/slots_subtree.rs); reproduce \
+             with `cargo xtask test`"
         );
     }
     to.first().copied().unwrap_or_else(|| {
         panic!(
-            "a subtree was put with no box: expected its root's first; the slots taken out and \
-             not yet put back are {:?} (layout/slots_subtree.rs); reproduce with `cargo xtask test`",
+            "the subtree of {root:?} was put with no box: expected its root's first; the slots \
+             taken out and not yet put back are {:?} (layout/slots_subtree.rs); reproduce with \
+             `cargo xtask test`",
             taken.unclaimed()
         )
     })
