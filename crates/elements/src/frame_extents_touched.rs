@@ -74,21 +74,22 @@ impl Extents {
 
     /// The `touched` frames taken out, each with its entries but those of
     /// `steps`, which are counted out and their records cleared; a panic
-    /// when one of these entries is not under its step's label or has no
-    /// record (`unrecorded`), or a record's entry is in none of the frames
-    /// (`unheld`). A record naming another of the `touched` frames than
-    /// its entry's is not noticed.
+    /// when an entry in these frames has no record, its step patched or
+    /// not, or is not under the label its step is patched under
+    /// (`unrecorded`), and when the entry a step of `steps` has a record
+    /// of is in none of them (`unheld`). A record naming another of the
+    /// `touched` frames than its entry's is not noticed.
     fn taken_frames(
         &mut self,
         touched: &FxHashSet<usize>,
         steps: &[(Label, Step)],
     ) -> FxHashMap<usize, Vec<Entry>> {
         // the label each step with a record is patched under, taken out
-        // as its entry is found. Read 2026-12-15 with a list of the same
-        // steps beside the map (7c1e2572, #727), the two cost about 0.34
-        // million instructions of a benchmark frame that shows 750 of
-        // 3,000 rows and 0.19 million of one that hides them. The map
-        // alone (8d3b8d74) read within 0.4 million of that form
+        // as its entry is found. An earlier form, with a list of the same
+        // steps beside the map, cost about 0.34 million instructions of a
+        // benchmark frame that shows 750 of 3,000 rows and 0.19 million of
+        // one that hides them (read 2026-12-15, #727); this form's own
+        // cost was not told apart from that
         let mut labels: FxHashMap<(usize, usize), Label> = (steps.iter())
             .filter(|&&(_, step)| self.at_mut(step).take().is_some())
             .map(|&(label, step)| (step_key(step), label))

@@ -218,5 +218,9 @@ mod moves_tests;
 mod touched_tests;
 
 #[cfg(test)]
+#[path = "frame_extents_refused_tests.rs"]
+mod refused_tests;
+
+#[cfg(test)]
 #[path = "frame_extents_once_tests.rs"]
 mod once_tests;
