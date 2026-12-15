@@ -4,6 +4,7 @@
 mod asked;
 mod baseline_row;
 mod boxes;
+mod build_scratch;
 mod calcs;
 mod child_edits;
 mod child_edits_check;

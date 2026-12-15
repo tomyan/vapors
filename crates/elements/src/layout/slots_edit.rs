@@ -7,7 +7,8 @@ use rustc_hash::FxHashMap;
 use taffy::Display;
 use vapors_dom::NodeId;
 
-use super::super::boxes::{Source, build, element_box};
+use super::super::boxes::{Source, build_into, element_box};
+use super::super::build_scratch::BuildScratch;
 use super::super::child_edits::Edits;
 use super::{Key, Placed, Taken};
 
@@ -37,7 +38,7 @@ impl Placed {
     /// not checked against these boxes (`Resolver::edits`).
     pub(crate) fn put_edited(
         &mut self,
-        source: &Source<'_>,
+        (source, scratch): (&Source<'_>, &mut BuildScratch),
         (owner, edits): (NodeId, &Edits),
         taken: &mut Taken,
     ) -> (Vec<usize>, Vec<usize>) {
@@ -60,7 +61,8 @@ impl Placed {
                 .child_removed(slot, removed, children.get(at).copied());
         }
         let mut put = vec![slot];
-        let inserted = self.put_inserted(source, (slot, &order.sequence), taken, &mut put);
+        let inserted =
+            self.put_inserted((source, scratch), (slot, &order.sequence), taken, &mut put);
         if let Some(shared) = shared {
             inserted.splice_into(&mut children, shared);
         }
@@ -83,7 +85,7 @@ impl Placed {
     /// not by a search and an insert per child (action 49).
     fn put_inserted(
         &mut self,
-        source: &Source<'_>,
+        (source, scratch): (&Source<'_>, &mut BuildScratch),
         (owner, sequence): (usize, &[Insert]),
         taken: &mut Taken,
         put: &mut Vec<usize>,
@@ -91,7 +93,8 @@ impl Placed {
         let mut inserted = Inserted::default();
         for &(child, previous) in sequence {
             let after = previous.map(|p| self.slot_held(p, taken));
-            let built = self.put_subtree(build(source, child), &FxHashMap::default(), taken);
+            build_into(source, child, scratch);
+            let built = self.put_subtree(&mut scratch.boxes, &FxHashMap::default(), taken);
             inserted.put_after(after, built[0]);
             self.lanes
                 .borrow_mut()

@@ -102,7 +102,7 @@ impl Placed {
     }
 
     /// Puts `built`, boxes in pre-order with the subtree's root first,
-    /// into slots: a key `taken` holds takes its slot, a new key the
+    /// into slots, leaving the list empty with its storage: a key `taken` holds takes its slot, a new key the
     /// lowest vacant slot or a new one. A box at an index `kept` names
     /// is a placeholder for the kept box in the slot it gives, which
     /// stays as it is. Returns the slot of each box built, in `built`'s
@@ -113,14 +113,14 @@ impl Placed {
     /// moved without a mark on its old parent.
     pub(crate) fn put_subtree(
         &mut self,
-        built: Vec<LayoutBox>,
+        built: &mut Vec<LayoutBox>,
         kept: &FxHashMap<usize, usize>,
         taken: &mut Taken,
     ) -> Vec<usize> {
-        let keys = keys(&built);
+        let keys = keys(built);
         let to = self.targets(&keys, kept, taken);
         let mut put = Vec::with_capacity(built.len() - kept.len());
-        for (index, layout_box) in built.into_iter().enumerate() {
+        for (index, layout_box) in built.drain(..).enumerate() {
             if !kept.contains_key(&index) {
                 self.put_box(layout_box, (keys[index], to[index]), &to);
                 put.push(to[index]);

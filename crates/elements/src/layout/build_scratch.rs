@@ -1,0 +1,42 @@
+//! What one rebuild builds its rows in (`rebuild.rs`, `put_owners`): a
+//! boxes list filled for a row, drained into the slots, and filled
+//! again for the next. A row's boxes are not counted before they are
+//! built (an element with `display: none` makes none, inline children
+//! join a run, an empty run makes none), so a list made for each row
+//! was grown as it filled, at 4, 8, 16 and 32 boxes, each growth moving
+//! the boxes built so far; one list reaches its size at the first rows
+//! and is moved no more.
+//!
+//! Scratch only: it is made by the rebuild that uses it and dropped
+//! when that returns, and it is empty whenever a build takes it.
+
+use super::LayoutBox;
+
+/// The lists one rebuild fills for each subtree it builds.
+pub(crate) struct BuildScratch {
+    /// The subtree being built, in pre-order, its root first; empty
+    /// between a put and the next build.
+    pub(super) boxes: Vec<LayoutBox>,
+}
+
+impl BuildScratch {
+    /// Empty lists, for one rebuild or one build.
+    pub(crate) fn new() -> Self {
+        Self { boxes: Vec::new() }
+    }
+
+    /// Refuses a build into lists the last put left something in: its
+    /// boxes would be put again under this subtree. Notes, for the
+    /// tests, a build that starts with no storage to build into.
+    pub(super) fn taken_empty(&self) {
+        if self.boxes.capacity() == 0 {
+            super::boxes::note_list();
+        }
+        debug_assert!(
+            self.boxes.is_empty(),
+            "a build was given a boxes list still holding {} boxes of the subtree built before: \
+             `Placed::put_subtree` drains it (layout/build_scratch.rs)",
+            self.boxes.len()
+        );
+    }
+}

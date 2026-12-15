@@ -44,7 +44,11 @@ fn the_ancestor_slots_are_those_of_the_ancestors_holding_a_box_nearest_first() {
 fn rebuilt_at_node_2(placed: &mut Placed, built: &[(u64, &[usize])]) -> Taken {
     let mut taken = Taken::default();
     placed.take_subtree(1, &mut taken);
-    placed.put_subtree(tree(built), &rustc_hash::FxHashMap::default(), &mut taken);
+    placed.put_subtree(
+        &mut tree(built),
+        &rustc_hash::FxHashMap::default(),
+        &mut taken,
+    );
     placed.free_taken(&taken);
     taken
 }
@@ -90,7 +94,7 @@ fn the_freed_slots_are_given_in_ascending_order() {
 
     // When: node 1 is built again with no child
     placed.put_subtree(
-        tree(&[(1, &[])]),
+        &mut tree(&[(1, &[])]),
         &rustc_hash::FxHashMap::default(),
         &mut taken,
     );
