@@ -210,3 +210,7 @@ mod moves_tests;
 #[cfg(test)]
 #[path = "frame_extents_touched_tests.rs"]
 mod touched_tests;
+
+#[cfg(test)]
+#[path = "frame_extents_once_tests.rs"]
+mod once_tests;

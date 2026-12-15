@@ -8,10 +8,12 @@
 //! hold more than half the short entries: the whole index is then made
 //! afresh, as before.
 
+use std::borrow::Cow;
+
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{Entry, Extents, FrameIndex, entry};
-use crate::drawn_steps::draws;
+use crate::drawn_steps::{draws, kind};
 use crate::kept_box::KeptBox;
 use crate::paint_labels::Label;
 use crate::paint_order::Step;
@@ -27,7 +29,7 @@ impl Extents {
         steps: &[(Label, Step)],
         boxes: &[Option<KeptBox>],
     ) -> bool {
-        let steps = once_each(steps);
+        let steps = once_each(steps, self.at.len());
         let drawing = steps.iter().filter(|&&(_, step)| draws(boxes, step));
         let fresh: Vec<(usize, Entry)> = drawing
             .map(|&(label, step)| entry(label, step, boxes))
@@ -78,7 +80,6 @@ impl Extents {
         touched: &FxHashSet<usize>,
         steps: &[(Label, Step)],
     ) -> FxHashMap<usize, Vec<Entry>> {
-        let labels: FxHashSet<Label> = steps.iter().map(|&(label, _)| label).collect();
         let recorded: Vec<(Label, Step)> = steps
             .iter()
             .copied()
@@ -93,7 +94,7 @@ impl Extents {
             self.blocks -= index.entries.block_count();
             let entries = index.entries.iter().copied().chain(index.tall);
             let (out, stay): (Vec<Entry>, Vec<Entry>) =
-                entries.partition(|entry| labels.contains(&entry.label));
+                entries.partition(|entry| self.at_of(entry.step).is_none());
             for entry in &out {
                 self.count_out(entry);
                 self.span_out(frame, entry);
@@ -138,12 +139,24 @@ impl Extents {
     }
 }
 
-/// `steps` with each label once, at its first place.
-fn once_each(steps: &[(Label, Step)]) -> Vec<(Label, Step)> {
-    let mut seen = FxHashSet::default();
-    steps
-        .iter()
-        .copied()
-        .filter(|&(label, _)| seen.insert(label))
-        .collect()
+/// `steps` with each step once, its first: a scroll container painted
+/// again is named for its box and again for its thumbs. Told by a list
+/// of the `slots` slots' steps seen, and `steps` itself when no step
+/// repeats, as in a show of 750 rows (a set of their 27,007 labels and
+/// a copy of the list were made to find that).
+pub(super) fn once_each(steps: &[(Label, Step)], slots: usize) -> Cow<'_, [(Label, Step)]> {
+    let mut seen = vec![[false; 3]; slots];
+    let mut first = |step: Step| {
+        let seen = seen.get_mut(step.index()).map(|slot| &mut slot[kind(step)]);
+        // a step past the slots is refused where its record is taken
+        // (`at_mut`), not here
+        seen.is_none_or(|seen| !std::mem::replace(seen, true))
+    };
+    let Some(repeat) = steps.iter().position(|&(_, step)| !first(step)) else {
+        return Cow::Borrowed(steps);
+    };
+    let mut once = steps[..repeat].to_vec();
+    let rest = steps[repeat + 1..].iter().copied();
+    once.extend(rest.filter(|&(_, step)| first(step)));
+    Cow::Owned(once)
 }
