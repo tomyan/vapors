@@ -52,6 +52,7 @@ fn twenty_rows_put_in_one_update_are_walked_with_no_list_a_row() {
     // Then: as many node lists were made for twenty as for one (the
     // debug build's checks make their own, the same number whatever the
     // rows), and each added element was restyled once
+    assert!(one > 0, "the count of node lists counts none");
     assert_eq!(twenty, one);
     assert_eq!(restyled, 20 * 2, "two elements a row");
 }

@@ -42,20 +42,22 @@ impl Source<'_> {
 
 #[cfg(test)]
 thread_local! {
-    /// How many builds this thread has started with no storage for
-    /// their boxes.
+    /// How many of the lists its builds fill (`BuildScratch`: boxes,
+    /// keys and slots) this thread has started a build with no storage
+    /// for.
     static LISTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// Notes a build that starts with no storage for its boxes, for the
-/// tests of the rebuilds that must make one list for all their rows.
+/// Notes one list that a build starts with no storage for, for the
+/// tests of the rebuilds that must make one set of lists for all their
+/// rows: a build with new lists notes three.
 pub(crate) fn note_list() {
     #[cfg(test)]
     LISTS.with(|lists| lists.set(lists.get() + 1));
 }
 
-/// How many builds this thread has started with no storage for their
-/// boxes.
+/// How many lists this thread's builds have started with no storage
+/// for.
 #[cfg(test)]
 pub(crate) fn lists_made() -> usize {
     LISTS.with(std::cell::Cell::get)

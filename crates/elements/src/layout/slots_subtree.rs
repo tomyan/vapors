@@ -102,9 +102,10 @@ impl Placed {
         children
     }
 
-    /// Puts `built`, boxes in pre-order with the subtree's root first,
-    /// into slots, leaving the list empty with its storage: a key `taken` holds takes its slot, a new key the
-    /// lowest vacant slot or a new one. A box at an index `kept` names
+    /// Puts `scratch`'s boxes, in pre-order with the subtree's root
+    /// first, into slots, leaving the list empty with its storage: a key
+    /// `taken` holds takes its slot, a new key the lowest vacant slot or
+    /// a new one. A box at an index `kept` names
     /// is a placeholder for the kept box in the slot it gives, which
     /// stays as it is. Appends the slot of each box built to `put`, in
     /// the subtree's order, and returns its root's. The keys and slots

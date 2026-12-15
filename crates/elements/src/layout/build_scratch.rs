@@ -41,7 +41,7 @@ impl BuildScratch {
 
     /// Refuses a build into lists the last put left something in: its
     /// boxes would be put again under this subtree. Notes, for the
-    /// tests, a build that starts with no storage to build into.
+    /// tests, each list that has no storage yet.
     pub(super) fn taken_empty(&self) {
         let unmade = [
             self.boxes.capacity(),

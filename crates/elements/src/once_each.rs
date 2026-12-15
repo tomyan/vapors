@@ -1,7 +1,6 @@
-//! Slots named more than once, made once each. An update hands paint
-//! lists that repeat a slot: a box built again is also among the slots
-//! whose clips were redone, and a scroll container is painted again
-//! and named again for its thumbs.
+//! Slots named more than once, made once each. The lists an update
+//! patches the element maps by (`kept_maps.rs`) repeat a slot: a box
+//! built again is also among the slots whose clips were redone.
 
 /// The `slots`, each once, where it is first named, in the order given;
 /// `count` is the number of slots there are.

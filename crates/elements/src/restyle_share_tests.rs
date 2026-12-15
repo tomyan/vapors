@@ -105,9 +105,9 @@ fn bars_bound_to_one_value_share_a_style_with_no_owned_key_made_after_the_first(
     let ((twenty, shared), (one, _)) = (styling_bars(&[4.0; 20]), styling_bars(&[4.0]));
 
     // Then: nineteen took the first bar's style, and looking it up made
-    // no owned key: as many were made for twenty as for one
+    // no owned key: the one made keeps the first bar's
     assert_eq!(shared, 19);
-    assert_eq!(twenty, one);
+    assert_eq!((twenty, one), (1, 1));
 }
 
 #[test]

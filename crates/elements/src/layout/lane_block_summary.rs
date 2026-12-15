@@ -147,8 +147,8 @@ impl Summary for BlockSummary {
     // every node it refolds, and whether the compiler inlined it there
     // changed with unrelated edits to the crate. Left as a call it is
     // about 7 million instructions of a frame that hides 750 rows of a
-    // 3,000-row list, a twentieth of the frame
-    // (fable-review/slice13/DIAGNOSIS.md, "The hide level: found").
+    // 3,000-row block list, a twentieth of the frame (read 2026-12-15 by
+    // an instruction counter around the benchmark's filter frames).
     #[inline]
     fn combine(&self, right: &Self, _gap: f64) -> Self {
         let (Some(left), Some(right)) = (self.0, right.0) else {

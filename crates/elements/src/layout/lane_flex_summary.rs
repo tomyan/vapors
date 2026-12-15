@@ -98,12 +98,10 @@ impl FlexSummary {
 }
 
 impl Summary for FlexSummary {
-    // Inlined on request: `LaneTree::fold` calls this for every sum of
-    // every node it refolds, and whether the compiler inlined it there
-    // changed with unrelated edits to the crate. Left as a call it is
-    // about 7 million instructions of a frame that hides 750 rows of a
-    // 3,000-row list, a twentieth of the frame
-    // (fable-review/slice13/DIAGNOSIS.md, "The hide level: found").
+    // Inlined on request, as the block lane's is and for its reason
+    // (`lane_block_summary.rs`): `LaneTree::fold` calls this for every
+    // sum of every node it refolds. The cost of leaving it as a call was
+    // read for the block lane only.
     #[inline]
     fn combine(&self, right: &Self, gap: f64) -> Self {
         let (Some(left), Some(right)) = (self.0, right.0) else {
