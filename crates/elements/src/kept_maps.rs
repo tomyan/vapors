@@ -60,6 +60,16 @@ fn patch(painted: &mut Painted, placed: Placed<'_>, changed: &ChangedSlots) -> u
 /// show of 750 rows names 27,004, every slot twice (rebuilt and
 /// redone), and they were sorted to drop the repeats.
 fn patched_slots(changed: &ChangedSlots, redone: &[usize], count: usize) -> Vec<usize> {
+    // Why all three lists are joined. Where the order was kept and its
+    // clips redone (`KeptOrder::reclipped`, and a splice, which calls
+    // it), every rebuilt and moved slot is a start of `Clips::redo_under`
+    // and so is among the redone: there the first two lists add nothing.
+    // Where the order was walked afresh after a splice was declined
+    // (`KeptOrder::of`), the redone are what the walk from slot 0
+    // reached, and that every rebuilt and moved slot is among them holds
+    // in every test of this crate but is not shown from the clip tree.
+    // So the rebuilt and moved lists stay; no test fails with the moved
+    // list left out.
     let all = changed.rebuilt.iter().chain(&changed.moved).chain(redone);
     crate::once_each::once_each(all.copied(), count).collect()
 }
