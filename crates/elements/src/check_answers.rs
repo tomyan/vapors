@@ -12,9 +12,12 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use rustc_hash::FxHashMap;
+
 use vapors_dom::{NodeId, StyleKey};
 
 use crate::arena::Arena;
+use crate::attributes::Attributes;
 use crate::check::{check_node, describe, style_attribute_refusal};
 use crate::node::Element;
 
@@ -26,7 +29,8 @@ const STYLE_TEXTS_PER_KEY: usize = 256;
 /// The answers kept per `StyleKey`, and how often each was reused.
 #[derive(Default)]
 pub(crate) struct CheckAnswers {
-    keys: HashMap<usize, KeyAnswers>,
+    /// By the key's address; looked up twice for every element checked.
+    keys: FxHashMap<usize, KeyAnswers>,
     /// Tree checks run fresh, reused; style checks run fresh, reused.
     counts: [usize; 4],
 }
@@ -69,7 +73,7 @@ struct TreeAnswer {
     declared: usize,
     tag: String,
     /// Every attribute but `style`, which `check_node` does not read.
-    attributes: Vec<(String, String)>,
+    attributes: Attributes,
     refused: Vec<String>,
     events: Vec<String>,
     refuses: bool,
@@ -80,9 +84,7 @@ impl TreeAnswer {
         Self {
             declared,
             tag: element.tag.to_string(),
-            attributes: without_style(element)
-                .map(|(k, v)| (k.to_owned(), v.to_owned()))
-                .collect(),
+            attributes: element.attributes.without("style"),
             refused: element.refused.clone(),
             events: element.listeners.iter().map(|(e, _)| e.clone()).collect(),
             refuses,
@@ -97,19 +99,8 @@ impl TreeAnswer {
                 .events
                 .iter()
                 .eq(element.listeners.iter().map(|(e, _)| e))
-            && self
-                .attributes
-                .iter()
-                .map(|(k, v)| (k.as_str(), v.as_str()))
-                .eq(without_style(element))
+            && (self.attributes).matches_without(&element.attributes, "style")
     }
-}
-
-fn without_style(element: &Element) -> impl Iterator<Item = (&str, &str)> {
-    element
-        .attributes
-        .iter()
-        .filter(|(name, _)| *name != "style")
 }
 
 /// `node`'s key and element, when a keyed element of its key's tag.

@@ -156,17 +156,26 @@ impl Document {
     /// Drops what is kept for `node` and its subtree, which leave the
     /// tree.
     pub(crate) fn forget_subtree(&mut self, node: NodeId, freed: bool) {
+        // A removal comes through here for every node of its subtree.
+        // The shapes are borrowed once for all of them, and a collection
+        // that holds nothing is not looked in: most pages have no scene
+        // anchor, no refusal and no shape.
+        let mut shapes = self.shapes.borrow_mut();
         for node in nodes(&self.arena, node) {
             if freed && !self.hover_fill_sites.is_empty() {
                 self.hover_fill_sites.remove(&node);
             }
             self.checks.forget(node);
-            self.shapes.borrow_mut().release(node);
+            shapes.release(node);
             if let Some(kept) = self.kept.as_mut() {
                 kept.styles.remove(node);
                 kept.used.remove(&node);
-                kept.scene.remove(&node);
-                kept.refused.remove(&node);
+                if !kept.scene.is_empty() {
+                    kept.scene.remove(&node);
+                }
+                if !kept.refused.is_empty() {
+                    kept.refused.remove(&node);
+                }
                 kept.calcs.forget(node);
             }
         }

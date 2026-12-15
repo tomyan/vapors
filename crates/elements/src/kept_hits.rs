@@ -128,6 +128,25 @@ impl KeptHits {
         }
     }
 
+    /// Makes room in each frame's list for the hits the boxes at
+    /// `labels` hold in it, once: a framed lane's row is a frame of its
+    /// own, and its list grown a hit at a time was moved about ten times
+    /// for one row. The room is what the growth rule gives for the count
+    /// (`slot_list.rs`), no more.
+    fn make_room(&mut self, labels: &[(Label, usize)], boxes: &[Option<KeptBox>]) {
+        let mut coming: FxHashMap<usize, usize> = FxHashMap::default();
+        for &(_, slot) in labels {
+            let kept = boxes.get(slot).and_then(Option::as_ref);
+            for (frame, _) in kept.into_iter().flat_map(framed) {
+                *coming.entry(frame).or_default() += 1;
+            }
+        }
+        for (frame, count) in coming {
+            let list = self.by_frame.entry(frame).or_default();
+            crate::slot_list::reserve(list, list.len() + count);
+        }
+    }
+
     /// Takes out the hits of the box step at `label`; them.
     pub(super) fn take(&mut self, label: Label) -> Vec<FramedHit> {
         self.rounded.remove(&label);
@@ -161,13 +180,20 @@ impl KeptHits {
         boxes: &[Option<KeptBox>],
     ) -> Vec<FramedHit> {
         let mut changed = Vec::new();
-        for (label, slot) in box_labels(slots, drawn) {
+        let labels = box_labels(slots, drawn);
+        // every old hit out first, then room made for the new ones, so
+        // that the room is for what each list will hold and no more
+        for &(label, _) in &labels {
             changed.extend(self.take(label));
+        }
+        self.make_room(&labels, boxes);
+        for (label, slot) in labels {
             let kept = boxes.get(slot).and_then(Option::as_ref);
-            let hits: Vec<FramedHit> = kept.into_iter().flat_map(framed).collect();
-            changed.extend_from_slice(&hits);
+            // read from the kept box twice, not listed in between
+            let hits = || kept.into_iter().flat_map(framed);
+            changed.extend(hits());
             let under = (kept.and_then(rounded_by), kept.and_then(shape));
-            self.put(label, hits.into_iter(), under);
+            self.put(label, hits(), under);
         }
         changed
     }

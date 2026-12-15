@@ -15,7 +15,7 @@ use crate::style::Sheets;
 /// `Rc<RefCell<Document>>`, which is what generated code takes.
 pub struct Document {
     pub(crate) arena: Arena,
-    pub(crate) hover_fill_sites: std::collections::HashSet<NodeId>,
+    pub(crate) hover_fill_sites: crate::node_map::NodeSet,
     pub(crate) keyed_texts: crate::keyed_texts::KeyedTexts,
     root: NodeId,
     body: NodeId,
@@ -134,7 +134,7 @@ impl Document {
         arena.place("new", root, body, None);
         Self {
             arena,
-            hover_fill_sites: std::collections::HashSet::default(),
+            hover_fill_sites: crate::node_map::NodeSet::default(),
             keyed_texts: crate::keyed_texts::KeyedTexts::default(),
             root,
             body,

@@ -45,8 +45,9 @@ impl DrawnSteps {
     /// its part in `boxes` now holds items or not.
     pub(crate) fn patch(&mut self, slots: impl Iterator<Item = usize>, boxes: &[Option<KeptBox>]) {
         for slot in slots {
-            let labelled: Vec<(Label, Step)> = self.labels_of(slot).collect();
-            for (label, step) in labelled {
+            // the labels are copied out before the walk (`labels_of`), so
+            // a step patched does not change what the walk gives
+            for (label, step) in self.labels_of(slot) {
                 self.patch_step(label, step, boxes);
             }
         }
@@ -140,8 +141,9 @@ impl DrawnSteps {
         self.labels.get(step.index())?[kind(step)]
     }
 
-    /// Slot `slot`'s steps that are in paint order, each with its label.
-    pub(crate) fn labels_of(&self, slot: usize) -> impl Iterator<Item = (Label, Step)> {
+    /// Slot `slot`'s steps that are in paint order, each with its label,
+    /// as they are now: the iterator holds a copy and borrows nothing.
+    pub(crate) fn labels_of(&self, slot: usize) -> impl Iterator<Item = (Label, Step)> + use<> {
         let labels = self.labels.get(slot).copied().unwrap_or_default();
         let steps = labels.into_iter().zip(steps_of(slot));
         steps.filter_map(|(label, step)| Some((label?, step)))

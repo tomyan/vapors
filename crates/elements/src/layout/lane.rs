@@ -80,6 +80,8 @@ impl<K: LaneKind> Lane<K> {
     /// An empty lane whose children sit `gap` apart, every child to be
     /// laid out at its first layout.
     pub(super) fn new(gap: f64) -> Self {
+        #[cfg(test)]
+        super::lane_unmade::note_made();
         Self {
             tree: LaneTree::new(gap),
             handles: FxHashMap::default(),
@@ -222,7 +224,9 @@ impl<K: LaneKind> Lane<K> {
     /// coordinates as before, a deep one off by up to 4 px at 52,000,000
     /// px, and only counted as a decline (`Placed::unframed`), not
     /// refused. Placement keeping deep rects exact without a lane frame
-    /// (f64 scroll-frame coordinates) retires this.
+    /// (f64 scroll-frame coordinates) retires this. A one-child
+    /// container under a lane this applies to is placed the same way
+    /// (`lane_lone.rs`, RELAXED there).
     pub(super) fn framing(&self, origin: f64, scale: f32) -> Option<Result<(), LaneDecline>> {
         let many = self.handles.len() >= FRAMED_CHILDREN;
         let framable = self.has_written() && (many || self.reaches_depth(origin));

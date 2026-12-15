@@ -42,12 +42,14 @@ mod lane_frame;
 mod lane_kind;
 mod lane_layout;
 mod lane_location;
+mod lane_lone;
 #[cfg(test)]
 mod lane_page;
 mod lane_refill;
 mod lane_set;
 mod lane_share;
 mod lane_tree;
+mod lane_unmade;
 mod lane_view;
 mod lane_write;
 #[cfg(debug_assertions)]
@@ -78,7 +80,7 @@ use vapors_text::FontSystem;
 
 pub(crate) use boxes::{Content, LayoutBox};
 pub(crate) use calcs::Calcs;
-pub(crate) use inline::{InlineRun, InlineSpan};
+pub(crate) use inline::{InlineRun, InlineSpan, ShapeHash};
 pub(crate) use keep::KeptBoxes;
 pub(crate) use lane_block_answer::narrow;
 pub(crate) use lane_layout::LaneCounts;
@@ -146,13 +148,13 @@ pub(crate) fn lay_out(
         stale: settling.built.into_iter().collect(),
         lane_counts: LaneCounts::default(),
         asides: lane_aside::Asides::default(),
+        under_many: 0,
     };
-    let changed = settling.changed;
     let available = Size {
         width: AvailableSpace::Definite(size.0),
         height: AvailableSpace::Definite(size.1),
     };
-    let settled = tree.settle(changed);
+    let settled = tree.settle(settling.changed);
     // With html `display: none` there is no box, so no root to lay out.
     if !tree.boxes.is_empty() {
         compute_root_layout(&mut tree, NodeId::from(0usize), available);

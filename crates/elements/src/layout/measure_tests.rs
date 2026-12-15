@@ -25,6 +25,7 @@ fn run(text: &str) -> InlineRun {
         style,
         visible: true,
         spans: Vec::new(),
+        hashed: crate::layout::ShapeHash::default(),
     }
 }
 

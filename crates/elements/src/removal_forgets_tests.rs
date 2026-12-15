@@ -82,3 +82,88 @@ fn a_removed_subtree_s_hover_site_refusing_node_and_calc_are_all_forgotten() {
     doc.update(viewport())
         .expect("the refusing node left with the group");
 }
+
+/// The page's hover site with an entry forged in each collection that a
+/// plain page leaves empty: a scene anchor's used style, a refusal, an
+/// svg on the shapes route, a shape tick, and a shape it paints.
+fn forge_entries(doc: &mut Document, site: NodeId) -> vapors_scene::RuntimeRef {
+    let scene = crate::style::SceneUsed {
+        colour: vapors_scene::Color::from_rgba8(1, 2, 3, 255),
+        opacity: 1.0,
+        visible: true,
+        takes_pointer: true,
+        cursor: crate::style::Cursor::Default,
+    };
+    let kept = doc.kept.as_mut().expect("updated");
+    kept.scene.insert(site, scene);
+    kept.refused.insert(site, Vec::new());
+    let path = vapors_shapes::IconPath::parse("M0 0L4 0L0 4z").expect("parses");
+    let fill = vapors_shapes::Paint::Fill(vapors_shapes::FillRule::NonZero);
+    let mut shapes = doc.shapes.borrow_mut();
+    shapes.svgs.insert(site, None);
+    shapes.ticks.insert(site);
+    let painted = shapes
+        .use_for(site, &[("test", &path, fill, 1.0)])
+        .expect("acquired");
+    painted[0]
+}
+
+#[test]
+fn a_removed_node_s_scene_style_refusal_and_shapes_are_all_forgotten() {
+    // Given: every collection the removal may skip holds the site
+    let (mut doc, [group, site, _]) = page();
+    let shape = forge_entries(&mut doc, site);
+    assert!(
+        doc.shapes.borrow().get(shape).is_some(),
+        "the shape is live"
+    );
+
+    // When
+    doc.remove(group);
+
+    // Then
+    let kept = doc.kept.as_ref().expect("updated");
+    assert!(
+        !kept.scene.contains_key(&site),
+        "its scene style is still kept"
+    );
+    assert!(
+        !kept.refused.contains_key(&site),
+        "its refusal is still kept"
+    );
+    let shapes = doc.shapes.borrow();
+    assert!(!shapes.svgs.contains_key(&site), "its svg is still kept");
+    assert!(
+        !shapes.ticks.contains(&site),
+        "its shape tick is still kept"
+    );
+    assert!(
+        shapes.get(shape).is_none(),
+        "the shape it painted is still live"
+    );
+}
+
+#[test]
+fn a_node_that_stays_keeps_its_entries_when_another_is_removed() {
+    // Given: the site holds an entry in every collection, and a second group is added
+    let (mut doc, [_, site, refusing]) = page();
+    let shape = forge_entries(&mut doc, site);
+    let other = doc.create_element("div");
+    let body = doc.body();
+    doc.append(body, other);
+
+    // When: the other group and the refusing text are removed, not the site
+    doc.remove(other);
+    doc.remove(refusing);
+
+    // Then
+    let kept = doc.kept.as_ref().expect("updated");
+    assert!(kept.scene.contains_key(&site) && kept.refused.contains_key(&site));
+    let shapes = doc.shapes.borrow();
+    assert!(shapes.svgs.contains_key(&site) && shapes.ticks.contains(&site));
+    assert!(
+        shapes.get(shape).is_some(),
+        "the shape of a node that stays is live"
+    );
+    assert!(doc.hover_fill_sites.contains(&site));
+}

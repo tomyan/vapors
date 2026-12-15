@@ -45,6 +45,7 @@ pub(crate) fn paint(
         },
         visible: true,
         spans: Vec::new(),
+        hashed: crate::layout::ShapeHash::default(),
     };
     let layout = input.cache.layout(input.fonts, input.scale, &run, None);
     let content = crate::clip::content_box(&boxes[index], rects[index]);

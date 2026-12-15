@@ -5,6 +5,7 @@
 use vapors_dom::NodeId;
 use vapors_scene::Scene;
 
+use crate::few::Few;
 use crate::layout::BoxRect;
 use crate::painted::Painted;
 use crate::painting::Painting;
@@ -17,8 +18,8 @@ pub(crate) struct Part {
     pub(crate) scene: Scene,
     pub(crate) hits: Vec<(NodeId, BoxRect)>,
     /// Every element paints its cursor, `auto` included.
-    cursors: Vec<(NodeId, Cursor)>,
-    visible: Vec<NodeId>,
+    cursors: Few<(NodeId, Cursor)>,
+    visible: Few<NodeId>,
     /// Its inline elements' rects, range tracks and text origins, and its
     /// element's own rounded border box's radii, when it has any: three
     /// empty lists are 72 bytes a slot.
@@ -114,8 +115,12 @@ impl Part {
         for (node, _) in &rare.ranges {
             assert_framed(painted, *node, frame);
         }
-        painted.cursors.extend(self.cursors.iter().copied());
-        painted.visible.extend(self.visible.iter().copied());
+        painted
+            .cursors
+            .extend(self.cursors.as_slice().iter().copied());
+        painted
+            .visible
+            .extend(self.visible.as_slice().iter().copied());
         painted.rects.extend(rare.rects.iter().copied());
         painted.ranges.extend(rare.ranges.iter().copied());
         let origins = rare.text_origins.iter();
@@ -126,14 +131,14 @@ impl Part {
     /// Removes this part's entries from `painted`'s maps.
     pub(crate) fn leave(&self, painted: &mut Painted) {
         let rare = self.rare();
-        removed(&mut painted.cursors, &self.cursors);
+        removed(&mut painted.cursors, self.cursors.as_slice());
         removed(&mut painted.rects, &rare.rects);
         removed(&mut painted.ranges, &rare.ranges);
         removed(&mut painted.text_origins, &rare.text_origins);
         for (node, _) in &rare.rects {
             painted.node_frames.remove(node);
         }
-        for node in &self.visible {
+        for node in self.visible.as_slice() {
             painted.visible.remove(node);
         }
     }
