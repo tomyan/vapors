@@ -235,7 +235,7 @@ fn put_owner(
     match &owner.build {
         Build::Shallow(kept, _) => {
             let placeholders = build_shallow(source, owner.node, kept, scratch);
-            placed.put_subtree(scratch, &placeholders, (taken, put));
+            placed.put_subtree((owner.node, scratch), &placeholders, (taken, put));
             None
         }
         Build::Edited(edits) => {
@@ -247,7 +247,7 @@ fn put_owner(
         }
         Build::Full => {
             build_into(source, owner.node, scratch);
-            placed.put_subtree(scratch, &FxHashMap::default(), (taken, put));
+            placed.put_subtree((owner.node, scratch), &FxHashMap::default(), (taken, put));
             None
         }
     }
