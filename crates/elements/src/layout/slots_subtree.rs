@@ -119,7 +119,9 @@ impl Placed {
         kept: &FxHashMap<usize, usize>,
         (taken, put): (&mut Taken, &mut Vec<usize>),
     ) -> usize {
-        let BuildScratch { boxes, keys, to } = scratch;
+        let BuildScratch {
+            boxes, keys, to, ..
+        } = scratch;
         keys_into(boxes, keys);
         self.targets((keys, kept), taken, to);
         assert!(
