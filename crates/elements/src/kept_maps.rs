@@ -49,19 +49,19 @@ fn patch(painted: &mut Painted, placed: Placed<'_>, changed: &ChangedSlots) -> u
         .iter()
         .filter(|(_, key)| remove(painted, *key))
         .count();
-    let slots = patched_slots(changed, &placed.2.redone);
+    let slots = patched_slots(changed, &placed.2.redone, placed.0.len());
     let put = slots.into_iter().filter(|&slot| put(painted, placed, slot));
     removed + put.count()
 }
 
 /// The rebuilt and moved slots and those whose clips were `redone`,
-/// each once, in slot order.
-fn patched_slots(changed: &ChangedSlots, redone: &[usize]) -> Vec<usize> {
+/// each once, of `count` slots. Their order is the order they are
+/// named in: each one's entries go into maps, which keep no order. A
+/// show of 750 rows names 27,004, every slot twice (rebuilt and
+/// redone), and they were sorted to drop the repeats.
+fn patched_slots(changed: &ChangedSlots, redone: &[usize], count: usize) -> Vec<usize> {
     let all = changed.rebuilt.iter().chain(&changed.moved).chain(redone);
-    let mut slots: Vec<usize> = all.copied().collect();
-    slots.sort_unstable();
-    slots.dedup();
-    slots
+    crate::once_each::once_each(all.copied(), count).collect()
 }
 
 /// Removes an element's entries; whether `key` is an element's.
