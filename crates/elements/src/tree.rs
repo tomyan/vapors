@@ -103,6 +103,36 @@ impl Arena {
         })
     }
 
+    /// `root` and every node under it, root first, in document order,
+    /// without collecting them: walked along the links (first child,
+    /// else next sibling, else up to an ancestor's next sibling), and
+    /// ended at `root` whatever follows it.
+    pub(crate) fn each_under(&self, root: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+        std::iter::successors(Some(root), move |&node| self.next_under(root, node))
+    }
+
+    /// The node after `node` in the walk of `root`'s subtree.
+    fn next_under(&self, root: NodeId, node: NodeId) -> Option<NodeId> {
+        if let Some(child) = self.get(node, "each_under").first_child {
+            return Some(child);
+        }
+        let mut at = node;
+        while at != root {
+            let entry = self.get(at, "each_under");
+            if let Some(next) = entry.next {
+                return Some(next);
+            }
+            at = entry.parent?;
+        }
+        None
+    }
+
+    /// The elements among `each_under(root)`.
+    pub(crate) fn each_element_under(&self, root: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+        self.each_under(root)
+            .filter(|&node| self.get(node, "each_element_under").element().is_some())
+    }
+
     /// The children of `node`, in order.
     pub(crate) fn children(&self, node: NodeId) -> Vec<NodeId> {
         let mut out = Vec::new();
@@ -147,3 +177,7 @@ impl Arena {
 #[cfg(test)]
 #[path = "tree_free_tests.rs"]
 mod free_tests;
+
+#[cfg(test)]
+#[path = "tree_under_tests.rs"]
+mod under_tests;

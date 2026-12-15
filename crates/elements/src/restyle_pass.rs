@@ -9,7 +9,6 @@ use crate::style::UsedMap;
 use vapors_css::cascade::tracking_viewport_reads;
 use vapors_dom::NodeId;
 
-use crate::check::elements;
 use crate::document::Document;
 use crate::error::ElementError;
 use crate::restyle::{Dirty, Kept};
@@ -147,12 +146,29 @@ impl Document {
 
     /// Restyles `root` and every element below it, parents first;
     /// returns how many.
+    ///
+    /// The subtree's elements are listed before any is restyled, as a
+    /// restyle cannot run while the tree is being walked; the list is
+    /// one the document keeps for it (`Document::restyle_walk`), taken
+    /// empty and put back empty, so a subtree makes none of its own.
     fn restyle_subtree(&mut self, root: NodeId, viewport: Viewport) -> Result<usize, ElementError> {
-        let nodes = elements(&self.arena, root);
+        let mut nodes = std::mem::take(&mut self.restyle_walk);
+        if nodes.capacity() == 0 {
+            crate::check::note_walk_list();
+        }
+        debug_assert!(
+            nodes.is_empty(),
+            "the restyle pass's walk list still holds {} nodes of the subtree restyled before",
+            nodes.len()
+        );
+        nodes.extend(self.arena.each_element_under(root));
         for &node in &nodes {
             self.restyle_one(node, viewport)?;
         }
-        Ok(nodes.len())
+        let count = nodes.len();
+        nodes.clear();
+        self.restyle_walk = nodes;
+        Ok(count)
     }
 
     /// Restyles `node` alone; when its style changed, its children's
@@ -190,3 +206,7 @@ impl Document {
         Ok(changed)
     }
 }
+
+#[cfg(test)]
+#[path = "restyle_walk_tests.rs"]
+mod walk_tests;
