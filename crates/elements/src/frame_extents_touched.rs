@@ -74,7 +74,8 @@ impl Extents {
 
     /// The `touched` frames taken out, each with its entries but those of
     /// `steps`, which are counted out and their records cleared; a panic
-    /// naming a step whose record found no entry under its label.
+    /// when a step's entry is not under its label (`labels_agree`) or a
+    /// record has no entry.
     fn taken_frames(
         &mut self,
         touched: &FxHashSet<usize>,
@@ -84,6 +85,9 @@ impl Extents {
             .iter()
             .copied()
             .filter(|&(_, step)| self.at_mut(step).take().is_some())
+            .collect();
+        let labels = (recorded.iter())
+            .map(|&(label, step)| ((step.index(), kind(step)), label))
             .collect();
         let mut kept = FxHashMap::default();
         let mut gone = 0;
@@ -95,6 +99,7 @@ impl Extents {
             let entries = index.entries.iter().copied().chain(index.tall);
             let (out, stay): (Vec<Entry>, Vec<Entry>) =
                 entries.partition(|entry| self.at_of(entry.step).is_none());
+            labels_agree(&out, &labels);
             for entry in &out {
                 self.count_out(entry);
                 self.span_out(frame, entry);
@@ -105,9 +110,9 @@ impl Extents {
         assert_eq!(
             gone,
             recorded.len(),
-            "the extents index's touched frames hold {gone} entries under the labels of the \
-             {} patched steps it records (the first {:?}): a record and its entry disagree \
-             on a label (frame_extents_touched.rs); reproduce with `cargo xtask test`",
+            "the extents index's touched frames hold {gone} entries of the {} patched steps it \
+             records (the first {:?}): a record has no entry in its frame \
+             (frame_extents_touched.rs); reproduce with `cargo xtask test`",
             recorded.len(),
             recorded.first()
         );
@@ -136,6 +141,25 @@ impl Extents {
         index.sorted(short);
         self.blocks += index.entries.block_count();
         self.frames.insert(frame, index);
+    }
+}
+
+/// Panics, naming the step and both labels, when one of `out`, the
+/// entries of patched steps, is not under the label its step is patched
+/// under: `labels` holds those of the steps that had a record, by slot
+/// and step kind. The entry's label was not moved with its step's, or
+/// its record was lost.
+fn labels_agree(out: &[Entry], labels: &FxHashMap<(usize, usize), Label>) {
+    for entry in out {
+        let patched = labels.get(&(entry.step.index(), kind(entry.step)));
+        assert!(
+            patched == Some(&entry.label),
+            "the extents index's entry for {:?} is under label {}, and its step is patched \
+             with a record under {patched:?}: a label was changed without its entry's, or a \
+             record was lost (frame_extents_touched.rs); reproduce with `cargo xtask test`",
+            entry.step,
+            entry.label
+        );
     }
 }
 

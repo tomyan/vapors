@@ -185,3 +185,51 @@ fn a_slot_patched_twice_is_made_once() {
     // Then
     assert_fresh(&mut index, &boxes, (0, MANY));
 }
+
+/// `index` patched for every row as the painted page now paints, row 7's
+/// step and its label as `named` gives them.
+fn patched_with_row_7(index: &mut Extents, named: impl Fn((u64, Step)) -> (u64, Step)) {
+    let boxes = page(true);
+    let (steps, drawn) = drawn(&boxes);
+    let mut labelled: Vec<(u64, Step)> = (1..=MANY).flat_map(|n| drawn.labels_of(n)).collect();
+    for labelled in &mut labelled {
+        if labelled.1 == Step::Box(7) {
+            *labelled = named(*labelled);
+        }
+    }
+    index.patch(&labelled, (&drawn, steps.len()), &boxes);
+}
+
+#[test]
+#[should_panic(expected = "entry for Box(7) is under label")]
+fn a_step_patched_under_another_label_than_its_entrys_is_refused() {
+    // Given: every row's entry under its label
+    let mut index = extents(&page(true));
+
+    // When: row 7 is named under a label no entry was moved to
+    patched_with_row_7(&mut index, |(label, step)| (label + 1_000_000, step));
+}
+
+#[test]
+#[should_panic(expected = "entry for Box(7) is under label")]
+fn an_entry_of_a_patched_step_with_no_record_is_refused() {
+    // Given: row 7's record lost, its entry still in its frame
+    let mut index = extents(&page(true));
+    *index.at_mut(Step::Box(7)) = None;
+
+    // When
+    patched_with_row_7(&mut index, |named| named);
+}
+
+#[test]
+#[should_panic(expected = "a record has no entry in its frame")]
+fn a_record_of_a_patched_step_with_no_entry_is_refused() {
+    // Given: row 7 not painted, so with no entry, and a record of one
+    let mut boxes = page(true);
+    boxes[7] = None;
+    let mut index = extents(&boxes);
+    *index.at_mut(Step::Box(7)) = Some((frame_of(7), 0.0, false));
+
+    // When
+    patched_with_row_7(&mut index, |named| named);
+}
