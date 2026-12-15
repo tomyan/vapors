@@ -41,7 +41,11 @@ pub(crate) struct InlineRun {
 /// note about the run, not part of it: two runs are equal whatever they
 /// have noted, and a run changed after it noted a hash is refused in
 /// debug builds (`text_key.rs`), since it would be looked up by the hash
-/// of what it held before.
+/// of what it held before. A release build does not check: such a run
+/// would miss the cache and add an entry, never take another run's
+/// layout, since a key compares its parts as well as its hash
+/// (`Hashed::eq`). Nothing changes a run once `Collector::finish` has
+/// made it.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ShapeHash(std::cell::Cell<Option<(u32, u64)>>);
 

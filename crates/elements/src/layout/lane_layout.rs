@@ -196,6 +196,13 @@ impl BoxTree<'_> {
                 tree.fill_changed(c, lane, heights_changed)
             }
         })?;
+        // `under_lane` counts the box's children and `Lane::framing` the
+        // lane's: a filled lane holds every child, so they are one number
+        debug_assert_eq!(
+            lane.handles.len(),
+            self.boxes[slot].children.len(),
+            "the lane of slot {slot} was filled but does not hold every child of its box"
+        );
         let run = lane.tree.total();
         if K::writes(c) {
             lane.facts.top = K::top(c, &run);

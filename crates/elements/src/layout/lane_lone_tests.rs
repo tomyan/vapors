@@ -6,6 +6,7 @@ use vapors_dom::{Dom, NodeId};
 use vapors_text::FontSystem;
 
 use crate::document::Document;
+use crate::lane_decline::LaneDecline;
 use crate::layout::lane_page::{VIEWPORT, element};
 
 const CSS: &str = "body { margin: 0; } .row { height: 52px; } .holder { padding-top: 7px; } \
@@ -47,6 +48,11 @@ struct Page {
 /// body holding a `before` section, a list of `rows` rows and an `after`
 /// section, each section a block holding one holder; laid out once.
 fn page(rows: usize, kind: Row) -> Page {
+    styled(rows, kind, "")
+}
+
+/// `page`, with `css` after the page's own.
+fn styled(rows: usize, kind: Row, css: &str) -> Page {
     let mut doc = Document::new(FontSystem::bundle_only());
     let body = doc.body();
     let before = element(&mut doc, body, "before", None);
@@ -56,7 +62,8 @@ fn page(rows: usize, kind: Row) -> Page {
     let after = element(&mut doc, body, "after", None);
     let holder = element(&mut doc, after, "holder", None);
     element(&mut doc, holder, "leaf", None);
-    doc.add_stylesheet("page.css", CSS).expect("parses");
+    doc.add_stylesheet("page.css", &format!("{CSS} {css}"))
+        .expect("parses");
     doc.update(VIEWPORT).expect("updates");
     Page { doc, list, leaves }
 }
@@ -135,4 +142,38 @@ fn a_container_holding_a_lane_keeps_it_when_the_list_grows_past_32_rows() {
     let top = painted.border_box(page.leaves[3]).expect("a box").y;
     let exact = 7.0 + 3.0 * 52.0 + 7.0;
     assert!((top - exact).abs() < f32::EPSILON, "{top}");
+}
+
+#[test]
+fn under_a_list_that_declines_at_its_answer_a_one_child_container_holds_no_lane() {
+    // Given, When: 32 rows in a scrolling list whose first row ends
+    // above its content box: its lane lays every row out, then declines
+    // at its answer (`BeforeScrollOrigin`), and Taffy lays the list out,
+    // asking each row as the lane did
+    let before_origin = ".list { height: 40px; overflow: auto; padding: 2px; } \
+                         .row { height: 20px; } .row:first-child { margin-top: -30px; }";
+    let page = styled(32, Row::Plain, before_origin);
+
+    // Then: the list holds no lane, and neither does any row or holder
+    // under it, laid out while its lane was filling (case (a) of the
+    // relaxed guard at `lone_child_skips_lane`)
+    let counts = page.doc.update_counts();
+    assert_eq!(counts.lane_decline, Some(LaneDecline::BeforeScrollOrigin));
+    assert_eq!(lanes(&page.doc), AROUND - 1);
+}
+
+#[test]
+fn under_a_column_that_shrinks_its_rows_each_row_is_asked_again_and_holds_its_lane() {
+    // Given, When: 32 rows in a flex column shorter than its rows, which
+    // can shrink: its lane declines at its answer (`Shrinks`), and Taffy
+    // lays the column out, asking each row at its shrunken height
+    let shrinking = ".list { display: flex; flex-direction: column; height: 20px; } \
+                     .row { height: 30px; overflow: hidden; }";
+    let page = styled(32, Row::Plain, shrinking);
+
+    // Then: the column holds no lane; each row, laid out again with no
+    // lane filling above it, and each holder hold theirs
+    let counts = page.doc.update_counts();
+    assert_eq!(counts.lane_decline, Some(LaneDecline::Shrinks));
+    assert_eq!(lanes(&page.doc), AROUND - 1 + 2 * 32);
 }
