@@ -23,7 +23,7 @@ use vapors_dom::{KeyWinners, NodeId, StyleKey, Winners};
 use crate::Viewport;
 use crate::document::Document;
 use crate::error::ElementError;
-use crate::style::{Counted, ShareKey};
+use crate::style::Counted;
 use crate::update::environment;
 
 /// A key's rules in this `Kept`.
@@ -140,12 +140,15 @@ impl Document {
     /// Whether `node` is the first element of `key` in its conditional
     /// state this `Kept`; it is noted as seen.
     fn first_in_state(&mut self, node: NodeId, key: &'static StyleKey) -> bool {
-        let state = ShareKey {
-            parent: 0,
-            ..self.share_key(node, key)
-        };
+        let state = self.share_key(node, key).with_parent(0);
+        let kept = self.kept.as_ref().expect("restyle sets it");
+        if kept.shared.verified.get(&state).is_some() {
+            return false;
+        }
+        let state = state.owned();
         let kept = self.kept.as_mut().expect("restyle sets it");
-        kept.shared.verified.insert(state)
+        kept.shared.verified.insert(state, ());
+        true
     }
 
     /// `style` against the full cascade's: on the first element of a

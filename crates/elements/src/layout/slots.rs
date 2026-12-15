@@ -214,7 +214,15 @@ fn reached(boxes: &[LayoutBox]) -> Vec<bool> {
 
 /// Every box's key, by index, in boxes built in pre-order.
 pub(super) fn keys(boxes: &[LayoutBox]) -> Vec<Key> {
-    let mut keys = vec![Key::Text(NodeId(0), 0); boxes.len()];
+    let mut keys = Vec::new();
+    keys_into(boxes, &mut keys);
+    keys
+}
+
+/// `keys`, written into `keys`, which is empty.
+pub(super) fn keys_into(boxes: &[LayoutBox], keys: &mut Vec<Key>) {
+    debug_assert!(keys.is_empty(), "the keys list still holds a subtree's");
+    keys.resize(boxes.len(), Key::Text(NodeId(0), 0));
     for (index, layout_box) in boxes.iter().enumerate() {
         if let Content::Element(node) = layout_box.content {
             keys[index] = Key::Element(node);
@@ -227,7 +235,6 @@ pub(super) fn keys(boxes: &[LayoutBox]) -> Vec<Key> {
             }
         }
     }
-    keys
 }
 
 #[path = "slots_edit.rs"]

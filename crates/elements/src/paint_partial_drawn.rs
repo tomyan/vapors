@@ -36,9 +36,20 @@ pub(crate) fn drawn_updated(
         spliced_into(painted, &order.splice_edits);
         painted.splice_patched = true;
     }
+    // The drawing steps are patched before the extents index, and read
+    // its records for which steps drew before this paint: once the
+    // index is patched its records tell what draws now.
+    let extents = &painted.extents;
+    debug_assert!(
+        !extents.patched(),
+        "the extents index was patched in this paint before the drawing steps, which read its \
+         records for the steps that drew before the paint (paint_partial_drawn.rs \
+         drawn_updated); reproduce with `cargo xtask test`"
+    );
+    let drew = |step| extents.holds(step);
     painted
         .drawn
-        .patch(patched.iter().copied(), &painted.kept_boxes);
+        .patch(patched.iter().copied(), &painted.kept_boxes, drew);
     extents_patched(painted, patched);
     painted.hits_changed = hits_patched(painted, &patched[..with_hits], spliced);
     batches_patched(painted, patched);

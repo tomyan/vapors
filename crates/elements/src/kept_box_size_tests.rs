@@ -48,12 +48,24 @@ pub(crate) fn of(doc: &Document, element: NodeId) -> &KeptBox {
         .expect("the element's kept box")
 }
 
+/// RELAXED from 224 bytes (2026-12-15, entry 321). A part's one hit is
+/// held in the slot (`kept_part.rs`, `Few`), which costs 8 bytes a slot:
+/// a list is 24 bytes, and a hit held in place is 24 with a tag beside
+/// it, because neither a `NodeId` (any `u64`) nor a rect's four `f32`
+/// leaves a spare value to tell "none" and "more" by. For those 8 bytes
+/// each box with one hit stops holding a heap block of 96 (room for
+/// four hits): in a show of 750 rows, 9,752 of 13,502 painted boxes.
+/// What would retire this: a spare value in the hit (a `NodeId` that
+/// cannot be zero, say), so the tag costs nothing and the bound goes
+/// back to 224.
 #[test]
-fn a_kept_box_slot_holds_at_most_224_bytes() {
+fn a_kept_box_slot_holds_at_most_232_bytes() {
+    let slot = std::mem::size_of::<Option<KeptBox>>();
     assert!(
-        std::mem::size_of::<Option<KeptBox>>() <= 224,
-        "{} bytes",
-        std::mem::size_of::<Option<KeptBox>>()
+        slot <= 232,
+        "a kept box slot is {slot} bytes, over 232: the bound was 224 before a part's one hit \
+         was held in place, which is the only growth allowed for (kept_box_size_tests.rs, \
+         kept_part.rs); every slot of the page pays for what is added here"
     );
 }
 

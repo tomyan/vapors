@@ -9,6 +9,7 @@ use rustc_hash::FxHashMap;
 use taffy::{Display, Style};
 use vapors_dom::NodeId;
 
+use super::build_scratch::BuildScratch;
 use super::inline::{Collector, InlineSpan};
 pub(crate) use super::layout_box::{Content, LayoutBox};
 use super::owners::KeptChildren;
@@ -39,23 +40,55 @@ impl Source<'_> {
     }
 }
 
-/// Builds the boxes under `root`; box 0 is the root's.
-pub(crate) fn build(source: &Source<'_>, root: NodeId) -> Vec<LayoutBox> {
-    let mut boxes = Vec::new();
-    add_element(source, root, &mut boxes, None);
-    boxes
+#[cfg(test)]
+thread_local! {
+    /// How many of the lists its builds fill (`BuildScratch`: boxes,
+    /// keys and slots) this thread has started a build with no storage
+    /// for.
+    static LISTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// Builds `owner`'s box and its children's, with a placeholder for
-/// each `kept` child in place of its subtree; the boxes, and each
-/// placeholder's index with the kept child's slot.
+/// Notes one list that a build starts with no storage for, for the
+/// tests of the rebuilds that must make one set of lists for all their
+/// rows: a build with new lists notes three.
+pub(crate) fn note_list() {
+    #[cfg(test)]
+    LISTS.with(|lists| lists.set(lists.get() + 1));
+}
+
+/// How many lists this thread's builds have started with no storage
+/// for.
+#[cfg(test)]
+pub(crate) fn lists_made() -> usize {
+    LISTS.with(std::cell::Cell::get)
+}
+
+/// Builds the boxes under `root`; box 0 is the root's.
+pub(crate) fn build(source: &Source<'_>, root: NodeId) -> Vec<LayoutBox> {
+    let mut scratch = BuildScratch::new();
+    build_into(source, root, &mut scratch);
+    scratch.boxes
+}
+
+/// Builds the boxes under `root` into `scratch`'s list, which is empty;
+/// box 0 is the root's.
+pub(crate) fn build_into(source: &Source<'_>, root: NodeId, scratch: &mut BuildScratch) {
+    scratch.taken_empty();
+    add_element(source, root, &mut scratch.boxes, None);
+}
+
+/// Builds `owner`'s box and its children's into `scratch`'s list, which
+/// is empty, with a placeholder for each `kept` child in place of its
+/// subtree; each placeholder's index with the kept child's slot.
 pub(crate) fn build_shallow(
     source: &Source<'_>,
     owner: NodeId,
     kept: &KeptChildren,
-) -> (Vec<LayoutBox>, FxHashMap<usize, usize>) {
-    let mut boxes = Vec::new();
-    add_element(source, owner, &mut boxes, Some(kept));
+    scratch: &mut BuildScratch,
+) -> FxHashMap<usize, usize> {
+    scratch.taken_empty();
+    let boxes = &mut scratch.boxes;
+    add_element(source, owner, boxes, Some(kept));
     let placeholder = |&index: &usize| match boxes[index].content {
         Content::Element(node) => Some((index, *kept.get(&node)?)),
         _ => None,
@@ -63,8 +96,7 @@ pub(crate) fn build_shallow(
     let placeholders = boxes
         .first()
         .map(|owner| owner.children.iter().filter_map(placeholder));
-    let placeholders = placeholders.into_iter().flatten().collect();
-    (boxes, placeholders)
+    placeholders.into_iter().flatten().collect()
 }
 
 #[allow(clippy::too_many_lines)] // the one box built from every style field layout reads

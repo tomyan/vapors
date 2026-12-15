@@ -8,10 +8,12 @@
 //! hold more than half the short entries: the whole index is then made
 //! afresh, as before.
 
+use std::borrow::Cow;
+
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{Entry, Extents, FrameIndex, entry};
-use crate::drawn_steps::draws;
+use crate::drawn_steps::{draws, kind};
 use crate::kept_box::KeptBox;
 use crate::paint_labels::Label;
 use crate::paint_order::Step;
@@ -27,7 +29,7 @@ impl Extents {
         steps: &[(Label, Step)],
         boxes: &[Option<KeptBox>],
     ) -> bool {
-        let steps = once_each(steps);
+        let steps = once_each(steps, self.at.len());
         let drawing = steps.iter().filter(|&&(_, step)| draws(boxes, step));
         let fresh: Vec<(usize, Entry)> = drawing
             .map(|&(label, step)| entry(label, step, boxes))
@@ -72,20 +74,22 @@ impl Extents {
 
     /// The `touched` frames taken out, each with its entries but those of
     /// `steps`, which are counted out and their records cleared; a panic
-    /// naming a step whose record found no entry under its label.
+    /// when an entry and a record disagree (`unrecorded`, `unheld`).
     fn taken_frames(
         &mut self,
         touched: &FxHashSet<usize>,
         steps: &[(Label, Step)],
     ) -> FxHashMap<usize, Vec<Entry>> {
-        let labels: FxHashSet<Label> = steps.iter().map(|&(label, _)| label).collect();
-        let recorded: Vec<(Label, Step)> = steps
-            .iter()
-            .copied()
-            .filter(|&(_, step)| self.at_mut(step).take().is_some())
+        // the label each step with a record is patched under, taken out
+        // as its entry is found. Such a map and a list of the same steps
+        // cost about 0.34 million instructions of a benchmark frame that
+        // shows 750 of 3,000 rows and 0.19 million of one that hides them
+        // (read 2026-12-15 at 7c1e2572, #727)
+        let mut labels: FxHashMap<(usize, usize), Label> = (steps.iter())
+            .filter(|&&(_, step)| self.at_mut(step).take().is_some())
+            .map(|&(label, step)| (step_key(step), label))
             .collect();
         let mut kept = FxHashMap::default();
-        let mut gone = 0;
         for &frame in touched {
             let Some(index) = self.frames.remove(&frame) else {
                 continue;
@@ -93,23 +97,20 @@ impl Extents {
             self.blocks -= index.entries.block_count();
             let entries = index.entries.iter().copied().chain(index.tall);
             let (out, stay): (Vec<Entry>, Vec<Entry>) =
-                entries.partition(|entry| labels.contains(&entry.label));
+                entries.partition(|entry| self.at_of(entry.step).is_none());
             for entry in &out {
+                let patched = labels.remove(&step_key(entry.step));
+                if patched != Some(entry.label) {
+                    unrecorded(entry, patched);
+                }
                 self.count_out(entry);
                 self.span_out(frame, entry);
             }
-            gone += out.len();
             kept.insert(frame, stay);
         }
-        assert_eq!(
-            gone,
-            recorded.len(),
-            "the extents index's touched frames hold {gone} entries under the labels of the \
-             {} patched steps it records (the first {:?}): a record and its entry disagree \
-             on a label (frame_extents_touched.rs); reproduce with `cargo xtask test`",
-            recorded.len(),
-            recorded.first()
-        );
+        if !labels.is_empty() {
+            unheld(steps, &labels);
+        }
         kept
     }
 
@@ -138,12 +139,64 @@ impl Extents {
     }
 }
 
-/// `steps` with each label once, at its first place.
-fn once_each(steps: &[(Label, Step)]) -> Vec<(Label, Step)> {
-    let mut seen = FxHashSet::default();
-    steps
-        .iter()
-        .copied()
-        .filter(|&(label, _)| seen.insert(label))
-        .collect()
+/// A step's slot and kind, which name it.
+fn step_key(step: Step) -> (usize, usize) {
+    (step.index(), kind(step))
+}
+
+/// Panics naming `entry`, found in a touched frame with its step's record
+/// cleared or absent, and not under the label the step is patched under:
+/// `patched`, or none when the step had no record left to match it, is
+/// not patched at all, or has had another entry matched.
+#[cold]
+fn unrecorded(entry: &Entry, patched: Option<Label>) -> ! {
+    let Entry { label, step, .. } = entry;
+    if let Some(patched) = patched {
+        panic!(
+            "the extents index's entry for {step:?} is not under the label its step is patched \
+             under: the entry's is {label} and the step's {patched}, so a label was changed \
+             without its entry's (frame_extents_touched.rs); reproduce with `cargo xtask test`"
+        );
+    }
+    panic!(
+        "the extents index holds an entry for {step:?} that no record tells of, under label \
+         {label}: its record was lost, or the step has two entries (frame_extents_touched.rs); \
+         reproduce with `cargo xtask test`"
+    )
+}
+
+/// Panics naming the first of `steps` still in `labels`: it had a record,
+/// and no entry of it was found.
+#[cold]
+fn unheld(steps: &[(Label, Step)], labels: &FxHashMap<(usize, usize), Label>) -> ! {
+    let first = (steps.iter()).find(|&&(_, step)| labels.contains_key(&step_key(step)));
+    let &(label, step) = first.expect("the labels are those of the patched steps");
+    panic!(
+        "the extents index records an entry for {step:?} that no touched frame holds ({} such \
+         steps; this one is patched under label {label}): an entry was taken out and its record \
+         left (frame_extents_touched.rs); reproduce with `cargo xtask test`",
+        labels.len()
+    )
+}
+
+/// `steps` with each step once, its first: a scroll container painted
+/// again is named for its box and again for its thumbs. Told by a list
+/// of the `slots` slots' steps seen, and `steps` itself when no step
+/// repeats, as in a show of 750 rows (a set of their 27,007 labels and
+/// a copy of the list were made to find that).
+pub(super) fn once_each(steps: &[(Label, Step)], slots: usize) -> Cow<'_, [(Label, Step)]> {
+    let mut seen = vec![[false; 3]; slots];
+    let mut first = |step: Step| {
+        let seen = seen.get_mut(step.index()).map(|slot| &mut slot[kind(step)]);
+        // a step past the slots is refused where its record is taken
+        // (`at_mut`), not here
+        seen.is_none_or(|seen| !std::mem::replace(seen, true))
+    };
+    let Some(repeat) = steps.iter().position(|&(_, step)| !first(step)) else {
+        return Cow::Borrowed(steps);
+    };
+    let mut once = steps[..repeat].to_vec();
+    let rest = steps[repeat + 1..].iter().copied();
+    once.extend(rest.filter(|&(_, step)| first(step)));
+    Cow::Owned(once)
 }

@@ -65,3 +65,56 @@ fn a_shared_style_that_differs_from_the_elements_own_names_the_site() {
     // When: it is restyled and takes the first row's style
     doc.update(viewport()).expect("updates");
 }
+
+static BAR: StyleKey = StyleKey {
+    site: "crates/perf/ui/mount_row.wisp:20",
+    scope: Some("vapors-perf/ui/mount_row.wisp"),
+    tag: "div",
+    classes: &["bar"],
+    toggles: &[],
+    attributes: &[],
+    style: None,
+    bound: &[vapors_dom::BoundProperty::Height],
+    winners: vapors_dom::Winners::Unanalysed,
+};
+
+/// The owned share keys made, and the styles shared, in the update that
+/// styles keyed bars bound to each of `heights` px.
+fn styling_bars(heights: &[f32]) -> (usize, usize) {
+    use vapors_dom::{BoundProperty, BoundValue};
+    let mut doc = Document::new(FontSystem::bundle_only());
+    doc.add_style(vapors_dom::CompiledSheet::for_tests(
+        "vapors-perf/ui/mount_row.wisp",
+        ".bar { color: rgb(1 2 3); }",
+    ));
+    let body = doc.body();
+    for &height in heights {
+        let bar = doc.create_keyed_element(&BAR);
+        doc.bind_style(bar, BoundProperty::Height, BoundValue::Length(height));
+        doc.append(body, bar);
+    }
+    let before = crate::style::keys_owned();
+    doc.update(viewport()).expect("updates");
+    let owned = crate::style::keys_owned() - before;
+    (owned, doc.update_counts().styles_shared)
+}
+
+#[test]
+fn bars_bound_to_one_value_share_a_style_with_no_owned_key_made_after_the_first() {
+    // When: twenty bars bound to 4 px, and one
+    let ((twenty, shared), (one, _)) = (styling_bars(&[4.0; 20]), styling_bars(&[4.0]));
+
+    // Then: nineteen took the first bar's style, and looking it up made
+    // no owned key: the one made keeps the first bar's
+    assert_eq!(shared, 19);
+    assert_eq!((twenty, one), (1, 1));
+}
+
+#[test]
+fn bars_bound_to_different_values_do_not_share() {
+    // When: two bars bound to 4 px and 6 px
+    let (_, shared) = styling_bars(&[4.0, 6.0]);
+
+    // Then
+    assert_eq!(shared, 0);
+}

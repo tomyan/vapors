@@ -7,7 +7,8 @@ use rustc_hash::FxHashMap;
 use taffy::Display;
 use vapors_dom::NodeId;
 
-use super::super::boxes::{Source, build, element_box};
+use super::super::boxes::{Source, build_into, element_box};
+use super::super::build_scratch::BuildScratch;
 use super::super::child_edits::Edits;
 use super::{Key, Placed, Taken};
 
@@ -27,9 +28,9 @@ impl Placed {
         }
     }
 
-    /// Puts `owner`'s box back with its children edited; the slots of
-    /// the boxes built, the owner's first, and those of the inserted
-    /// children's boxes, the roots of the subtrees built.
+    /// Puts `owner`'s box back with its children edited, appending the
+    /// slots of the boxes built to `put`, the owner's first; the slots
+    /// of the inserted children's boxes, the roots of the subtrees built.
     ///
     /// # Panics
     /// The owner's box was not taken, or a removed slot or an inserted
@@ -37,10 +38,10 @@ impl Placed {
     /// not checked against these boxes (`Resolver::edits`).
     pub(crate) fn put_edited(
         &mut self,
-        source: &Source<'_>,
+        (source, scratch): (&Source<'_>, &mut BuildScratch),
         (owner, edits): (NodeId, &Edits),
-        taken: &mut Taken,
-    ) -> (Vec<usize>, Vec<usize>) {
+        (taken, put): (&mut Taken, &mut Vec<usize>),
+    ) -> Vec<usize> {
         let key = Key::Element(owner);
         let slot = self.slot_for(key, taken);
         let boxed = !edits.removed.is_empty() || !edits.inserted.is_empty();
@@ -59,8 +60,8 @@ impl Placed {
                 .borrow_mut()
                 .child_removed(slot, removed, children.get(at).copied());
         }
-        let mut put = vec![slot];
-        let inserted = self.put_inserted(source, (slot, &order.sequence), taken, &mut put);
+        put.push(slot);
+        let inserted = self.put_inserted((source, scratch), (slot, &order.sequence), taken, put);
         if let Some(shared) = shared {
             inserted.splice_into(&mut children, shared);
         }
@@ -72,7 +73,7 @@ impl Placed {
         own.children = children;
         self.hold(key, slot);
         self.boxes[slot] = own;
-        (put, inserted.roots)
+        inserted.roots
     }
 
     /// Builds and puts each child of `sequence`, in order, under the
@@ -83,7 +84,7 @@ impl Placed {
     /// not by a search and an insert per child (action 49).
     fn put_inserted(
         &mut self,
-        source: &Source<'_>,
+        (source, scratch): (&Source<'_>, &mut BuildScratch),
         (owner, sequence): (usize, &[Insert]),
         taken: &mut Taken,
         put: &mut Vec<usize>,
@@ -91,12 +92,10 @@ impl Placed {
         let mut inserted = Inserted::default();
         for &(child, previous) in sequence {
             let after = previous.map(|p| self.slot_held(p, taken));
-            let built = self.put_subtree(build(source, child), &FxHashMap::default(), taken);
-            inserted.put_after(after, built[0]);
-            self.lanes
-                .borrow_mut()
-                .child_inserted(owner, built[0], after);
-            put.extend(built);
+            build_into(source, child, scratch);
+            let root = self.put_subtree(scratch, &FxHashMap::default(), (taken, put));
+            inserted.put_after(after, root);
+            self.lanes.borrow_mut().child_inserted(owner, root, after);
         }
         inserted
     }

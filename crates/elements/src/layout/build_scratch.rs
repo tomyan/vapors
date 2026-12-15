@@ -1,0 +1,64 @@
+//! What one rebuild builds its rows in (`rebuild.rs`, `put_owners`): a
+//! boxes list filled for a row, drained into the slots, and filled
+//! again for the next. A row's boxes are not counted before they are
+//! built (an element with `display: none` makes none, inline children
+//! join a run, an empty run makes none), so a list made for each row
+//! was grown as it filled, at 4, 8, 16 and 32 boxes, each growth moving
+//! the boxes built so far; one list reaches its size at the first rows
+//! and is moved no more.
+//!
+//! `put_subtree`'s two lists by box index (keys, slots) are kept here
+//! too, each sized exactly by the subtree's box count and made once a
+//! row before.
+//!
+//! Scratch only: it is made by the rebuild that uses it and dropped
+//! when that returns, and it is empty whenever a build takes it.
+
+use super::LayoutBox;
+use super::slots::Key;
+
+/// The lists one rebuild fills for each subtree it builds.
+pub(crate) struct BuildScratch {
+    /// The subtree being built, in pre-order, its root first; empty
+    /// between a put and the next build.
+    pub(super) boxes: Vec<LayoutBox>,
+    /// Each built box's key and the slot it goes to, by its index in
+    /// `boxes`: what `Placed::put_subtree` works out for one subtree,
+    /// emptied and filled again for the next.
+    pub(super) keys: Vec<Key>,
+    pub(super) to: Vec<usize>,
+}
+
+impl BuildScratch {
+    /// Empty lists, for one rebuild or one build.
+    pub(crate) fn new() -> Self {
+        Self {
+            boxes: Vec::new(),
+            keys: Vec::new(),
+            to: Vec::new(),
+        }
+    }
+
+    /// Refuses a build into lists the last put left something in: its
+    /// boxes would be put again under this subtree. Notes, for the
+    /// tests, each list that has no storage yet.
+    pub(super) fn taken_empty(&self) {
+        let unmade = [
+            self.boxes.capacity(),
+            self.keys.capacity(),
+            self.to.capacity(),
+        ];
+        for _ in unmade.iter().filter(|&&capacity| capacity == 0) {
+            super::boxes::note_list();
+        }
+        assert!(
+            self.boxes.is_empty() && self.keys.is_empty() && self.to.is_empty(),
+            "a build was given lists still holding {} boxes, {} keys and {} slots of the subtree \
+             built before: `Placed::put_subtree` empties them (layout/build_scratch.rs); \
+             reproduce with `cargo xtask test`",
+            self.boxes.len(),
+            self.keys.len(),
+            self.to.len()
+        );
+    }
+}

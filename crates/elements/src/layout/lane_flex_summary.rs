@@ -98,6 +98,11 @@ impl FlexSummary {
 }
 
 impl Summary for FlexSummary {
+    // Inlined on request, as the block lane's is and for its reason
+    // (`lane_block_summary.rs`): `LaneTree::fold` calls this for every
+    // sum of every node it refolds. The cost of leaving it as a call was
+    // read for the block lane only.
+    #[inline]
     fn combine(&self, right: &Self, gap: f64) -> Self {
         let (Some(left), Some(right)) = (self.0, right.0) else {
             return Self(self.0.or(right.0));

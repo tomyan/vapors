@@ -176,6 +176,10 @@ pub enum Item {
 pub struct Scene {
     pub(crate) items: Vec<Item>,
     /// Each item's clip: 0 for none, else 1 + its place in `palette`.
+    /// Empty while no item is under a clip, however many items there
+    /// are: nearly every box paints unclipped, and a list of zeros was
+    /// an allocation for each (7,502 of them in a show of 750 rows).
+    /// Read through `clips` and `clip_at` (`scene_clips.rs`).
     pub(crate) clip_of: Vec<u32>,
     /// The distinct clips the items name, in the order first set; none
     /// until a clip is set.
@@ -199,8 +203,14 @@ impl Scene {
     /// Appends `item`, over everything before it, under the current
     /// clip.
     pub fn push(&mut self, item: Item) {
+        if self.pen != 0 && self.clip_of.is_empty() {
+            // the first item under a clip: the ones before it are under none
+            self.clip_of.resize(self.items.len(), 0);
+        }
         self.items.push(item);
-        self.clip_of.push(self.pen);
+        if self.pen != 0 || !self.clip_of.is_empty() {
+            self.clip_of.push(self.pen);
+        }
     }
 
     /// Clips the items pushed from now on to `clip` (device pixels), a

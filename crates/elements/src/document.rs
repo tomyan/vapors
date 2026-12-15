@@ -51,6 +51,9 @@ pub struct Document {
     pub(crate) texts: crate::layout::TextCache,
     /// What changed since the last update, for restyle.
     pub(crate) dirty: crate::restyle::Dirty,
+    /// The elements of the subtree being restyled (`restyle_subtree`):
+    /// scratch for one subtree, empty between them and between updates.
+    pub(crate) restyle_walk: Vec<NodeId>,
     /// The styles kept from the last update.
     pub(crate) kept: Option<crate::restyle::Kept>,
     /// The boxes the last update laid out, for the next to reuse.
@@ -155,6 +158,7 @@ impl Document {
             keyboard: false,
             texts: crate::layout::TextCache::default(),
             dirty: crate::restyle::Dirty::default(),
+            restyle_walk: Vec::new(),
             kept: None,
             boxes: crate::layout::KeptBoxes::default(),
             checks: crate::kept_checks::KeptChecks::default(),

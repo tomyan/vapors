@@ -143,6 +143,7 @@ mod number_shown;
 mod number_shown_tests;
 mod number_text;
 mod number_validity;
+mod once_each;
 mod order_splice;
 mod order_splice_path;
 mod paint;

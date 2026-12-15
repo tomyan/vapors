@@ -17,29 +17,35 @@ use crate::check_inputs::{disabled_value, input_refusal};
 use crate::node::Kind;
 use crate::tags;
 
+#[cfg(test)]
+thread_local! {
+    /// How many node lists this thread's subtree walks have made.
+    static WALK_LISTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Notes a node list made for a subtree walk, for the tests of the
+/// passes that must make none a subtree.
+pub(crate) fn note_walk_list() {
+    #[cfg(test)]
+    WALK_LISTS.with(|lists| lists.set(lists.get() + 1));
+}
+
+/// How many node lists this thread's subtree walks have made.
+#[cfg(test)]
+pub(crate) fn walk_lists() -> usize {
+    WALK_LISTS.with(std::cell::Cell::get)
+}
+
 /// Every element under `root`, root first, in document order.
 pub(crate) fn elements(arena: &Arena, root: NodeId) -> Vec<NodeId> {
-    let mut out = Vec::new();
-    let mut stack = vec![root];
-    while let Some(node) = stack.pop() {
-        if arena.get(node, "elements").element().is_none() {
-            continue;
-        }
-        out.push(node);
-        stack.extend(arena.each_child_reversed(node));
-    }
-    out
+    note_walk_list();
+    arena.each_element_under(root).collect()
 }
 
 /// Every node under `root`, root first, in document order.
 pub(crate) fn nodes(arena: &Arena, root: NodeId) -> Vec<NodeId> {
-    let mut out = Vec::new();
-    let mut stack = vec![root];
-    while let Some(node) = stack.pop() {
-        out.push(node);
-        stack.extend(arena.each_child_reversed(node));
-    }
-    out
+    note_walk_list();
+    arena.each_under(root).collect()
 }
 
 /// The refusals for tags, listeners and text under `root`.

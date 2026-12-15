@@ -9,7 +9,6 @@ use std::collections::HashSet;
 
 use vapors_dom::NodeId;
 
-use crate::check::nodes;
 use crate::document::Document;
 
 impl Document {
@@ -23,7 +22,8 @@ impl Document {
             .iter()
             .copied()
             .filter(|&node| self.added_root(node, &added));
-        roots.flat_map(|root| nodes(&self.arena, root)).collect()
+        // gathered into the one list, with none made for each root
+        roots.flat_map(|root| self.arena.each_under(root)).collect()
     }
 
     /// Whether `node` is in the tree with no ancestor in `added`: one

@@ -87,15 +87,26 @@ impl Frames {
 
     /// `item` under `clip`, device pixels in frame `frame`, on the page
     /// and under the frame's clip too.
-    // Exact: a zero shift is exactly zero.
-    #[allow(clippy::float_cmp)]
     pub(crate) fn item(
         &self,
         frame: usize,
         item: &Item,
         clip: Option<Clip>,
     ) -> (Item, Option<Clip>) {
-        let at = self.at(frame);
+        self.item_at(self.at(frame), item, clip)
+    }
+
+    /// `item` under `clip`, device pixels in the frame at `at`, on the
+    /// page and under the frame's clip too: `item`, for a caller that
+    /// holds the frame's answer.
+    // Exact: a zero shift is exactly zero.
+    #[allow(clippy::float_cmp)]
+    pub(crate) fn item_at(
+        &self,
+        at: FrameAt,
+        item: &Item,
+        clip: Option<Clip>,
+    ) -> (Item, Option<Clip>) {
         // An unshifted frame keeps every coordinate's bits: adding 0.0
         // turns -0.0 into 0.0, which the kept batches' keys tell apart
         // (app tests/gpu_kept_batches.rs).

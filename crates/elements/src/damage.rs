@@ -13,6 +13,8 @@
 
 use vapors_scene::Rect;
 
+use crate::framed_batches::LastSeen;
+use crate::frames::FrameAt;
 use crate::kept_box::KeptBox;
 use crate::painted::Painted;
 
@@ -111,20 +113,29 @@ pub(crate) fn read_ink(
     slots: &[(usize, Scenes)],
     rects: &mut Vec<Rect>,
 ) -> bool {
+    // A row's boxes are in one frame, read one after another: the frame
+    // is asked for again only when it differs from the last slot's (a
+    // show of 750 rows asked once for each of its 13,502 boxes).
+    let mut last = LastSeen::default();
     for &(slot, scenes) in slots {
         let Some(Some(kept)) = painted.kept_boxes.get(slot) else {
             continue;
         };
-        if painted.frames.get(kept.from.frame).is_none() {
+        let frame = kept.from.frame;
+        let asked = || {
+            note_lookup();
+            painted.frames.get(frame)
+        };
+        let Some(at) = last.get(frame, asked) else {
             return false;
-        }
-        rects.extend(slot_ink(painted, kept, scenes));
+        };
+        rects.extend(slot_ink(painted, (kept, at), scenes));
     }
     true
 }
 
 /// The union of `kept`'s items' ink in `scenes`, if any.
-fn slot_ink(painted: &Painted, kept: &KeptBox, scenes: Scenes) -> Option<Rect> {
+fn slot_ink(painted: &Painted, (kept, at): (&KeptBox, FrameAt), scenes: Scenes) -> Option<Rect> {
     let read = match scenes {
         Scenes::Whole => [
             Some(&kept.own.scene),
@@ -136,7 +147,7 @@ fn slot_ink(painted: &Painted, kept: &KeptBox, scenes: Scenes) -> Option<Rect> {
     read.into_iter()
         .flatten()
         .flat_map(|scene| scene.items().iter().zip(scene.clips()))
-        .filter_map(|(item, clip)| item_ink(painted, kept.from.frame, item, clip))
+        .filter_map(|(item, clip)| inked(painted.frames.item_at(at, item, clip)))
         .reduce(Rect::union)
 }
 
@@ -147,8 +158,30 @@ pub(crate) fn item_ink(
     item: &vapors_scene::Item,
     clip: Option<vapors_scene::Clip>,
 ) -> Option<Rect> {
-    let (item, clip) = painted.frames.item(frame, item, clip);
+    inked(painted.frames.item(frame, item, clip))
+}
+
+/// The ink of `item`, on the page, under `clip`; `None` when the clip
+/// hides it.
+fn inked((item, clip): (vapors_scene::Item, Option<vapors_scene::Clip>)) -> Option<Rect> {
     let ink = item.bounds();
     let ink = clip.map_or(ink, |c| ink.intersection(c.bounds().grown(1.)));
     (!ink.is_empty()).then_some(ink)
 }
+
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread's ink reads asked for a frame.
+    static LOOKUPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Notes a frame asked for by an ink read, for the test that boxes in
+/// one frame share the answer.
+fn note_lookup() {
+    #[cfg(test)]
+    LOOKUPS.with(|lookups| lookups.set(lookups.get() + 1));
+}
+
+#[cfg(test)]
+#[path = "damage_frames_tests.rs"]
+mod frames_tests;

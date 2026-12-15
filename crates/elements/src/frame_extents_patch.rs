@@ -18,6 +18,27 @@ impl Extents {
     pub(crate) fn patch(
         &mut self,
         steps: &[(Label, Step)],
+        drawn: (&DrawnSteps, usize),
+        boxes: &[Option<KeptBox>],
+    ) {
+        self.patch_steps(steps, drawn, boxes);
+        self.patched = true;
+    }
+
+    /// A paint begins: no patch has run in it.
+    pub(crate) fn paint_began(&mut self) {
+        self.patched = false;
+    }
+
+    /// Whether a patch ran since the paint began.
+    pub(crate) fn patched(&self) -> bool {
+        self.patched
+    }
+
+    /// `patch`, before it is noted.
+    fn patch_steps(
+        &mut self,
+        steps: &[(Label, Step)],
         (drawn, slots): (&DrawnSteps, usize),
         boxes: &[Option<KeptBox>],
     ) {

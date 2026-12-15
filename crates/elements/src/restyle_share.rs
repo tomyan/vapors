@@ -5,16 +5,15 @@
 //! element's style per element as well and panic on a difference,
 //! naming the template site.
 
-use crate::attributes::Attributes;
 use std::rc::Rc;
 
 use vapors_css::selector::Element as _;
-use vapors_dom::{NodeId, SCOPE_ATTRIBUTE, StyleKey};
+use vapors_dom::{NodeId, StyleKey};
 
 use crate::css_element::ElementRef;
 use crate::document::Document;
 use crate::error::ElementError;
-use crate::style::{Counted, ShareKey};
+use crate::style::{Counted, ShareKeyRef};
 use crate::update::{Viewport, environment};
 use crate::update_counts::UpdateCounts;
 
@@ -61,6 +60,8 @@ impl Document {
         key: &'static StyleKey,
         viewport: Viewport,
     ) -> Result<(Rc<Counted>, Path), ElementError> {
+        // read in place for the lookup, which nearly always finds its
+        // style; owned only to keep a style under it (`share_key.rs`)
         let share_key = self.share_key(node, key);
         let kept = self.kept.as_ref().expect("restyle sets it");
         if let Some(style) = kept.shared.take(&share_key) {
@@ -69,6 +70,7 @@ impl Document {
             }
             return Ok((style, Path::Shared));
         }
+        let share_key = share_key.owned();
         let style = self.compute_keyed(node, key, viewport)?;
         let parent = self.parent_style(node);
         let kept = self.kept.as_mut().expect("restyle sets it");
@@ -142,40 +144,26 @@ impl Document {
         Ok(decided)
     }
 
-    /// The share key of `node`: its template key, its parent's kept
-    /// style, its states, its toggles and its selected attributes.
-    pub(crate) fn share_key(&self, node: NodeId, key: &'static StyleKey) -> ShareKey {
+    /// The share key of `node`, read in place: its template key, its
+    /// parent's kept style, its states, its toggles, its `style:`
+    /// bindings and its selected attributes.
+    pub(crate) fn share_key(&self, node: NodeId, key: &'static StyleKey) -> ShareKeyRef<'_> {
         let data = self
             .arena
             .get(node, "restyle")
             .element()
             .expect("an element");
-        ShareKey {
+        ShareKeyRef {
             key: std::ptr::from_ref(key) as usize,
             parent: self
                 .parent_style(node)
                 .map_or(0, |p| Rc::as_ptr(&p) as usize),
             states: ElementRef::new(&self.arena, node).states(),
             toggles: data.toggles,
-            bound: data.bound.iter().map(|(_, text)| text.clone()).collect(),
-            attributes: self.selected_attributes(&data.attributes),
+            bound: &data.bound,
+            attributes: &data.attributes,
+            selected: self.sheets.selected_attributes(),
         }
-    }
-
-    /// The attributes of `attributes` a sheet selects, but `class` and
-    /// the scope attribute, which the template key fixes. The SVG
-    /// presentation attributes, which set styles, are fixed by the key
-    /// too: `StyleKey::refusal` refuses setting them on a keyed svg or
-    /// path, so they are literals of the key.
-    fn selected_attributes(&self, attributes: &Attributes) -> Box<[(String, String)]> {
-        let selected = self.sheets.selected_attributes();
-        attributes
-            .iter()
-            .filter(|(name, _)| {
-                selected.contains(*name) && *name != "class" && *name != SCOPE_ATTRIBUTE
-            })
-            .map(|(name, value)| (name.to_owned(), value.to_owned()))
-            .collect()
     }
 
     /// The oracle: `shared` must equal the style computed for `node`

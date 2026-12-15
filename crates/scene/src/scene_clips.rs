@@ -11,10 +11,13 @@ use crate::display::Scene;
 impl Scene {
     /// Each item's clip, in the order of [`Scene::items`].
     pub fn clips(&self) -> impl ExactSizeIterator<Item = Option<Clip>> + '_ {
-        self.clip_of.iter().map(|&name| self.clip_named(name))
+        let name = |at| self.clip_of.get(at).copied().unwrap_or(0);
+        (0..self.items.len()).map(move |at| self.clip_named(name(at)))
     }
 
     /// Item `at`'s clip; `None` for an unclipped item or one past the end.
+    /// A scene with no item under a clip holds no name for any item
+    /// (`Scene::clip_of`), which reads as unclipped here.
     #[must_use]
     pub fn clip_at(&self, at: usize) -> Option<Clip> {
         self.clip_of.get(at).and_then(|&name| self.clip_named(name))
@@ -27,7 +30,11 @@ impl Scene {
     pub fn set_every_clip(&mut self, clip: Option<Clip>) {
         self.palette = clip.map(|clip| Box::from([clip]));
         let name = u32::from(clip.is_some());
-        self.clip_of.fill(name);
+        // no names for no clip (`Scene::clip_of`); else one for each item
+        self.clip_of.clear();
+        if name != 0 {
+            self.clip_of.resize(self.items.len(), name);
+        }
         self.pen = name;
     }
 
@@ -77,3 +84,7 @@ impl PartialEq for Scene {
 #[cfg(test)]
 #[path = "scene_clips_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "scene_clips_unclipped_tests.rs"]
+mod unclipped_tests;

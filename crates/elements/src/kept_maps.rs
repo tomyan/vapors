@@ -49,19 +49,29 @@ fn patch(painted: &mut Painted, placed: Placed<'_>, changed: &ChangedSlots) -> u
         .iter()
         .filter(|(_, key)| remove(painted, *key))
         .count();
-    let slots = patched_slots(changed, &placed.2.redone);
+    let slots = patched_slots(changed, &placed.2.redone, placed.0.len());
     let put = slots.into_iter().filter(|&slot| put(painted, placed, slot));
     removed + put.count()
 }
 
 /// The rebuilt and moved slots and those whose clips were `redone`,
-/// each once, in slot order.
-fn patched_slots(changed: &ChangedSlots, redone: &[usize]) -> Vec<usize> {
+/// each once, of `count` slots. Their order is the order they are
+/// named in: each one's entries go into maps, which keep no order. A
+/// show of 750 rows names 27,004, every slot twice (rebuilt and
+/// redone), and they were sorted to drop the repeats.
+fn patched_slots(changed: &ChangedSlots, redone: &[usize], count: usize) -> Vec<usize> {
+    // Why all three lists are joined. Where the order was kept and its
+    // clips redone (`KeptOrder::reclipped`, and a splice, which calls
+    // it), every rebuilt and moved slot is a start of `Clips::redo_under`
+    // and so is among the redone: there the first two lists add nothing.
+    // Where the order was walked afresh after a splice was declined
+    // (`KeptOrder::of`), the redone are what the walk from slot 0
+    // reached, and that every rebuilt and moved slot is among them holds
+    // in every test of this crate but is not shown from the clip tree.
+    // So the rebuilt and moved lists stay; no test fails with the moved
+    // list left out.
     let all = changed.rebuilt.iter().chain(&changed.moved).chain(redone);
-    let mut slots: Vec<usize> = all.copied().collect();
-    slots.sort_unstable();
-    slots.dedup();
-    slots
+    crate::once_each::once_each(all.copied(), count).collect()
 }
 
 /// Removes an element's entries; whether `key` is an element's.

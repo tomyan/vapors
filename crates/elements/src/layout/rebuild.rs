@@ -10,7 +10,8 @@ use vapors_dom::NodeId;
 
 use rustc_hash::FxHashMap;
 
-use super::boxes::{Source, build, build_shallow};
+use super::boxes::{Source, build, build_into, build_shallow};
+use super::build_scratch::BuildScratch;
 use super::keep::{KeptBoxes, Lender};
 use super::marks::{Build, Owner, Rebuild};
 use super::rebuilt::Rebuilt;
@@ -194,13 +195,11 @@ fn put_owners(
     taken: &mut Taken,
 ) -> (Vec<usize>, Vec<InsertedRoots>) {
     let mut put = Vec::new();
+    // one set of lists for every subtree this rebuild builds
+    let mut scratch = BuildScratch::new();
     let roots = owners
         .iter()
-        .map(|owner| {
-            let (built, roots) = put_owner(placed, source, owner, taken);
-            put.extend(built);
-            roots
-        })
+        .map(|owner| put_owner(placed, (source, &mut scratch), owner, (taken, &mut put)))
         .collect();
     (put, roots)
 }
@@ -224,29 +223,32 @@ fn take_owners(
     taken
 }
 
-/// Builds `owner`'s boxes into `placed`; the slots the built boxes took,
-/// and, for an owner edited in place, its inserted children's.
+/// Builds `owner`'s boxes into `placed`, appending the slots the built
+/// boxes took to `put`; for an owner edited in place, its inserted
+/// children's slots.
 fn put_owner(
     placed: &mut Placed,
-    source: &Source<'_>,
+    (source, scratch): (&Source<'_>, &mut BuildScratch),
     owner: &Owner,
-    taken: &mut Taken,
-) -> (Vec<usize>, InsertedRoots) {
+    (taken, put): (&mut Taken, &mut Vec<usize>),
+) -> InsertedRoots {
     match &owner.build {
         Build::Shallow(kept, _) => {
-            let (built, placeholders) = build_shallow(source, owner.node, kept);
-            (placed.put_subtree(built, &placeholders, taken), None)
+            let placeholders = build_shallow(source, owner.node, kept, scratch);
+            placed.put_subtree(scratch, &placeholders, (taken, put));
+            None
         }
         Build::Edited(edits) => {
-            let (built, roots) = placed.put_edited(source, (owner.node, edits), taken);
+            let roots = placed.put_edited((source, scratch), (owner.node, edits), (taken, put));
             // edits that insert and remove no box (a `display: none` child,
             // empty text) leave the children as they were: lent as before
             let boxed = !edits.inserted.is_empty() || !edits.removed.is_empty();
-            (built, boxed.then_some(roots))
+            boxed.then_some(roots)
         }
         Build::Full => {
-            let built = placed.put_subtree(build(source, owner.node), &FxHashMap::default(), taken);
-            (built, None)
+            build_into(source, owner.node, scratch);
+            placed.put_subtree(scratch, &FxHashMap::default(), (taken, put));
+            None
         }
     }
 }
@@ -296,3 +298,7 @@ mod tests;
 #[cfg(test)]
 #[path = "rebuild_capacity_tests.rs"]
 mod capacity_tests;
+
+#[cfg(test)]
+#[path = "rebuild_scratch_tests.rs"]
+mod scratch_tests;
