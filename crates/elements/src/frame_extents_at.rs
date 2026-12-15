@@ -7,6 +7,12 @@ use crate::drawn_steps::kind;
 use crate::paint_order::Step;
 
 impl Extents {
+    /// Whether `step` has an entry: it drew when the index was made or
+    /// last patched.
+    pub(crate) fn holds(&self, step: Step) -> bool {
+        self.at_of(step).is_some()
+    }
+
     /// Where `step`'s entry is, if it draws.
     pub(super) fn at_of(&self, step: Step) -> Option<At> {
         self.at.get(step.index())?[kind(step)]

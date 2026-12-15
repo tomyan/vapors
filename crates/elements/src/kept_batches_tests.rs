@@ -118,7 +118,9 @@ pub(super) fn painted_again(
     (slot, part): (usize, Option<KeptBox>),
 ) {
     boxes[slot] = part;
-    steps.drawn.patch([slot].into_iter(), boxes);
+    let extents = &steps.extents;
+    let drew = |step| extents.holds(step);
+    steps.drawn.patch([slot].into_iter(), boxes, drew);
     let labelled: Vec<(u64, Step)> = steps.drawn.labels_of(slot).collect();
     steps
         .extents

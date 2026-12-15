@@ -19,7 +19,7 @@ fn scene(draws: bool) -> Scene {
 }
 
 /// A kept paint whose own step, outline and thumbs draw as given.
-fn kept(own: bool, outline: bool, thumb: bool) -> KeptBox {
+pub(super) fn kept(own: bool, outline: bool, thumb: bool) -> KeptBox {
     let rect = BoxRect {
         x: 0.0,
         y: 0.0,
@@ -37,6 +37,13 @@ fn kept(own: bool, outline: bool, thumb: bool) -> KeptBox {
     let mut kept = KeptBox::new(from, own_part, scene(outline));
     kept.set_thumb(scene(thumb));
     kept
+}
+
+/// `drawn` patched for `slots` as `boxes` now paint, told which steps
+/// drew by the drawing steps as they stand.
+pub(super) fn patch(drawn: &mut DrawnSteps, slots: &[usize], boxes: &[Option<KeptBox>]) {
+    let drew: Vec<Step> = drawn.steps().collect();
+    drawn.patch(slots.iter().copied(), boxes, |step| drew.contains(&step));
 }
 
 /// Slot 0 with a scroll thumb, slot 1 inside it, then their outlines.
@@ -78,7 +85,7 @@ fn a_step_that_now_draws_is_put_in_at_its_place() {
     boxes[1] = Some(kept(true, true, false));
 
     // When
-    drawn.patch([1].into_iter(), &boxes);
+    patch(&mut drawn, &[1], &boxes);
 
     // Then
     assert_eq!(
@@ -101,7 +108,7 @@ fn a_step_that_no_longer_draws_and_a_freed_slots_steps_are_taken_out() {
     (boxes[0], boxes[1]) = (Some(kept(true, false, true)), None);
 
     // When
-    drawn.patch([0, 1].into_iter(), &boxes);
+    patch(&mut drawn, &[0, 1], &boxes);
 
     // Then
     let listed: Vec<Step> = drawn.steps().collect();
@@ -122,10 +129,10 @@ fn a_step_put_in_among_many_moves_at_most_a_block_of_entries() {
 
     // When
     boxes[middle] = Some(kept(true, false, false));
-    drawn.patch([middle].into_iter(), &boxes);
+    patch(&mut drawn, &[middle], &boxes);
     let put_in = drawn.take_counts().moved;
     boxes[middle] = Some(kept(false, false, false));
-    drawn.patch([middle].into_iter(), &boxes);
+    patch(&mut drawn, &[middle], &boxes);
     let taken_out = drawn.take_counts().moved;
 
     // Then

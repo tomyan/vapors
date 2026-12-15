@@ -86,6 +86,11 @@ pub(crate) struct Extents {
     /// totals too, so a patch and the culled count sum over no frames.
     items: u64,
     short: usize,
+    /// Whether a patch ran since the paint began (`paint_began`): its
+    /// records then tell what draws now, not what drew before the
+    /// paint, which the drawing steps' patch reads them for
+    /// (`paint_partial_drawn.rs` `drawn_updated`).
+    patched: bool,
 }
 
 impl Extents {
@@ -110,6 +115,7 @@ impl Extents {
             spanning: FxHashMap::default(),
             items: 0,
             short: 0,
+            patched: false,
         };
         let mut short: FxHashMap<usize, Vec<Entry>> = FxHashMap::default();
         for (frame, entry) in entries {

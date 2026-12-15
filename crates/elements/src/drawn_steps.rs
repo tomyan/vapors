@@ -42,13 +42,36 @@ impl DrawnSteps {
     }
 
     /// `self` with the steps of each of `slots` put in or taken out as
-    /// its part in `boxes` now holds items or not.
-    pub(crate) fn patch(&mut self, slots: impl Iterator<Item = usize>, boxes: &[Option<KeptBox>]) {
+    /// its part in `boxes` now holds items or not. `drew` tells which
+    /// steps were among the drawing steps before this patch: a step that
+    /// drew nothing and draws nothing is not searched for (19,504 of the
+    /// 27,007 steps a show of 750 rows patches). A debug build checks
+    /// what `drew` tells against the drawing steps at a step's first
+    /// visit; a slot may be named twice, and at a later visit the step
+    /// may have been put in or taken out by the first, so there it
+    /// checks only that a step left alone is not among them.
+    pub(crate) fn patch(
+        &mut self,
+        slots: impl Iterator<Item = usize>,
+        boxes: &[Option<KeptBox>],
+        drew: impl Fn(Step) -> bool,
+    ) {
+        #[cfg(debug_assertions)]
+        let mut seen = vec![[false; 3]; self.labels.len()];
         for slot in slots {
             // the labels are copied out before the walk (`labels_of`), so
             // a step patched does not change what the walk gives
             for (label, step) in self.labels_of(slot) {
-                self.patch_step(label, step, boxes);
+                let drew = drew(step);
+                let patched = drew || draws(boxes, step);
+                #[cfg(debug_assertions)]
+                {
+                    let again = std::mem::replace(&mut seen[slot][kind(step)], true);
+                    self.assert_told((label, step), (drew, patched), again);
+                }
+                if patched {
+                    self.patch_step(label, step, boxes);
+                }
             }
         }
     }
@@ -104,8 +127,51 @@ impl DrawnSteps {
         }
     }
 
+    /// Checks what a patch is told of a step it visits: at its first
+    /// visit (`again` false) what it is told must agree with the drawing
+    /// steps (`assert_drew`); at a later visit in the same patch, where
+    /// the first may have put it in or taken it out, a step left alone
+    /// (`patched` false) must not be among them.
+    #[cfg(debug_assertions)]
+    fn assert_told(
+        &self,
+        (label, step): (Label, Step),
+        (drew, patched): (bool, bool),
+        again: bool,
+    ) {
+        if !again {
+            self.assert_drew(label, step, drew);
+            return;
+        }
+        let held = self.drawn.binary_search_by(|&(at, _)| at.cmp(&label));
+        assert!(
+            patched || held.is_err(),
+            "{step:?} (label {label}) is left alone at a later visit in one patch and is among \
+             the drawing steps: it would stay drawn with nothing to draw (drawn_steps.rs \
+             `patch`); reproduce with `cargo xtask test`"
+        );
+    }
+
+    /// Panics unless `step`, labelled `label`, is among the drawing steps
+    /// exactly when it is told to have drawn (`drew`): what held before
+    /// the patch.
+    #[cfg(debug_assertions)]
+    fn assert_drew(&self, label: Label, step: Step, drew: bool) {
+        let held = self.drawn.binary_search_by(|&(at, _)| at.cmp(&label));
+        let (told, is) = if drew { ("", "not ") } else { ("not ", "") };
+        assert_eq!(
+            held.is_ok(),
+            drew,
+            "{step:?} (label {label}) is told {told}to have drawn and is {is}among the drawing \
+             steps: what tells the patch (the extents index's records, paint_partial_drawn.rs \
+             drawn_updated) is out of step with the drawing steps; reproduce with \
+             `cargo xtask test`"
+        );
+    }
+
     /// Puts in or takes out `step`, labelled `label`, as it draws or not.
     fn patch_step(&mut self, label: Label, step: Step, boxes: &[Option<KeptBox>]) {
+        note_search();
         let found = self.drawn.binary_search_by(|&(at, _)| at.cmp(&label));
         match (found, draws(boxes, step)) {
             (Err(at), true) => _ = self.drawn.insert(at, (label, step)),
@@ -150,6 +216,25 @@ impl DrawnSteps {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread's patches searched the drawing steps.
+    static SEARCHES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Notes a search of the drawing steps by a patch, for the test that a
+/// step with nothing to put in or take out is not searched for.
+fn note_search() {
+    #[cfg(test)]
+    SEARCHES.with(|searches| searches.set(searches.get() + 1));
+}
+
+/// How many times this thread's patches searched the drawing steps.
+#[cfg(test)]
+pub(crate) fn searches() -> usize {
+    SEARCHES.with(std::cell::Cell::get)
+}
+
 /// True when `step`'s slot holds a kept paint whose items for `step`
 /// are not empty.
 pub(crate) fn draws(boxes: &[Option<KeptBox>], step: Step) -> bool {
@@ -174,3 +259,7 @@ fn steps_of(slot: usize) -> [Step; 3] {
 #[cfg(test)]
 #[path = "drawn_steps_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "drawn_steps_drew_tests.rs"]
+mod drew_tests;
