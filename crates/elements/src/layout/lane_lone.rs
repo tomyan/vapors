@@ -34,10 +34,12 @@ impl BoxTree<'_> {
     /// does not frame them (`LaneFramePixel`, `LaneFrameScrollingChild`),
     /// stops framing them at a later update, or declines after laying
     /// some or all of them out: its fill at a child, or its answer once
-    /// every child is laid out (`BeforeScrollOrigin` for a block
-    /// container; `NoItems`, `Shrinks` or `BeforeScrollOrigin` for a flex
-    /// column), after which Taffy lays it out and it holds no lane. Its
-    /// children are then placed in f32 scroll-frame
+    /// every child is laid out (`BeforeScrollOrigin`), after which Taffy
+    /// lays it out, asking each child as the lane did, and it holds no
+    /// lane. (A column that declines for `Shrinks` has each row asked
+    /// again at its shrunken height, with no lane filling above it, so
+    /// the rows take lanes: `lane_lone_tests.rs`.) Its children are then
+    /// placed in f32 scroll-frame
     /// coordinates, the relaxation declared at `Lane::framing`, and so
     /// is everything in them that no lane of its own frames; this
     /// container's child joins that: its boxes are within one f32 step
