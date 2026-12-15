@@ -43,8 +43,8 @@ fn list(count: usize) -> (Document, NodeId) {
 }
 
 /// How many lists of boxes, keys and slots the update makes that builds
-/// `rows` rows put into a list of five (the debug build's checks make
-/// their own, the same number whatever the rows).
+/// `rows` rows put into a list of five, those of the debug build's checks
+/// among them.
 fn lists_made_putting(rows: usize) -> usize {
     let (mut doc, list) = list(5);
     for index in 0..rows {
@@ -60,10 +60,11 @@ fn twenty_rows_put_in_one_update_are_built_in_one_list() {
     // When: twenty rows put in at once, and one
     let (twenty, one) = (lists_made_putting(20), lists_made_putting(1));
 
-    // Then: as many lists were made for twenty as for one (the
-    // debug build also checks the rebuilt boxes against a fresh build)
-    assert!(one > 0, "the count of lists counts none");
-    assert_eq!(twenty, one);
+    // Then: the rebuild made its three lists once, however many rows; in
+    // a debug build the checks of the boxes (`rebuild_check.rs`) and of
+    // their layout (`layout_check.rs`) each make three for a fresh build
+    let builds = if cfg!(debug_assertions) { 3 } else { 1 };
+    assert_eq!((twenty, one), (3 * builds, 3 * builds));
 }
 
 #[test]
