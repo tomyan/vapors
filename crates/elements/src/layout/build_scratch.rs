@@ -27,9 +27,6 @@ pub(crate) struct BuildScratch {
     /// emptied and filled again for the next.
     pub(super) keys: Vec<Key>,
     pub(super) to: Vec<usize>,
-    /// The child boxes of the boxes a build has begun and not finished,
-    /// innermost last (`boxes.rs`, `add_element`); empty outside a build.
-    pub(super) children: Vec<usize>,
 }
 
 impl BuildScratch {
@@ -39,7 +36,6 @@ impl BuildScratch {
             boxes: Vec::new(),
             keys: Vec::new(),
             to: Vec::new(),
-            children: Vec::new(),
         }
     }
 
@@ -55,12 +51,6 @@ impl BuildScratch {
         for _ in unmade.iter().filter(|&&capacity| capacity == 0) {
             super::boxes::note_list();
         }
-        debug_assert!(
-            self.children.is_empty(),
-            "a build was given a stack of open child lists still holding {}: `add_element` takes \
-             each box's children off it (layout/boxes.rs)",
-            self.children.len()
-        );
         debug_assert!(
             self.boxes.is_empty() && self.keys.is_empty() && self.to.is_empty(),
             "a build was given lists still holding {} boxes, {} keys and {} slots of the subtree \

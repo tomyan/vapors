@@ -72,8 +72,7 @@ pub(crate) fn build(source: &Source<'_>, root: NodeId) -> Vec<LayoutBox> {
 /// box 0 is the root's.
 pub(crate) fn build_into(source: &Source<'_>, root: NodeId, scratch: &mut BuildScratch) {
     scratch.taken_empty();
-    let lists = (&mut scratch.boxes, &mut scratch.children);
-    add_element(source, root, lists, None);
+    add_element(source, root, &mut scratch.boxes, None);
 }
 
 /// Builds `owner`'s box and its children's into `scratch`'s list, which
@@ -86,13 +85,8 @@ pub(crate) fn build_shallow(
     scratch: &mut BuildScratch,
 ) -> FxHashMap<usize, usize> {
     scratch.taken_empty();
-    add_element(
-        source,
-        owner,
-        (&mut scratch.boxes, &mut scratch.children),
-        Some(kept),
-    );
-    let boxes = &scratch.boxes;
+    let boxes = &mut scratch.boxes;
+    add_element(source, owner, boxes, Some(kept));
     let placeholder = |&index: &usize| match boxes[index].content {
         Content::Element(node) => Some((index, *kept.get(&node)?)),
         _ => None,
@@ -104,15 +98,10 @@ pub(crate) fn build_shallow(
 }
 
 #[allow(clippy::too_many_lines)] // the one box built from every style field layout reads
-/// Builds `node`'s box and those under it into `boxes`; its index. The
-/// box's child list is made once, at its size: a box's children are
-/// counted only by building them, so their indices wait on `open`, a
-/// stack shared down the build, above those of the boxes still being
-/// built around this one, and are taken off it when this box is done.
 fn add_element(
     source: &Source<'_>,
     node: NodeId,
-    (boxes, open): (&mut Vec<LayoutBox>, &mut Vec<usize>),
+    boxes: &mut Vec<LayoutBox>,
     kept: Option<&KeptChildren>,
 ) -> Option<usize> {
     let style = source.used_style(node);
@@ -120,7 +109,6 @@ fn add_element(
         return None;
     }
     let index = boxes.len();
-    let base = open.len();
     let (own, field_text) = element_box(source, node);
     boxes.push(own);
     let mut run = Collector::new(style.text, style.visible);
@@ -142,17 +130,18 @@ fn add_element(
             }
             Kind::Element(_) => {
                 let ended = std::mem::replace(&mut run, Collector::new(style.text, style.visible));
-                open.extend(add_run(ended, boxes));
+                add_run(ended, index, boxes);
                 let child_box = match kept {
                     Some(kept) if kept.contains_key(&child) => Some(placeholder(child, boxes)),
-                    _ => add_element(source, child, (boxes, open), None),
+                    _ => add_element(source, child, boxes, None),
                 };
-                open.extend(child_box);
+                if let Some(child_box) = child_box {
+                    boxes[index].children.push(child_box);
+                }
             }
         }
     }
-    open.extend(add_run(run, boxes));
-    boxes[index].children = open.drain(base..).collect();
+    add_run(run, index, boxes);
     super::field_box::mark_run(boxes, index, node);
     Some(index)
 }
@@ -246,23 +235,19 @@ fn add_inline(source: &Source<'_>, node: NodeId, run: &mut Collector) {
     run.close(slot, span);
 }
 
-/// The box of `run`, added to `boxes`; its index, or none for a run
-/// that holds no text.
-fn add_run(run: Collector, boxes: &mut Vec<LayoutBox>) -> Option<usize> {
-    let run = run.finish()?;
+fn add_run(run: Collector, parent: usize, boxes: &mut Vec<LayoutBox>) {
+    let Some(run) = run.finish() else {
+        return;
+    };
     let index = boxes.len();
     let box_style = Style {
         display: Display::Block,
         ..Style::default()
     };
     boxes.push(LayoutBox::new(Content::Text(run), box_style));
-    Some(index)
+    boxes[parent].children.push(index);
 }
 
 #[cfg(test)]
 #[path = "boxes_children_tests.rs"]
 mod children_tests;
-
-#[cfg(test)]
-#[path = "boxes_lists_tests.rs"]
-mod lists_tests;
