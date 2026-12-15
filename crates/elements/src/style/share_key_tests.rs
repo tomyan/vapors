@@ -174,3 +174,26 @@ fn a_table_finds_by_a_key_read_in_place_what_was_kept_by_the_owned_key() {
         "one owned key for the insert, none for the lookups"
     );
 }
+
+#[test]
+fn two_keys_of_one_hash_each_find_and_replace_their_own_value() {
+    // Given: a table holding another element's key under the base
+    // element's hash, as when the two hash alike
+    let (hash, other) = (owned_of(&base()).hash(), differing().remove(4).1);
+    let mut table = Keyed::default();
+    table
+        .by_hash
+        .insert(hash, vec![(owned_of(&other), "other")]);
+    let found = |table: &Keyed<_>| viewed(&base(), |key| table.get(key).copied());
+
+    // When, Then: the base element finds nothing under the other's key
+    assert_eq!(found(&table), None);
+
+    // and its own value, kept and kept again, beside the other's
+    for value in ["base", "again"] {
+        table.insert(owned_of(&base()), value);
+        assert_eq!(found(&table), Some(value));
+        let held: Vec<_> = table.by_hash[&hash].iter().map(|(_, v)| *v).collect();
+        assert_eq!(held, ["other", value]);
+    }
+}
