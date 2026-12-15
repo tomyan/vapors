@@ -40,15 +40,19 @@ fn the_ancestor_slots_are_those_of_the_ancestors_holding_a_box_nearest_first() {
     assert_eq!(slots, [1, 0]);
 }
 
+/// Puts the subtree `boxes` into `placed`, with no kept placeholder.
+fn put(placed: &mut Placed, boxes: Vec<LayoutBox>, taken: &mut Taken) {
+    let mut scratch = BuildScratch::new();
+    scratch.boxes = boxes;
+    let kept = rustc_hash::FxHashMap::default();
+    placed.put_subtree(&mut scratch, &kept, (taken, &mut Vec::new()));
+}
+
 /// Builds node 2's subtree again in `placed` as `built`.
 fn rebuilt_at_node_2(placed: &mut Placed, built: &[(u64, &[usize])]) -> Taken {
     let mut taken = Taken::default();
     placed.take_subtree(1, &mut taken);
-    placed.put_subtree(
-        &mut tree(built),
-        &rustc_hash::FxHashMap::default(),
-        &mut taken,
-    );
+    put(placed, tree(built), &mut taken);
     placed.free_taken(&taken);
     taken
 }
@@ -93,11 +97,7 @@ fn the_freed_slots_are_given_in_ascending_order() {
     placed.take_subtree(0, &mut taken);
 
     // When: node 1 is built again with no child
-    placed.put_subtree(
-        &mut tree(&[(1, &[])]),
-        &rustc_hash::FxHashMap::default(),
-        &mut taken,
-    );
+    put(&mut placed, tree(&[(1, &[])]), &mut taken);
     let freed: Vec<usize> = (taken.unclaimed().into_iter())
         .map(|(slot, _)| slot)
         .collect();

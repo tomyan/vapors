@@ -5,8 +5,9 @@
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
+use super::super::build_scratch::BuildScratch;
 use super::super::owners::KeptChildren;
-use super::{Key, LayoutBox, Placed, keys, misplaced};
+use super::{Key, LayoutBox, Placed, keys_into, misplaced};
 
 /// The boxes taken out of the rebuilt subtrees, with their keys, by
 /// slot, and the slot each taken key held.
@@ -105,44 +106,55 @@ impl Placed {
     /// into slots, leaving the list empty with its storage: a key `taken` holds takes its slot, a new key the
     /// lowest vacant slot or a new one. A box at an index `kept` names
     /// is a placeholder for the kept box in the slot it gives, which
-    /// stays as it is. Returns the slot of each box built, in `built`'s
-    /// order.
+    /// stays as it is. Appends the slot of each box built to `put`, in
+    /// the subtree's order, and returns its root's. The keys and slots
+    /// by box index are worked out in `scratch`'s lists, left empty.
     ///
     /// # Panics
     /// A key that holds a slot outside the taken subtrees: a box that
     /// moved without a mark on its old parent.
     pub(crate) fn put_subtree(
         &mut self,
-        built: &mut Vec<LayoutBox>,
+        scratch: &mut BuildScratch,
         kept: &FxHashMap<usize, usize>,
-        taken: &mut Taken,
-    ) -> Vec<usize> {
-        let keys = keys(built);
-        let to = self.targets(&keys, kept, taken);
-        let mut put = Vec::with_capacity(built.len() - kept.len());
-        for (index, layout_box) in built.drain(..).enumerate() {
+        (taken, put): (&mut Taken, &mut Vec<usize>),
+    ) -> usize {
+        let BuildScratch { boxes, keys, to } = scratch;
+        keys_into(boxes, keys);
+        self.targets((keys, kept), taken, to);
+        assert!(
+            !kept.contains_key(&0) && !to.is_empty(),
+            "a subtree was put with no root box of its own"
+        );
+        let root = to[0];
+        put.reserve(boxes.len() - kept.len());
+        for (index, layout_box) in boxes.drain(..).enumerate() {
             if !kept.contains_key(&index) {
-                self.put_box(layout_box, (keys[index], to[index]), &to);
+                self.put_box(layout_box, (keys[index], to[index]), to);
                 put.push(to[index]);
             }
         }
-        put
+        keys.clear();
+        to.clear();
+        root
     }
 
-    /// The slot each of the boxes with `keys` goes to: a placeholder's
-    /// kept slot, else the slot its key takes.
+    /// The slot each of the boxes with `keys` goes to, written into
+    /// `to`, which is empty: a placeholder's kept slot, else the slot
+    /// its key takes.
     fn targets(
         &mut self,
-        keys: &[Key],
-        kept: &FxHashMap<usize, usize>,
+        (keys, kept): (&[Key], &FxHashMap<usize, usize>),
         taken: &mut Taken,
-    ) -> Vec<usize> {
-        (keys.iter().enumerate())
-            .map(|(index, &key)| match kept.get(&index) {
+        to: &mut Vec<usize>,
+    ) {
+        debug_assert!(to.is_empty(), "the slots list still holds a subtree's");
+        to.extend(
+            (keys.iter().enumerate()).map(|(index, &key)| match kept.get(&index) {
                 Some(&slot) => slot,
                 None => self.slot_for(key, taken),
-            })
-            .collect()
+            }),
+        );
     }
 
     /// Puts `layout_box`, with `key`, in `slot`, its children's indices

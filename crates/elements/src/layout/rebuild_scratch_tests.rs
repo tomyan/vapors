@@ -84,3 +84,20 @@ fn a_build_into_a_list_that_still_holds_boxes_is_refused() {
     // When: the next build is given it
     build_into(&source, list, &mut scratch);
 }
+
+#[test]
+fn rows_put_in_one_update_report_each_box_built_once() {
+    // Given: a list of five rows, laid out
+    let (mut doc, list) = list(5);
+
+    // When: three rows put in: each a row box, its cell, the cell's text
+    // and the row's own text
+    for index in 0..3 {
+        row(&mut doc, list, &format!("new {index}"));
+    }
+    doc.update(VIEW).expect("updates");
+
+    // Then: twelve boxes and the list's own, edited in place, are
+    // reported built
+    assert_eq!(doc.update_counts().boxes_built, 3 * 4 + 1);
+}

@@ -195,15 +195,11 @@ fn put_owners(
     taken: &mut Taken,
 ) -> (Vec<usize>, Vec<InsertedRoots>) {
     let mut put = Vec::new();
-    // one boxes list for every subtree this rebuild builds
+    // one set of lists for every subtree this rebuild builds
     let mut scratch = BuildScratch::new();
     let roots = owners
         .iter()
-        .map(|owner| {
-            let (built, roots) = put_owner(placed, (source, &mut scratch), owner, taken);
-            put.extend(built);
-            roots
-        })
+        .map(|owner| put_owner(placed, (source, &mut scratch), owner, (taken, &mut put)))
         .collect();
     (put, roots)
 }
@@ -227,31 +223,32 @@ fn take_owners(
     taken
 }
 
-/// Builds `owner`'s boxes into `placed`; the slots the built boxes took,
-/// and, for an owner edited in place, its inserted children's.
+/// Builds `owner`'s boxes into `placed`, appending the slots the built
+/// boxes took to `put`; for an owner edited in place, its inserted
+/// children's slots.
 fn put_owner(
     placed: &mut Placed,
     (source, scratch): (&Source<'_>, &mut BuildScratch),
     owner: &Owner,
-    taken: &mut Taken,
-) -> (Vec<usize>, InsertedRoots) {
+    (taken, put): (&mut Taken, &mut Vec<usize>),
+) -> InsertedRoots {
     match &owner.build {
         Build::Shallow(kept, _) => {
             let placeholders = build_shallow(source, owner.node, kept, scratch);
-            let built = placed.put_subtree(&mut scratch.boxes, &placeholders, taken);
-            (built, None)
+            placed.put_subtree(scratch, &placeholders, (taken, put));
+            None
         }
         Build::Edited(edits) => {
-            let (built, roots) = placed.put_edited((source, scratch), (owner.node, edits), taken);
+            let roots = placed.put_edited((source, scratch), (owner.node, edits), (taken, put));
             // edits that insert and remove no box (a `display: none` child,
             // empty text) leave the children as they were: lent as before
             let boxed = !edits.inserted.is_empty() || !edits.removed.is_empty();
-            (built, boxed.then_some(roots))
+            boxed.then_some(roots)
         }
         Build::Full => {
             build_into(source, owner.node, scratch);
-            let built = placed.put_subtree(&mut scratch.boxes, &FxHashMap::default(), taken);
-            (built, None)
+            placed.put_subtree(scratch, &FxHashMap::default(), (taken, put));
+            None
         }
     }
 }
