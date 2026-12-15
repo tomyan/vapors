@@ -100,7 +100,7 @@ fn every_clip_cleared_at_once_leaves_no_item_clipped_and_no_list() {
 
     // Then
     assert_eq!(scene.clips().collect::<Vec<_>>(), [None; 3]);
-    assert!(scene.clip_of.is_empty());
+    assert_eq!(scene.clip_of, [] as [u32; 0]);
 }
 
 #[test]

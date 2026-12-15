@@ -48,7 +48,7 @@ fn the_paintings_hit_list_is_left_empty_with_its_room() {
     _ = Part::take(&mut painting);
 
     // Then: the next box's hit needs no new list
-    assert!(painting.hits.is_empty());
+    assert_eq!(painting.hits, [] as [(NodeId, BoxRect); 0]);
     assert!(painting.hits.capacity() >= 1, "the list's room is gone");
 }
 
