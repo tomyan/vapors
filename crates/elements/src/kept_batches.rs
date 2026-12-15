@@ -192,5 +192,9 @@ mod search;
 mod tests;
 
 #[cfg(test)]
+#[path = "kept_batches_patch_tests.rs"]
+mod patch_tests;
+
+#[cfg(test)]
 #[path = "kept_batches_draw_tests.rs"]
 mod draw_tests;

@@ -3,6 +3,7 @@
 //! steps and put back when one of its items shows in the view.
 
 use super::{KeptBatches, Shown, Sources};
+use crate::drawn_steps::draws;
 use crate::framed_batches::hidden_items;
 use crate::kept_order_splice::SpliceEdits;
 use crate::paint_labels::Label;
@@ -22,7 +23,10 @@ impl KeptBatches {
         }
         for (label, step) in steps {
             _ = self.remove(label);
-            if sources.boxes.get(step.index()).is_some_and(Option::is_some) {
+            // a step with nothing to draw is never shown (`hidden_in`
+            // counts none of its items in view): a show of 750 rows
+            // asked the view about 19,504 of them among 27,007 steps
+            if draws(sources.boxes, step) {
                 self.add(label, step, sources);
             }
         }
@@ -35,6 +39,7 @@ impl KeptBatches {
     /// Puts `step`, at `label`, in `shown` when one of its items shows,
     /// with the item count its entry in the extents index has.
     fn add(&mut self, label: Label, step: Step, sources: Sources<'_>) {
+        note_asked();
         if hidden_items(step, (sources.boxes, sources.frames), self.view).is_some() {
             return;
         }
@@ -122,4 +127,23 @@ impl KeptBatches {
         self.stale = true;
         Some(shown)
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many steps this thread's patches asked the view about.
+    static ASKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Notes a step asked whether the view hides it, for the test that a
+/// step with nothing to draw is not asked.
+fn note_asked() {
+    #[cfg(test)]
+    ASKED.with(|asked| asked.set(asked.get() + 1));
+}
+
+/// How many steps this thread's patches asked the view about.
+#[cfg(test)]
+pub(super) fn asked() -> usize {
+    ASKED.with(std::cell::Cell::get)
 }

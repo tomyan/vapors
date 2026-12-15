@@ -16,7 +16,7 @@ const VIEW: Rect = Rect {
     bottom: 100.0,
 };
 
-fn quad_at(top: f32) -> Item {
+pub(super) fn quad_at(top: f32) -> Item {
     let rect = Rect::new(10.0, top, 20.0, top + 10.0);
     Item::Quad(Quad::fill(rect, Color::from_rgba8(1, 2, 3, 255)))
 }
@@ -31,7 +31,7 @@ fn surface_at(top: f32) -> Item {
 
 /// A kept paint whose own step paints `items`, as a slot holds it.
 #[allow(clippy::unnecessary_wraps)] // a slot's type, so a slot can be set to `None` beside it
-fn part_of(items: &[Item]) -> Option<KeptBox> {
+pub(super) fn part_of(items: &[Item]) -> Option<KeptBox> {
     let rect = BoxRect {
         x: 0.0,
         y: 0.0,
@@ -60,7 +60,7 @@ fn steps(boxes: &[Option<KeptBox>]) -> Vec<Step> {
 }
 
 /// `boxes`' drawing steps and extents index, as a paint keeps them.
-struct Steps {
+pub(super) struct Steps {
     drawn: DrawnSteps,
     extents: Extents,
     places: usize,
@@ -80,7 +80,7 @@ impl Steps {
     }
 
     /// The batches' sources for `boxes`, every part on the page.
-    fn sources<'a>(&'a self, boxes: &'a [Option<KeptBox>]) -> Sources<'a> {
+    pub(super) fn sources<'a>(&'a self, boxes: &'a [Option<KeptBox>]) -> Sources<'a> {
         let (boxes, frames) = on_page(boxes);
         Sources {
             drawn: &self.drawn,
@@ -92,18 +92,18 @@ impl Steps {
 }
 
 /// `boxes` kept for `VIEW`, and their steps.
-fn kept_batches(boxes: &[Option<KeptBox>]) -> (KeptBatches, Steps) {
+pub(super) fn kept_batches(boxes: &[Option<KeptBox>]) -> (KeptBatches, Steps) {
     let steps = Steps::of(boxes);
     (KeptBatches::of(VIEW, steps.sources(boxes)), steps)
 }
 
 /// `kept`'s batches of `boxes`, made when none are current.
-fn made(kept: &mut KeptBatches, steps: &Steps, boxes: &[Option<KeptBox>]) -> Batched {
+pub(super) fn made(kept: &mut KeptBatches, steps: &Steps, boxes: &[Option<KeptBox>]) -> Batched {
     kept.batches(steps.sources(boxes)).batched.clone()
 }
 
 /// Batching every item of `boxes` afresh.
-fn afresh(boxes: &[Option<KeptBox>]) -> Batched {
+pub(super) fn afresh(boxes: &[Option<KeptBox>]) -> Batched {
     let steps = steps(boxes);
     let labels = crate::paint_labels::afresh(steps.len());
     let drawn = DrawnSteps::of((&steps, &labels), boxes);
@@ -112,7 +112,7 @@ fn afresh(boxes: &[Option<KeptBox>]) -> Batched {
 
 /// Slot `slot` painted again as `part`, and its steps and the kept
 /// batches patched.
-fn painted_again(
+pub(super) fn painted_again(
     (kept, steps): (&mut KeptBatches, &mut Steps),
     boxes: &mut [Option<KeptBox>],
     (slot, part): (usize, Option<KeptBox>),
