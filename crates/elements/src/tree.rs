@@ -95,7 +95,10 @@ impl Arena {
         std::iter::successors(first, |&child| self.get(child, "each_child").next)
     }
 
-    /// The children of `node`, last first, without collecting them.
+    /// The children of `node`, last first, without collecting them: what
+    /// the subtree walks pushed on their stacks before `each_under`, kept
+    /// for the tests that hold `each_under` to that walk's order.
+    #[cfg(test)]
     pub(crate) fn each_child_reversed(&self, node: NodeId) -> impl Iterator<Item = NodeId> + '_ {
         let last = self.get(node, "each_child_reversed").last_child;
         std::iter::successors(last, |&child| {
