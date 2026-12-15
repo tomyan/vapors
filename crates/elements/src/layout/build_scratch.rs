@@ -51,10 +51,11 @@ impl BuildScratch {
         for _ in unmade.iter().filter(|&&capacity| capacity == 0) {
             super::boxes::note_list();
         }
-        debug_assert!(
+        assert!(
             self.boxes.is_empty() && self.keys.is_empty() && self.to.is_empty(),
             "a build was given lists still holding {} boxes, {} keys and {} slots of the subtree \
-             built before: `Placed::put_subtree` empties them (layout/build_scratch.rs)",
+             built before: `Placed::put_subtree` empties them (layout/build_scratch.rs); \
+             reproduce with `cargo xtask test`",
             self.boxes.len(),
             self.keys.len(),
             self.to.len()

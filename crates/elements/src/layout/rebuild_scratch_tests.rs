@@ -66,7 +66,6 @@ fn twenty_rows_put_in_one_update_are_built_in_one_list() {
 }
 
 #[test]
-#[cfg(debug_assertions)]
 #[should_panic(expected = "still holding")]
 fn a_build_into_a_list_that_still_holds_boxes_is_refused() {
     // Given: a list a build filled and no put drained
