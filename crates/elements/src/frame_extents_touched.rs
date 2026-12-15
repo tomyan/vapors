@@ -74,23 +74,22 @@ impl Extents {
 
     /// The `touched` frames taken out, each with its entries but those of
     /// `steps`, which are counted out and their records cleared; a panic
-    /// when a step's entry is not under its label (`labels_agree`) or a
-    /// record has no entry.
+    /// when an entry and a record disagree (`unrecorded`, `unheld`).
     fn taken_frames(
         &mut self,
         touched: &FxHashSet<usize>,
         steps: &[(Label, Step)],
     ) -> FxHashMap<usize, Vec<Entry>> {
-        let recorded: Vec<(Label, Step)> = steps
-            .iter()
-            .copied()
-            .filter(|&(_, step)| self.at_mut(step).take().is_some())
-            .collect();
-        let labels = (recorded.iter())
-            .map(|&(label, step)| ((step.index(), kind(step)), label))
+        // the label each step with a record is patched under, taken out
+        // as its entry is found. Such a map and a list of the same steps
+        // cost about 0.34 million instructions of a benchmark frame that
+        // shows 750 of 3,000 rows and 0.19 million of one that hides them
+        // (read 2026-12-15 at 7c1e2572, #727)
+        let mut labels: FxHashMap<(usize, usize), Label> = (steps.iter())
+            .filter(|&&(_, step)| self.at_mut(step).take().is_some())
+            .map(|&(label, step)| (step_key(step), label))
             .collect();
         let mut kept = FxHashMap::default();
-        let mut gone = 0;
         for &frame in touched {
             let Some(index) = self.frames.remove(&frame) else {
                 continue;
@@ -99,23 +98,19 @@ impl Extents {
             let entries = index.entries.iter().copied().chain(index.tall);
             let (out, stay): (Vec<Entry>, Vec<Entry>) =
                 entries.partition(|entry| self.at_of(entry.step).is_none());
-            labels_agree(&out, &labels);
             for entry in &out {
+                let patched = labels.remove(&step_key(entry.step));
+                if patched != Some(entry.label) {
+                    unrecorded(entry, patched);
+                }
                 self.count_out(entry);
                 self.span_out(frame, entry);
             }
-            gone += out.len();
             kept.insert(frame, stay);
         }
-        assert_eq!(
-            gone,
-            recorded.len(),
-            "the extents index's touched frames hold {gone} entries of the {} patched steps it \
-             records (the first {:?}): a record has no entry in its frame \
-             (frame_extents_touched.rs); reproduce with `cargo xtask test`",
-            recorded.len(),
-            recorded.first()
-        );
+        if !labels.is_empty() {
+            unheld(steps, &labels);
+        }
         kept
     }
 
@@ -144,23 +139,44 @@ impl Extents {
     }
 }
 
-/// Panics, naming the step and both labels, when one of `out`, the
-/// entries of patched steps, is not under the label its step is patched
-/// under: `labels` holds those of the steps that had a record, by slot
-/// and step kind. The entry's label was not moved with its step's, or
-/// its record was lost.
-fn labels_agree(out: &[Entry], labels: &FxHashMap<(usize, usize), Label>) {
-    for entry in out {
-        let patched = labels.get(&(entry.step.index(), kind(entry.step)));
-        assert!(
-            patched == Some(&entry.label),
-            "the extents index's entry for {:?} is under label {}, and its step is patched \
-             with a record under {patched:?}: a label was changed without its entry's, or a \
-             record was lost (frame_extents_touched.rs); reproduce with `cargo xtask test`",
-            entry.step,
-            entry.label
+/// A step's slot and kind, which name it.
+fn step_key(step: Step) -> (usize, usize) {
+    (step.index(), kind(step))
+}
+
+/// Panics naming `entry`, found in a touched frame with its step's record
+/// cleared or absent, and not under the label the step is patched under:
+/// `patched`, or none when the step had no record left to match it, is
+/// not patched at all, or has had another entry matched.
+#[cold]
+fn unrecorded(entry: &Entry, patched: Option<Label>) -> ! {
+    let Entry { label, step, .. } = entry;
+    if let Some(patched) = patched {
+        panic!(
+            "the extents index's entry for {step:?} is not under the label its step is patched \
+             under: the entry's is {label} and the step's {patched}, so a label was changed \
+             without its entry's (frame_extents_touched.rs); reproduce with `cargo xtask test`"
         );
     }
+    panic!(
+        "the extents index holds an entry for {step:?} that no record tells of, under label \
+         {label}: its record was lost, or the step has two entries (frame_extents_touched.rs); \
+         reproduce with `cargo xtask test`"
+    )
+}
+
+/// Panics naming the first of `steps` still in `labels`: it had a record,
+/// and no entry of it was found.
+#[cold]
+fn unheld(steps: &[(Label, Step)], labels: &FxHashMap<(usize, usize), Label>) -> ! {
+    let first = (steps.iter()).find(|&&(_, step)| labels.contains_key(&step_key(step)));
+    let &(label, step) = first.expect("the labels are those of the patched steps");
+    panic!(
+        "the extents index records an entry for {step:?} that no touched frame holds ({} such \
+         steps; this one is patched under label {label}): an entry was taken out and its record \
+         left (frame_extents_touched.rs); reproduce with `cargo xtask test`",
+        labels.len()
+    )
 }
 
 /// `steps` with each step once, its first: a scroll container painted
