@@ -106,3 +106,35 @@ fn the_freed_slots_are_given_in_ascending_order() {
     let ascending: Vec<usize> = (1..=FANNED).collect();
     assert_eq!(freed, ascending);
 }
+
+#[test]
+#[should_panic(
+    expected = "with no box: expected its root's first; the slots taken out and not \
+                           yet put back are [(1, Element(NodeId(2))), (2, Element(NodeId(3)))]"
+)]
+fn a_subtree_put_with_no_box_is_refused_naming_the_slots_taken_out() {
+    // Given: node 2's subtree taken out of slots 1 and 2
+    let mut placed = chain();
+    let mut taken = Taken::default();
+    placed.take_subtree(1, &mut taken);
+
+    // When: it is put back as nothing
+    put(&mut placed, Vec::new(), &mut taken);
+}
+
+#[test]
+#[should_panic(
+    expected = "whose first box stands for the kept box in slot 1: expected its \
+                           root's, built again"
+)]
+fn a_subtree_put_with_a_kept_box_for_its_root_is_refused_naming_its_slot() {
+    // Given: node 2's box kept in slot 1
+    let mut placed = chain();
+    let mut scratch = BuildScratch::new();
+    scratch.boxes = tree(&[(2, &[])]);
+    let kept = FxHashMap::from_iter([(0, 1)]);
+
+    // When: a subtree is put whose first box stands for it
+    let mut taken = Taken::default();
+    placed.put_subtree(&mut scratch, &kept, (&mut taken, &mut Vec::new()));
+}

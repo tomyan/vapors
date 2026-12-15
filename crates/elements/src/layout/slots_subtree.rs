@@ -112,7 +112,8 @@ impl Placed {
     ///
     /// # Panics
     /// A key that holds a slot outside the taken subtrees: a box that
-    /// moved without a mark on its old parent.
+    /// moved without a mark on its old parent. No box, or a placeholder
+    /// for the first (`root_slot`).
     pub(crate) fn put_subtree(
         &mut self,
         scratch: &mut BuildScratch,
@@ -122,11 +123,7 @@ impl Placed {
         let BuildScratch { boxes, keys, to } = scratch;
         keys_into(boxes, keys);
         self.targets((keys, kept), taken, to);
-        assert!(
-            !kept.contains_key(&0) && !to.is_empty(),
-            "a subtree was put with no root box of its own"
-        );
-        let root = to[0];
+        let root = root_slot(to, kept, taken);
         put.reserve(boxes.len() - kept.len());
         for (index, layout_box) in boxes.drain(..).enumerate() {
             if !kept.contains_key(&index) {
@@ -233,6 +230,25 @@ impl Placed {
             "a walk from the root reaches a vacant slot or misses a box"
         );
     }
+}
+
+/// The slot of a subtree's root, the first of `to`, or a panic naming
+/// the slots there are: a subtree is put with its root's box first, built
+/// again, never one that stands for a `kept` box.
+fn root_slot(to: &[usize], kept: &FxHashMap<usize, usize>, taken: &Taken) -> usize {
+    if let Some(slot) = kept.get(&0) {
+        panic!(
+            "a subtree was put whose first box stands for the kept box in slot {slot}: expected \
+             its root's, built again (layout/slots_subtree.rs); reproduce with `cargo xtask test`"
+        );
+    }
+    to.first().copied().unwrap_or_else(|| {
+        panic!(
+            "a subtree was put with no box: expected its root's first; the slots taken out and \
+             not yet put back are {:?} (layout/slots_subtree.rs); reproduce with `cargo xtask test`",
+            taken.unclaimed()
+        )
+    })
 }
 
 #[cfg(test)]
