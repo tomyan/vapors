@@ -37,3 +37,36 @@ fn a_few_is_no_larger_than_a_list_and_its_tag() {
     assert!(std::mem::size_of::<Few<(u64, u8)>>() <= list + 8);
     assert!(std::mem::size_of::<Few<u64>>() <= list + 8);
 }
+
+#[test]
+fn its_count_emptiness_and_entries_are_those_of_the_list() {
+    for count in 0..4u32 {
+        // Given
+        let entries: Vec<u32> = (10..10 + count).collect();
+
+        // When
+        let few: Few<u32> = entries.iter().copied().collect();
+
+        // Then
+        assert_eq!(few.len(), entries.len(), "{count} entries");
+        assert_eq!(few.is_empty(), entries.is_empty(), "{count} entries");
+        assert_eq!(few.iter().copied().collect::<Vec<_>>(), entries);
+    }
+}
+
+#[test]
+fn the_first_entry_is_changed_in_place_whether_one_or_more() {
+    for count in 0..4u32 {
+        // Given
+        let mut entries: Vec<u32> = (10..10 + count).collect();
+        let mut few: Few<u32> = entries.iter().copied().collect();
+
+        // When
+        for first in [few.first_mut(), entries.first_mut()].into_iter().flatten() {
+            *first += 100;
+        }
+
+        // Then
+        assert_eq!(few.as_slice(), entries.as_slice(), "{count} entries");
+    }
+}
