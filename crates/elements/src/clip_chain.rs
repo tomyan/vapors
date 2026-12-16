@@ -71,11 +71,22 @@ fn boundary(order: &KeptOrder, frames: &Frames, frame: usize) -> (usize, usize) 
              reproduce with `cargo xtask test`"
         )
     });
-    let (link, outer) = under(order, frames, parent);
-    let rounded = clips
-        .inner(parent)
-        .is_some_and(|clip| clip.rounded_by().is_some());
+    lane_boundary(order, frames, parent)
+}
+
+/// The links of the boundary of a framed lane's rows under `container`,
+/// and the frame outside it.
+fn lane_boundary(order: &KeptOrder, frames: &Frames, container: usize) -> (usize, usize) {
+    let (link, outer) = under(order, frames, container);
+    let rounded = (order.clips.inner(container)).is_some_and(|clip| clip.rounded_by().is_some());
     (usize::from(link) + usize::from(rounded), outer)
+}
+
+/// The links of every frame of a row of the framed lane under
+/// `container`: a box in one paints under these and its own clip.
+pub(crate) fn lane_row_links(order: &KeptOrder, frames: &Frames, container: usize) -> usize {
+    let (links, outer) = lane_boundary(order, frames, container);
+    links + frame_links(order, frames, outer)
 }
 
 /// Whether a framed lane's rows under `container` are under its content

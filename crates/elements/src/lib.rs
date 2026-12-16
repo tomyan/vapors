@@ -161,6 +161,12 @@ mod paint_partial_damage;
 mod paint_partial_drawn;
 mod paint_partial_read;
 mod paint_refusals;
+mod paint_skip;
+mod paint_skip_check;
+mod paint_skip_far;
+#[cfg(test)]
+mod paint_skip_page;
+mod paint_skip_reach;
 mod painted;
 mod painted_batches;
 mod painted_positions;

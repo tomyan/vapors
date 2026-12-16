@@ -64,6 +64,9 @@ pub(crate) struct PaintInput<'a> {
     /// then refused by the update after paint (`checkbox_tick_checks.rs`).
     /// In a cell, as paint sees its input shared.
     pub(crate) refused_ticks: std::cell::RefCell<Vec<crate::paint_refusals::TickRefusal>>,
+    /// The slots a debug build's fresh paint leaves unpainted
+    /// (`paint_skip_check.rs`); `None` in every other paint.
+    pub(crate) skip: crate::paint_skip_check::Exactly,
 }
 
 impl<'a> PaintInput<'a> {
@@ -101,6 +104,7 @@ impl<'a> PaintInput<'a> {
             long_chains: Vec::new(),
             frame_refused: Vec::new(),
             refused_ticks: std::cell::RefCell::default(),
+            skip: None,
         }
     }
 

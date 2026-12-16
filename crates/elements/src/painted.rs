@@ -65,6 +65,8 @@ pub struct Painted {
     /// Each slot's kept paint (`kept_box.rs`), walked in `order` for the
     /// scene and hits (`scene_view.rs`), kept in place for the next update.
     pub(crate) kept_boxes: crate::slot_list::SlotList<Option<crate::kept_box::KeptBox>>,
+    /// The boxes left unpainted, by their lane row (`paint_skip.rs`).
+    pub(crate) unpainted: crate::paint_skip_far::Unpainted,
     /// The steps of `order` that draw, which the scene's items walk.
     pub(crate) drawn: crate::drawn_steps::DrawnSteps,
     /// Each scroll frame's drawing steps by their extents, which the
@@ -134,6 +136,7 @@ impl Painted {
             text_origins: NodeMap::default(),
             from: crate::kept_paint::PaintedFrom::default(),
             kept_boxes: crate::slot_list::SlotList::default(),
+            unpainted: crate::paint_skip_far::Unpainted::default(),
             drawn: crate::drawn_steps::DrawnSteps::default(),
             extents: crate::frame_extents::Extents::default(),
             kept_batches: std::cell::RefCell::new(None),

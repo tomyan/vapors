@@ -99,6 +99,8 @@ impl<'a> SceneView<'a> {
         let boxes = self.boxes;
         self.steps
             .iter()
+            // a box left unpainted has no part (`paint_skip.rs`)
+            .filter(move |step| matches!(boxes.get(step.index()), Some(Some(_))))
             .map(move |&step| (step, step_scene(boxes, step)))
     }
 
@@ -115,7 +117,10 @@ impl<'a> SceneView<'a> {
         let boxes = self.boxes;
         let labelled = self.labels.iter().copied().zip(self.steps);
         labelled.filter_map(move |(label, &step)| match step {
-            Step::Box(slot) => Some((label, kept(boxes, slot, step))),
+            // a box left unpainted has no part (`paint_skip.rs`); any other
+            // box step without one is refused in debug builds
+            // (`paint_skip_check.rs` `assert_listed`)
+            Step::Box(slot) => Some((label, boxes.get(slot)?.as_ref()?)),
             Step::Thumb(_) | Step::Outline(_) => None,
         })
     }
