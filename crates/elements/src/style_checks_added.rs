@@ -5,7 +5,7 @@
 //! recorded once, by its root's insert. Each node is gathered once, from
 //! the outermost added node above it.
 
-use std::collections::HashSet;
+use crate::node_map::NodeSet;
 
 use vapors_dom::NodeId;
 
@@ -17,7 +17,7 @@ impl Document {
     /// one's subtree.
     pub(super) fn added_subtrees(&self) -> Vec<NodeId> {
         let recorded = self.checks.added.iter().copied();
-        let added: HashSet<NodeId> = recorded.filter(|&node| self.arena.contains(node)).collect();
+        let added: NodeSet = recorded.filter(|&node| self.arena.contains(node)).collect();
         let roots = added
             .iter()
             .copied()
@@ -28,7 +28,7 @@ impl Document {
 
     /// Whether `node` is in the tree with no ancestor in `added`: one
     /// walk up, ending at the first added ancestor or at the top.
-    fn added_root(&self, node: NodeId, added: &HashSet<NodeId>) -> bool {
+    fn added_root(&self, node: NodeId, added: &NodeSet) -> bool {
         let mut at = node;
         while let Some(parent) = self.parent(at) {
             if added.contains(&parent) {

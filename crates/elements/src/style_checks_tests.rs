@@ -1,6 +1,6 @@
 //! `walked` when the kept checks and a walk over the tree disagree.
 
-use std::collections::HashSet;
+use crate::node_map::NodeSet;
 
 use vapors_dom::NodeId;
 
@@ -8,8 +8,8 @@ use super::walked;
 use crate::error::ElementError;
 
 /// Kept checks saying `<div>` (node 7) refuses.
-fn kept() -> HashSet<NodeId> {
-    HashSet::from([NodeId(7)])
+fn kept() -> NodeSet {
+    NodeSet::from_iter([NodeId(7)])
 }
 
 fn describe(node: NodeId) -> String {
@@ -28,7 +28,7 @@ fn a_debug_build_panics_when_a_kept_refusal_finds_none_in_the_tree() {
 #[should_panic(expected = "a change was not marked")]
 fn a_debug_build_panics_when_the_tree_refuses_and_the_kept_checks_do_not() {
     let found = || vec![ElementError::UnsupportedTag("<canvas>".to_owned())];
-    walked(&HashSet::new(), found, "tree", describe);
+    walked(&NodeSet::default(), found, "tree", describe);
 }
 
 #[test]

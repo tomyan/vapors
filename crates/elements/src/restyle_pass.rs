@@ -1,8 +1,6 @@
 //! The restyle pass: the marked subtrees and elements restyled against
 //! the styles kept for their parents (see `restyle`).
 
-use std::collections::HashSet;
-
 use crate::node_map::{NodeMap, NodeSet};
 use crate::style::UsedMap;
 
@@ -118,7 +116,7 @@ impl Document {
     /// The marked subtree roots still in the tree, none inside another,
     /// and the marked elements inside none of them, parents first.
     pub(crate) fn dirty_roots(&self) -> (Vec<NodeId>, Vec<NodeId>) {
-        let marked: HashSet<NodeId> = self
+        let marked: NodeSet = self
             .dirty
             .roots
             .iter()

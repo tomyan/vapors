@@ -3,7 +3,7 @@
 //! property 1); and a node that leaves the tree is dropped from every
 //! kept set, whichever hold it.
 
-use std::collections::HashSet;
+use crate::node_map::NodeSet;
 
 use vapors_dom::NodeId;
 
@@ -27,7 +27,7 @@ fn the_listener_marks_of_a_mount_are_not_kept_at_its_capacity() {
 }
 
 /// Every kept set, named.
-fn sets(checks: &mut KeptChecks) -> [(&'static str, &mut HashSet<NodeId>); 4] {
+fn sets(checks: &mut KeptChecks) -> [(&'static str, &mut NodeSet); 4] {
     [
         ("marked", &mut checks.marked),
         ("tree", &mut checks.tree),
