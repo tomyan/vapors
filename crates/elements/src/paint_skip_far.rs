@@ -9,16 +9,14 @@ use crate::clip_chain::{MAX_CLIP_CHAIN, lane_row_links};
 use crate::frames::Frames;
 use crate::kept_order::KeptOrder;
 use crate::layout::BoxRect;
-
-/// The boxes left unpainted, by their lane row.
-pub(crate) type Unpainted = FxHashMap<usize, Vec<usize>>;
+use crate::paint_skip_list::Unpainted;
 
 /// How tall a lane's view is, CSS px, and its near rows; `None` when
 /// every row is taken as near.
 type Near = Option<(f32, FxHashSet<usize>)>;
 
-/// A far row's rect and how tall its lane's view is, CSS px.
-type Far = (BoxRect, f32);
+/// A far row's lane and rect, and how tall the lane's view is, CSS px.
+type Far = (usize, BoxRect, f32);
 
 /// The framed lanes' rows, as one paint asks about them.
 pub(crate) struct FarRows<'a> {
@@ -48,14 +46,14 @@ impl<'a> FarRows<'a> {
             let order = self.order;
             let near = (self.lanes.entry(lane)).or_insert_with(|| near_rows(order, frames, lane));
             let (view, rows) = near.as_ref()?;
-            (!rows.contains(&frame)).then(|| (self.rects[frame], *view))
+            (!rows.contains(&frame)).then(|| (lane, self.rects[frame], *view))
         });
         self.last = Some((frame, far));
         far
     }
 
-    /// The near rows of `lane`; every row with a box listed when all are
-    /// taken as near.
+    /// The rows of `lane` listed in `unpainted` to paint now: the near
+    /// ones, or every one when all are taken as near.
     pub(crate) fn rows_to_paint(
         &mut self,
         lane: usize,
@@ -63,22 +61,24 @@ impl<'a> FarRows<'a> {
         unpainted: &Unpainted,
     ) -> Vec<usize> {
         let near = self.lanes.remove(&lane);
-        if let Some((_, rows)) = near.unwrap_or_else(|| near_rows(self.order, frames, lane)) {
-            return rows.into_iter().collect();
+        match near.unwrap_or_else(|| near_rows(self.order, frames, lane)) {
+            Some((_, rows)) => rows.into_iter().collect(),
+            None => unpainted.rows_of(lane),
         }
-        let in_lane = |row: &usize| frames.framed_lane_of(*row) == Some(lane);
-        unpainted.keys().copied().filter(in_lane).collect()
     }
 }
 
-/// The near rows of `lane`. Every row is taken as near when the lane's
-/// frame has no clip, or when a box's own clip would take its chain past
-/// `MAX_CLIP_CHAIN`: paint refuses such a box (`clip_chain_frames.rs`),
-/// and one left unpainted would be refused only once it came near.
+/// The near rows of `lane`. Every row is taken as near when the lane is
+/// not framed now, when its frame has no clip, or when a box's own clip
+/// would take its chain past `MAX_CLIP_CHAIN`: paint refuses such a box
+/// (`clip_chain_frames.rs`), and one left unpainted would be refused only
+/// once it came near.
 fn near_rows(order: &KeptOrder, frames: &Frames, lane: usize) -> Near {
-    if lane_row_links(order, frames, lane) + 1 > MAX_CLIP_CHAIN {
-        return None;
-    }
     let (view, rows) = frames.rows_near(lane)?;
-    Some((view, rows.into_iter().collect()))
+    let fits = lane_row_links(order, frames, lane) < MAX_CLIP_CHAIN;
+    fits.then(|| (view, rows.into_iter().collect()))
 }
+
+#[cfg(test)]
+#[path = "paint_skip_far_tests.rs"]
+mod tests;

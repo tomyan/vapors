@@ -67,10 +67,9 @@ impl Document {
         // was refused after layout (which tessellate before refusing), so
         // a refused update's tessellations are not counted anywhere
         self.shapes.borrow_mut().cache.take_tessellated();
-        self.texts.begin(
-            last.as_ref()
-                .map_or(0, |painted| painted.slabs.texts.live()),
-        );
+        self.texts.begin(last.as_ref().map_or(0, |painted| {
+            painted.slabs.texts.live() + painted.unpainted.texts()
+        }));
         let style = tracing::trace_span!("update phase", phase = "style").entered();
         self.styled(viewport)?;
         drop(style);

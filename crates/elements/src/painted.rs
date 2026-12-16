@@ -65,8 +65,8 @@ pub struct Painted {
     /// Each slot's kept paint (`kept_box.rs`), walked in `order` for the
     /// scene and hits (`scene_view.rs`), kept in place for the next update.
     pub(crate) kept_boxes: crate::slot_list::SlotList<Option<crate::kept_box::KeptBox>>,
-    /// The boxes left unpainted, by their lane row (`paint_skip.rs`).
-    pub(crate) unpainted: crate::paint_skip_far::Unpainted,
+    /// The boxes left unpainted, which have no kept paint (`paint_skip.rs`).
+    pub(crate) unpainted: crate::paint_skip_list::Unpainted,
     /// The steps of `order` that draw, which the scene's items walk.
     pub(crate) drawn: crate::drawn_steps::DrawnSteps,
     /// Each scroll frame's drawing steps by their extents, which the
@@ -111,6 +111,7 @@ impl Painted {
         lists.extend(self.order.tree.slot_lists());
         lists.extend(self.stackings.slot_lists());
         lists.extend(self.kept_hits().slot_lists());
+        lists.extend(self.unpainted.slot_lists());
         lists
     }
 
@@ -136,7 +137,7 @@ impl Painted {
             text_origins: NodeMap::default(),
             from: crate::kept_paint::PaintedFrom::default(),
             kept_boxes: crate::slot_list::SlotList::default(),
-            unpainted: crate::paint_skip_far::Unpainted::default(),
+            unpainted: crate::paint_skip_list::Unpainted::default(),
             drawn: crate::drawn_steps::DrawnSteps::default(),
             extents: crate::frame_extents::Extents::default(),
             kept_batches: std::cell::RefCell::new(None),
@@ -177,7 +178,8 @@ impl Painted {
     #[must_use]
     pub fn scene(&self) -> crate::SceneView<'_> {
         let parts = (&self.kept_boxes[..], &self.frames);
-        crate::SceneView::new((&self.order.steps, &self.order.labels), &self.drawn, parts)
+        let steps = (&self.order.steps[..], &self.order.labels[..]);
+        crate::SceneView::new(steps, &self.drawn, parts, &self.unpainted)
     }
 
     /// The text run a scene item names.
@@ -245,8 +247,8 @@ impl Painted {
         resolved::<String>(self.slabs.surfaces.get(id.0), "surface", id.0)
     }
 
-    /// Whether the element was drawn: it has a box and is
-    /// `visibility: visible`.
+    /// Whether the element has a box and is `visibility: visible`, on
+    /// screen or not.
     #[must_use]
     pub fn is_visible(&self, node: NodeId) -> bool {
         self.visible.contains(&node)

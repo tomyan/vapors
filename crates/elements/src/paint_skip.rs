@@ -12,13 +12,12 @@
 //! build holds every update to a paint of every box
 //! (`paint_skip_check.rs`).
 
-use rustc_hash::FxHashSet;
-
 use crate::kept_box::BoxFrom;
 use crate::kept_order::KeptOrder;
 use crate::layout::{BoxRect, Content, Key, LayoutBox};
-use crate::paint::PaintInput;
+use crate::paint::{PaintInput, finite, snapped};
 use crate::paint_skip_far::FarRows;
+use crate::paint_skip_list::Left;
 use crate::paint_skip_reach::paints_within;
 use crate::painted::Painted;
 
@@ -34,8 +33,8 @@ pub(crate) struct Skips<'a> {
     /// start and the text cache keeps it.
     kept: bool,
     rows: FarRows<'a>,
-    /// The row and slot of each box left unpainted.
-    found: Vec<(usize, usize)>,
+    /// The boxes this paint leaves unpainted.
+    found: Vec<Left>,
 }
 
 impl<'a> Skips<'a> {
@@ -58,29 +57,36 @@ impl<'a> Skips<'a> {
     /// Whether box `slot`, to be painted from `from`, is left unpainted;
     /// it is noted when it is.
     pub(crate) fn skip(&mut self, slot: usize, from: &BoxFrom, painted: &mut Painted) -> bool {
-        let skip = match &self.input.skip {
-            Some(exactly) => exactly.contains(&slot),
+        let lane = match &self.input.skip {
+            Some(exactly) => exactly.get(&slot).copied(),
             // a box painted before is painted again, or its old part
             // would stay
-            None => {
-                self.kept && !is_painted(painted, slot) && self.cannot_show(slot, from, painted)
-            }
+            None if !self.kept || is_painted(painted, slot) => None,
+            None => self.lane_hiding(slot, from, painted),
         };
-        if skip {
-            self.found.push((from.frame, slot));
-            self.note_visible(slot, painted);
-        }
-        skip
+        let Some(lane) = lane else { return false };
+        self.found.push(Left {
+            lane,
+            row: from.frame,
+            slot,
+            text: matches!(self.boxes[slot].content, Content::Text(_)),
+        });
+        self.note_visible(slot, painted);
+        true
     }
 
-    fn cannot_show(&mut self, slot: usize, from: &BoxFrom, painted: &Painted) -> bool {
-        let Some((row, view)) = self.rows.far_row(from.frame, &painted.frames) else {
-            return false;
-        };
+    /// The lane whose far row box `slot` is in, when it cannot show. One
+    /// whose place is not finite is painted, which refuses it
+    /// (`paint_refusals.rs`).
+    fn lane_hiding(&mut self, slot: usize, from: &BoxFrom, painted: &Painted) -> Option<usize> {
+        let (lane, row, view) = self.rows.far_row(from.frame, &painted.frames)?;
         let limit = view / 2.0;
         let (top, bottom) = (from.rect.y, from.rect.y + from.rect.height);
         let beside_row = top >= row.y - limit && bottom <= row.y + row.height + limit;
-        beside_row && paints_within(slot, &self.boxes[slot], self.input, limit)
+        let hidden = beside_row
+            && finite(snapped(from.rect, self.input.scale))
+            && paints_within(slot, &self.boxes[slot], self.input, limit);
+        hidden.then_some(lane)
     }
 
     /// Puts an element left unpainted among the visible ones or takes it
@@ -103,15 +109,13 @@ impl<'a> Skips<'a> {
         again: &[(usize, BoxFrom)],
         painted: &mut Painted,
     ) -> Vec<(usize, BoxFrom)> {
-        let mut slots = self.unlisted_near(painted);
-        list(painted, &self.found);
-        if slots.is_empty() {
-            return Vec::new();
+        let asked = again.iter().map(|&(slot, _)| slot);
+        for slot in asked.chain(self.found.iter().map(|left| left.slot)) {
+            painted.unpainted.clear(slot);
         }
-        let asked: FxHashSet<usize> = again.iter().map(|&(slot, _)| slot).collect();
-        slots.retain(|slot| !asked.contains(slot));
+        let mut slots = self.taken_near(painted);
+        painted.unpainted.list(&self.found, self.boxes.len());
         slots.sort_unstable();
-        slots.dedup();
         let clips = &self.order.clips;
         let from = |slot| {
             let clip = (clips.own(slot), clips.frame(slot));
@@ -120,53 +124,22 @@ impl<'a> Skips<'a> {
         slots.into_iter().map(from).collect()
     }
 
-    /// Takes the near rows' boxes off `painted`'s list; those of them
-    /// still unpainted.
-    fn unlisted_near(&mut self, painted: &mut Painted) -> Vec<usize> {
+    /// The boxes of the rows near now, taken off `painted`'s list. Only
+    /// lanes with a row listed are searched.
+    fn taken_near(&mut self, painted: &mut Painted) -> Vec<usize> {
         let mut slots = Vec::new();
-        if painted.unpainted.is_empty() {
-            return slots;
-        }
-        for lane in painted.frames.lane_containers() {
-            for row in self
-                .rows
-                .rows_to_paint(lane, &painted.frames, &painted.unpainted)
-            {
-                let listed = painted.unpainted.remove(&row).unwrap_or_default();
-                let still = listed
-                    .into_iter()
-                    .filter(|&slot| self.is_unpainted(slot, row, painted));
-                slots.extend(still);
+        for lane in painted.unpainted.lanes() {
+            let rows = (self.rows).rows_to_paint(lane, &painted.frames, &painted.unpainted);
+            for row in rows {
+                slots.extend(painted.unpainted.take_row(row));
             }
         }
         slots
-    }
-
-    /// Whether `slot`, listed under `row`, still holds an unpainted box
-    /// of that row.
-    fn is_unpainted(&self, slot: usize, row: usize, painted: &Painted) -> bool {
-        let held = self.boxes.get(slot).map(|held| &held.content);
-        held.is_some_and(|content| !matches!(content, Content::Vacant))
-            && !is_painted(painted, slot)
-            && self.order.clips.frame(slot) == row
     }
 }
 
 fn is_painted(painted: &Painted, slot: usize) -> bool {
     painted.kept_boxes.get(slot).is_some_and(Option::is_some)
-}
-
-/// Lists the boxes `found`, each once, under their rows.
-fn list(painted: &mut Painted, found: &[(usize, usize)]) {
-    for of_row in found.chunk_by(|a, b| a.0 == b.0) {
-        let listed = painted.unpainted.entry(of_row[0].0).or_default();
-        let is_new = listed.is_empty();
-        listed.extend(of_row.iter().map(|&(_, slot)| slot));
-        if !is_new {
-            listed.sort_unstable();
-            listed.dedup();
-        }
-    }
 }
 
 /// Forgets the unpainted boxes whose slots are `freed`: they have no part
@@ -176,7 +149,7 @@ pub(crate) fn freed(painted: &mut Painted, freed: &[(usize, Key)]) {
         return;
     }
     for &(slot, key) in freed {
-        painted.unpainted.remove(&slot);
+        painted.unpainted.freed(slot);
         if let (false, Key::Element(node)) = (is_painted(painted, slot), key) {
             painted.visible.remove(&node);
         }

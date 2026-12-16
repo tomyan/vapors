@@ -107,7 +107,8 @@ pub(super) fn afresh(boxes: &[Option<KeptBox>]) -> Batched {
     let steps = steps(boxes);
     let labels = crate::paint_labels::afresh(steps.len());
     let drawn = DrawnSteps::of((&steps, &labels), boxes);
-    crate::SceneView::new((&steps, &labels), &drawn, on_page(boxes)).batches(VIEW)
+    let unpainted = crate::paint_skip_list::Unpainted::default();
+    crate::SceneView::new((&steps, &labels), &drawn, on_page(boxes), &unpainted).batches(VIEW)
 }
 
 /// Slot `slot` painted again as `part`, and its steps and the kept

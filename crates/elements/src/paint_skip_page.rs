@@ -29,6 +29,7 @@ const CSS: &str = "body { margin: 0; } \
     .ring { outline: 3px solid #00f; outline-offset: 1900px; } \
     .high { position: absolute; top: -1900px; width: 9px; height: 9px; background-color: #f00; } \
     .raised { position: absolute; z-index: 2; top: 0; width: 9px; height: 9px; background-color: #0f0; } \
+    .hidden { visibility: hidden; } \
     .cut { overflow: hidden; width: 50px; height: 20px; } \
     .aside { position: absolute; width: 1px; height: 1px; }";
 
@@ -98,6 +99,22 @@ impl Page {
             .into_iter()
             .map(|at| row(doc, card, Some(at), class));
         self.shown = rows.collect();
+    }
+
+    /// Puts `count` rows in after the rest, no two texts alike, not
+    /// updated.
+    pub(crate) fn append_labelled(&mut self, count: usize) {
+        for at in 0..count {
+            let row = row(&mut self.doc, self.card, None, "row");
+            let label = self.label_of(row);
+            self.doc.set_text(label, &format!("row {at}"));
+        }
+    }
+
+    /// The text of `row`'s cell.
+    pub(crate) fn label_of(&self, row: NodeId) -> NodeId {
+        let cell = self.doc.children(row)[0];
+        self.doc.children(cell)[0]
     }
 
     /// Updates; how many boxes it painted.

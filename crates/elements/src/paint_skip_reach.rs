@@ -51,19 +51,25 @@ fn is_plain(layout_box: &LayoutBox) -> bool {
 }
 
 /// How far past its border box an element's shadows and outline paint,
-/// CSS px: a shadow's blur is counted twice, as the debug check holds.
+/// CSS px, at most: a shadow's blur is counted twice, and inward spreads
+/// and offsets as outward ones. Infinite when a length is not finite, so
+/// the box is painted, which refuses it (`paint_refusals.rs`).
 fn reach(used: &Used) -> f32 {
     let decoration = &used.decoration;
     let shadow = |shadow: &crate::style::BoxShadow| {
         let [dx, dy] = shadow.offset;
-        dx.abs().max(dy.abs()) + shadow.spread.max(0.0) + shadow.blur * 2.0
+        dx.abs() + dy.abs() + shadow.spread.abs() + shadow.blur.abs() * 2.0
     };
-    let outline = (decoration.outline).map_or(0.0, |ring| (ring.offset + ring.width).max(0.0));
-    decoration
-        .shadows
-        .iter()
-        .map(shadow)
-        .fold(outline, f32::max)
+    let ring = (decoration.outline).map_or(0.0, |ring| ring.offset.abs() + ring.width.abs());
+    let reaches = decoration.shadows.iter().map(shadow).chain([ring]);
+    reaches.fold(0.0, |most, reach| {
+        // `f32::max` would drop a NaN
+        if reach.is_finite() {
+            most.max(reach)
+        } else {
+            f32::INFINITY
+        }
+    })
 }
 
 #[cfg(test)]

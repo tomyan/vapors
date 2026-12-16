@@ -1,7 +1,7 @@
 //! Boxes of far rows that paint, or are placed, far past their row are
 //! painted; the rows' other boxes are not.
 
-use vapors_dom::NodeId;
+use vapors_dom::{Dom, NodeId};
 
 use crate::paint_skip_page::{Page, element, shown};
 
@@ -51,4 +51,38 @@ fn a_raised_child_inside_its_row_is_left_unpainted_until_near() {
     // Then
     assert!(page.painted() >= 4, "a near row's four boxes");
     assert!(page.unpainted() < before);
+}
+
+/// Why the update that puts a box styled `style` in `row` is refused.
+fn refusal_in(page: &mut Page, row: NodeId, style: &str) -> Option<String> {
+    let child = element(&mut page.doc, row, "");
+    page.doc.set_attribute(child, "style", style);
+    page.refusal()
+}
+
+#[test]
+fn a_box_paint_cannot_place_is_refused_when_shown_however_far_its_row_is() {
+    for style in [
+        "width: 1e39px; height: 5px",
+        "position: absolute; left: 1e39px; width: 5px; height: 5px",
+        "position: absolute; top: 1e39px; width: 5px; height: 5px",
+        "width: 5px; height: 1e39px",
+        "width: 5px; height: 5px; box-shadow: 1e39px 0 2px 0 #f00",
+        "width: 5px; height: 5px; box-shadow: 0 0 2px -1e39px #f00",
+        "width: 5px; height: 5px; box-shadow: 0 0 1e39px 0 #f00",
+        "width: 5px; height: 5px; outline: 1e39px solid #f00",
+        "width: 5px; height: 5px; border-radius: 1e39px; background-color: #f00",
+        "width: 5px; height: 5px; background-color: #f00; border: 1e39px solid #00f",
+    ] {
+        // Given
+        let (mut near, mut far) = (shown("row"), shown("row"));
+        let (near_row, far_row) = (near.kept[0], far.shown[40]);
+
+        // When
+        let near = refusal_in(&mut near, near_row, style);
+        let far = refusal_in(&mut far, far_row, style);
+
+        // Then
+        assert_eq!(near.is_some(), far.is_some(), "{style}: {near:?} {far:?}");
+    }
 }

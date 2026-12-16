@@ -4,49 +4,56 @@
 
 use std::rc::Rc;
 
-use rustc_hash::FxHashSet;
+use rustc_hash::FxHashMap;
 
 use crate::kept_box::KeptBox;
 use crate::painted::Painted;
 
-/// The slots a fresh paint leaves unpainted: those of the update it is
-/// compared with.
-pub(crate) type Exactly = Option<Rc<FxHashSet<usize>>>;
+/// The slots a fresh paint leaves unpainted, each with its row's lane:
+/// those of the update it is compared with.
+pub(crate) type Exactly = Option<Rc<FxHashMap<usize, usize>>>;
 
 /// The slots `painted` left unpainted; `None` when it painted every box.
 pub(crate) fn exactly(painted: &Painted) -> Exactly {
-    let unpainted = |slot: usize, row: usize| {
-        let held = painted.kept_boxes.get(slot);
-        held.is_some_and(Option::is_none) && painted.order.clips.frame(slot) == row
-    };
-    let slots: FxHashSet<usize> = (painted.unpainted.iter())
-        .flat_map(|(&row, slots)| slots.iter().map(move |&slot| (slot, row)))
-        .filter(|&(slot, row)| unpainted(slot, row))
-        .map(|(slot, _)| slot)
-        .collect();
+    let slots = painted.unpainted.boxes().map(|left| (left.slot, left.lane));
+    let slots: FxHashMap<usize, usize> = slots.collect();
     (!slots.is_empty()).then(|| Rc::new(slots))
 }
 
-/// Panics, naming the step, when a step of `painted` has no part and its
-/// box is not listed as unpainted: nothing would paint it.
+/// Panics, naming the slot, unless each box `painted` holds to be left
+/// unpainted has no part and is listed under the row and framed lane it
+/// is in now, where a later paint looks for it, and every other box step
+/// has a part.
 pub(crate) fn assert_listed(painted: &Painted) {
-    let listed = exactly(painted);
+    for left in painted.unpainted.boxes() {
+        let (slot, row) = (left.slot, painted.order.clips.frame(left.slot));
+        let no_part = matches!(painted.kept_boxes.get(slot), Some(None));
+        let lane = painted.frames.framed_lane_of(row);
+        let listed = painted.unpainted.lists(row, slot);
+        assert!(
+            no_part && lane.is_some() && listed == lane.map(|lane| (lane, true)),
+            "box slot {slot} is held to be left unpainted, and it has a part, or is in row {row} of \
+             lane {lane:?} and is listed as {listed:?} (its lane, and whether the row lists it), so \
+             no paint would find it (paint_skip.rs, paint_skip_list.rs); reproduce with `cargo \
+             xtask test`"
+        );
+    }
     for step in &painted.order.steps {
         let slot = step.index();
-        let held = painted.kept_boxes.get(slot).is_some_and(Option::is_some);
+        let has_part = painted.kept_boxes.get(slot).is_some_and(Option::is_some);
         assert!(
-            held || listed.as_ref().is_some_and(|slots| slots.contains(&slot)),
-            "{step:?} has no kept paint and is not listed as left unpainted, so nothing would \
-             paint it: list it where it was skipped, or paint it when its row or frame changes \
-             (paint_skip.rs); reproduce with `cargo xtask test`"
+            has_part || painted.unpainted.holds(slot),
+            "{step:?} has no kept paint and is not held to be left unpainted, so nothing would \
+             paint it: list it where it was skipped (paint_skip.rs); reproduce with `cargo xtask \
+             test`"
         );
     }
 }
 
 /// Panics, naming the slot, when a box in `skipped` shows or takes the
 /// pointer in `whole`, a paint that left nothing unpainted.
-pub(crate) fn assert_unseen(whole: &Painted, skipped: &FxHashSet<usize>) {
-    for &slot in skipped {
+pub(crate) fn assert_unseen(whole: &Painted, skipped: &FxHashMap<usize, usize>) {
+    for &slot in skipped.keys() {
         if let Some(Some(kept)) = whole.kept_boxes.get(slot) {
             assert_no_item_shows(whole, slot, kept);
             assert_no_hit(whole, slot, kept);

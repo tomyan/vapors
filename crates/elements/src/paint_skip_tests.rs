@@ -1,10 +1,9 @@
 //! Which boxes a paint leaves unpainted, and each way a row comes near
 //! and has them painted.
 
-use vapors_dom::{Dom, NodeId};
+use vapors_dom::Dom;
 
-use crate::MAX_CLIP_CHAIN;
-use crate::paint_skip_page::{Page, element, painted_page, shown};
+use crate::paint_skip_page::{painted_page, shown};
 
 /// The boxes of the 50 rows shown.
 const SHOWN_BOXES: usize = 150;
@@ -21,6 +20,49 @@ fn shown_rows_far_from_the_view_are_not_painted_and_are_still_visible() {
     let last = *page.shown.last().expect("rows");
     assert!(page.last().is_visible(last));
     assert!(page.last().border_box(last).is_some());
+}
+
+#[test]
+fn an_unpainted_row_hidden_is_not_visible_until_it_is_shown_again() {
+    // Given
+    let mut page = shown("row");
+    let row = page.shown[40];
+
+    // When
+    page.doc.set_attribute(row, "class", "row hidden");
+    let painted = page.painted();
+
+    // Then
+    assert_eq!(painted, 0);
+    assert!(!page.last().is_visible(row));
+
+    // When
+    page.doc.set_attribute(row, "class", "row");
+    page.painted();
+
+    // Then
+    assert!(page.last().is_visible(row));
+}
+
+#[test]
+fn unpainted_texts_keep_their_layouts_so_a_scroll_to_them_shapes_nothing() {
+    // Given: far more texts left unpainted than painted
+    let mut page = painted_page(0);
+    page.append_labelled(2000);
+    page.painted();
+    assert!(page.unpainted() > 5000, "{}", page.unpainted());
+
+    // When: updates that ask for none of them, then a scroll to some
+    for y in [1.0, 2.0, 3.0] {
+        page.scroll_to_row(y);
+        page.painted();
+    }
+    page.scroll_to_row(1500.0);
+    let painted = page.painted();
+
+    // Then
+    assert!(painted > 6, "{painted}");
+    assert_eq!(page.doc.text_layouts_built(), 0);
 }
 
 #[test]
@@ -90,20 +132,6 @@ fn a_taller_list_brings_rows_near() {
 }
 
 #[test]
-fn rows_whose_list_stops_framing_them_are_painted() {
-    // Given
-    let mut page = shown("row");
-
-    // When: an out-of-flow child, for which the layout makes no lane
-    element(&mut page.doc, page.card, "aside");
-    page.painted();
-
-    // Then
-    assert_eq!(page.doc.update_counts().lanes_framed, 0);
-    assert_eq!(page.unpainted(), 0);
-}
-
-#[test]
 fn an_unpainted_row_restyled_stays_unpainted_until_it_is_near() {
     // Given
     let mut page = shown("row");
@@ -121,82 +149,17 @@ fn an_unpainted_row_restyled_stays_unpainted_until_it_is_near() {
 }
 
 #[test]
-fn an_unpainted_box_changed_again_and_again_is_listed_once() {
-    // Given
-    let mut page = shown("row");
-
-    // When
-    for at in 0..10 {
-        let class = ["row edited", "row"][at % 2];
-        page.doc.set_attribute(page.shown[40], "class", class);
-        page.painted();
-    }
-
-    // Then
-    let longest = page.last().unpainted.values().map(Vec::len).max();
-    assert_eq!(longest, Some(3), "a row's box, cell and text");
-}
-
-#[test]
-fn unpainted_rows_taken_out_leave_nothing_and_show_again() {
-    // Given
-    let mut page = shown("row");
-    for _ in 0..3 {
-        // When
-        for node in std::mem::take(&mut page.shown) {
-            page.doc.remove(node);
-        }
-        page.painted();
-
-        // Then
-        assert!(page.last().unpainted.is_empty());
-
-        // When
-        page.insert("row");
-        page.painted();
-
-        // Then
-        assert!(page.unpainted() > SHOWN_BOXES - 20);
-    }
-}
-
-#[test]
 fn a_painted_row_far_away_whose_text_changes_is_painted_again() {
     // Given
     let mut page = shown("row");
     let before = page.unpainted();
 
     // When
-    let label = label_of(&page, page.kept[150]);
+    let label = page.label_of(page.kept[150]);
     page.doc.set_text(label, "another row");
     let painted = page.painted();
 
     // Then
     assert!(painted > 0);
     assert_eq!(page.unpainted(), before);
-}
-
-#[test]
-fn a_far_row_whose_clip_chain_is_too_long_is_refused_when_it_is_shown() {
-    // Given: rows at the limit, so one link more is refused
-    let nests = (0..MAX_CLIP_CHAIN)
-        .find(|&nests| painted_page(nests).last().longest_clip_chain() == MAX_CLIP_CHAIN)
-        .expect("a page at the limit");
-    let mut page = painted_page(nests);
-
-    // When
-    page.insert("row");
-    let cut = element(&mut page.doc, page.shown[40], "cut");
-    element(&mut page.doc, cut, "cell");
-    let refusal = page.refusal();
-
-    // Then
-    let links = format!("{} links", MAX_CLIP_CHAIN + 1);
-    let refusal = refusal.expect("refused at the show, far from the view");
-    assert!(refusal.contains(&links), "{refusal}");
-}
-
-fn label_of(page: &Page, row: NodeId) -> NodeId {
-    let cell = page.doc.children(row)[0];
-    page.doc.children(cell)[0]
 }

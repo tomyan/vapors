@@ -25,8 +25,9 @@ enum Read {
 /// The slots to paint again, each with what it reads now, and the
 /// shifts of those to shift: every box step's when nothing is kept,
 /// else each changed or reclipped slot whose box was built again or
-/// whose part was made from other values. Notes how many kept parts
-/// that read and kept.
+/// whose part was made from other values, but those left unpainted, and
+/// with the boxes left before whose row is near now (`paint_skip.rs`).
+/// Notes how many kept parts that read and kept.
 pub(crate) fn to_paint(
     order: &KeptOrder,
     (boxes, rects): (&[LayoutBox], &[BoxRect]),

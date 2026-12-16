@@ -14,6 +14,7 @@ use crate::kept_box::KeptBox;
 use crate::kept_hits::FramedHit;
 use crate::paint_labels::Label;
 use crate::paint_order::Step;
+use crate::paint_skip_list::Unpainted;
 
 /// The items of a paint, in painting order, each with its clip.
 #[derive(Clone, Copy)]
@@ -23,16 +24,18 @@ pub struct SceneView<'a> {
     drawn: &'a DrawnSteps,
     boxes: &'a [Option<KeptBox>],
     frames: &'a Frames,
+    unpainted: &'a Unpainted,
 }
 
 impl<'a> SceneView<'a> {
     /// The view of `boxes`' parts, in the scroll `frames`, walked
     /// through `steps`, labelled `labels`, whose steps that draw are
-    /// `drawn`.
+    /// `drawn`; the boxes in `unpainted` have no part.
     pub(crate) fn new(
         (steps, labels): (&'a [Step], &'a [Label]),
         drawn: &'a DrawnSteps,
         (boxes, frames): (&'a [Option<KeptBox>], &'a Frames),
+        unpainted: &'a Unpainted,
     ) -> Self {
         Self {
             steps,
@@ -40,6 +43,7 @@ impl<'a> SceneView<'a> {
             drawn,
             boxes,
             frames,
+            unpainted,
         }
     }
 
@@ -93,15 +97,14 @@ impl<'a> SceneView<'a> {
         scene
     }
 
-    /// Each step with its items in its frame, for the debug build's
-    /// check to name the step an item is from.
+    /// Each step but those of boxes left unpainted with its items in its
+    /// frame, for the debug build's check to name the step an item is
+    /// from.
     pub(crate) fn steps(&self) -> impl Iterator<Item = (Step, &'a Scene)> + 'a {
-        let boxes = self.boxes;
-        self.steps
-            .iter()
-            // a box left unpainted has no part (`paint_skip.rs`)
-            .filter(move |step| matches!(boxes.get(step.index()), Some(Some(_))))
-            .map(move |&step| (step, step_scene(boxes, step)))
+        let (boxes, unpainted) = (self.boxes, self.unpainted);
+        let painted = move |step: &&Step| !unpainted.holds(step.index());
+        let steps = self.steps.iter().filter(painted);
+        steps.map(move |&step| (step, step_scene(boxes, step)))
     }
 
     /// Every hit with its frame, in painting order.
@@ -111,16 +114,14 @@ impl<'a> SceneView<'a> {
             .flat_map(move |(_, kept)| framed(kept))
     }
 
-    /// Each box step's kept paint with the step's label, in painting
-    /// order.
+    /// The kept paint of each box step but those left unpainted, with the
+    /// step's label, in painting order.
     pub(crate) fn labelled_parts(&self) -> impl Iterator<Item = (Label, &'a KeptBox)> + 'a {
-        let boxes = self.boxes;
+        let (boxes, unpainted) = (self.boxes, self.unpainted);
         let labelled = self.labels.iter().copied().zip(self.steps);
         labelled.filter_map(move |(label, &step)| match step {
-            // a box left unpainted has no part (`paint_skip.rs`); any other
-            // box step without one is refused in debug builds
-            // (`paint_skip_check.rs` `assert_listed`)
-            Step::Box(slot) => Some((label, boxes.get(slot)?.as_ref()?)),
+            Step::Box(slot) if unpainted.holds(slot) => None,
+            Step::Box(slot) => Some((label, kept(boxes, slot, step))),
             Step::Thumb(_) | Step::Outline(_) => None,
         })
     }

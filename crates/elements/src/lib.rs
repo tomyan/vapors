@@ -164,6 +164,7 @@ mod paint_refusals;
 mod paint_skip;
 mod paint_skip_check;
 mod paint_skip_far;
+mod paint_skip_list;
 #[cfg(test)]
 mod paint_skip_page;
 mod paint_skip_reach;
