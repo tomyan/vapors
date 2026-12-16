@@ -83,7 +83,7 @@ fn shape_hash(
 /// lookup and read from there after (`ShapeHash`). In a debug build the
 /// note is held to a fresh hash every time, so a run changed after its
 /// first lookup panics here and is not looked up by a stale hash.
-fn run_hash(run: &InlineRun, scale: u32) -> u64 {
+pub(super) fn run_hash(run: &InlineRun, scale: u32) -> u64 {
     let fresh = || {
         let style = StyleKey::of(&run.style);
         let spans = run.spans.iter().map(SpanKey::of);

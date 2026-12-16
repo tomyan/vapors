@@ -76,6 +76,7 @@ pub(crate) fn compare_each(
         lane_counts: crate::layout::lane_layout::LaneCounts::default(),
         asides: crate::layout::lane_aside::Asides::default(),
         under_many: 0,
+        alike: crate::layout::alike::Alike::default(),
     };
     let mut compared = Compared::default();
     for slot in 0..tree.boxes.len() {

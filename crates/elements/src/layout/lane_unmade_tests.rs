@@ -60,6 +60,7 @@ fn asked(doc: &mut Document, children: usize, ask: impl FnOnce(&mut BoxTree<'_>,
         lane_counts: LaneCounts::default(),
         asides: crate::layout::lane_aside::Asides::default(),
         under_many: 0,
+        alike: crate::layout::alike::Alike::default(),
     };
     ask(&mut tree, found[0]);
 }

@@ -1,0 +1,235 @@
+//! Boxes alike in one layout (entry 321). A list's rows hold the same
+//! boxes over again: a status pill, a progress bar, an avatar with the
+//! same initials. The first such subtree is laid out; a later one that
+//! equals it takes its cached answers, its boxes' layouts and their
+//! hoisted lists (`seed`), and then answers its parent from its cache.
+//!
+//! Why that is the answer layout would give: a box answers from its
+//! subtree (each box's style, content and natural size, compared whole),
+//! what it is asked (the cache's own key), whether it is in its parent's
+//! block formatting context, and whether a lane above frames its rows
+//! (`lane_lone.rs`). The last two are part of what is looked up. So the
+//! copy leaves a box as it would be had it been asked all the first one
+//! was. Asked anything else, it misses its cache and is laid out, but for
+//! what the cache's key leaves out (taffy 0.15.1, `tree/cache.rs`):
+//! - for a size query, the parent's height. Two boxes alike can have
+//!   parents of two heights, so a subtree where any box reads its
+//!   parent's height is not shared (`reads_parent_height`);
+//! - the space available along an axis whose size is given. Taffy lays a
+//!   box out by the given size there, so its answer is the same.
+//!
+//! A `calc()` is held by its address, and is alike only where elements
+//! share the style that holds it.
+//! Floats would reach in from outside the subtree; vapors lays none out
+//! (taffy's `float_layout` is off).
+//!
+//! What is alike is forgotten when the layout ends: nothing is kept
+//! between updates. The debug build's fresh layout shares nothing
+//! (`layout_check.rs`), so it checks where every copy is and its size;
+//! it does not compare the asks and answers copied, which a later update
+//! reads.
+
+use std::hash::{Hash, Hasher};
+
+use rustc_hash::{FxHashMap, FxHasher};
+use taffy::{CompactLength, NodeId, Position};
+
+use super::boxes::{Content, LayoutBox};
+use super::text_key::run_hash;
+use super::tree::BoxTree;
+
+/// The most boxes a subtree is compared with: a subtree of more is laid
+/// out, and the ones in it looked up in their turn. The bound is on what
+/// a lookup that finds nothing costs. A row of the bench's orders is 18.
+pub(super) const MOST_BOXES: usize = 32;
+
+/// What a subtree is looked up by: a hash of its boxes, whether its top
+/// is in its parent's block formatting context, and whether it is under
+/// a lane that frames by its count.
+type Likeness = (u64, bool, bool);
+
+/// The first subtree of each likeness this layout, by its top's slot,
+/// and the slots of the two being compared, top first, in the same order.
+#[derive(Default)]
+pub(crate) struct Alike {
+    first: FxHashMap<Likeness, usize>,
+    ours: Vec<usize>,
+    theirs: Vec<usize>,
+    /// How many boxes were given what another holds.
+    pub(super) copied: usize,
+}
+
+impl BoxTree<'_> {
+    /// Gives the box at `id`, about to be asked for the first time since
+    /// it was built or cleared, what a box alike already answered.
+    pub(super) fn seed_alike(&mut self, id: NodeId, in_block: bool) {
+        let slot = usize::from(id);
+        if !self.lanes_enabled || !unasked(&self.boxes[slot]) {
+            return;
+        }
+        let mut alike = std::mem::take(&mut self.alike);
+        if self.finds_alike(slot, in_block, &mut alike) {
+            for at in 0..alike.ours.len() {
+                self.seed(&alike, at);
+            }
+            alike.copied += alike.ours.len();
+        }
+        self.alike = alike;
+    }
+
+    /// Whether a subtree equal to the one at `slot` was asked before it
+    /// in this layout: then `alike` holds the slots of both. The first of its likeness is
+    /// noted; one whose hash another took is laid out as if alone. The
+    /// hash reads little of a box's style (`hash_box`), so boxes of one
+    /// shape with no text to tell them apart can lose sharing that way.
+    fn finds_alike(&self, slot: usize, in_block: bool, alike: &mut Alike) -> bool {
+        let Some(hash) = self.subtree(slot, &mut alike.ours) else {
+            return false;
+        };
+        let likeness = (hash, in_block, self.under_many > 0);
+        let first = *alike.first.entry(likeness).or_insert(slot);
+        first != slot
+            && self.subtree(first, &mut alike.theirs).is_some()
+            && alike.theirs.len() == alike.ours.len()
+            && std::iter::zip(&alike.theirs, &alike.ours).all(|(&a, &b)| self.answers_as(a, b))
+    }
+
+    /// The slots of the subtree at `top`, put in `slots`, and their
+    /// hash; none for one of more than [`MOST_BOXES`].
+    fn subtree(&self, top: usize, slots: &mut Vec<usize>) -> Option<u64> {
+        slots.clear();
+        slots.push(top);
+        let mut hasher = FxHasher::default();
+        let mut at = 0;
+        while let Some(&slot) = slots.get(at) {
+            let node = &self.boxes[slot];
+            if slots.len() + node.children.len() > MOST_BOXES {
+                return None;
+            }
+            hash_box(node, self.scale, &mut hasher);
+            slots.extend_from_slice(&node.children);
+            at += 1;
+        }
+        Some(hasher.finish())
+    }
+
+    /// Whether the box in `ours`, its children aside, answers as the one
+    /// in `theirs` whatever its parent's height, and what that one holds
+    /// can be copied: no lane, whose
+    /// children are laid out beside the boxes, no note of a baseline row,
+    /// and no more asks than it records.
+    fn answers_as(&self, theirs: usize, ours: usize) -> bool {
+        let (a, b) = (&self.boxes[theirs], &self.boxes[ours]);
+        a.children.len() == b.children.len()
+            && same_content(&a.content, &b.content)
+            && a.style == b.style
+            && !reads_parent_height(&a.style)
+            && a.natural == b.natural
+            && a.fixed_text == b.fixed_text
+            && !(a.asked_overflowed || a.baseline_row_site || b.baseline_row_site)
+            && !(self.holds_lane(theirs) || self.holds_lane(ours))
+            && self.hoists_its_own(a)
+    }
+
+    fn holds_lane(&self, slot: usize) -> bool {
+        self.lanes.block.contains_key(&slot) || self.lanes.flex.contains_key(&slot)
+    }
+
+    /// Whether every out-of-flow child of `node` is hoisted by `node`.
+    /// One hoisted further up is named, by slot, in the answers of the
+    /// boxes it bubbled through, and those name the first subtree's box.
+    fn hoists_its_own(&self, node: &LayoutBox) -> bool {
+        node.children.iter().all(|child| {
+            let position = self.boxes[*child].style.position;
+            !matches!(position, Position::Absolute | Position::Fixed)
+                || node.hoisted.contains(child)
+        })
+    }
+
+    /// Copies what the box `at` in the first subtree holds to the box
+    /// `at` in ours, and notes it laid out: placement places it and
+    /// chains its children to it as it does for one Taffy laid out.
+    fn seed(&mut self, alike: &Alike, at: usize) {
+        let source = &self.boxes[alike.theirs[at]];
+        let (cache, layout) = (source.cache.clone(), source.layout);
+        let asked = source.asked.clone();
+        let hoisted: Vec<usize> = source
+            .hoisted
+            .iter()
+            .map(|slot| alike.in_ours(*slot))
+            .collect();
+        let slot = alike.ours[at];
+        self.written.laid_out.push(slot);
+        let target = &mut self.boxes[slot];
+        (target.cache, target.layout) = (cache, layout);
+        (target.asked, target.hoisted) = (asked, hoisted);
+        if !target.children.is_empty() {
+            self.written.hoisting.push(slot);
+        }
+    }
+}
+
+impl Alike {
+    /// The box of ours where the first subtree has `theirs`.
+    fn in_ours(&self, theirs: usize) -> usize {
+        let at = self.theirs.iter().position(|slot| *slot == theirs);
+        let at = at.unwrap_or_else(|| {
+            panic!(
+                "the box in slot {theirs} is hoisted in the subtree at slot {} and is not in it: \
+                 `hoists_its_own` (layout/alike.rs) must refuse such a subtree; \
+                 `cargo test -p vapors-elements alike` reproduces it",
+                self.theirs[0]
+            )
+        });
+        self.ours[at]
+    }
+}
+
+/// Whether `node` holds children and no answer: a leaf's answer is
+/// its text's, which the text cache shares already.
+fn unasked(node: &LayoutBox) -> bool {
+    !node.children.is_empty()
+        && node.asked.is_empty()
+        && !node.asked_overflowed
+        && node.cache.is_empty()
+}
+
+/// What tells subtrees apart most often, cheaply: the shape, the text
+/// and the width set. `answers_as` compares the rest.
+fn hash_box(node: &LayoutBox, scale: f32, hasher: &mut FxHasher) {
+    node.children.len().hash(hasher);
+    if let Content::Text(run) = &node.content {
+        return run_hash(run, scale.to_bits()).hash(hasher);
+    }
+    let width = node.style.size.width.into_raw();
+    (width.tag(), width.value().to_bits()).hash(hasher);
+}
+
+/// Whether a box of `style` may answer by its parent's height: any height
+/// of its own that is neither a length nor `auto`, so a percentage, a
+/// `calc()` with one, or a keyword.
+fn reads_parent_height(style: &taffy::Style) -> bool {
+    [
+        style.size.height.into_raw(),
+        style.min_size.height.into_raw(),
+        style.max_size.height.into_raw(),
+    ]
+    .iter()
+    .any(|height| !(height.is_auto() || height.tag() == CompactLength::LENGTH_TAG))
+}
+
+/// Whether the contents are known to measure the same. An element's is
+/// its natural size, compared beside this. A run's inline elements are
+/// compared with their nodes, so runs that hold any are never the same
+/// in two boxes: such boxes are laid out, not shared.
+fn same_content(a: &Content, b: &Content) -> bool {
+    match (a, b) {
+        (Content::Text(a), Content::Text(b)) => a == b,
+        (Content::Element(_), Content::Element(_)) => true,
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+#[path = "alike_tests.rs"]
+mod tests;

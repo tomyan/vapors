@@ -51,6 +51,8 @@ pub(crate) struct BoxTree<'f> {
     /// around the box being laid out, within its scroll frame
     /// (`lane_lone.rs`).
     pub(crate) under_many: usize,
+    /// The first subtree of each likeness this layout (`alike.rs`).
+    pub(crate) alike: super::alike::Alike,
 }
 
 impl BoxTree<'_> {
@@ -75,6 +77,7 @@ impl BoxTree<'_> {
             return compute_hidden_layout(self, id);
         }
         let in_block = block.is_some();
+        self.seed_alike(id, in_block);
         compute_cached_layout(self, id, inputs, |tree, id, inputs| {
             if let Some(answer) = tree.reuse_baseline_row(id, &inputs) {
                 tree.note_asked(id, Asked::of(inputs, in_block, &answer));
