@@ -9,6 +9,7 @@
 //! they make no box. Anything else builds the element shallow, as
 //! before, and says why (`EditDecline`, `child_edits_check.rs`).
 
+use rustc_hash::FxHashSet;
 use vapors_dom::NodeId;
 
 use super::keep::KeptBoxes;
@@ -43,8 +44,9 @@ pub(crate) struct Edits {
     /// The inserted children that make a box, in the order inserted.
     pub(crate) inserted: Vec<NodeId>,
     /// Every inserted element, those with `display: none` too: a change
-    /// under one is the edit's own.
-    pub(crate) new_children: Vec<NodeId>,
+    /// under one is the edit's own. A set: `covers` asks it once for each
+    /// marked box under the owner.
+    pub(crate) new_children: FxHashSet<NodeId>,
 }
 
 impl Edits {

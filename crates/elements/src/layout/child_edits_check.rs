@@ -30,7 +30,7 @@ impl Resolver<'_> {
         let removed = removed.map(|removed| self.removed(owner, (slot, &kept.children), removed));
         let removed = removed.collect::<Result<Vec<usize>, _>>()?;
         let inserted = self.inserted(owner, &recorded.inserted)?;
-        let new_children = recorded.inserted.clone();
+        let new_children = recorded.inserted.iter().copied().collect();
         Ok(Edits {
             removed,
             inserted,
