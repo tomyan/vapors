@@ -4,7 +4,9 @@
 //! again, and it is returned. Which slots: those built again, and those
 //! moved or whose clip was redone whose part was made from other values
 //! (`BoxFrom`) and cannot be shifted to them (`kept_shift.rs`); no
-//! other kept part is read. A dropped part frees its slab ids and
+//! other kept part is read. Of those with no part, boxes of rows far
+//! from the view are left unpainted, and one left by an earlier paint is
+//! painted when its row is near (`paint_skip.rs`). A dropped part frees its slab ids and
 //! removes its map entries before any part is painted, so a part
 //! painted after takes them. The thumbs painted are those of the scroll
 //! containers that can have changed (`thumbs_again.rs`). The scene is
@@ -54,7 +56,7 @@ pub(crate) fn paint_partial(
     let frames = paint_frames::updated(&mut painted, &order, (boxes, input), (changed, kept));
     let frames_moved_now = frames.moved();
     let lanes_moved = !changed.started.is_empty();
-    let (again, shifts) = to_paint(&order, (boxes, rects), (changed, kept), &mut painted, scale);
+    let (again, shifts) = to_paint(&order, (boxes, rects), (changed, kept), &mut painted, input);
     let every_box_kept = kept && painted.kept_boxes.len() == boxes.len();
     let unmoved = every_box_kept && !frames_moved_now && in_place(changed, &shifts, &order);
     let prior = hover.read(&painted, &again, unmoved);

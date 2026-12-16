@@ -14,6 +14,7 @@ use crate::layout::{BoxRect, LayoutBox};
 use crate::paint::{PaintInput, paint};
 use crate::paint_partial::paint_partial;
 use crate::paint_refusals::{NotPlaced, TickRefusal};
+use crate::paint_skip_check::{assert_listed, assert_unseen, exactly};
 use crate::painted::Painted;
 use crate::placement::Placement;
 
@@ -56,7 +57,7 @@ pub(crate) fn keep(
     input: &mut PaintInput<'_>,
 ) -> Painted {
     if cfg!(debug_assertions) {
-        let fresh = fresh(boxes, rects, input);
+        let fresh = fresh_as(&kept, boxes, rects, input);
         crate::kept_paint_check::assert_same(&kept, &fresh);
     }
     kept.hits_changed = crate::kept_hits::HitsChanged::Known(Vec::new());
@@ -76,7 +77,7 @@ pub(crate) fn paint_all(
 ) -> Painted {
     let painted = paint_partial(boxes, rects, input, last, changed);
     if cfg!(debug_assertions) {
-        let fresh = fresh(boxes, rects, input);
+        let fresh = fresh_as(&painted, boxes, rects, input);
         // Relaxed: a paint the update refuses is not shown, and its NaN
         // coordinates equal nothing, themselves included, so it is not
         // compared. Retired when paint stops drawing a box it cannot
@@ -87,6 +88,25 @@ pub(crate) fn paint_all(
         }
     }
     painted
+}
+
+/// [`fresh`] leaving unpainted what `kept` does, once a paint of every
+/// box shows that none of it can be seen or hit (`paint_skip_check.rs`).
+fn fresh_as(
+    kept: &Painted,
+    boxes: &[LayoutBox],
+    rects: &[BoxRect],
+    input: &mut PaintInput<'_>,
+) -> Painted {
+    assert_listed(kept);
+    if let Some(skipped) = exactly(kept) {
+        let whole = fresh(boxes, rects, input);
+        assert_unseen(&whole, &skipped);
+        input.skip = Some(skipped);
+    }
+    let fresh = fresh(boxes, rects, input);
+    input.skip = None;
+    fresh
 }
 
 /// A paint of every box, for the debug build's check; the text cache is

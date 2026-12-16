@@ -7,7 +7,9 @@ use crate::kept_box::BoxFrom;
 use crate::kept_order::KeptOrder;
 use crate::kept_shift::Shift;
 use crate::layout::{BoxRect, Content, LayoutBox};
+use crate::paint::PaintInput;
 use crate::paint_order::Step;
+use crate::paint_skip::Skips;
 use crate::painted::Painted;
 
 /// What reading a changed slot's kept part found.
@@ -23,15 +25,19 @@ enum Read {
 /// The slots to paint again, each with what it reads now, and the
 /// shifts of those to shift: every box step's when nothing is kept,
 /// else each changed or reclipped slot whose box was built again or
-/// whose part was made from other values. Notes how many kept parts
-/// that read and kept.
+/// whose part was made from other values, but those left unpainted, and
+/// with the boxes left before whose row is near now (`paint_skip.rs`).
+/// Notes how many kept parts that read and kept.
 pub(crate) fn to_paint(
     order: &KeptOrder,
     (boxes, rects): (&[LayoutBox], &[BoxRect]),
     (changed, kept): (&ChangedSlots, bool),
     painted: &mut Painted,
-    scale: f32,
+    input: &PaintInput<'_>,
 ) -> (Vec<(usize, BoxFrom)>, Vec<Shift>) {
+    let scale = input.scale;
+    crate::paint_skip::freed(painted, &changed.freed);
+    let mut skips = Skips::new((boxes, rects, order), input, kept);
     let slots = candidates(order, changed, !kept);
     let shown = slots
         .into_iter()
@@ -43,9 +49,11 @@ pub(crate) fn to_paint(
         match read(slot, from, boxes, painted, scale) {
             Read::Kept => painted.parts_visited_kept += 1,
             Read::Shifted(shift) => shifts.push(shift),
+            Read::Again(from) if skips.skip(slot, &from, painted) => {}
             Read::Again(from) => again.push((slot, from)),
         }
     }
+    again.extend(skips.revealed(&again, painted));
     (again, shifts)
 }
 

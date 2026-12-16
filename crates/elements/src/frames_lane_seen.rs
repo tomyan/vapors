@@ -40,6 +40,28 @@ impl Frames {
         Some(LaneSeen { ends, edges })
     }
 
+    /// The container of the framed lane `frame` is a row of. The row's own
+    /// frame is not worked out.
+    pub(crate) fn framed_lane_of(&self, frame: usize) -> Option<usize> {
+        let container = self.lanes.shared.as_ref()?.borrow().container_of(frame)?;
+        self.lanes
+            .bases
+            .contains_key(&container)
+            .then_some(container)
+    }
+
+    /// How tall the view of framed lane `container` is, CSS px, and the
+    /// rows whose box or overflow meets that view grown by as much above
+    /// and below; `None` when its content's frame has no clip.
+    pub(crate) fn rows_near(&self, container: usize) -> Option<(f32, Vec<usize>)> {
+        let base = *self.lanes.bases.get(&container)?;
+        let at = self.at(base.parent);
+        let view = crate::frames_draw::view_at(at, at.device_clip?);
+        let tall = (view.bottom - view.top).max(0.0);
+        let rows = self.lane_rows_meeting(container, view.grown(tall));
+        Some((tall / self.scale, rows))
+    }
+
     /// Whether framed lane `container` holds a row in slot `row`.
     #[cfg(debug_assertions)]
     pub(crate) fn lane_holds(&self, container: usize, row: usize) -> bool {

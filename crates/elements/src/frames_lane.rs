@@ -115,7 +115,7 @@ impl Frames {
     }
 
     /// The framed lanes' containers.
-    pub(super) fn lane_containers(&self) -> Vec<usize> {
+    pub(crate) fn lane_containers(&self) -> Vec<usize> {
         self.lanes.bases.keys().copied().collect()
     }
 
