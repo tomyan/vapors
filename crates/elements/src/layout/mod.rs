@@ -1,6 +1,7 @@
 //! Layout: the box tree laid out by Taffy in CSS pixels, unrounded, and
 //! each box's border box in document coordinates.
 
+mod alike;
 mod asked;
 mod baseline_row;
 mod boxes;
@@ -150,6 +151,7 @@ pub(crate) fn lay_out(
         lane_counts: LaneCounts::default(),
         asides: lane_aside::Asides::default(),
         under_many: 0,
+        alike: alike::Alike::default(),
     };
     let available = Size {
         width: AvailableSpace::Definite(size.0),
@@ -160,14 +162,7 @@ pub(crate) fn lay_out(
     if !tree.boxes.is_empty() {
         compute_root_layout(&mut tree, NodeId::from(0usize), available);
     }
-    let work = LayoutWork {
-        laid_out: tree.written.laid_out.len(),
-        calls: tree.calls,
-        disowned: tree.disowned,
-        settled,
-        lanes: tree.lane_counts,
-        written: std::mem::take(&mut tree.written),
-    };
+    let work = work_of(&mut tree, settled);
     let boxes = tree.boxes;
     drop(lanes);
     match calcs.failure() {
@@ -181,6 +176,18 @@ pub(crate) fn lay_out(
             },
             work,
         )),
+    }
+}
+
+/// What `tree`'s layout did, its changed owners `settled`.
+fn work_of(tree: &mut BoxTree<'_>, settled: isolated::Settled) -> LayoutWork {
+    LayoutWork {
+        laid_out: tree.written.laid_out.len() - tree.alike.copied,
+        calls: tree.calls,
+        disowned: tree.disowned,
+        settled,
+        lanes: tree.lane_counts,
+        written: std::mem::take(&mut tree.written),
     }
 }
 

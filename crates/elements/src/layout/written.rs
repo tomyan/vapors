@@ -9,7 +9,8 @@
 #[derive(Debug, Default)]
 pub(crate) struct Written {
     /// Slots laid out rather than read from their cache, in the order
-    /// Taffy laid them out; a slot can appear more than once.
+    /// Taffy laid them out, and those given the layout of a box alike
+    /// (`alike.rs`); a slot can appear more than once.
     pub(crate) laid_out: Vec<usize>,
     /// Slots whose layout was set to one other than they held.
     pub(crate) changed: Vec<usize>,
