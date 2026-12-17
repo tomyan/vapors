@@ -1,4 +1,5 @@
 use std::hash::BuildHasher;
+use std::rc::Rc;
 
 use rustc_hash::FxBuildHasher;
 use vapors_dom::NodeId;
@@ -68,4 +69,30 @@ fn keys_with_the_same_hash_and_different_parts_are_not_equal() {
 
     // Then
     assert!(!equal);
+}
+
+#[test]
+fn keys_built_apart_from_equal_runs_holding_a_nan_are_equal_and_hash_alike() {
+    // Given: two equal runs, each with a NaN letter spacing
+    let nan = || {
+        let mut run = run(1);
+        run.style.letter_spacing = f32::NAN;
+        run.spans[0].style.letter_spacing = f32::NAN;
+        run
+    };
+
+    // When: each is keyed on its own
+    let keys = [nan(), nan()].map(|run| Key::of(&run, Some(80.0), 1.0));
+
+    // Then: two shape keys, equal by their parts
+    assert!(!Rc::ptr_eq(keys[0].shape(), keys[1].shape()));
+    assert!(keys[0] == keys[1] && keys[0].shape() == keys[1].shape());
+    assert_eq!(
+        FxBuildHasher.hash_one(&keys[0]),
+        FxBuildHasher.hash_one(&keys[1])
+    );
+    assert_eq!(
+        FxBuildHasher.hash_one(keys[0].shape()),
+        FxBuildHasher.hash_one(keys[1].shape())
+    );
 }

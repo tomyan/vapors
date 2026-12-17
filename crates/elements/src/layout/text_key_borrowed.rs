@@ -4,11 +4,13 @@
 //! lookups are hits: an update that changes nothing in a run asks for
 //! its layout again by the same parts.
 //!
-//! The map holds owned keys and is asked through `dyn ShapeLike` and
-//! `dyn KeyLike`, which an owned key and a borrowed one both are. Both
-//! take their hash from one function (`shape_hash`, `key_hash`) and
-//! compare every part, so a borrowed lookup finds an entry exactly when
-//! an owned key built from the same run would.
+//! The layouts map holds owned keys and is asked through `dyn KeyLike`,
+//! which an owned key and a borrowed one both are, comparing their
+//! shapes as `dyn ShapeLike`. Both take their hash from one function
+//! (`shape_hash`, `key_hash`) and compare every part, so a borrowed
+//! lookup finds an entry exactly when an owned key built from the same
+//! run would. The shapings map is asked only by owned keys
+//! (`text_cache.rs`).
 
 use std::borrow::Borrow;
 use std::hash::{Hash, Hasher};
@@ -129,7 +131,7 @@ impl KeyLike for Key {
         self.hash
     }
     fn shape(&self) -> &dyn ShapeLike {
-        &self.parts.0
+        &*self.parts.0
     }
     fn width(&self) -> Option<u32> {
         self.parts.1
@@ -138,14 +140,19 @@ impl KeyLike for Key {
 
 impl PartialEq for dyn ShapeLike + '_ {
     fn eq(&self, other: &Self) -> bool {
-        self.hash() == other.hash()
-            && self.scale() == other.scale()
-            && self.visible() == other.visible()
-            && self.text() == other.text()
-            && self.style() == other.style()
-            && self.spans() == other.spans()
-            && (0..self.spans()).all(|at| self.span(at) == other.span(at))
+        self.hash() == other.hash() && parts_equal(self, other)
     }
+}
+
+/// Whether `a` and `b` have equal parts, their hashes being equal.
+fn parts_equal(a: &dyn ShapeLike, b: &dyn ShapeLike) -> bool {
+    super::note_compared();
+    a.scale() == b.scale()
+        && a.visible() == b.visible()
+        && a.text() == b.text()
+        && a.style() == b.style()
+        && a.spans() == b.spans()
+        && (0..a.spans()).all(|at| a.span(at) == b.span(at))
 }
 
 impl Eq for dyn ShapeLike + '_ {}
@@ -169,12 +176,6 @@ impl Eq for dyn KeyLike + '_ {}
 impl Hash for dyn KeyLike + '_ {
     fn hash<H: Hasher>(&self, state: &mut H) {
         state.write_u64(KeyLike::hash(self));
-    }
-}
-
-impl<'a> Borrow<dyn ShapeLike + 'a> for ShapeKey {
-    fn borrow(&self) -> &(dyn ShapeLike + 'a) {
-        self
     }
 }
 
