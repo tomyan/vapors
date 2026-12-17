@@ -11,6 +11,8 @@ use vapors_css::cascade::ComputedStyle;
 use vapors_css::value::{Calc, Context, Value};
 use vapors_dom::NodeId;
 
+use crate::style::Counted;
+
 /// One calc, and where it came from, for a failure to name.
 struct Entry {
     calc: Calc,
@@ -51,6 +53,21 @@ impl Calcs {
                 };
                 self.insert(handle(calc), entry);
             }
+        }
+    }
+
+    /// [`Calcs::set`] for a kept style allocation: one that holds no
+    /// calc (`Counted::holds_calc`, decided when it was made) only drops
+    /// `node`'s calcs, without a scan of its longhands. The debug check
+    /// after each update (`assert_calcs_kept`) scans every element's
+    /// style with `set` and fails when the two disagree.
+    pub(crate) fn set_kept(&mut self, node: NodeId, style: &Counted, element: impl Fn() -> String) {
+        if style.holds_calc() {
+            #[cfg(test)]
+            SCANNED.with(|count| count.set(count.get() + 1));
+            self.set(node, style, element);
+        } else {
+            self.forget(node);
         }
     }
 
@@ -126,6 +143,19 @@ impl Calcs {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    static SCANNED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many kept styles this thread has scanned for calcs
+/// (`Calcs::set_kept`), for the tests that hold that a style without a
+/// calc is not scanned (`calcs_scan_tests.rs`).
+#[cfg(test)]
+pub(crate) fn scanned() -> usize {
+    SCANNED.with(std::cell::Cell::get)
+}
+
 /// The handle Taffy holds for `calc`: its address.
 fn handle(calc: &Calc) -> usize {
     std::ptr::from_ref(calc) as usize
@@ -148,3 +178,7 @@ fn context(basis: f32) -> Context {
 #[cfg(all(test, debug_assertions))]
 #[path = "calcs_forget_tests.rs"]
 mod forget_tests;
+
+#[cfg(test)]
+#[path = "calcs_scan_tests.rs"]
+mod scan_tests;
