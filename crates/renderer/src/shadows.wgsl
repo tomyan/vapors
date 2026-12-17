@@ -29,6 +29,8 @@ struct Out {
     @location(6) @interpolate(flat) sigma: f32,
     @location(7) @interpolate(flat) clip: u32,
     @location(8) @interpolate(flat) row: u32,
+    // where its clips cover a pixel exactly (clip.wgsl `exact_clip_rect`)
+    @location(9) @interpolate(flat) exact: vec4<f32>,
 }
 
 @vertex
@@ -49,6 +51,7 @@ fn vs_main(@builtin(vertex_index) vertex: u32, instance: Instance) -> Out {
     out.sigma = instance.extra.x;
     out.clip = instance.clip;
     out.row = instance.row;
+    out.exact = exact_clip_rect(instance.clip, instance.row, view.rows_base);
     return out;
 }
 
@@ -116,6 +119,11 @@ fn fs_main(in: Out) -> @location(0) vec4<f32> {
     } else {
         coverage = blurred(in.pixel, in.shape, in.radii, in.sigma);
     }
-    let clipped = clip_coverage(in.position.xy, in.clip, in.row, view.rows_base);
+    // Where its clips cover the pixel exactly the walk's product is 1
+    // (`exact_clip_rect`).
+    var clipped = 1.0;
+    if (!in_exact(in.position.xy, in.exact)) {
+        clipped = clip_coverage(in.position.xy, in.clip, in.row, view.rows_base);
+    }
     return vec4(in.color.rgb, in.color.a * coverage * outside_caster * clipped);
 }
