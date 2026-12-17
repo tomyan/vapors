@@ -79,7 +79,9 @@ impl LayoutBox {
         self.extras.as_deref().and_then(field)
     }
 
-    /// The record, made on a box without one.
+    /// The record, made on a box without one: for `field_box::mark_run`,
+    /// which sets a field's run's; any other box keeps its record
+    /// through `PaintExtras::boxed`, which makes none for nothing set.
     pub(crate) fn extras_mut(&mut self) -> &mut PaintExtras {
         self.extras.get_or_insert_with(Box::default)
     }
