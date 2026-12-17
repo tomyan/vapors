@@ -121,9 +121,8 @@ impl LayoutBox {
         if natural.is_some() && !stretches {
             Rc::make_mut(&mut style).item_is_replaced = true;
         }
-        Self {
-            natural,
-            ..Self::new(content, style)
-        }
+        let mut replaced = Self::new(content, style);
+        replaced.natural = natural;
+        replaced
     }
 }

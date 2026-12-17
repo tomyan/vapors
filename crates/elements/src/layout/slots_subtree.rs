@@ -127,12 +127,14 @@ impl Placed {
         self.targets((keys, kept), taken, to);
         let root_slot = root_slot(root, (to, kept), taken);
         put.reserve(boxes.len() - kept.len());
-        for (index, layout_box) in boxes.drain(..).enumerate() {
+        for (index, layout_box) in boxes.iter_mut().enumerate() {
             if !kept.contains_key(&index) {
                 self.put_box(layout_box, (keys[index], to[index]), to);
                 put.push(to[index]);
             }
         }
+        // the slots' vacant boxes, swapped out, and the placeholders
+        boxes.clear();
         keys.clear();
         to.clear();
         root_slot
@@ -157,15 +159,16 @@ impl Placed {
     }
 
     /// Puts `layout_box`, with `key`, in `slot`, its children's indices
-    /// mapped to slots by `to`.
-    fn put_box(&mut self, mut layout_box: LayoutBox, (key, slot): (Key, usize), to: &[usize]) {
+    /// mapped to slots by `to`, by swapping it with the slot's vacant
+    /// box rather than moving it out of the build list and in.
+    fn put_box(&mut self, layout_box: &mut LayoutBox, (key, slot): (Key, usize), to: &[usize]) {
         self.hold(key, slot);
         // a container built again starts its lane afresh, after lending
         self.lanes.borrow_mut().rebuilt.push(slot);
         for child in &mut layout_box.children {
             *child = to[*child];
         }
-        self.boxes[slot] = layout_box;
+        std::mem::swap(&mut self.boxes[slot], layout_box);
     }
 
     /// Drops the lanes of the containers built again (`put_box`), each
