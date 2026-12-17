@@ -60,7 +60,7 @@ pub(crate) struct Changed {
 pub(crate) struct Before {
     pub(crate) cache: Cache,
     pub(crate) layout: Layout,
-    pub(crate) asked: Vec<Asked>,
+    pub(crate) asked: super::asked::Asks,
     pub(crate) style: std::rc::Rc<Style>,
     pub(crate) natural: Option<[f32; 2]>,
     fixed_text: bool,
@@ -162,8 +162,9 @@ impl BoxTree<'_> {
         // Size queries first, PerformLayout last: the order a parent asks.
         before
             .asked
+            .make_mut()
             .sort_by_key(|asked| asked.input.run_mode == RunMode::PerformLayout);
-        for asked in &before.asked {
+        for asked in before.asked.iter() {
             let mut cached = *asked;
             cached.input =
                 super::fixed_text::cache_key(before.fixed_text, &before.style, &asked.input);

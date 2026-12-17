@@ -81,6 +81,7 @@ fn a_size_answer_bubbling_an_out_of_flow_box_up_is_not_recorded() {
 fn tamper(placed: &mut Placed) {
     let recorded = placed.boxes[ROW]
         .asked
+        .make_mut()
         .iter_mut()
         .find(|asked| asked.answered.is_some())
         .expect("a size query recorded");

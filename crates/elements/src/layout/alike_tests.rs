@@ -235,6 +235,9 @@ fn a_box_come_into_flow_in_blocks_alike_is_placed_in_its_own_block() {
     }
 }
 
+#[path = "alike_asks_tests.rs"]
+mod asks;
+
 #[path = "alike_same_tests.rs"]
 mod same;
 

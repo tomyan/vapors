@@ -6,7 +6,7 @@ use std::rc::Rc;
 use taffy::{Cache, Layout, Style};
 use vapors_dom::NodeId;
 
-use super::asked::Asked;
+use super::asked::Asks;
 use super::inline::InlineRun;
 use super::paint_extras::PaintExtras;
 
@@ -44,7 +44,7 @@ pub(crate) struct LayoutBox {
     /// cache was last cleared, the ones its parent's cached layouts
     /// rest on: what a rebuilt box in its slot is asked in isolation
     /// (`isolated.rs`). Lent with the cache.
-    pub(crate) asked: Vec<Asked>,
+    pub(crate) asked: Asks,
     /// Whether the box was asked more ways than it records
     /// (`tree_cache.rs` `ASKED_LIMIT`): `asked` is empty and stays so
     /// until the cache is cleared, and a rebuilt box in its slot is
@@ -79,7 +79,7 @@ impl LayoutBox {
             children: Vec::new(),
             cache: Cache::new(),
             layout: Layout::with_order(0),
-            asked: Vec::new(),
+            asked: Asks::default(),
             asked_overflowed: false,
             hoisted: Vec::new(),
             natural: None,

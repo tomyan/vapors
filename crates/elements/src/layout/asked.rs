@@ -2,6 +2,8 @@
 //! it answered a size query, for a rebuilt box in its slot to be asked
 //! the same and compared (`isolated.rs`).
 
+use std::rc::Rc;
+
 use taffy::{Cache, CollapsibleMarginSet, LayoutInput, LayoutOutput, RunMode, Size};
 
 /// One way a box was asked for its layout: the input, whether in its
@@ -35,6 +37,56 @@ impl Asked {
     /// Whether this is the way `other` was asked, whatever was answered.
     pub(crate) fn same_way(&self, other: &Self) -> bool {
         self.input == other.input && self.in_block == other.in_block
+    }
+}
+
+/// The ways a box was asked (`LayoutBox::asked`), held so a box given
+/// another's layout (`alike.rs` `seed`, `keep.rs` lending) shares the
+/// list rather than copying it, and a change to one box's list never
+/// reaches another's: `push` makes a new list, and `make_mut` copies a
+/// shared one first.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Asks(Option<Rc<[Asked]>>);
+
+impl Asks {
+    /// The ways, in the order first asked.
+    pub(crate) fn as_slice(&self) -> &[Asked] {
+        self.0.as_deref().unwrap_or(&[])
+    }
+
+    /// Adds `asked` at the end, in a list of this box's own.
+    pub(crate) fn push(&mut self, asked: Asked) {
+        let ways = self.as_slice().iter().copied().chain([asked]);
+        self.0 = Some(ways.collect());
+    }
+
+    /// The ways, to change in a list of this box's own.
+    pub(crate) fn make_mut(&mut self) -> &mut [Asked] {
+        match &mut self.0 {
+            Some(ways) => Rc::make_mut(ways),
+            None => &mut [],
+        }
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.0 = None;
+    }
+
+    /// Whether `self` and `other` hold one list, not two equal ones.
+    #[cfg(test)]
+    pub(crate) fn shares(&self, other: &Self) -> bool {
+        match (&self.0, &other.0) {
+            (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
+
+impl std::ops::Deref for Asks {
+    type Target = [Asked];
+
+    fn deref(&self) -> &[Asked] {
+        self.as_slice()
     }
 }
 

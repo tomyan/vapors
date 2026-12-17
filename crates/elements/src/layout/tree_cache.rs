@@ -36,14 +36,14 @@ impl BoxTree<'_> {
     /// cleared; one that answers otherwise has its recorded answer
     /// disowned (`Unknown` on replay) and counted. A box asked more
     /// than `ASKED_LIMIT` ways records none until its cache is cleared.
-    pub(super) fn note_asked(&mut self, id: NodeId, asked: Asked) {
+    pub(in crate::layout) fn note_asked(&mut self, id: NodeId, asked: Asked) {
         let node = self.node_mut(id);
         if node.asked_overflowed {
             return;
         }
-        match node.asked.iter_mut().find(|noted| noted.same_way(&asked)) {
-            Some(noted) if noted.answered != asked.answered => {
-                noted.answered = None;
+        match node.asked.iter().position(|noted| noted.same_way(&asked)) {
+            Some(at) if node.asked[at].answered != asked.answered => {
+                node.asked.make_mut()[at].answered = None;
                 self.disowned += 1;
             }
             Some(_) => {}
