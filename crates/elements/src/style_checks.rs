@@ -103,7 +103,7 @@ impl Document {
             let kept = self.kept.as_mut().expect("restyle keeps the styles");
             let arena = &self.arena;
             kept.calcs
-                .set(node, kept.styles.of(node), || describe(arena, node));
+                .set_kept(node, kept.styles.counted(node), || describe(arena, node));
         }
         #[cfg(debug_assertions)]
         self.assert_calcs_kept();
@@ -116,7 +116,10 @@ impl Document {
         let kept = self.kept.as_ref().expect("restyle keeps the styles");
         let mut errors = Vec::new();
         for &node in nodes {
-            errors.extend(kept.refused.get(&node).into_iter().flatten().cloned());
+            // most updates refuse nothing, and every styled element comes here
+            if !kept.refused.is_empty() {
+                errors.extend(kept.refused.get(&node).into_iter().flatten().cloned());
+            }
             if kept.used.get(&node).is_some_and(|style| style.inline) {
                 errors.extend(self.mixed_metrics(node, &kept.used, scale));
             }

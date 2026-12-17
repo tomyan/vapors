@@ -2,7 +2,9 @@
 //! one (`share`). A slot also holds the id of the node its style is
 //! for: after a node is removed, a new node can take its slot, and
 //! must not read the old node's style as its own. Every allocation
-//! counts itself in and out of `live`, for `styles_live`.
+//! counts itself in and out of `live`, for `styles_live`, and records
+//! whether its style holds a `calc()`, so the kept calcs scan only the
+//! styles that do (`Calcs::set_kept`).
 
 use crate::slot_list::SlotList;
 use std::cell::Cell;
@@ -10,6 +12,7 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use vapors_css::cascade::ComputedStyle;
+use vapors_css::value::Value;
 use vapors_dom::NodeId;
 
 use crate::arena::index_of;
@@ -17,6 +20,9 @@ use crate::arena::index_of;
 /// One computed style allocation, counted while it lives.
 pub(crate) struct Counted {
     style: ComputedStyle,
+    /// Whether any longhand is a `calc()`, decided once here for every
+    /// element that shares the allocation.
+    holds_calc: bool,
     live: Rc<Cell<usize>>,
 }
 
@@ -24,6 +30,13 @@ impl Deref for Counted {
     type Target = ComputedStyle;
     fn deref(&self) -> &ComputedStyle {
         &self.style
+    }
+}
+
+impl Counted {
+    /// Whether any of the style's longhands is a `calc()`.
+    pub(crate) fn holds_calc(&self) -> bool {
+        self.holds_calc
     }
 }
 
@@ -49,8 +62,12 @@ impl Styles {
     /// A new allocation of `style`, counted in `live`.
     pub(crate) fn alloc(&self, style: ComputedStyle) -> Rc<Counted> {
         self.live.set(self.live.get() + 1);
+        let holds_calc = style
+            .iter()
+            .any(|(_, value)| matches!(value, Value::Calc(_)));
         Rc::new(Counted {
             style,
+            holds_calc,
             live: Rc::clone(&self.live),
         })
     }
@@ -96,7 +113,16 @@ impl Styles {
     /// When none is kept for `node`: the caller walked a different tree
     /// from the one styled.
     pub(crate) fn of(&self, node: NodeId) -> &ComputedStyle {
-        self.get(node).unwrap_or_else(|| {
+        self.counted(node)
+    }
+
+    /// The element's style allocation.
+    ///
+    /// # Panics
+    /// When none is kept for `node`: the caller walked a different tree
+    /// from the one styled.
+    pub(crate) fn counted(&self, node: NodeId) -> &Counted {
+        self.rc(node).unwrap_or_else(|| {
             panic!("{node:?} has no computed style; it was not in the styled tree")
         })
     }
