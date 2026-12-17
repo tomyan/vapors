@@ -56,6 +56,9 @@ pub(crate) struct KeptOrder {
     pub(crate) top: Vec<(usize, i32)>,
     /// The slots whose clips the update that made this redid.
     pub(crate) redone: Vec<usize>,
+    /// The slots a redo of clips has visited, empty between updates: kept
+    /// so that a redo's cost follows the slots it visits (`slot_set.rs`).
+    pub(crate) redo_done: crate::slot_set::SlotSet,
     /// What the update that made this walked, for `UpdateCounts`.
     pub(crate) walks: OrderWalks,
 }
@@ -91,6 +94,7 @@ impl KeptOrder {
                 ..OrderWalks::default()
             },
             redone,
+            redo_done: crate::slot_set::SlotSet::default(),
         }
     }
 
@@ -152,15 +156,13 @@ impl KeptOrder {
     ) -> Self {
         let slots = changed.rebuilt.iter().chain(&changed.moved);
         let slots = slots.chain(&changed.reframed).copied();
-        self.redone = self.clips.redo_under(
-            slots.collect(),
-            &self.tree,
-            &BoxClips {
-                boxes,
-                rects,
-                input,
-            },
-        );
+        let inner = BoxClips {
+            boxes,
+            rects,
+            input,
+        };
+        let (tree, done) = (&self.tree, &mut self.redo_done);
+        self.redone = self.clips.redo_under(slots.collect(), (tree, &inner), done);
         self.walks = OrderWalks {
             clips: self.redone.len(),
             ..OrderWalks::default()

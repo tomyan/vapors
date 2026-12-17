@@ -66,8 +66,11 @@ pub(super) fn put_in(
     // one walk's lists for every slot: a row put in is a layer, and its
     // runs listed apart were several lists for each row
     let mut walk = LayerWalk::default();
-    for &slot in &children.new[part.clone()] {
+    for (row, &slot) in children.new[part.clone()].iter().enumerate() {
         walk.layer(boxes, stackings, children.owner, slot)?;
+        if row == 0 {
+            walk.reserve_rows((part.len(), boxes.len()), (&mut inserted, added));
+        }
         for run in walk.runs() {
             if run.iter().any(|&(s, _)| place(Step::Box(s)).is_some()) {
                 return Err(Declined::InsertedHasPlace);
@@ -128,6 +131,20 @@ impl LayerWalk {
         let stacked = flow_and_stacked(boxes, stackings, below, (&mut self.open, &mut self.boxes));
         self.ends.push(self.boxes.len());
         (stacked.into_iter()).try_for_each(|layer| self.run(boxes, stackings, layer))
+    }
+
+    /// Room in `inserted` for two steps a box, and in `added` for each
+    /// box, of `rows` layers the size of the one last walked, and at most
+    /// `slots` boxes, as many as there are: rows put in together are
+    /// usually alike, and the lists grew a row at a time before.
+    fn reserve_rows(
+        &self,
+        (rows, slots): (usize, usize),
+        (inserted, added): (&mut Vec<Step>, &mut Vec<(usize, usize)>),
+    ) {
+        let boxes = (self.boxes.len() * rows).min(slots);
+        inserted.reserve(2 * boxes);
+        added.reserve(boxes);
     }
 
     /// The runs of the layer last walked, in paint order.

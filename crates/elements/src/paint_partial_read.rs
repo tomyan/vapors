@@ -11,6 +11,7 @@ use crate::paint::PaintInput;
 use crate::paint_order::Step;
 use crate::paint_skip::Skips;
 use crate::painted::Painted;
+use crate::slot_set::SlotSet;
 
 /// What reading a changed slot's kept part found.
 enum Read {
@@ -38,7 +39,7 @@ pub(crate) fn to_paint(
     let scale = input.scale;
     crate::paint_skip::freed(painted, &changed.freed);
     let mut skips = Skips::new((boxes, rects, order), input, kept);
-    let slots = candidates(order, changed, !kept);
+    let slots = candidates(order, changed, !kept, &mut painted.candidate_slots);
     let shown = slots
         .into_iter()
         .filter(|&slot| !matches!(boxes[slot].content, Content::Vacant));
@@ -74,15 +75,28 @@ fn read(slot: usize, from: BoxFrom, boxes: &[LayoutBox], painted: &Painted, scal
 }
 
 /// Every box step's slot when `fresh`, else the rebuilt, moved and
-/// reclipped slots, each once.
-fn candidates(order: &KeptOrder, changed: &ChangedSlots, fresh: bool) -> Vec<usize> {
+/// reclipped slots, each once, in ascending order, gathered in `seen`
+/// (empty, and left empty).
+fn candidates(
+    order: &KeptOrder,
+    changed: &ChangedSlots,
+    fresh: bool,
+    seen: &mut SlotSet,
+) -> Vec<usize> {
     if fresh {
         let own = |step: &Step| matches!(step, Step::Box(_)).then(|| step.index());
         return order.steps.iter().filter_map(own).collect();
     }
+    assert!(
+        seen.is_empty(),
+        "the candidate set kept by `Painted` held slots from an earlier paint: \
+         `candidates` (paint_partial_read.rs) must drain it before returning"
+    );
     let changed = changed.rebuilt.iter().chain(&changed.moved);
-    let mut slots: Vec<usize> = changed.chain(&order.redone).copied().collect();
-    slots.sort_unstable();
-    slots.dedup();
+    let mut slots = Vec::new();
+    for &slot in changed.chain(&order.redone) {
+        seen.insert(slot);
+    }
+    seen.drain_sorted(&mut slots);
     slots
 }

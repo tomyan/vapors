@@ -67,6 +67,9 @@ pub struct Painted {
     pub(crate) kept_boxes: crate::slot_list::SlotList<Option<crate::kept_box::KeptBox>>,
     /// The boxes left unpainted, which have no kept paint (`paint_skip.rs`).
     pub(crate) unpainted: crate::paint_skip_list::Unpainted,
+    /// The slots a partial paint reads again, empty between updates: kept
+    /// so that collecting them costs what they number (`slot_set.rs`).
+    pub(crate) candidate_slots: crate::slot_set::SlotSet,
     /// The steps of `order` that draw, which the scene's items walk.
     pub(crate) drawn: crate::drawn_steps::DrawnSteps,
     /// Each scroll frame's drawing steps by their extents, which the
@@ -138,6 +141,7 @@ impl Painted {
             from: crate::kept_paint::PaintedFrom::default(),
             kept_boxes: crate::slot_list::SlotList::default(),
             unpainted: crate::paint_skip_list::Unpainted::default(),
+            candidate_slots: crate::slot_set::SlotSet::default(),
             drawn: crate::drawn_steps::DrawnSteps::default(),
             extents: crate::frame_extents::Extents::default(),
             kept_batches: std::cell::RefCell::new(None),

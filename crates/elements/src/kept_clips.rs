@@ -10,13 +10,15 @@
 //! the clip parent itself.
 
 use crate::slot_list::SlotList;
-use rustc_hash::{FxHashMap, FxHashSet};
+use crate::slot_set::SlotSet;
+use rustc_hash::FxHashMap;
 
 use crate::clip::BoxClip;
 use crate::clip_refusals::RoundedRefusal;
 use crate::clip_tree::ClipTree;
 use crate::frames::PAGE;
 use crate::layout::BoxRect;
+use redo::Redo;
 
 /// What clips read of each box.
 pub(crate) trait ClipInputs {
@@ -155,22 +157,29 @@ impl Clips {
         self.frame[slot]
     }
 
-    /// Redoes the clips of the `changed` slots and below them where an
-    /// inner clip changed; the slots that redid.
+    /// Redoes the clips of the `changed` slots and below them where an inner
+    /// clip changed, noting each visit in `done`, given and left empty; the
+    /// slots that redid.
     pub(crate) fn redo_under(
         &mut self,
         mut changed: Vec<usize>,
-        tree: &ClipTree,
-        inner: Inner<'_>,
+        (tree, inner): (&ClipTree, Inner<'_>),
+        done: &mut SlotSet,
     ) -> Vec<usize> {
+        assert!(
+            done.is_empty(),
+            "the re-clip set held slots from an earlier redo: `redo_under` \
+             (kept_clips.rs) must clear it before returning"
+        );
         changed.sort_unstable_by_key(|&slot| tree.depth(slot));
-        let mut done = Redo::Changed(FxHashSet::default());
+        let mut redo = Redo::Changed(&mut *done);
         let mut redone = Vec::new();
         // one list for every start: a row put in makes each box a start
         let mut open = Vec::new();
         for slot in changed {
-            self.descend(slot, (tree, inner), &mut done, (&mut redone, &mut open));
+            self.descend(slot, (tree, inner), &mut redo, (&mut redone, &mut open));
         }
+        done.clear();
         redone
     }
 
@@ -180,7 +189,7 @@ impl Clips {
         &mut self,
         start: usize,
         (tree, inner): (&ClipTree, Inner<'_>),
-        redo: &mut Redo,
+        redo: &mut Redo<'_>,
         (redone, open): (&mut Vec<usize>, &mut Vec<usize>),
     ) {
         assert!(
@@ -201,7 +210,7 @@ impl Clips {
         &mut self,
         slot: usize,
         (tree, inner): (&ClipTree, Inner<'_>),
-        redo: &mut Redo,
+        redo: &mut Redo<'_>,
         open: &mut Vec<usize>,
     ) -> bool {
         if !redo.first_visit(slot) {
@@ -285,24 +294,8 @@ fn is_rounded(clip: Option<BoxClip>) -> bool {
     clip.is_some_and(|clip| clip.rounded_by().is_some())
 }
 
-/// Which boxes a descent redoes.
-enum Redo {
-    /// Every box below the start, once.
-    Every,
-    /// Each box once per update, where its clip parent's inner changed;
-    /// the boxes already redone.
-    Changed(FxHashSet<usize>),
-}
-
-impl Redo {
-    /// Whether `slot` is redone now: not yet redone this update.
-    fn first_visit(&mut self, slot: usize) -> bool {
-        match self {
-            Self::Every => true,
-            Self::Changed(done) => done.insert(slot),
-        }
-    }
-}
+#[path = "kept_clips_redo.rs"]
+mod redo;
 
 #[path = "kept_clips_round.rs"]
 mod round;
