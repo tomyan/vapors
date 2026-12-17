@@ -5,7 +5,7 @@
 //! update and assert the kept checks agree, so a missed mark fails the
 //! tests that miss it.
 
-use std::collections::HashSet;
+use crate::node_map::NodeSet;
 
 use vapors_dom::NodeId;
 
@@ -49,7 +49,7 @@ impl Document {
         // `touched` holds attached nodes only; a restyled one may have
         // left the tree since
         let restyled = kept.restyled_nodes.iter().copied();
-        let all: HashSet<NodeId> = touched
+        let all: NodeSet = touched
             .into_iter()
             .chain(restyled.filter(|&node| self.attached(node)))
             .collect();
@@ -202,7 +202,7 @@ impl Document {
 /// walks only when the kept checks say some element refuses, refuses
 /// the update naming the element when the walk finds nothing.
 fn walked(
-    kept: &HashSet<NodeId>,
+    kept: &NodeSet,
     walk: impl FnOnce() -> Vec<ElementError>,
     checks: &str,
     describe: impl Fn(NodeId) -> String,

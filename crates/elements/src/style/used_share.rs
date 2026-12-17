@@ -6,7 +6,7 @@
 //! that succeed are kept: refusals name their element, so a refused
 //! element's are built for it alone.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::rc::Rc;
 
 use super::styles::Counted;
@@ -51,7 +51,7 @@ struct Entry {
 /// The shared used styles of one `Kept`.
 #[derive(Default)]
 pub(crate) struct SharedUsed {
-    entries: HashMap<UsedKey, Entry>,
+    entries: FxHashMap<UsedKey, Entry>,
 }
 
 impl SharedUsed {

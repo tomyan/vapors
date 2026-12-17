@@ -4,7 +4,7 @@
 //! (`style_checks`); when any element refuses, it collects the refusals
 //! from a walk over the whole tree, in document order.
 
-use std::collections::HashSet;
+use crate::node_map::NodeSet;
 
 use vapors_dom::NodeId;
 
@@ -17,26 +17,26 @@ pub(crate) struct KeptChecks {
     /// element whose listeners changed, a text node whose text changed
     /// (its parent's box is marked, not its own). Box marks cover the
     /// rest.
-    pub(crate) marked: HashSet<NodeId>,
+    pub(crate) marked: NodeSet,
     /// Nodes added to the tree, each with its subtree.
     pub(crate) added: Vec<NodeId>,
     /// Elements whose tags, attributes, text or listeners refuse.
-    pub(crate) tree: HashSet<NodeId>,
+    pub(crate) tree: NodeSet,
     /// Elements whose `style` attribute does not parse.
-    pub(crate) style_attribute: HashSet<NodeId>,
+    pub(crate) style_attribute: NodeSet,
     /// Elements whose used style or media refuse.
-    pub(crate) styled: HashSet<NodeId>,
+    pub(crate) styled: NodeSet,
 }
 
 impl Default for KeptChecks {
     fn default() -> Self {
         Self {
             all: true,
-            marked: HashSet::new(),
+            marked: NodeSet::default(),
             added: Vec::new(),
-            tree: HashSet::new(),
-            style_attribute: HashSet::new(),
-            styled: HashSet::new(),
+            tree: NodeSet::default(),
+            style_attribute: NodeSet::default(),
+            styled: NodeSet::default(),
         }
     }
 }
@@ -65,12 +65,12 @@ impl KeptChecks {
     /// every update (docs/plans/perf-finish-line.md, property 1).
     pub(crate) fn checked(&mut self) {
         self.all = false;
-        self.marked = HashSet::new();
+        self.marked = NodeSet::default();
         self.added.clear();
     }
 
     /// Notes whether `node` refuses in `set`.
-    pub(crate) fn note(set: &mut HashSet<NodeId>, node: NodeId, refuses: bool) {
+    pub(crate) fn note(set: &mut NodeSet, node: NodeId, refuses: bool) {
         if refuses {
             set.insert(node);
         } else {

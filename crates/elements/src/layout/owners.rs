@@ -4,7 +4,7 @@
 //! builds its own box and runs and the children its kept box did not
 //! have, and keeps the others in their slots.
 
-use std::collections::HashSet;
+use crate::node_map::NodeSet;
 
 use rustc_hash::FxHashMap;
 use taffy::Display;
@@ -138,7 +138,7 @@ impl Resolver<'_> {
     /// The owners under `root` that no other owner builds, by slot.
     pub(super) fn outermost(
         &self,
-        full: &HashSet<NodeId>,
+        full: &NodeSet,
         mut shallow: FxHashMap<NodeId, Build>,
     ) -> Vec<Owner> {
         let outer = |&node: &NodeId| self.placement(node, full, &shallow) == Placement::Outermost;
@@ -162,7 +162,7 @@ impl Resolver<'_> {
     fn placement(
         &self,
         node: NodeId,
-        full: &HashSet<NodeId>,
+        full: &NodeSet,
         shallow: &FxHashMap<NodeId, Build>,
     ) -> Placement {
         let mut at = node;

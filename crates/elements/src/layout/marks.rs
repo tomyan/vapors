@@ -6,7 +6,7 @@
 //! (`docs/plans/splice.md` (b)) builds only its element's own box and
 //! the children it did not have (`owners.rs`).
 
-use std::collections::HashSet;
+use crate::node_map::NodeSet;
 
 use rustc_hash::FxHashMap;
 
@@ -25,8 +25,8 @@ use crate::style::UsedMap;
 #[derive(Default)]
 pub(crate) struct Marks {
     pub(crate) all: bool,
-    nodes: HashSet<NodeId>,
-    children: HashSet<NodeId>,
+    nodes: NodeSet,
+    children: NodeSet,
     /// The inserts and removes behind the children marks, where the
     /// document recorded them (`child_edits.rs`).
     pub(super) edits: FxHashMap<NodeId, ChildEdits>,
@@ -83,16 +83,12 @@ impl Marks {
     /// The owners of the box marks, and of the children marks that are
     /// not `shallow`, but for the marks a shallow owner covers; none
     /// when a mark reaches the root with no owner.
-    fn full(
-        &self,
-        resolver: &Resolver<'_>,
-        shallow: &FxHashMap<NodeId, Build>,
-    ) -> Option<HashSet<NodeId>> {
+    fn full(&self, resolver: &Resolver<'_>, shallow: &FxHashMap<NodeId, Build>) -> Option<NodeSet> {
         let deep = self
             .children
             .iter()
             .filter(|node| !shallow.contains_key(node));
-        let mut full = HashSet::new();
+        let mut full = NodeSet::default();
         for &node in self.nodes.iter().chain(deep) {
             match resolver.owner(node) {
                 Resolved::Element(owner) if owner != node && shallow.contains_key(&owner) => {}

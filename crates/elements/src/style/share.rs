@@ -10,6 +10,8 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use rustc_hash::FxHashMap;
+
 use super::Sheets;
 use super::share_key::{Keyed, ShareKey, ShareKeyRef};
 use super::styles::Counted;
@@ -27,7 +29,7 @@ pub(crate) struct Shared {
     entries: Keyed<Entry>,
     /// By key address: whether no candidate rule of the key reads
     /// siblings or descendants (`restyle_share`).
-    pub(crate) shareable: HashMap<usize, bool>,
+    pub(crate) shareable: FxHashMap<usize, bool>,
     /// The used styles of shared computed styles, cleared with them.
     pub(crate) used: super::SharedUsed,
     /// The (key, states, toggles, selected attributes) whose first element
