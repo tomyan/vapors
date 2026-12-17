@@ -69,28 +69,19 @@ impl DamageRead {
         }
     }
 
-    /// A debug build's record of the paint about to change, for
-    /// `damage_check::assert_covered`; `None` once declined or in a
-    /// release build.
-    fn snapshot(&self, painted: &Painted) -> Option<crate::damage_check::Snapshot> {
-        let checks = cfg!(debug_assertions) && self.declined.is_none();
-        checks.then(|| crate::damage_check::Snapshot::of(painted))
-    }
-
     /// Reads the parts about to be dropped, shifted or painted again:
     /// the slots painted `again`, shifted, freed, and past `len`.
     /// Declines when one names a frame this paint no longer holds (its
-    /// scroll container went): its old place is not known. Returns the
-    /// debug build's record of the paint before (`snapshot`).
+    /// scroll container went): its old place is not known.
     pub(crate) fn before(
         &mut self,
         painted: &Painted,
         (again, shifts): (&[(usize, BoxFrom)], &[Shift]),
         changed: &ChangedSlots,
         len: usize,
-    ) -> Option<crate::damage_check::Snapshot> {
+    ) {
         if self.declined.is_some() {
-            return None;
+            return;
         }
         let again = again.iter().map(|(slot, _)| *slot);
         let shifted = shifts.iter().map(|shift| shift.slot);
@@ -100,7 +91,6 @@ impl DamageRead {
             .map(|slot| (slot, Scenes::Whole))
             .collect();
         self.read(painted, &slots);
-        self.snapshot(painted)
     }
 
     /// Takes `bands` as damage, and the children `lane_removed` from

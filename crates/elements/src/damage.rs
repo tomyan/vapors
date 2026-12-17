@@ -147,24 +147,22 @@ fn slot_ink(painted: &Painted, (kept, at): (&KeptBox, FrameAt), scenes: Scenes) 
     read.into_iter()
         .flatten()
         .flat_map(|scene| scene.items().iter().zip(scene.clips()))
-        .filter_map(|(item, clip)| inked(painted.frames.item_at(at, item, clip)))
+        .filter_map(|(item, clip)| {
+            let (item, clip) = painted.frames.item_at(at, item, clip);
+            inked((&item, clip))
+        })
         .reduce(Rect::union)
 }
 
-/// `item`'s ink on the page under `clip`, `None` when the clip hides it.
-pub(crate) fn item_ink(
-    painted: &Painted,
-    frame: usize,
-    item: &vapors_scene::Item,
-    clip: Option<vapors_scene::Clip>,
+/// The ink of `item`, on the page, under `clip` grown by a pixel; `None`
+/// when the clip hides it, an empty clip included.
+pub(crate) fn inked(
+    (item, clip): (&vapors_scene::Item, Option<vapors_scene::Clip>),
 ) -> Option<Rect> {
-    inked(painted.frames.item(frame, item, clip))
-}
-
-/// The ink of `item`, on the page, under `clip`; `None` when the clip
-/// hides it.
-fn inked((item, clip): (vapors_scene::Item, Option<vapors_scene::Clip>)) -> Option<Rect> {
     let ink = item.bounds();
+    if clip.is_some_and(|c| c.bounds().is_empty()) {
+        return None;
+    }
     let ink = clip.map_or(ink, |c| ink.intersection(c.bounds().grown(1.)));
     (!ink.is_empty()).then_some(ink)
 }

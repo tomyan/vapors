@@ -94,12 +94,13 @@ impl Frames {
     }
 
     /// The device clip a lane gives its content at `before` and at
-    /// `after`, joined: `None` when it meets nothing of its frame.
+    /// `after`, joined and grown by the pixel an ink read grows a clip
+    /// by (`damage::inked`): `None` when it meets nothing of its frame.
     fn band(&self, before: LaneBase, after: LaneBase) -> Option<Rect> {
         let outer = self.at(after.parent);
         let clip = |base| self.lane_template(base, outer).device_clip;
         let band = clip(before)?.union(clip(after)?);
-        (!band.is_empty()).then_some(band)
+        (!band.is_empty()).then(|| band.grown(1.))
     }
 }
 

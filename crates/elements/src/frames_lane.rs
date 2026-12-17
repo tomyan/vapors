@@ -160,10 +160,17 @@ impl Frames {
     /// memo would leave a debug build reading lane frames that a release
     /// build works out from lanes changed since.
     pub(crate) fn resolved_afresh(&self, frame: usize) -> FrameAt {
+        self.held_afresh(frame).unwrap_or_else(|| self.at(frame))
+    }
+
+    /// Frame `frame` worked out afresh as `resolved_afresh` does, if
+    /// this paint holds it (`get`, with no memo read or filled).
+    pub(crate) fn held_afresh(&self, frame: usize) -> Option<FrameAt> {
         let outer = |outer| self.resolved_afresh(outer);
         self.lane_resolved(frame, &outer)
             .or_else(|| self.relative_afresh(frame))
-            .unwrap_or_else(|| self.at(frame))
+            .or_else(|| self.primed_at(frame))
+            .or_else(|| self.by_frame.get(&frame).copied())
     }
 
     /// Lane frame `frame` worked out, the frame its container's content

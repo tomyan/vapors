@@ -39,12 +39,13 @@ pub(crate) fn paint_partial(
     boxes: &[LayoutBox],
     rects: &[BoxRect],
     input: &mut PaintInput<'_>,
-    last: Option<Painted>,
+    mut last: Option<Painted>,
     changed: &ChangedSlots,
 ) -> Painted {
     let started = started(input);
     let hover = Before::of(last.as_ref(), &started, input.track_hover_fills);
     let mut damage = DamageRead::of(last.as_ref(), &started, changed);
+    let checked = last.as_mut().and_then(|last| last.checked.take());
     let (mut painted, kept_order) = match last {
         Some(last) if !changed.every => restarted(last, &started),
         _ => (started, None),
@@ -52,7 +53,6 @@ pub(crate) fn paint_partial(
     let kept = kept_order.is_some();
     let label_of = &|step| painted.drawn.label_of(step);
     let order = KeptOrder::updated(kept_order, (boxes, rects), input, changed, label_of);
-    let scale = input.scale;
     let frames = paint_frames::updated(&mut painted, &order, (boxes, input), (changed, kept));
     let frames_moved_now = frames.moved();
     let lanes_moved = !changed.started.is_empty();
@@ -61,10 +61,10 @@ pub(crate) fn paint_partial(
     let unmoved = every_box_kept && !frames_moved_now && in_place(changed, &shifts, &order);
     let prior = hover.read(&painted, &again, unmoved);
     damage.moved(&painted.frames, (&frames, changed));
-    let checked = damage.before(&painted, (&again, &shifts), changed, boxes.len());
+    damage.before(&painted, (&again, &shifts), changed, boxes.len());
     dropped(&again, changed, boxes.len(), &mut painted);
     let shifted: Vec<usize> = shifts.iter().map(|shift| shift.slot).collect();
-    crate::kept_shift::apply(&mut painted, shifts, scale);
+    crate::kept_shift::apply(&mut painted, shifts, input.scale);
     crate::kept_maps::fill(&mut painted, (boxes, rects, &order), kept, changed);
     let shown_last = kept.then_some(painted.from.thumb_alpha);
     let thumbs = thumbs_again::of_update(&order, (&again, &shifted), changed, (shown_last, input));
@@ -90,7 +90,7 @@ pub(crate) fn paint_partial(
     painted.order = order;
     let prior = prior.filter(|_| thumbs.is_empty());
     painted.receipt = hover.receipt(&painted, input, prior, boxes);
-    crate::damage_check::assert_covered(checked, &painted);
+    painted.checked = crate::damage_check::checked(checked, &painted);
     painted
 }
 

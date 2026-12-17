@@ -18,6 +18,9 @@ pub struct Painted {
     /// This paint's revision and its damage since the one it replaced
     /// (`damage.rs`).
     pub(crate) damage: crate::damage::Damage,
+    /// A debug build's record of every item as this paint draws it, the
+    /// next repaint's "before" for `damage_check::assert_covered`.
+    pub(crate) checked: Option<crate::damage_check::Snapshot>,
     /// The document's run-time shapes, shared, for the painter's store
     /// to take the slots that changed; set by each update.
     pub(crate) shapes:
@@ -123,6 +126,7 @@ impl Painted {
         Self {
             receipt: crate::hover_records::Receipt::default(),
             damage: crate::damage::Damage::default(),
+            checked: None,
             canvas,
             canvas_from,
             scale,
