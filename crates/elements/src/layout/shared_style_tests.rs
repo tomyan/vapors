@@ -67,7 +67,9 @@ fn used_layout(doc: &Document, node: NodeId) -> &Rc<Style> {
 #[test]
 fn an_elements_box_holds_its_used_style_and_not_a_copy() {
     // Given, When: the used style is the one shared by every element
-    // styled alike when the element has a style key (`restyle_share.rs`)
+    // styled alike when the element has a style key (`restyle_share.rs`).
+    // Elements made through `Dom` have none, so two of them hold two used
+    // styles, and that two boxes share one is not asserted here.
     let (doc, divs) = elements("div", &[], 2);
 
     // Then

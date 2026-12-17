@@ -21,8 +21,8 @@ pub(crate) enum Content {
     Vacant,
 }
 
-/// The most bytes a box takes on a 64-bit target (736 measured with
-/// its style shared); the size comments in `slots.rs`, `slots_subtree.rs` and
+/// The most bytes a box takes on a 64-bit target (736 by `size_of`
+/// at 3f80ec7c, its style an `Rc`); the size comments in `slots.rs`, `slots_subtree.rs` and
 /// `slots_capacity_tests.rs` give this number. A field that grows the
 /// box past it fails to compile here: raise it and those comments together.
 #[cfg(target_pointer_width = "64")]

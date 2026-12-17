@@ -27,7 +27,8 @@ pub(crate) fn run_style() -> Rc<Style> {
 }
 
 /// Whether `a` and `b` are the same style: the same `Rc` at once,
-/// otherwise field by field.
+/// otherwise field by field. One `Rc` holding a NaN (a `flex_grow`, say)
+/// is the same style here, where `==` alone says it differs from itself.
 pub(crate) fn same(a: &Rc<Style>, b: &Rc<Style>) -> bool {
     Rc::ptr_eq(a, b) || a == b
 }
