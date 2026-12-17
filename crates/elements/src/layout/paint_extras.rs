@@ -40,19 +40,34 @@ pub(crate) struct PaintExtras {
 
 impl PaintExtras {
     /// The record a box keeps: none when every field is unset, so a
-    /// box that uses none of it allocates nothing.
+    /// box that uses none of it allocates nothing. Every field is named,
+    /// with no `..`, so a field added to the record and not here fails
+    /// to compile.
     pub(crate) fn boxed(self) -> Option<Box<Self>> {
-        let unset = self.image.is_none()
-            && self.icon.is_none()
-            && self.svg_shapes.is_none()
-            && self.surface.is_none()
-            && self.range.is_none()
-            && self.checked.is_none()
-            && !self.switch
-            && !self.text_field
-            && self.placeholder.is_none()
-            && self.run_of_field.is_none()
-            && self.text_marks.is_none();
+        let Self {
+            image,
+            icon,
+            svg_shapes,
+            surface,
+            range,
+            checked,
+            switch,
+            text_field,
+            placeholder,
+            run_of_field,
+            text_marks,
+        } = &self;
+        let unset = image.is_none()
+            && icon.is_none()
+            && svg_shapes.is_none()
+            && surface.is_none()
+            && range.is_none()
+            && checked.is_none()
+            && !switch
+            && !text_field
+            && placeholder.is_none()
+            && run_of_field.is_none()
+            && text_marks.is_none();
         (!unset).then(|| Box::new(self))
     }
 }

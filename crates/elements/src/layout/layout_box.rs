@@ -19,6 +19,14 @@ pub(crate) enum Content {
     Vacant,
 }
 
+/// The most bytes a box takes on a 64-bit target (1,280 measured at
+/// 5c7c9401); the size comments in `slots.rs`, `slots_subtree.rs` and
+/// `slots_capacity_tests.rs` give this number. A field that grows the
+/// box past it fails to compile here: raise it and those comments together.
+const MAX_BOX_BYTES: usize = 1_280;
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(std::mem::size_of::<LayoutBox>() <= MAX_BOX_BYTES);
+
 #[allow(clippy::struct_excessive_bools)] // independent facts about one box, each read by paint
 /// One box: its content, Taffy style, children, and Taffy's results.
 pub(crate) struct LayoutBox {

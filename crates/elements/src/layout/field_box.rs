@@ -11,30 +11,31 @@ use vapors_dom::NodeId;
 use super::boxes::{LayoutBox, Source};
 use super::paint_extras::PaintExtras;
 
-/// Fills in `field`'s focus marks when `node` is a number or text
-/// field, and answers its text; `None` for another element. The marks
-/// move to its run ([`mark_run`]).
+/// When `node` is a number or text field: centres its run in `style`,
+/// sets `text_field`, its focus marks and its placeholder in `extras`,
+/// and answers its text; `None` for another element. The marks move to
+/// its run ([`mark_run`]).
 pub(super) fn fill(
     source: &Source<'_>,
     node: NodeId,
     style: &mut Style,
-    field: &mut PaintExtras,
+    extras: &mut PaintExtras,
 ) -> Option<String> {
     let element = source
         .arena
         .get(node, "build")
         .element()
         .filter(|element| crate::text_field::is_edited(element))?;
-    field.text_field = true;
+    extras.text_field = true;
     centre_run(style);
-    field.text_marks = source
+    extras.text_marks = source
         .text_marks
         .as_ref()
         .filter(|(at, _)| *at == node)
         .map(|(_, marks)| marks.clone());
     let text = crate::text_field::editor_text(element);
     if text.is_empty() {
-        field.placeholder = crate::placeholder::text_of(element);
+        extras.placeholder = crate::placeholder::text_of(element);
     }
     Some(text)
 }
