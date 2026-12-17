@@ -20,7 +20,8 @@ pub(super) const CSS: &str = "body { margin: 0; font-size: 14px; } .row { positi
      .dot { position: absolute; left: 3px; top: 4px; width: 5px; height: 6px; } \
      .card { width: 50%; display: flex; flex-direction: column; } .thin { width: 60px; } \
      .inset { margin-left: 30px; } .spot { width: 7px; height: 8px; } .line { display: flex; } \
-     .large { font-size: 20px; }";
+     .large { font-size: 20px; } \
+     .slim { position: absolute; left: 10px; width: 30px; height: 51px; display: flex; }";
 
 /// The boxes of a row: itself, the cell, the pill and its text.
 pub(super) const ROW: usize = 4;
@@ -82,17 +83,23 @@ fn rows_alike_are_laid_out_once() {
 
 #[test]
 fn a_cell_alike_is_taken_in_a_row_that_is_not() {
-    // Given: every row holds a pill alike and a text of its own
+    // Given: every row holds a pill alike and a text of its own length,
+    // so of its own measure
     let both = |doc: &mut Document, row: NodeId, at: usize| {
-        pill(doc, row, "pill", &format!("order {at}"));
+        pill(doc, row, "pill", &own_length(at));
         pill(doc, row, "pill", "Refunded")
     };
-    let own =
-        |doc: &mut Document, row: NodeId, at: usize| pill(doc, row, "pill", &format!("order {at}"));
+    let own = |doc: &mut Document, row: NodeId, at: usize| pill(doc, row, "pill", &own_length(at));
 
     // When, Then: the pill alike costs no more layouts, but the row's own
     assert_eq!(forty_more(both), forty_more(own));
     assert!(forty_more(own) >= 40 * ROW);
+}
+
+/// A text of `at` + 1 letters: of a length, and so a measure, no other
+/// row's has.
+fn own_length(at: usize) -> String {
+    "o".repeat(at + 1)
 }
 
 #[test]
@@ -230,3 +237,6 @@ fn a_box_come_into_flow_in_blocks_alike_is_placed_in_its_own_block() {
 
 #[path = "alike_same_tests.rs"]
 mod same;
+
+#[path = "alike_text_tests.rs"]
+mod text;
