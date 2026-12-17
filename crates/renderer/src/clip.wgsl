@@ -53,6 +53,46 @@ fn rounded_distance(p: vec2<f32>, rect: vec4<f32>, radii: vec4<f32>) -> f32 {
     return d;
 }
 
+// The rectangle, in device pixels on the target, where clip `first` and
+// each clip outward from it, as `clip_coverage` walks them, cover a
+// pixel exactly: each clip's rectangle inset by one pixel more than its
+// largest radius, intersected. A pixel centre in it is outside every
+// corner's square and at least one pixel inside every edge, so each
+// clip's ramp there is clamp(0.5 - d) with d <= -1: exactly 1, and the
+// walk's product exactly 1. The margin over the ramp's half pixel covers
+// the difference between this sum and the fragment's. Empty under a clip
+// given back, where the walk returns 0.
+fn exact_clip_rect(first: u32, row: u32, rows_base: u32) -> vec4<f32> {
+    var exact = vec4(-1e30, -1e30, 1e30, 1e30);
+    var index = first;
+    for (var link = 0u; link < MAX_CLIP_CHAIN; link++) {
+        if (index == 0u) {
+            break;
+        }
+        let clip = clips[index];
+        if ((clip.flags & 2u) != 0u) {
+            return vec4(1.0, 1.0, 0.0, 0.0);
+        }
+        var m = transforms[clip.frame];
+        if ((clip.flags & 1u) != 0u) {
+            m = m * transforms[rows_base + row];
+        }
+        // a negative radius draws a square corner, so it insets nothing
+        let r = clip.radii;
+        let inset = 1.0 + max(max(max(r.x, r.y), max(r.z, r.w)), 0.0);
+        let shift = vec4(m[3].xy, m[3].xy);
+        let inner = clip.rect + shift + vec4(inset, inset, -inset, -inset);
+        exact = vec4(max(exact.xy, inner.xy), min(exact.zw, inner.zw));
+        index = clip.parent;
+    }
+    return exact;
+}
+
+// Whether `on_target` lies in `exact` (`exact_clip_rect`).
+fn in_exact(on_target: vec2<f32>, exact: vec4<f32>) -> bool {
+    return all(on_target >= exact.xy) && all(on_target <= exact.zw);
+}
+
 // How much of the device pixel at `on_target` is inside clip `first`
 // and the clips outward from it; 1 for clip 0, which reads no entry.
 // `row` and `rows_base` place a clip relative to the instance's row.

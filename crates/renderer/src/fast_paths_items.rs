@@ -1,5 +1,6 @@
 //! What `fast_paths_tests.rs` draws: boxes of each kind the quad shader's
-//! fast paths tell apart, boxes on those paths' edges, and two shadows.
+//! fast paths tell apart, boxes on those paths' edges and the clip
+//! walk's, and three shadows.
 
 use vapors_scene::{Color, Quad, Rect, Shadow};
 
@@ -63,6 +64,7 @@ pub(crate) fn quads() -> Vec<Quad> {
         },
     ];
     quads.extend(edge_quads());
+    quads.extend(clip_quads());
     quads
 }
 
@@ -89,7 +91,27 @@ fn edge_quads() -> Vec<Quad> {
     ]
 }
 
-/// A blurred and a sharp shadow, rounded, each under its caster's edge.
+/// Boxes on the clip walk's edge when kept under `fast_paths_tests.rs`'s
+/// clips: one far inside both, whose every pixel skips the walk
+/// (clip.wgsl `exact_clip_rect`), and one inside the outer clip's
+/// rectangle but over its 12 px rounded corner, whose corner pixels must
+/// not. Items 10 and 11: rows 0 and 1.
+fn clip_quads() -> Vec<Quad> {
+    vec![
+        // far inside both clips, translucent, bordered and rounded
+        Quad {
+            border: [2.0; 4],
+            border_colors: [colour([20, 20, 160, 200]); 4],
+            radii: [3.0; 4],
+            ..filled([20.0, 18.0, 44.0, 44.0], [200, 200, 20, 160])
+        },
+        // inside the outer clip's rectangle, across its rounded corner
+        filled([6.0, 5.0, 16.0, 15.0], [255, 120, 0, 255]),
+    ]
+}
+
+/// A blurred and a sharp shadow, rounded, each under its caster's edge,
+/// and a sharp one far inside the clips when kept.
 pub(crate) fn shadows() -> Vec<Shadow> {
     let shadow = |at: [f32; 2], blur: f32, radii: [f32; 4]| {
         let caster = Rect::new(at[0], at[1], at[0] + 24.5, at[1] + 20.0);
@@ -105,5 +127,7 @@ pub(crate) fn shadows() -> Vec<Shadow> {
     vec![
         shadow([4.25, 5.0], 6.0, [6.0, 0.0, 6.0, 3.0]),
         shadow([34.0, 36.5], 0.0, [0.0, 8.0, 2.0, 0.0]),
+        // sharp, far inside both clips when kept (row 0): skips the walk
+        shadow([18.5, 18.0], 0.0, [3.0; 4]),
     ]
 }

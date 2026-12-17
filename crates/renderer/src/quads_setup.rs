@@ -12,11 +12,12 @@ pub(crate) fn table_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
 
 /// The instanced pipelines' layout (`instanced.rs`): the view uniform,
 /// the transform table, and the clip table, read in the fragment stage
-/// (`clip.wgsl`).
+/// for coverage and in the vertex stage for where the clips cover a pixel
+/// exactly (`clip.wgsl`).
 pub(crate) fn tables_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     let clips = wgpu::BindGroupLayoutEntry {
         binding: 2,
-        visibility: wgpu::ShaderStages::FRAGMENT,
+        visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
         ..table_entry()
     };
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
