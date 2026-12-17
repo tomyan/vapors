@@ -2,6 +2,8 @@
 //! each box's border box in document coordinates.
 
 mod alike;
+mod alike_hash;
+mod alike_text;
 mod asked;
 mod baseline_row;
 mod boxes;

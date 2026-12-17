@@ -121,7 +121,7 @@ impl BoxTree<'_> {
         }
     }
 
-    fn leaf(&mut self, id: NodeId, inputs: LayoutInput) -> LayoutOutput {
+    pub(super) fn leaf(&mut self, id: NodeId, inputs: LayoutInput) -> LayoutOutput {
         let mut output = self.measured_leaf(id, inputs);
         // a replaced element is never empty: margins do not collapse
         // through it, even at 0 x 0, as Chromium lays out an `img`

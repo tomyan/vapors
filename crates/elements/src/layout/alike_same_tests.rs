@@ -73,7 +73,7 @@ fn boxes_with_the_same_percentage_height_do_not_answer_as_each_other() {
 }
 
 /// `ask` run on the box tree `doc` laid out.
-fn on_tree(doc: &mut Document, ask: impl FnOnce(&mut BoxTree<'_>)) {
+pub(super) fn on_tree(doc: &mut Document, ask: impl FnOnce(&mut BoxTree<'_>)) {
     let kept = doc.kept.as_ref().expect("updated");
     let placed = std::mem::take(&mut doc.boxes.placed);
     let mut lanes = placed.lanes.borrow_mut();

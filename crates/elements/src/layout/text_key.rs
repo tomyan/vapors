@@ -198,7 +198,7 @@ impl SpanKey {
 }
 
 impl StyleKey {
-    fn of(style: &TextStyle) -> Self {
+    pub(super) fn of(style: &TextStyle) -> Self {
         let line_height = match style.line_height {
             LineHeight::Normal => (0, 0),
             LineHeight::FontSizeRelative(v) => (1, v.to_bits()),
