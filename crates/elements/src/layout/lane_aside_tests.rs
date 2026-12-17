@@ -147,7 +147,7 @@ fn a_size_query_a_child_declines_puts_the_starts_back() {
         // When: a row taken out of flow, so the content-size query, the
         // lane laying it out again, declines it (`OutOfFlowChild`)
         let out = rows[5];
-        tree.boxes[out].style.position = taffy::Position::Absolute;
+        std::rc::Rc::make_mut(&mut tree.boxes[out].style).position = taffy::Position::Absolute;
         tree.stale.insert(out);
         let query = content_query(&tree.boxes, list);
         tree.lane_or_flex(NodeId::from(list), query);

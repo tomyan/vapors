@@ -174,7 +174,7 @@ impl BoxTree<'_> {
     fn reads_alike(&self, theirs: usize, ours: usize) -> bool {
         let (a, b) = (&self.boxes[theirs], &self.boxes[ours]);
         a.children.len() == b.children.len()
-            && a.style == b.style
+            && super::shared_style::same(&a.style, &b.style)
             && !reads_parent_height(&a.style)
             && a.natural == b.natural
             && a.fixed_text == b.fixed_text

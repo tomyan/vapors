@@ -202,7 +202,7 @@ impl Lender<'_> {
         if !(clean
             && before.children == boxes[at].children
             && keepable
-            && before.style == boxes[at].style
+            && super::shared_style::same(&before.style, &boxes[at].style)
             && before.fixed_text == boxes[at].fixed_text
             && before.content == boxes[at].content
             && before.natural == boxes[at].natural)

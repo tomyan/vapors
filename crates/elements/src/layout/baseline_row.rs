@@ -111,7 +111,7 @@ impl BoxTree<'_> {
             box_sizing: label.style.box_sizing,
             ..Style::default()
         };
-        if label.style != expected || !label.hoisted.is_empty() || label.natural.is_some() {
+        if *label.style != expected || !label.hoisted.is_empty() || label.natural.is_some() {
             return None;
         }
         let leaf = &self.boxes[leaf];

@@ -6,7 +6,7 @@
 //! `{for}` leave, and the whitespace between blocks).
 
 use rustc_hash::FxHashMap;
-use taffy::{Display, Style};
+use taffy::Display;
 use vapors_dom::NodeId;
 
 use super::build_scratch::BuildScratch;
@@ -203,7 +203,10 @@ pub(super) fn element_box(source: &Source<'_>, node: NodeId) -> (LayoutBox, Opti
 
 /// A placeholder for kept `child`'s box; its index.
 fn placeholder(child: NodeId, boxes: &mut Vec<LayoutBox>) -> usize {
-    boxes.push(LayoutBox::new(Content::Element(child), Style::default()));
+    boxes.push(LayoutBox::new(
+        Content::Element(child),
+        super::shared_style::default_style(),
+    ));
     boxes.len() - 1
 }
 
@@ -248,11 +251,10 @@ fn add_run(run: Collector, parent: usize, boxes: &mut Vec<LayoutBox>) {
         return;
     };
     let index = boxes.len();
-    let box_style = Style {
-        display: Display::Block,
-        ..Style::default()
-    };
-    boxes.push(LayoutBox::new(Content::Text(run), box_style));
+    boxes.push(LayoutBox::new(
+        Content::Text(run),
+        super::shared_style::run_style(),
+    ));
     boxes[parent].children.push(index);
 }
 

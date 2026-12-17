@@ -111,10 +111,10 @@ fn an_absolute_row_is_not_compared_and_has_its_ancestors_laid_out_again() {
     // Given: row 3 is absolutely positioned, before and after
     let mut texts = Texts::new();
     let mut placed = rows();
-    placed.boxes[ROW].style.position = taffy::Position::Absolute;
+    std::rc::Rc::make_mut(&mut placed.boxes[ROW].style).position = taffy::Position::Absolute;
     let (mut placed, _) = texts.lay_out(placed, Vec::new());
     let old = rebuild_row(&mut placed, "text");
-    placed.boxes[ROW].style.position = taffy::Position::Absolute;
+    std::rc::Rc::make_mut(&mut placed.boxes[ROW].style).position = taffy::Position::Absolute;
 
     // When
     let (_, work) = texts.lay_out(placed, changed_row(Some(old)));
@@ -133,7 +133,9 @@ fn a_rebuilt_row_styled_otherwise_has_its_ancestors_laid_out_again() {
     let mut texts = Texts::new();
     let (mut placed, _) = texts.lay_out(rows(), Vec::new());
     let old = rebuild_row(&mut placed, "text");
-    placed.boxes[ROW].style.size.width = taffy::Dimension::length(50.0);
+    std::rc::Rc::make_mut(&mut placed.boxes[ROW].style)
+        .size
+        .width = taffy::Dimension::length(50.0);
 
     // When
     let (_, work) = texts.lay_out(placed, changed_row(Some(old)));
@@ -162,14 +164,17 @@ fn a_row_with_only_a_margin_changed_has_its_ancestors_laid_out_again() {
     // Given / When: row 3 gains a left margin; its answers to the old
     // inputs stay the same, the parent's known width and offset do not
     let (placed, work) = settle_restyled_row(|row| {
-        row.style.margin.left = taffy::LengthPercentageAuto::length(10.0);
+        std::rc::Rc::make_mut(&mut row.style).margin.left =
+            taffy::LengthPercentageAuto::length(10.0);
     });
 
     // Then: the layout is a fresh tree's with the margin
     let mut texts = Texts::new();
     let mut fresh = rows();
     rebuild_row(&mut fresh, "text");
-    fresh.boxes[ROW].style.margin.left = taffy::LengthPercentageAuto::length(10.0);
+    std::rc::Rc::make_mut(&mut fresh.boxes[ROW].style)
+        .margin
+        .left = taffy::LengthPercentageAuto::length(10.0);
     let (fresh, _) = texts.lay_out(fresh, Vec::new());
     assert_eq!(work.settled.resized, 1);
     assert_eq!(layouts(&placed), layouts(&fresh));
@@ -190,7 +195,7 @@ fn a_root_owner_is_not_compared_and_hoists_a_fixed_row_again() {
     // built again with the same children
     let mut texts = Texts::new();
     let mut placed = rows();
-    placed.boxes[5].style.position = taffy::Position::Fixed;
+    std::rc::Rc::make_mut(&mut placed.boxes[5].style).position = taffy::Position::Fixed;
     let (mut placed, _) = texts.lay_out(placed, Vec::new());
     assert_eq!(placed.boxes[0].hoisted, [5], "hoisted onto the root");
     let old = rebuild_box(&mut placed, 0, 1, &[1, 3, 5]);

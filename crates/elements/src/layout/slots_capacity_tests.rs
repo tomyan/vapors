@@ -1,5 +1,5 @@
 //! A placing that leaves a slot vacant grows the box list by a quarter
-//! (property 8: doubled, a box being at most 1,280 bytes).
+//! (property 8: doubled, a box being at most 736 bytes).
 
 use super::*;
 

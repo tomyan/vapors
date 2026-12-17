@@ -16,7 +16,7 @@ pub(in crate::layout) fn tree(spec: &[(u64, &[usize])]) -> Vec<LayoutBox> {
                 TEXT => Content::Text(run()),
                 node => Content::Element(NodeId(node)),
             };
-            let mut layout_box = LayoutBox::new(content, Style::default());
+            let mut layout_box = LayoutBox::new(content, std::rc::Rc::new(Style::default()));
             layout_box.children = children.to_vec();
             layout_box
         })

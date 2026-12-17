@@ -17,7 +17,10 @@ fn with_calc(address: usize) -> Vec<LayoutBox> {
         },
         ..Style::default()
     };
-    vec![LayoutBox::new(Content::Element(NodeId(7)), style)]
+    vec![LayoutBox::new(
+        Content::Element(NodeId(7)),
+        std::rc::Rc::new(style),
+    )]
 }
 
 /// Keeps `placed` at scale 1 as an update that built every box would.

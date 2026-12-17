@@ -35,7 +35,7 @@ fn nested(first_text: &str) -> Placed {
     let mut boxes = tree(spec);
     boxes[FIRST_TEXT] = text_box(first_text);
     for element in [0, BODY, FIRST_ROW, LAST_ROW] {
-        boxes[element].style.display = Display::Block;
+        std::rc::Rc::make_mut(&mut boxes[element].style).display = Display::Block;
     }
     Placed::default().slots.place(boxes)
 }
@@ -44,7 +44,7 @@ fn nested(first_text: &str) -> Placed {
 /// what the old box held.
 fn rebuild_block(placed: &mut Placed, slot: usize, node: u64, children: &[usize]) -> Before {
     let old = rebuild_box(placed, slot, node, children);
-    placed.boxes[slot].style.display = Display::Block;
+    std::rc::Rc::make_mut(&mut placed.boxes[slot].style).display = Display::Block;
     old
 }
 

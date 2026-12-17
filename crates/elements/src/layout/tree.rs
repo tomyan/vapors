@@ -139,7 +139,7 @@ impl BoxTree<'_> {
         let mut first_baseline = None;
         let mut output = compute_leaf_layout(
             inputs,
-            &node.style,
+            &*node.style,
             |handle, basis| calcs.resolve(handle, basis),
             |known, available| match &node.content {
                 Content::Text(run) => {

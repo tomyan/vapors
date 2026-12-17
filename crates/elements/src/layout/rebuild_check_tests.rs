@@ -56,7 +56,9 @@ fn a_kept_box_whose_style_a_fresh_build_makes_differently_panics() {
     let (mut doc, second) = two_divs();
     let slot = doc.boxes.placed.slots.of(Key::Element(second));
     let slot = slot.expect("holds a slot");
-    doc.boxes.placed.boxes[slot].style.size.height = Dimension::length(5.0);
+    std::rc::Rc::make_mut(&mut doc.boxes.placed.boxes[slot].style)
+        .size
+        .height = Dimension::length(5.0);
 
     // When, then
     check(&doc);

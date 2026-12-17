@@ -25,10 +25,10 @@ const MARGIN: f32 = 4.0;
 /// out as a column.
 pub(super) fn column(display: Display) -> Placed {
     let mut placed = rows();
-    placed.boxes[0].style.display = display;
-    placed.boxes[0].style.flex_direction = FlexDirection::Column;
+    std::rc::Rc::make_mut(&mut placed.boxes[0].style).display = display;
+    std::rc::Rc::make_mut(&mut placed.boxes[0].style).flex_direction = FlexDirection::Column;
     for row in [1, ROW, 5] {
-        placed.boxes[row].style.display = Display::Block;
+        std::rc::Rc::make_mut(&mut placed.boxes[row].style).display = Display::Block;
     }
     placed
 }
@@ -37,7 +37,7 @@ pub(super) fn column(display: Display) -> Placed {
 pub(super) fn column_with_margins(display: Display) -> Placed {
     let mut placed = column(display);
     for row in [1, ROW, 5] {
-        placed.boxes[row].style.margin = vertical_margin();
+        std::rc::Rc::make_mut(&mut placed.boxes[row].style).margin = vertical_margin();
     }
     placed
 }
@@ -54,8 +54,8 @@ fn vertical_margin() -> Rect<LengthPercentageAuto> {
 /// as the row it replaces; what the old box held.
 fn rebuild_block_row(placed: &mut Placed, text: &str) -> Before {
     let old = rebuild_row(placed, text);
-    placed.boxes[ROW].style.display = Display::Block;
-    placed.boxes[ROW].style.margin = old.style.margin;
+    std::rc::Rc::make_mut(&mut placed.boxes[ROW].style).display = Display::Block;
+    std::rc::Rc::make_mut(&mut placed.boxes[ROW].style).margin = old.style.margin;
     old
 }
 

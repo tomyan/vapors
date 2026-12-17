@@ -3,6 +3,8 @@
 //! px), and the Taffy style those give it. What the subset refuses is `svg_checks` and
 //! `svg_path_checks`; layout reads an svg only once they pass.
 
+use std::rc::Rc;
+
 use taffy::Style;
 use vapors_dom::NodeId;
 
@@ -75,11 +77,12 @@ pub(crate) fn natural(arena: &Arena, node: NodeId) -> Option<[f32; 2]> {
 /// gives an svg flex item no automatic minimum size, so its min size is
 /// 0 (`tests/svg_size.rs`). CSS sizes on an svg are refused
 /// (`svg_style_checks`), so none is overwritten.
-pub(crate) fn layout_style(arena: &Arena, node: NodeId, style: &Style) -> Style {
-    let mut style = style.clone();
+pub(crate) fn layout_style(arena: &Arena, node: NodeId, style: &Rc<Style>) -> Rc<Style> {
+    let mut style = Rc::clone(style);
     if let Some([width, height]) = natural(arena, node) {
-        style.size = taffy::Size::from_lengths(width, height);
-        style.min_size = taffy::Size::zero();
+        let own = Rc::make_mut(&mut style);
+        own.size = taffy::Size::from_lengths(width, height);
+        own.min_size = taffy::Size::zero();
     }
     style
 }

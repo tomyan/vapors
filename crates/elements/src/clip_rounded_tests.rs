@@ -15,7 +15,10 @@ fn rect(x: f32, y: f32, width: f32, height: f32) -> BoxRect {
 }
 
 fn bordered(width: f32) -> LayoutBox {
-    let mut layout_box = LayoutBox::new(Content::Element(NodeId(1)), Style::default());
+    let mut layout_box = LayoutBox::new(
+        Content::Element(NodeId(1)),
+        std::rc::Rc::new(Style::default()),
+    );
     layout_box.layout.border = taffy::Rect {
         left: width,
         right: width,
