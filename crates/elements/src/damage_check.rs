@@ -6,6 +6,10 @@
 //! it draws (by identity), so an item that moved, changed or came or
 //! went is checked at both its places. Order is not compared: the GPU
 //! tests hold a damaged draw to a full one (app `gpu_damage_*`).
+//! "Before" is the record taken at the end of the paint replaced, kept
+//! on it (`Painted::checked`), so an item that only moved because its
+//! frame did (a framed lane's row, whose offset is read from the lanes
+//! layout has already rewritten) is seen at its old place.
 
 use std::any::Any;
 use std::collections::HashMap;
@@ -13,7 +17,7 @@ use std::rc::Rc;
 
 use vapors_scene::{Clip, Item, Rect};
 
-use crate::kept_box::KeptBox;
+use crate::frames::FrameAt;
 use crate::painted::Painted;
 
 /// Every item of a paint, as (key, ink on the page); and what its items
@@ -30,22 +34,26 @@ impl Snapshot {
             items: HashMap::new(),
             held: Vec::new(),
         };
-        let in_frame = |kept: &&KeptBox| painted.frames.get(kept.from.frame).is_some();
-        for kept in painted.kept_boxes.iter().flatten().filter(in_frame) {
+        for kept in painted.kept_boxes.iter().flatten() {
+            let Some(at) = painted.frames.held_afresh(kept.from.frame) else {
+                continue;
+            };
             for scene in [&kept.own.scene, kept.outline(), kept.thumb()] {
                 let items = scene.items().iter().zip(scene.clips());
-                items.for_each(|(item, clip)| snapshot.add(painted, kept.from.frame, (item, clip)));
+                items.for_each(|(item, clip)| snapshot.add(painted, at, (item, clip)));
             }
         }
         snapshot
     }
 
-    /// Adds `item` under `clip` in `frame`, unless the clip hides it.
-    fn add(&mut self, painted: &Painted, frame: usize, (item, clip): (&Item, Option<Clip>)) {
-        let Some(ink) = crate::damage::item_ink(painted, frame, item, clip) else {
+    /// Adds `item` under `clip` in the frame at `at`, unless the clip
+    /// hides it. The frame is worked out afresh: a check that filled the
+    /// lane frames' memo would change what a release build folds.
+    fn add(&mut self, painted: &Painted, at: FrameAt, (item, clip): (&Item, Option<Clip>)) {
+        let (placed, clip) = painted.frames.item_at(at, item, clip);
+        let Some(ink) = crate::damage::inked((&placed, clip)) else {
             return;
         };
-        let (placed, clip) = painted.frames.item(frame, item, clip);
         let drawn = resource(painted, item);
         let at = (drawn.as_ref()).map_or(0, |r| Rc::as_ptr(r).cast::<()>() as usize);
         self.held.extend(drawn);
@@ -54,16 +62,28 @@ impl Snapshot {
     }
 }
 
+/// A debug build's record of `after` as drawn, for the next repaint,
+/// once `assert_covered` has held it to `before`; `None` in a release
+/// build.
+pub(crate) fn checked(before: Option<Snapshot>, after: &Painted) -> Option<Snapshot> {
+    if !cfg!(debug_assertions) {
+        return None;
+    }
+    let now = Snapshot::of(after);
+    if let Some(before) = before {
+        assert_covered(&before, &now, after);
+    }
+    Some(now)
+}
+
 /// Panics, naming the item, when an item that differs between `before`
-/// and `after` lies outside every rect of `after`'s damage. Does nothing
-/// with no `before` (a release build, or declined before reading) or
-/// when the damage is unknown.
-pub(crate) fn assert_covered(before: Option<Snapshot>, after: &Painted) {
-    let (Some(before), Ok(rects)) = (before, &after.damage.rects) else {
+/// and `now` lies outside every rect of `after`'s damage. Does nothing
+/// when the damage is unknown (declined).
+fn assert_covered(before: &Snapshot, now: &Snapshot, after: &Painted) {
+    let Ok(rects) = &after.damage.rects else {
         return;
     };
-    let now = Snapshot::of(after);
-    for (key, ink) in differing(&before, &now).chain(differing(&now, &before)) {
+    for (key, ink) in differing(before, now).chain(differing(now, before)) {
         assert!(
             rects.iter().any(|r| inside(ink, *r)),
             "a repaint changed an item outside its damage rects: {key} at {ink:?}, rects \

@@ -61,11 +61,12 @@ fn the_damage_reaches_no_higher_than_the_lists_clip() {
     // When: a row in view removed
     let (counts, damage) = page.edited(|page| page.doc.borrow_mut().remove(page.rows[5]));
 
-    // Then: the header above the list's clip is not damaged
+    // Then: the header above the list's clip is not damaged, but for
+    // the pixel an ink read grows a clip by (`damage::inked`)
     assert_eq!(counts.damage_decline, None, "{counts:#?}");
     let rects = damage.expect("known damage");
     assert!(
-        rects.iter().all(|r| r.top >= list.top),
+        rects.iter().all(|r| r.top >= list.top - 1.),
         "a rect above {}: {rects:?}",
         list.top
     );
