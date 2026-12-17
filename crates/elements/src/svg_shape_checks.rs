@@ -94,11 +94,11 @@ impl Document {
         let found = slot.and_then(|slot| Some((placed.boxes.get(slot)?, *rects.get(slot)?)));
         // no box: an ancestor has display: none, or the box was built
         // off the shapes route; either way it paints no shapes
-        let Some((layout_box, border_box)) = found.filter(|(b, _)| b.svg_shapes.is_some()) else {
+        let Some((layout_box, border_box)) = found.filter(|(b, _)| b.svg_shapes().is_some()) else {
             self.shapes.borrow_mut().release(svg);
             return Vec::new();
         };
-        let shapes = layout_box.svg_shapes.as_ref().expect("filtered");
+        let shapes = layout_box.svg_shapes().expect("filtered");
         let content = crate::clip::content_box(layout_box, border_box);
         let at = per_unit(shapes.view_box, content, scale);
         if self.shapes.borrow().svgs.get(&svg) == Some(&Some(at)) {

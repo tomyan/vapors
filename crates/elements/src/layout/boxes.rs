@@ -13,6 +13,7 @@ use super::build_scratch::BuildScratch;
 use super::inline::{Collector, InlineSpan};
 pub(crate) use super::layout_box::{Content, LayoutBox};
 use super::owners::KeptChildren;
+use super::paint_extras::PaintExtras;
 use crate::arena::Arena;
 use crate::node::Kind;
 use crate::style::UsedMap;
@@ -167,7 +168,7 @@ pub(super) fn element_box(source: &Source<'_>, node: NodeId) -> (LayoutBox, Opti
     let mut own = LayoutBox::replaced(
         Content::Element(node),
         crate::svg::layout_style(source.arena, node, &style.layout),
-        (natural, source.images.of(source.arena, node).cloned()),
+        natural,
         checked.is_some(),
     );
     let entry = source.arena.get(node, "fixed text");
@@ -181,17 +182,22 @@ pub(super) fn element_box(source: &Source<'_>, node: NodeId) -> (LayoutBox, Opti
             )
         })
         && super::fixed_text::independent(&own.style);
-    own.icon = crate::svg_paint::icon(source.arena, source.used, node);
-    own.svg_shapes = crate::svg_shapes::of(source.arena, source.used, node);
-    own.surface = crate::surfaces::name(source.arena, node).map(Into::into);
-    own.range = range;
-    own.checked = checked;
-    own.switch = source
-        .arena
-        .get(node, "build")
-        .element()
-        .is_some_and(crate::switch::is_switch);
-    let field_text = super::field_box::fill(source, node, &mut own);
+    let mut extras = PaintExtras {
+        image: source.images.of(source.arena, node).cloned(),
+        icon: crate::svg_paint::icon(source.arena, source.used, node),
+        svg_shapes: crate::svg_shapes::of(source.arena, source.used, node),
+        surface: crate::surfaces::name(source.arena, node).map(Into::into),
+        range,
+        checked,
+        switch: source
+            .arena
+            .get(node, "build")
+            .element()
+            .is_some_and(crate::switch::is_switch),
+        ..PaintExtras::default()
+    };
+    let field_text = super::field_box::fill(source, node, &mut own.style, &mut extras);
+    own.extras = extras.boxed();
     (own, field_text)
 }
 

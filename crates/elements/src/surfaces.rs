@@ -24,7 +24,7 @@ pub(crate) fn paint(
     input: &PaintInput<'_>,
     out: &mut Painting,
 ) {
-    let (Some(name), &Content::Element(node)) = (&layout_box.surface, &layout_box.content) else {
+    let (Some(name), &Content::Element(node)) = (layout_box.surface(), &layout_box.content) else {
         return;
     };
     let rect = input.snapped(crate::clip::content_box(layout_box, border_box));

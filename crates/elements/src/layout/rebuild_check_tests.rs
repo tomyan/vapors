@@ -73,7 +73,7 @@ fn second_box(doc: &mut Document, second: NodeId) -> &mut crate::layout::LayoutB
 fn a_kept_box_with_paint_a_fresh_build_makes_differently_panics() {
     // Given: the second div's kept box says it is a checked checkbox
     let (mut doc, second) = two_divs();
-    second_box(&mut doc, second).checked = Some(true);
+    second_box(&mut doc, second).extras_mut().checked = Some(true);
 
     // When, then
     check(&doc);
@@ -84,7 +84,7 @@ fn a_kept_box_with_paint_a_fresh_build_makes_differently_panics() {
 fn a_kept_box_showing_a_placeholder_a_fresh_build_does_not_make_panics() {
     // Given: the second div's kept box shows a placeholder
     let (mut doc, second) = two_divs();
-    second_box(&mut doc, second).placeholder = Some("Search".to_owned());
+    second_box(&mut doc, second).extras_mut().placeholder = Some("Search".to_owned());
 
     // When, then
     check(&doc);

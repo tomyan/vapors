@@ -28,7 +28,7 @@ pub(crate) fn paint(
     input: &PaintInput<'_>,
     out: &mut Painting,
 ) {
-    let (Some(range), &Content::Element(node)) = (&layout_box.range, &layout_box.content) else {
+    let (Some(range), &Content::Element(node)) = (layout_box.range(), &layout_box.content) else {
         return;
     };
     let used = &input.used[&node];

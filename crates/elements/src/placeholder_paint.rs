@@ -27,7 +27,7 @@ pub(crate) fn paint(
     input: &mut PaintInput<'_>,
     out: &mut Painting,
 ) {
-    let Some(text) = &boxes[index].placeholder else {
+    let Some(text) = boxes[index].placeholder() else {
         return;
     };
     let node = boxes[index]

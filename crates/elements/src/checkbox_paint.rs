@@ -64,7 +64,8 @@ pub(crate) fn paint(
     input: &PaintInput<'_>,
     out: &mut Painting,
 ) {
-    let (Some(checked), &Content::Element(node)) = (layout_box.checked, &layout_box.content) else {
+    let (Some(checked), &Content::Element(node)) = (layout_box.checked(), &layout_box.content)
+    else {
         return;
     };
     let colour = ticked((layout_box, node), checked, border_box, input);
@@ -93,7 +94,7 @@ fn ticked(
     input: &PaintInput<'_>,
 ) -> Option<Color> {
     // a switch draws a track and a knob (`switch.rs`)
-    if !checked || layout_box.switch || border_box.width <= 0.0 || border_box.height <= 0.0 {
+    if !checked || layout_box.switch() || border_box.width <= 0.0 || border_box.height <= 0.0 {
         return None;
     }
     let used = &input.used[&node];

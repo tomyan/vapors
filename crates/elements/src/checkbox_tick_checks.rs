@@ -67,5 +67,5 @@ fn too_large(element: &str, side: f32, reason: &str) -> String {
 fn is_checkbox_box(placed: &Placed, node: NodeId) -> bool {
     let slot = placed.slots.of(Key::Element(node));
     slot.and_then(|slot| placed.boxes.get(slot))
-        .is_some_and(|layout_box| layout_box.checked.is_some())
+        .is_some_and(|layout_box| layout_box.checked().is_some())
 }

@@ -31,12 +31,12 @@ pub(crate) fn paint(
     input: &PaintInput<'_>,
     out: &mut Painting,
 ) {
-    let Some(node) = boxes[index].run_of_field else {
+    let Some(node) = boxes[index].run_of_field() else {
         return;
     };
     let origin = rects[index];
     out.text_origins.insert(node, [origin.x, origin.y]);
-    let Some(marks) = &boxes[index].text_marks else {
+    let Some(marks) = boxes[index].text_marks() else {
         return;
     };
     let used = &input.used[&node];

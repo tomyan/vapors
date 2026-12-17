@@ -52,7 +52,7 @@ fn shown(at: f32, x: f32, width: f32) -> f32 {
 
 /// The field's caret now, as [`Revealed`] holds it.
 fn caret(boxes: &[LayoutBox], index: usize) -> Revealed {
-    let marks = run(boxes, index).text_marks.as_ref()?;
+    let marks = run(boxes, index).text_marks()?;
     let width = content_width(&boxes[index]);
     Some(
         marks
@@ -67,7 +67,7 @@ fn caret(boxes: &[LayoutBox], index: usize) -> Revealed {
 /// following its caret. A number field's does not (refused,
 /// `style/overflow.rs`).
 pub(crate) fn scrolls_text(layout_box: &LayoutBox) -> bool {
-    layout_box.text_field && layout_box.style.overflow.x == taffy::Overflow::Scroll
+    layout_box.text_field() && layout_box.style.overflow.x == taffy::Overflow::Scroll
 }
 
 /// The run of the field in box `index`: its text, its first child.
@@ -85,7 +85,7 @@ pub(crate) fn run_index(boxes: &[LayoutBox], index: usize) -> usize {
         panic!("field box {index} has no run: every field's text is its run (layout/field_box.rs `mark_run`); reproduce with `cargo xtask test`")
     });
     assert!(
-        boxes[run].run_of_field.is_some(),
+        boxes[run].run_of_field().is_some(),
         "field box {index}'s first child is not its run: every field's text is its first child (layout/field_box.rs `mark_run`); reproduce with `cargo xtask test`"
     );
     run
