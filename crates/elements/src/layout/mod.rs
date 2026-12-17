@@ -64,6 +64,7 @@ pub(crate) mod layout_check;
 mod marks;
 mod measure;
 mod owners;
+mod paint_extras;
 mod rebuild;
 #[cfg(debug_assertions)]
 mod rebuild_check;

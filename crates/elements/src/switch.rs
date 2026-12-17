@@ -46,9 +46,11 @@ pub(crate) fn paint(
     input: &PaintInput<'_>,
     out: &mut Painting,
 ) {
-    let (true, Some(checked), &Content::Element(node)) =
-        (layout_box.switch, layout_box.checked, &layout_box.content)
-    else {
+    let (true, Some(checked), &Content::Element(node)) = (
+        layout_box.switch(),
+        layout_box.checked(),
+        &layout_box.content,
+    ) else {
         return;
     };
     let used = &input.used[&node];

@@ -26,7 +26,7 @@ pub(crate) fn paints_within(
     match &layout_box.content {
         Content::Vacant => false,
         Content::Text(run) => {
-            let plain = run.spans.is_empty() && layout_box.run_of_field.is_none();
+            let plain = run.spans.is_empty() && layout_box.run_of_field().is_none();
             plain && run.style.size * GLYPH_REACH <= limit
         }
         Content::Element(node) => {
@@ -39,14 +39,14 @@ pub(crate) fn paints_within(
 
 /// Whether an element's box is no image, icon, surface or control.
 fn is_plain(layout_box: &LayoutBox) -> bool {
-    let drawing = layout_box.image.is_some()
-        || layout_box.icon.is_some()
-        || layout_box.svg_shapes.is_some()
-        || layout_box.surface.is_some();
-    let control = layout_box.range.is_some()
-        || layout_box.checked.is_some()
-        || layout_box.switch
-        || layout_box.text_field;
+    let drawing = layout_box.image().is_some()
+        || layout_box.icon().is_some()
+        || layout_box.svg_shapes().is_some()
+        || layout_box.surface().is_some();
+    let control = layout_box.range().is_some()
+        || layout_box.checked().is_some()
+        || layout_box.switch()
+        || layout_box.text_field();
     !drawing && !control
 }
 

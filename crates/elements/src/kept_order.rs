@@ -224,9 +224,9 @@ impl ClipInputs for BoxClips<'_, '_> {
             return false;
         }
         let layout_box = &self.boxes[slot];
-        let refused = layout_box.image.is_some()
-            || layout_box.surface.is_some()
-            || layout_box.svg_shapes.is_some();
+        let refused = layout_box.image().is_some()
+            || layout_box.surface().is_some()
+            || layout_box.svg_shapes().is_some();
         let framed = matches!(self.input.placement.framing.get(&slot), Some(Ok(())));
         !in_round || !(refused || framed)
     }

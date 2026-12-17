@@ -20,7 +20,7 @@ impl Resolver<'_> {
         let slot = in_tree.and_then(|owner| self.slot(owner));
         let slot = slot.ok_or(EditDecline::OwnerHasNoBox)?;
         let kept = &self.placed.boxes[slot];
-        if kept.text_field || crate::svg::is(self.arena, owner, "svg") {
+        if kept.text_field() || crate::svg::is(self.arena, owner, "svg") {
             return Err(EditDecline::OwnerNotABlock);
         }
         if let Some(refused) = recorded.refused {

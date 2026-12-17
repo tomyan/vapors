@@ -64,14 +64,14 @@ pub(crate) fn paint(
     out: &mut Painting,
 ) {
     let (true, &Content::Element(node)) = (
-        layout_box.icon.is_some() || layout_box.svg_shapes.is_some(),
+        layout_box.icon().is_some() || layout_box.svg_shapes().is_some(),
         &layout_box.content,
     ) else {
         return;
     };
     let used = &input.used[&node];
     let content = crate::clip::content_box(layout_box, border_box);
-    match (&layout_box.icon, &layout_box.svg_shapes) {
+    match (layout_box.icon(), layout_box.svg_shapes()) {
         (Some(icon), _) if used.visible => {
             input.shapes.borrow_mut().release(node);
             push_icon(icon, content, used.text.color, input, out);

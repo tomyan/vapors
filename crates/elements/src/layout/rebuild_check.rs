@@ -58,20 +58,20 @@ fn same(fresh: &LayoutBox, kept: &LayoutBox) -> bool {
 /// The fields paint reads that the box build writes. The image is the
 /// one `Images` holds, so the same image is the same `Rc`.
 fn same_paint(fresh: &LayoutBox, kept: &LayoutBox) -> bool {
-    let same_image = match (&fresh.image, &kept.image) {
+    let same_image = match (fresh.image(), kept.image()) {
         (Some(a), Some(b)) => std::rc::Rc::ptr_eq(a, b),
         (a, b) => a.is_none() && b.is_none(),
     };
     same_image
-        && fresh.icon == kept.icon
-        && fresh.surface == kept.surface
-        && fresh.range == kept.range
-        && fresh.checked == kept.checked
-        && fresh.switch == kept.switch
-        && fresh.text_field == kept.text_field
-        && fresh.placeholder == kept.placeholder
-        && fresh.run_of_field == kept.run_of_field
-        && fresh.text_marks == kept.text_marks
+        && fresh.icon() == kept.icon()
+        && fresh.surface() == kept.surface()
+        && fresh.range() == kept.range()
+        && fresh.checked() == kept.checked()
+        && fresh.switch() == kept.switch()
+        && fresh.text_field() == kept.text_field()
+        && fresh.placeholder() == kept.placeholder()
+        && fresh.run_of_field() == kept.run_of_field()
+        && fresh.text_marks() == kept.text_marks()
 }
 
 #[cfg(test)]

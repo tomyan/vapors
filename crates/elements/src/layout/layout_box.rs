@@ -6,6 +6,7 @@ use vapors_dom::NodeId;
 
 use super::asked::Asked;
 use super::inline::InlineRun;
+use super::paint_extras::PaintExtras;
 
 /// What a box is.
 #[derive(PartialEq)]
@@ -43,31 +44,9 @@ pub(crate) struct LayoutBox {
     /// The natural size of the image an `img` shows, CSS px; a kept
     /// layout is lent only to a box with the same.
     pub(crate) natural: Option<[f32; 2]>,
-    /// The image an `img` shows, for paint.
-    pub(crate) image: Option<std::rc::Rc<vapors_scene::RgbaImage>>,
-    /// The icon an `svg` draws, for paint.
-    pub(crate) icon: Option<std::rc::Rc<vapors_text::Icon>>,
-    /// What an svg on the shapes route draws (`svg_shapes`).
-    pub(crate) svg_shapes: Option<std::rc::Rc<crate::svg_shapes::SvgShapes>>,
-    /// The name of the renderer a `gpu-surface` shows, for paint.
-    pub(crate) surface: Option<std::rc::Rc<str>>,
-    /// The numbers of an `input type=range`, for paint (3-E3a).
-    pub(crate) range: Option<crate::range::Range>,
-    /// Whether an `input type=checkbox` is checked, for paint (3-E3b).
-    pub(crate) checked: Option<bool>,
-    /// Whether that checkbox is a switch (`switch.rs`).
-    pub(crate) switch: bool,
-    /// Whether the element is a text or number field (E6a, 3-E3c).
-    pub(crate) text_field: bool,
-    /// The placeholder an empty text or number field shows, for paint
-    /// (`placeholder.rs`).
-    pub(crate) placeholder: Option<String>,
-    /// On a text or number field's run (its text), the field: paint
-    /// keeps the field's text origin from this box, in the field's
-    /// scroll frame when it scrolls (entry 44).
-    pub(crate) run_of_field: Option<NodeId>,
-    /// On a focused field's run, its caret and selection, for paint.
-    pub(crate) text_marks: Option<crate::text_marks::TextMarks>,
+    /// What paint reads from an image, svg, surface or form control's
+    /// box; absent on every other box (`paint_extras.rs`).
+    pub(crate) extras: Option<Box<PaintExtras>>,
     /// Whether the box was kept from the last update rather than built
     /// in this one: only a kept box's kept paint may stay in place
     /// (`kept_box.rs`).
@@ -91,17 +70,7 @@ impl LayoutBox {
             asked_overflowed: false,
             hoisted: Vec::new(),
             natural: None,
-            image: None,
-            icon: None,
-            svg_shapes: None,
-            surface: None,
-            range: None,
-            checked: None,
-            switch: false,
-            text_field: false,
-            placeholder: None,
-            run_of_field: None,
-            text_marks: None,
+            extras: None,
             kept: false,
             fixed_text: false,
             baseline_row_site: false,
@@ -133,10 +102,7 @@ impl LayoutBox {
     pub(crate) fn replaced(
         content: Content,
         mut style: Style,
-        (natural, image): (
-            Option<[f32; 2]>,
-            Option<std::rc::Rc<vapors_scene::RgbaImage>>,
-        ),
+        natural: Option<[f32; 2]>,
         stretches: bool,
     ) -> Self {
         if natural.is_some() && !stretches {
@@ -144,7 +110,6 @@ impl LayoutBox {
         }
         Self {
             natural,
-            image,
             ..Self::new(content, style)
         }
     }

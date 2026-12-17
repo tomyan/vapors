@@ -64,11 +64,11 @@ pub(crate) fn of(
         Some(RoundedRefusal::Overlap)
     } else if field_text {
         Some(RoundedRefusal::FieldText)
-    } else if rounded(own) && layout_box.image.is_some() {
+    } else if rounded(own) && layout_box.image().is_some() {
         Some(RoundedRefusal::Image)
-    } else if rounded(own) && layout_box.surface.is_some() {
+    } else if rounded(own) && layout_box.surface().is_some() {
         Some(RoundedRefusal::Surface)
-    } else if rounded(own) && layout_box.svg_shapes.is_some() {
+    } else if rounded(own) && layout_box.svg_shapes().is_some() {
         Some(RoundedRefusal::Svg)
     } else if frames && rounded(inner) {
         Some(RoundedRefusal::Frame)
@@ -99,11 +99,11 @@ pub(crate) fn in_round_frame(
     by: usize,
     (is_frame, clips, rounds): (bool, bool, bool),
 ) -> (Option<RoundedRefusal>, Option<usize>) {
-    let refused = if layout_box.image.is_some() {
+    let refused = if layout_box.image().is_some() {
         Some(RoundedRefusal::Image)
-    } else if layout_box.surface.is_some() {
+    } else if layout_box.surface().is_some() {
         Some(RoundedRefusal::Surface)
-    } else if layout_box.svg_shapes.is_some() {
+    } else if layout_box.svg_shapes().is_some() {
         Some(RoundedRefusal::Svg)
     } else if is_frame && !clips {
         Some(RoundedRefusal::UnclippedLane { rounded_by: by })
@@ -195,7 +195,7 @@ pub(crate) fn field_text_overlaps(
     slot: usize,
     (own, inner): (Option<BoxClip>, Option<BoxClip>),
 ) -> bool {
-    if !boxes[slot].text_field {
+    if !boxes[slot].text_field() {
         return false;
     }
     let content = BoxClip::square(crate::clip::content_box(&boxes[slot], rects[slot]));

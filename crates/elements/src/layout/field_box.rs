@@ -9,18 +9,24 @@ use taffy::{AlignContent, AlignItems, Display, FlexDirection, FlexWrap, Style};
 use vapors_dom::NodeId;
 
 use super::boxes::{LayoutBox, Source};
+use super::paint_extras::PaintExtras;
 
 /// Fills in `field`'s focus marks when `node` is a number or text
 /// field, and answers its text; `None` for another element. The marks
 /// move to its run ([`mark_run`]).
-pub(super) fn fill(source: &Source<'_>, node: NodeId, field: &mut LayoutBox) -> Option<String> {
+pub(super) fn fill(
+    source: &Source<'_>,
+    node: NodeId,
+    style: &mut Style,
+    field: &mut PaintExtras,
+) -> Option<String> {
     let element = source
         .arena
         .get(node, "build")
         .element()
         .filter(|element| crate::text_field::is_edited(element))?;
     field.text_field = true;
-    centre_run(&mut field.style);
+    centre_run(style);
     field.text_marks = source
         .text_marks
         .as_ref()
@@ -58,14 +64,16 @@ fn centre_run(style: &mut Style) {
 /// When the field has no run: a field's text is its run, a blank one a
 /// no-break space (`boxes.rs`).
 pub(super) fn mark_run(boxes: &mut [LayoutBox], field: usize, node: NodeId) {
-    if !boxes[field].text_field {
+    if !boxes[field].text_field() {
         return;
     }
     let run = *boxes[field].children.first().unwrap_or_else(|| {
         panic!("field {node:?} has no run: its text, a blank one a no-break space, is its run (boxes.rs `add_element`)")
     });
-    boxes[run].run_of_field = Some(node);
-    boxes[run].text_marks = boxes[field].text_marks.take();
+    let marks = boxes[field].extras_mut().text_marks.take();
+    let run = boxes[run].extras_mut();
+    run.run_of_field = Some(node);
+    run.text_marks = marks;
 }
 
 #[cfg(test)]

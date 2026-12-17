@@ -150,7 +150,7 @@ pub(crate) fn paint(
     input: &PaintInput<'_>,
     out: &mut Painting,
 ) {
-    let (Some(image), &Content::Element(node)) = (&layout_box.image, &layout_box.content) else {
+    let (Some(image), &Content::Element(node)) = (layout_box.image(), &layout_box.content) else {
         return;
     };
     if !input.used[&node].visible {

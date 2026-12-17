@@ -50,7 +50,7 @@ impl Shift {
         from: BoxFrom,
         scale: f32,
     ) -> Option<Self> {
-        if layout_box.checked == Some(true) || layout_box.switch {
+        if layout_box.checked() == Some(true) || layout_box.switch() {
             return None;
         }
         let edges = |at| [at, crate::clip::content_box(layout_box, at)];

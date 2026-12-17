@@ -101,7 +101,7 @@ impl Slots {
             "a walk from the root reaches a vacant slot or misses a box"
         );
         // the kept list, cut to its length (vacant slots included) as a
-        // `SlotList`: grown by doubling, a box being about 2.8 KB, 40,002
+        // `SlotList`: grown by doubling, a box being 1,280 bytes, 40,002
         // boxes held 65,536 slots (property 8, `vapors-perf-memory`)
         Placed {
             boxes: boxes.into(),
