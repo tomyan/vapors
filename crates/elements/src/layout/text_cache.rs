@@ -50,15 +50,30 @@ use super::inline::InlineRun;
 #[cfg(test)]
 use super::measure::text_layout;
 use super::measure::text_shaped;
-use super::text_kept::Kept;
+use super::text_kept::{Held, Kept};
 pub(crate) use super::text_key::Key;
-use super::text_key::{KeyLike, KeyRef, ShapeKey, ShapeLike, ShapeRef};
+use super::text_key::{KeyLike, KeyRef, ShapeKey, ShapeRef};
+
+/// A kept layout and the key its shaping is kept by.
+#[derive(Clone)]
+struct Laid {
+    layout: Rc<Layout>,
+    shape: Rc<ShapeKey>,
+}
+
+impl Held for Laid {
+    /// A kept paint holds the layouts it shows; the shape key is the
+    /// cache's own.
+    fn held(&self) -> bool {
+        self.layout.held()
+    }
+}
 
 /// The layouts kept, and the shaped runs they were broken from.
 #[derive(Clone, Default)]
 pub(crate) struct TextCache {
-    layouts: Kept<Key, Rc<Layout>>,
-    shapes: Kept<ShapeKey, Rc<Shaped>>,
+    layouts: Kept<Key, Laid>,
+    shapes: Kept<Rc<ShapeKey>, Rc<Shaped>>,
     built: usize,
     shaped: usize,
 }
@@ -80,13 +95,11 @@ impl TextCache {
             .kept(&KeyRef::at(&shape, width))
             .or_else(|| self.unwrapped(run, &shape, width));
         if let Some(layout) = found {
-            // a live layout keeps its shaping live, for the next width
-            let shape: &dyn ShapeLike = &shape;
-            self.shapes.asked(shape);
             return layout;
         }
         let key = Key::of(run, width, scale);
-        let shaped = self.shaped_run(fonts, scale, run, key.shape());
+        let shape = Rc::clone(key.shape());
+        let shaped = self.shaped_run(fonts, scale, run, &shape);
         self.built += 1;
         let layout = Rc::new(shaped.lay_out(width, run.style.align));
         // one answer with inline_check.rs, which refuses every line the
@@ -94,7 +107,11 @@ impl TextCache {
         if let Some(why) = layout.baseline_refusal() {
             panic!("a run inline_check.rs let through cannot be placed as Blink places it: {why}");
         }
-        self.layouts.insert(key, Rc::clone(&layout));
+        let laid = Laid {
+            layout: Rc::clone(&layout),
+            shape,
+        };
+        self.layouts.insert(key, laid);
         layout
     }
 
@@ -104,14 +121,14 @@ impl TextCache {
         fonts: &mut FontSystem,
         scale: f32,
         run: &InlineRun,
-        key: &ShapeKey,
+        key: &Rc<ShapeKey>,
     ) -> Rc<Shaped> {
         if let Some(shaped) = self.shapes.asked(key) {
             return Rc::clone(shaped);
         }
         self.shaped += 1;
         let shaped = Rc::new(text_shaped(fonts, scale, run));
-        self.shapes.insert(key.clone(), Rc::clone(&shaped));
+        self.shapes.insert(Rc::clone(key), Rc::clone(&shaped));
         shaped
     }
 
@@ -138,10 +155,16 @@ impl TextCache {
         fits(layout.width(), width * layout.scale()).then_some(layout)
     }
 
-    /// The layout kept by `key`, recorded as asked for this update.
+    /// The layout kept by `key`, recorded as asked for this update with
+    /// its shaping: a live layout keeps its shaping live, for the next
+    /// width. The shaping is asked for by the key the layout's entry
+    /// holds: the same `Rc` as the map's for the layout whose build shaped
+    /// the run, whose lookup then compares no parts (`text_key.rs`, `Key`).
     fn kept(&mut self, key: &KeyRef<'_>) -> Option<Rc<Layout>> {
         let key: &dyn KeyLike = key;
-        self.layouts.asked(key).map(Rc::clone)
+        let laid = self.layouts.asked(key)?;
+        self.shapes.asked(&laid.shape);
+        Some(Rc::clone(&laid.layout))
     }
 
     /// Starts an update, the last one's paint showing `shown` texts.

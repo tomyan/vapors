@@ -57,7 +57,7 @@ fn a_layout_nothing_holds_is_gone_after_the_next_sweep() {
 }
 
 #[test]
-fn the_map_never_holds_more_than_twice_what_the_last_sweep_left() {
+fn neither_map_holds_more_than_twice_what_its_last_sweep_left() {
     // Given
     let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::default());
     cache.begin(0);
@@ -68,11 +68,11 @@ fn the_map_never_holds_more_than_twice_what_the_last_sweep_left() {
     // When, Then
     later_updates(&mut cache, &mut fonts, &|cache| {
         let bound = 2 * cache.layouts.swept_to.max(1);
-        assert!(
-            cache.layouts.entries.len() <= bound,
-            "{} > {bound}",
-            cache.layouts.entries.len()
-        );
+        let layouts = cache.layouts.entries.len();
+        assert!(layouts <= bound, "layouts: {layouts} > {bound}");
+        let bound = 2 * cache.shapes.swept_to.max(1);
+        let shapes = cache.shapes.entries.len();
+        assert!(shapes <= bound, "shapings: {shapes} > {bound}");
     });
 }
 

@@ -140,3 +140,22 @@ fn a_run_at_another_scale_is_shaped_again() {
     // Then
     assert_eq!(cache.shaped(), 2);
 }
+
+#[test]
+fn a_kept_layout_asked_for_in_a_later_update_compares_the_run_with_one_key() {
+    // Given: a run laid out in one update
+    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::default());
+    let run = spanned(1);
+    cache.begin(0);
+    cache.layout(&mut fonts, 1.0, &run, None);
+    cache.begin(1);
+    let before = super::super::text_key::shapes_compared();
+
+    // When: the next update asks for it again
+    cache.layout(&mut fonts, 1.0, &run, None);
+
+    // Then: the layout's lookup compares the run with its key and nothing
+    // else compares parts (that the shaping is marked asked is pinned by
+    // a_shaping_whose_layouts_are_still_asked_for_is_kept)
+    assert_eq!(super::super::text_key::shapes_compared() - before, 1);
+}

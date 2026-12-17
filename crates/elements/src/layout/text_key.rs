@@ -2,6 +2,7 @@
 
 use std::hash::{BuildHasher, Hash, Hasher};
 use std::mem::{Discriminant, discriminant};
+use std::rc::Rc;
 
 use rustc_hash::FxBuildHasher;
 use vapors_text::{Align, LineHeight};
@@ -25,11 +26,17 @@ pub(crate) struct Hashed<P> {
 pub(crate) type ShapeKey = Hashed<ShapeParts>;
 
 /// What a layout is kept by: what its run is shaped by, and the width.
-pub(crate) type Key = Hashed<(ShapeKey, Option<u32>)>;
+/// The shape key is held by `Rc`. The layout whose build shaped the run
+/// shares its key with the shapings map (`text_cache.rs`), so its entry
+/// marks its shaping asked by pointer, comparing no parts; any other
+/// layout of that shaping holds a key of its own and is compared by
+/// parts.
+pub(crate) type Key = Hashed<(Rc<ShapeKey>, Option<u32>)>;
 
-/// A shape key's parts. Eq and Hash both derive from these, so they
-/// agree (a NaN equals itself here).
-#[derive(Clone, Hash, PartialEq, Eq)]
+/// A shape key's parts. Eq compares the parts `shape_hash` hashes, every
+/// float by its bits, so equal parts hash alike (a NaN equals itself
+/// here).
+#[derive(Clone)]
 pub(crate) struct ShapeParts {
     text: String,
     style: StyleKey,
@@ -126,6 +133,25 @@ thread_local! {
     static OWNED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread has compared two shape keys' parts.
+    static COMPARED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts one comparison of two shape keys' parts.
+fn note_compared() {
+    #[cfg(test)]
+    COMPARED.with(|compared| compared.set(compared.get() + 1));
+}
+
+/// How many times this thread has compared two shape keys' parts, for
+/// tests of the lookups that must compare none.
+#[cfg(test)]
+pub(crate) fn shapes_compared() -> usize {
+    COMPARED.with(std::cell::Cell::get)
+}
+
 /// How many owned shape keys this thread has built, for tests of the
 /// lookups that must build none.
 #[cfg(test)]
@@ -135,11 +161,11 @@ pub(crate) fn owned_keys_built() -> usize {
 
 impl Key {
     pub(crate) fn of(run: &InlineRun, width: Option<f32>, scale: f32) -> Self {
-        Self::at(ShapeKey::of(run, scale), width)
+        Self::at(Rc::new(ShapeKey::of(run, scale)), width)
     }
 
     /// The layout of what `shape` keys, at `width`.
-    pub(crate) fn at(shape: ShapeKey, width: Option<f32>) -> Self {
+    pub(crate) fn at(shape: Rc<ShapeKey>, width: Option<f32>) -> Self {
         let width = width.map(f32::to_bits);
         Self {
             hash: key_hash(shape.hash, width),
@@ -148,7 +174,7 @@ impl Key {
     }
 
     /// What this layout's run is shaped by.
-    pub(crate) fn shape(&self) -> &ShapeKey {
+    pub(crate) fn shape(&self) -> &Rc<ShapeKey> {
         &self.parts.0
     }
 }
@@ -178,6 +204,27 @@ impl<P: PartialEq> PartialEq for Hashed<P> {
         self.hash == other.hash && self.parts == other.parts
     }
 }
+
+impl PartialEq for ShapeParts {
+    fn eq(&self, other: &Self) -> bool {
+        note_compared();
+        // every field named, so a new one fails to compile until compared
+        let Self {
+            text,
+            style,
+            visible,
+            spans,
+            scale,
+        } = self;
+        *text == other.text
+            && *style == other.style
+            && *visible == other.visible
+            && *spans == other.spans
+            && *scale == other.scale
+    }
+}
+
+impl Eq for ShapeParts {}
 
 impl<P: Eq> Eq for Hashed<P> {}
 
@@ -217,7 +264,9 @@ impl StyleKey {
 
 #[path = "text_key_borrowed.rs"]
 mod borrowed;
-pub(crate) use borrowed::{KeyLike, KeyRef, ShapeLike, ShapeRef};
+#[cfg(test)]
+pub(crate) use borrowed::ShapeLike;
+pub(crate) use borrowed::{KeyLike, KeyRef, ShapeRef};
 
 #[cfg(test)]
 #[path = "text_key_tests.rs"]
