@@ -1,6 +1,8 @@
 //! A box: what it is, its Taffy style and children, and what layout and
 //! paint keep on it.
 
+use std::rc::Rc;
+
 use taffy::{Cache, Layout, Style};
 use vapors_dom::NodeId;
 
@@ -19,12 +21,12 @@ pub(crate) enum Content {
     Vacant,
 }
 
-/// The most bytes a box takes on a 64-bit target (1,280 measured at
-/// 5c7c9401); the size comments in `slots.rs`, `slots_subtree.rs` and
+/// The most bytes a box takes on a 64-bit target (736 measured with
+/// its style shared); the size comments in `slots.rs`, `slots_subtree.rs` and
 /// `slots_capacity_tests.rs` give this number. A field that grows the
 /// box past it fails to compile here: raise it and those comments together.
 #[cfg(target_pointer_width = "64")]
-const MAX_BOX_BYTES: usize = 1_280;
+const MAX_BOX_BYTES: usize = 736;
 #[cfg(target_pointer_width = "64")]
 const _: () = assert!(std::mem::size_of::<LayoutBox>() <= MAX_BOX_BYTES);
 
@@ -32,7 +34,9 @@ const _: () = assert!(std::mem::size_of::<LayoutBox>() <= MAX_BOX_BYTES);
 /// One box: its content, Taffy style, children, and Taffy's results.
 pub(crate) struct LayoutBox {
     pub(crate) content: Content,
-    pub(crate) style: Style,
+    /// Shared with the element's used style, and so with every box
+    /// styled alike; a box that changes it holds its own copy.
+    pub(crate) style: Rc<Style>,
     pub(crate) children: Vec<usize>,
     pub(crate) cache: Cache,
     pub(crate) layout: Layout,
@@ -68,7 +72,7 @@ pub(crate) struct LayoutBox {
 }
 
 impl LayoutBox {
-    pub(crate) fn new(content: Content, style: Style) -> Self {
+    pub(crate) fn new(content: Content, style: Rc<Style>) -> Self {
         Self {
             content,
             style,
@@ -100,7 +104,7 @@ impl LayoutBox {
 
     /// What a vacant slot holds.
     pub(crate) fn vacant() -> Self {
-        Self::new(Content::Vacant, Style::default())
+        Self::new(Content::Vacant, super::shared_style::default_style())
     }
 
     /// A box showing an image of `natural` size (CSS px), when it has
@@ -110,12 +114,12 @@ impl LayoutBox {
     /// across the line, as Chromium lays one out (`fixtures/checkbox`).
     pub(crate) fn replaced(
         content: Content,
-        mut style: Style,
+        mut style: Rc<Style>,
         natural: Option<[f32; 2]>,
         stretches: bool,
     ) -> Self {
         if natural.is_some() && !stretches {
-            style.item_is_replaced = true;
+            Rc::make_mut(&mut style).item_is_replaced = true;
         }
         Self {
             natural,

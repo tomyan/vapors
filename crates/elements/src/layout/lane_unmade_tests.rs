@@ -155,7 +155,7 @@ fn a_held_lane_whose_first_child_goes_out_of_flow_is_dropped_and_its_starts_put_
 
         // When: its first row taken out of flow, and the list asked its
         // height at the width it was laid out at
-        tree.boxes[rows[0]].style.position = taffy::Position::Absolute;
+        std::rc::Rc::make_mut(&mut tree.boxes[rows[0]].style).position = taffy::Position::Absolute;
         tree.stale.insert(rows[0]);
         let width = layout.input.known_dimensions.width;
         let query = LayoutInput {
@@ -199,7 +199,7 @@ fn a_lane_kept_aside_is_still_taken_when_the_first_child_is_out_of_flow() {
 
         // When: its first row taken out of flow, and the query again
         let first = tree.boxes[list].children[0];
-        tree.boxes[first].style.position = taffy::Position::Absolute;
+        std::rc::Rc::make_mut(&mut tree.boxes[first].style).position = taffy::Position::Absolute;
         tree.stale.insert(first);
         tree.lane_or_flex(NodeId::from(list), query);
 

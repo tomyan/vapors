@@ -8,7 +8,12 @@ use crate::layout::Content;
 /// element box is node `index`.
 fn tree(parents: &[Option<usize>]) -> Vec<LayoutBox> {
     let mut boxes: Vec<LayoutBox> = (0..parents.len())
-        .map(|i| LayoutBox::new(Content::Element(NodeId(i as u64)), Style::default()))
+        .map(|i| {
+            LayoutBox::new(
+                Content::Element(NodeId(i as u64)),
+                std::rc::Rc::new(Style::default()),
+            )
+        })
         .collect();
     for (child, parent) in parents.iter().enumerate() {
         if let Some(parent) = parent {

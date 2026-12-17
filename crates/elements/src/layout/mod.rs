@@ -71,6 +71,7 @@ mod rebuild_check;
 mod rebuilt;
 mod replaced;
 mod reshaped;
+mod shared_style;
 mod slots;
 pub(crate) use boxes::Source;
 mod text_cache;

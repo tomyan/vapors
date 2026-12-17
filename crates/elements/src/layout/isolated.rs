@@ -61,7 +61,7 @@ pub(crate) struct Before {
     pub(crate) cache: Cache,
     pub(crate) layout: Layout,
     pub(crate) asked: Vec<Asked>,
-    pub(crate) style: Style,
+    pub(crate) style: std::rc::Rc<Style>,
     pub(crate) natural: Option<[f32; 2]>,
     fixed_text: bool,
 }
@@ -201,7 +201,8 @@ impl BoxTree<'_> {
     /// than the box it replaced, so its parent would ask it otherwise.
     fn styled_otherwise(&self, slot: usize, before: &Before) -> bool {
         let layout_box = &self.boxes[slot];
-        layout_box.style != before.style || layout_box.natural != before.natural
+        !super::shared_style::same(&layout_box.style, &before.style)
+            || layout_box.natural != before.natural
     }
 
     /// Whether the box at `slot` is placed by a containing block above

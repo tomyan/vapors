@@ -202,8 +202,9 @@ impl Placed {
         }
         let slot = self.boxes.len();
         // grown by a quarter, not doubled (`slot_list.rs`); a box is at most
-        // 1,280 bytes on 64-bit (`layout_box.rs` checks it). Each growth copies every box; chunked storage, as the
-        // blocks of #288, is the follow-up if that shows in inserts.
+        // 736 bytes on 64-bit (`layout_box.rs` checks it). Each growth
+        // copies every box; chunked storage, as the blocks of #288, is the
+        // follow-up if that shows in inserts.
         self.slots.keys.push(None);
         self.boxes.push(LayoutBox::vacant());
         slot

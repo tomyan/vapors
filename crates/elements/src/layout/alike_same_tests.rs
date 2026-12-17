@@ -17,7 +17,9 @@ use crate::layout::{LaneCounts, Written};
 /// the box, by name, and how to make it differ.
 type Field = (&'static str, fn(&mut LayoutBox));
 const READ: [Field; 6] = [
-    ("style", |node| node.style.flex_grow += 1.0),
+    ("style", |node| {
+        std::rc::Rc::make_mut(&mut node.style).flex_grow += 1.0;
+    }),
     ("natural size", |node| node.natural = Some([3.0, 4.0])),
     ("fixed text", |node| node.fixed_text = true),
     ("baseline row", |node| node.baseline_row_site = true),
@@ -45,12 +47,14 @@ fn a_box_answers_as_another_only_when_all_layout_reads_is_the_same() {
 
 /// Each height of a box's own that its parent's can decide.
 const HEIGHTS: [Field; 3] = [
-    ("height", |node| node.style.size.height = percent(0.5)),
+    ("height", |node| {
+        std::rc::Rc::make_mut(&mut node.style).size.height = percent(0.5);
+    }),
     ("min-height", |node| {
-        node.style.min_size.height = percent(0.5);
+        std::rc::Rc::make_mut(&mut node.style).min_size.height = percent(0.5);
     }),
     ("max-height", |node| {
-        node.style.max_size.height = percent(0.5);
+        std::rc::Rc::make_mut(&mut node.style).max_size.height = percent(0.5);
     }),
 ];
 

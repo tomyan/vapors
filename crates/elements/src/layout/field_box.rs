@@ -5,6 +5,8 @@
 //! content box, as Chromium's `LayoutTextControlSingleLine` centres
 //! its inner editor (entry 84), by an inner flex column of its own.
 
+use std::rc::Rc;
+
 use taffy::{AlignContent, AlignItems, Display, FlexDirection, FlexWrap, Style};
 use vapors_dom::NodeId;
 
@@ -18,7 +20,7 @@ use super::paint_extras::PaintExtras;
 pub(super) fn fill(
     source: &Source<'_>,
     node: NodeId,
-    style: &mut Style,
+    style: &mut Rc<Style>,
     extras: &mut PaintExtras,
 ) -> Option<String> {
     let element = source
@@ -27,7 +29,7 @@ pub(super) fn fill(
         .element()
         .filter(|element| crate::text_field::is_edited(element))?;
     extras.text_field = true;
-    centre_run(style);
+    centre_run(Rc::make_mut(style));
     extras.text_marks = source
         .text_marks
         .as_ref()

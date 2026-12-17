@@ -18,7 +18,9 @@ use super::values::{Reader, Refusal, Styles};
 /// What the element's computed style means to layout, text and paint.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Used {
-    pub(crate) layout: taffy::Style,
+    /// Shared with the box of every element styled alike
+    /// (`LayoutBox::style`).
+    pub(crate) layout: std::rc::Rc<taffy::Style>,
     pub(crate) text: TextStyle,
     pub(crate) background: Color,
     pub(crate) decoration: Decoration,
@@ -147,7 +149,7 @@ pub(crate) fn used(styles: Styles<'_>, context: &Context<'_>) -> Result<Used, Ve
         accent: super::accent::accent(&mut reader),
         appearance: super::appearance::appearance(&mut reader, context.range),
         placeholder: reader.read(PLACEHOLDER_COLOR, color, Color::default()),
-        layout,
+        layout: std::rc::Rc::new(layout),
         inline,
         text,
         background: reader.read(BACKGROUND_COLOR, color, Color::default()),
