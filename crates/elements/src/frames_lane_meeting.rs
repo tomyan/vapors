@@ -40,7 +40,9 @@ impl Frames {
     }
 
     /// The children of the framed lane of `container` meeting `in_frame`,
-    /// the view in its parent frame, each child's frame memoised.
+    /// the view in its parent frame (`lane_frames_meeting`: cut to that
+    /// frame's clip; `lane_seen`: cut to the rows' clip), each child's
+    /// frame memoised.
     pub(super) fn lane_rows_meeting(&self, container: usize, in_frame: Rect) -> Vec<usize> {
         let Some(shared) = &self.lanes.shared else {
             return Vec::new();

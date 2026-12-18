@@ -19,7 +19,7 @@ use vapors_text::FontSystem;
 use crate::gpu_hover_tests::{draw, full_draw};
 use crate::{Drew, ElementsApp};
 
-const SIZE: u32 = 320;
+pub(crate) const SIZE: u32 = 320;
 /// Rows 2px tall, so the list ends in the view and the sibling shows.
 const CSS: &str = "body { margin: 0; } .head { height: 40px; } \
     .list { overflow: hidden; border-radius: 12px; } \
@@ -34,18 +34,18 @@ const INKED: &str = ".list { background-color: #fff; border: 1px solid #ccc; \
 const INKLESS: &str = "";
 /// Whether a sibling follows the list: its move as the list's height
 /// changes covers the strip between the old and new clip bottoms too.
-const AFTER: bool = true;
+pub(crate) const AFTER: bool = true;
 
 /// The page and its list and rows, under body or a scroll container.
-struct Page {
-    doc: Rc<RefCell<Document>>,
+pub(crate) struct Page {
+    pub(crate) doc: Rc<RefCell<Document>>,
     list: NodeId,
-    rows: Vec<NodeId>,
+    pub(crate) rows: Vec<NodeId>,
 }
 
 /// The page with `rows` rows: at least `FRAMED_CHILDREN` (32), so the
 /// list is a framed lane.
-fn page(scrolled: bool, rows: usize, (ink, after): (&str, bool)) -> Page {
+pub(crate) fn page(scrolled: bool, rows: usize, (ink, after): (&str, bool)) -> Page {
     let mut doc = Document::new(FontSystem::bundle_only());
     doc.add_stylesheet("band.css", &format!("{CSS} {ink}"))
         .expect("parses");
@@ -143,7 +143,7 @@ fn step(
     after
 }
 
-fn remove(at: usize) -> impl Fn(&Page) {
+pub(crate) fn remove(at: usize) -> impl Fn(&Page) {
     move |page| page.doc.borrow_mut().remove(page.rows[at])
 }
 
