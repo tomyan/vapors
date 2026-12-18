@@ -103,5 +103,5 @@ fn a_lent_box_takes_the_inputs_the_kept_box_was_asked_with_its_cache() {
     kept.lend(&mut placed, 1.0, &|_| true);
 
     // Then
-    assert_eq!(placed.boxes[0].asked, [HIDDEN_ASKED]);
+    assert_eq!(placed.boxes[0].asked.as_slice(), [HIDDEN_ASKED]);
 }

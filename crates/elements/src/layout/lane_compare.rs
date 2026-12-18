@@ -95,8 +95,8 @@ fn compare_container(
     compare_ask: fn(&mut BoxTree<'_>, usize, &Asked) -> Result<Answered, LaneDecline>,
 ) {
     let mut every_ask_answered = true;
-    for ask in tree.boxes[slot].asked.clone() {
-        match compare_ask(tree, slot, &ask) {
+    for ask in tree.boxes[slot].asked.clone().iter() {
+        match compare_ask(tree, slot, ask) {
             Ok(Answered::Short) => compared.short += 1,
             Ok(Answered::Size) => compared.size_asks += 1,
             Ok(Answered::Layout) => compared.layout_asks += 1,

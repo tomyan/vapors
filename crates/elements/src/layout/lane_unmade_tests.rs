@@ -81,7 +81,7 @@ fn ask_block(tree: &mut BoxTree<'_>, slot: usize, input: LayoutInput, in_block: 
 /// again with the lanes on; how many lanes that made.
 fn asked_again(tree: &mut BoxTree<'_>, slot: usize, flex: bool) -> usize {
     let before = lanes_made();
-    for ask in tree.boxes[slot].asked.clone() {
+    for ask in tree.boxes[slot].asked.clone().iter() {
         if flex {
             tree.lane_or_flex(NodeId::from(slot), ask.input);
         } else {

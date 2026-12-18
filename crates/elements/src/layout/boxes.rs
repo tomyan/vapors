@@ -112,8 +112,7 @@ fn add_element(
         return None;
     }
     let index = boxes.len();
-    let (own, field_text) = element_box(source, node);
-    boxes.push(own);
+    let field_text = push_element_box(source, node, boxes);
     let mut run = Collector::new(style.text, style.visible);
     // a number or text field's text is its run; a blank one keeps its
     // line with a no-break space, which paints nothing (3-E3c, E6a)
@@ -152,6 +151,21 @@ fn add_element(
 /// `node`'s own box, with no children, and the text of a text or
 /// number field, which is its run.
 pub(super) fn element_box(source: &Source<'_>, node: NodeId) -> (LayoutBox, Option<String>) {
+    let mut one = Vec::with_capacity(1);
+    let field_text = push_element_box(source, node, &mut one);
+    (one.pop().expect("a box pushed"), field_text)
+}
+
+/// Pushes `node`'s own box, with no children, onto `boxes` as it is
+/// made, and finishes it there, rather than returning it to be moved
+/// in: a box is up to 736 bytes (`layout_box.rs`), and a list of rows
+/// builds thousands.
+/// Returns the text of a text or number field, which is its run.
+fn push_element_box(
+    source: &Source<'_>,
+    node: NodeId,
+    boxes: &mut Vec<LayoutBox>,
+) -> Option<String> {
     let style = source.used_style(node);
     let range = crate::range::of_element(source.arena, node);
     let checked = source
@@ -165,12 +179,13 @@ pub(super) fn element_box(source: &Source<'_>, node: NodeId) -> (LayoutBox, Opti
         .or_else(|| crate::svg::natural(source.arena, node))
         .or(range.map(|_| crate::range::NATURAL_SIZE))
         .or(checked.map(|_| crate::checkbox::natural_size(style.appearance)));
-    let mut own = LayoutBox::replaced(
+    boxes.push(LayoutBox::replaced(
         Content::Element(node),
         crate::svg::layout_style(source.arena, node, &style.layout),
         natural,
         checked.is_some(),
-    );
+    ));
+    let own = boxes.last_mut().expect("a box pushed");
     let entry = source.arena.get(node, "fixed text");
     own.baseline_row_site = entry.element().is_some_and(|e| e.baseline_row_site);
     own.fixed_text = entry.element().is_some_and(|e| e.fixed_text_site)
@@ -198,7 +213,7 @@ pub(super) fn element_box(source: &Source<'_>, node: NodeId) -> (LayoutBox, Opti
     };
     let field_text = super::field_box::fill(source, node, &mut own.style, &mut extras);
     own.extras = extras.boxed();
-    (own, field_text)
+    field_text
 }
 
 /// A placeholder for kept `child`'s box; its index.
