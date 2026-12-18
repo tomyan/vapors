@@ -9,7 +9,7 @@ use vapors_renderer::{FrameEncoder, Target};
 use super::ElementsApp;
 use super::frame_phases::size_of;
 use crate::damage_regions::Draw;
-use crate::painter::{PaintError, ScenePainter};
+use crate::painter::{Cover, PaintError, ScenePainter};
 use crate::retained_frame::RetainedFrame;
 
 impl ElementsApp {
@@ -42,6 +42,7 @@ pub(super) fn paint_draw(
     let Draw::Regions(regions) = draw else {
         return scene_painter.draw(target, painted);
     };
-    retained.clear_regions(target, &regions);
-    scene_painter.paint_regions(target, painted, &regions)
+    let covers = scene_painter.covers(target, painted, &regions);
+    retained.clear_regions(target, &Cover::cleared(&regions, &covers));
+    scene_painter.paint_regions(target, painted, (&regions, &covers))
 }

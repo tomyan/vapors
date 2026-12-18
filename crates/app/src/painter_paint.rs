@@ -7,6 +7,7 @@ use vapors_elements::Painted;
 use vapors_renderer::{Samples, Target, clear_target};
 use vapors_scene::Scissor;
 
+use super::cover::Cover;
 use super::{DrawOverError, PaintError, ScenePainter, Use, attached};
 
 impl ScenePainter {
@@ -30,12 +31,15 @@ impl ScenePainter {
     /// released once, after all of them, so no region's draws read an
     /// entry another gave back. Unlike `draw`, it takes no multisampled
     /// view: a retained image is made only for single-sample targets,
-    /// which the assert holds it to. No regions paint nothing.
+    /// which the assert holds it to. No regions paint nothing. A region
+    /// with a cover in `covers` (from [`ScenePainter::covers`], by place)
+    /// draws the quad and shadow batches under its occluder in its strips
+    /// only.
     pub(crate) fn paint_regions(
         &mut self,
         target: &Target<'_>,
         painted: &Painted,
-        regions: &[Scissor],
+        (regions, covers): (&[Scissor], &[Option<Cover>]),
     ) -> Result<(), PaintError> {
         assert!(
             self.multisampled.samples() == Samples::One,
@@ -46,13 +50,7 @@ impl ScenePainter {
             return Ok(());
         }
         self.multisampled.begin_frame();
-        let within: Vec<Target<'_>> = (regions.iter())
-            .map(|&r| Target {
-                scissor: Some(r),
-                ..*target
-            })
-            .collect();
-        self.paint_within(target, painted, &within)
+        self.paint_within(target, painted, (&within(target, regions), covers))
     }
 
     /// Draws the scene over what `target` already holds, with no clear
@@ -93,7 +91,7 @@ impl ScenePainter {
     /// It drops no texture, and its counts hold the bind groups still kept.
     /// Every frame releases the kept bytes of the batches it did not draw.
     fn paint(&mut self, target: &Target<'_>, painted: &Painted) -> Result<(), PaintError> {
-        self.paint_within(target, painted, std::slice::from_ref(target))
+        self.paint_within(target, painted, (std::slice::from_ref(target), &[]))
     }
 
     /// One frame of `painted` on `target`, drawn inside each of `within`
@@ -102,8 +100,15 @@ impl ScenePainter {
         &mut self,
         target: &Target<'_>,
         painted: &Painted,
-        within: &[Target<'_>],
+        (within, covers): (&[Target<'_>], &[Option<Cover>]),
     ) -> Result<(), PaintError> {
+        assert!(
+            covers.is_empty() || covers.len() == within.len(),
+            "{} covers for {} regions: give none, or one a region by place \
+             (ScenePainter::covers); reproduce with `cargo xtask test`",
+            covers.len(),
+            within.len()
+        );
         self.begin_counts();
         self.atlas.begin_frame();
         self.textures.begin_frame();
@@ -117,7 +122,7 @@ impl ScenePainter {
         self.counts.meshes += uploaded;
         let runs = taken
             .map_err(PaintError::Shape)
-            .and_then(|()| self.paint_runs(within, painted));
+            .and_then(|()| self.paint_runs((within, covers), painted));
         self.surfaces.end_frame();
         if runs.is_ok() {
             self.textures.end_frame();
@@ -127,4 +132,14 @@ impl ScenePainter {
         self.end_counts();
         runs
     }
+}
+
+/// `target` cut to each of `regions`.
+pub(super) fn within<'t>(target: &Target<'t>, regions: &[Scissor]) -> Vec<Target<'t>> {
+    (regions.iter())
+        .map(|&r| Target {
+            scissor: Some(r),
+            ..*target
+        })
+        .collect()
 }
