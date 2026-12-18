@@ -43,6 +43,8 @@ cargo xtask microbench [--base <rev>]
                           alternating rounds; ends `microbench: pass|fail|withheld`; wall
                           time printed, never judged. Its layer 1 gates in the unit tier:
                           cargo nextest run -p vapors-gui-bench-app work
+                          --timing also pins each process to a reserved core, watches it
+                          and prints advisory wall times; only in a coordinator's window
 scripts/nightly-scaling.sh [--install]
                           that judge on origin/main in ~/.cache/w-nightly/vapors, a GitHub
                           issue per failing change, closed when it passes; --install writes

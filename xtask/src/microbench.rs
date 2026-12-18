@@ -5,87 +5,63 @@
 //! runs the two in alternating rounds; prints a row per scenario; ends
 //! `microbench: pass|fail|withheld <base>..<tree>` and exits 1 unless it
 //! passed. Instructions are judged (`microbench_verdict.rs`); wall time
-//! is printed only. Not in ci or the gate: GitHub's runners have no PMU.
+//! is printed only. With `--timing`, every process is pinned to a
+//! reserved core and watched, and an advisory wall-time verdict follows
+//! (`microbench_timed.rs`). Not in ci or the gate: GitHub's runners have
+//! no PMU.
 
-use std::path::{Path, PathBuf};
+#[path = "microbench_build.rs"]
+mod build;
+#[path = "microbench_cpu.rs"]
+mod cpu;
+#[path = "microbench_line.rs"]
+mod line;
+#[path = "microbench_rounds.rs"]
+mod rounds;
+#[path = "microbench_table.rs"]
+mod table;
+#[path = "microbench_timed.rs"]
+mod timed;
+#[path = "microbench_timing.rs"]
+mod timing;
+#[path = "microbench_verdict.rs"]
+mod verdict;
+#[path = "microbench_watch.rs"]
+mod watch;
+
 use std::process::ExitCode;
-use std::time::Duration;
 
-use crate::microbench_line::{Line, as_asked, lines};
-use crate::microbench_table::{HEADER, Row, row};
-use crate::microbench_verdict::{Verdict, scenarios, summary, verdict, work_moved};
+use crate::fail;
 use crate::report::Reporter;
-use crate::steps::Step;
-use crate::{command, fail, microbench_build};
+use line::Line;
+use rounds::{by_side, rounds};
+use table::{HEADER, Row, row};
+use verdict::{Verdict, scenarios, summary, verdict, work_moved};
 
-/// The orders the scenarios run on: the benchmark's 3000, as
-/// gui-bench-app's tests name it (`tests/gpu_filter_band_pixels.rs`).
-const ORDERS: u64 = 3000;
-/// Kept runs per scenario in each process.
-const RUNS: u64 = 15;
-/// Processes per side, base and tree alternating, the first of each
-/// round swapped every round so neither side always runs first.
-const ROUNDS: usize = 4;
-
-/// One process's five scenarios: the slowest of 48 measured took 40.8 s,
-/// under load (2026-12-18, docs/perf/microbench.md, "Layer 2 cost").
-const RUN_DEADLINE: Duration = Duration::from_mins(3);
-
-/// Runs the comparison, ending with the verdict line.
-pub fn run(base: Option<&str>, reporter: &Reporter) -> ExitCode {
-    match compare(base, reporter) {
+/// Runs the comparison, ending with the verdict line; with `timing`,
+/// pinned to a reserved core and followed by the advisory wall times.
+pub fn run(base: Option<&str>, timing: bool, reporter: &Reporter) -> ExitCode {
+    match compare(base, timing, reporter) {
         Ok(code) => code,
         Err(why) => fail("microbench", &why),
     }
 }
 
-fn compare(base: Option<&str>, reporter: &Reporter) -> Result<ExitCode, String> {
-    let (base, tree) = microbench_build::revisions(base)?;
+fn compare(base: Option<&str>, timing: bool, reporter: &Reporter) -> Result<ExitCode, String> {
+    let (base, tree) = build::revisions(base)?;
     println!("microbench: base {base}, tree {tree}");
-    let exes = microbench_build::built(&base, reporter)?;
-    let rounds = rounds(&exes)?;
-    let reproduce = |why: String| format!("{why}; reproduce: cargo xtask microbench --base {base}");
-    let rows = rows(&rounds).map_err(reproduce)?;
+    let exes = build::built(&base, reporter)?;
+    let _quiet = timing.then(timed::hold).transpose()?;
+    let at = timing.then(timed::reserve).transpose()?;
+    let processes = rounds(&exes, at)?;
+    let reproduce = |why: String| reproducing(&why, &base);
+    let sides = by_side(&processes);
+    let rows = rows(&sides).map_err(reproduce)?;
+    if let Some(at) = at {
+        let names: Vec<String> = rows.iter().map(|each| each.scenario.clone()).collect();
+        timed::print(&processes, at, &names).map_err(reproduce)?;
+    }
     Ok(report(&rows, &base, &tree))
-}
-
-/// [`ROUNDS`] runs of each side, alternating: each side's lines by round.
-fn rounds(exes: &[(&str, PathBuf); 2]) -> Result<[Vec<Vec<Line>>; 2], String> {
-    let mut by_side: [Vec<Vec<Line>>; 2] = [Vec::new(), Vec::new()];
-    for round in 0..ROUNDS {
-        let order = if round % 2 == 0 { [0, 1] } else { [1, 0] };
-        for side in order {
-            let (name, exe) = &exes[side];
-            by_side[side].push(run_side(name, exe, round)?);
-        }
-    }
-    Ok(by_side)
-}
-
-fn run_side(name: &str, exe: &Path, round: usize) -> Result<Vec<Line>, String> {
-    let shown = exe.display().to_string();
-    let (orders, runs) = (ORDERS.to_string(), RUNS.to_string());
-    let mut step = Step::new(
-        &format!("{name} round {round}"),
-        &shown,
-        &[&orders, &runs],
-        "see above",
-    );
-    step.deadline = Some(RUN_DEADLINE);
-    let outcome = command::run(&step);
-    if !outcome.passed {
-        return Err(format!(
-            "the {name}'s vapors-microbench failed in round {round}; reproduce: {shown} {ORDERS} \
-             {RUNS}\n{}",
-            outcome.output
-        ));
-    }
-    println!(
-        "microbench: {name} round {round} in {:.1} s",
-        outcome.duration.as_secs_f64()
-    );
-    let reproduce = |why: String| format!("{why}; reproduce: {shown} {ORDERS} {RUNS}");
-    as_asked(lines(&outcome.output).map_err(reproduce)?, ORDERS, RUNS).map_err(reproduce)
 }
 
 /// A row per scenario, in the order the base's first round printed them.
@@ -144,7 +120,7 @@ fn note(each: &Row, base: &str) -> Option<String> {
             bp % 100,
             each.base.instructions,
             each.tree.instructions,
-            crate::microbench_verdict::MAX_RISE_BP
+            verdict::MAX_RISE_BP
         )),
         Verdict::Withheld(why) => Some(format!(
             "microbench: {} not judged: {why}; rerun when the machine is quieter; {reproduce}",
@@ -166,6 +142,18 @@ fn verdict_word(rows: &[Row]) -> &'static str {
     }
 }
 
+/// `why`, then the command that reproduces the run on `base`.
+fn reproducing(why: &str, base: &str) -> String {
+    format!(
+        "{why}; reproduce: cargo xtask microbench --base {}",
+        short(base)
+    )
+}
+
 fn short(sha: &str) -> &str {
     &sha[..8.min(sha.len())]
 }
+
+#[cfg(test)]
+#[path = "microbench_tests.rs"]
+mod tests;

@@ -1,5 +1,5 @@
 //! The work one update of the dashboard did, as the microbench reads it
-//! (`docs/perf/microbench.md`): thirteen of its `UpdateCounts`, and how
+//! (`docs/perf/microbench.md`): twelve of its `UpdateCounts`, and how
 //! many order rows it shows.
 use crate::app::Mounted;
 use crate::headless::by_class;

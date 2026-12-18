@@ -174,6 +174,10 @@ pub enum Command {
         /// The base revision; the merge-base with origin/main by default.
         #[arg(long)]
         base: Option<String>,
+        /// Also time each scenario's wall clock on a reserved core and
+        /// print an advisory verdict; only in a window the coordinator grants.
+        #[arg(long)]
+        timing: bool,
     },
     /// Run every step of .github/workflows/ci.yml here, in order, ending `gate: pass <sha>`.
     Gate {

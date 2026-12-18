@@ -2,7 +2,7 @@
 //! base's and tree's instructions, the change, each side's spread, the
 //! wall times (advisory), the verdict and the work counts that moved.
 
-use crate::microbench_verdict::{Summary, Verdict};
+use super::verdict::{Summary, Verdict};
 
 /// One scenario's comparison.
 pub struct Row {

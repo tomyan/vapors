@@ -4,7 +4,7 @@
 //! medians, and the work counts. Only instructions are judged; wall time
 //! is reported and never judged.
 
-use crate::microbench_line::Line;
+use super::line::Line;
 
 /// The largest rise of a scenario's instructions over the base's that
 /// passes, in hundredths of a percent: about twice the largest difference
@@ -56,23 +56,8 @@ pub fn summary(side: &str, scenario: &str, rounds: &[Vec<Line>]) -> Result<Summa
         .enumerate()
         .map(|(round, lines)| of_round(side, scenario, round, lines))
         .collect::<Result<Vec<&Line>, String>>()?;
-    let first = found
-        .first()
-        .ok_or_else(|| format!("microbench: {side} has no rounds"))?;
-    if let Some(round) = found.iter().position(|line| line.work != first.work) {
-        return Err(format!(
-            "microbench: {side} {scenario} did other work in round {round} than in round 0, so \
-             its instructions do not compare; fix: cargo nextest run -p vapors-gui-bench-app work"
-        ));
-    }
+    let first = consistent(side, scenario, &found)?;
     let medians: Vec<u64> = found.iter().map(|line| line.instructions[0]).collect();
-    if medians.contains(&0) {
-        return Err(format!(
-            "microbench: {side} {scenario} counted 0 instructions in a round, so the counter did \
-             not count and nothing can be judged; fix: check perf events here \
-             (cargo nextest run -p vapors-perf instructions)"
-        ));
-    }
     let walls: Vec<u64> = found.iter().map(|line| line.wall_us[0]).collect();
     Ok(Summary {
         instructions: median(&medians),
@@ -80,6 +65,28 @@ pub fn summary(side: &str, scenario: &str, rounds: &[Vec<Line>]) -> Result<Summa
         wall_us: median(&walls),
         work: first.work.clone(),
     })
+}
+
+/// The first round's line, when every round did its work and counted
+/// instructions.
+fn consistent<'a>(side: &str, scenario: &str, found: &[&'a Line]) -> Result<&'a Line, String> {
+    let first = found.first().ok_or_else(|| {
+        format!("{side} has no rounds; fix: run `cargo xtask microbench` again and read its output")
+    })?;
+    if let Some(round) = found.iter().position(|line| line.work != first.work) {
+        return Err(format!(
+            "{side} {scenario} did other work in round {round} than in round 0, so its \
+             instructions do not compare; fix: cargo nextest run -p vapors-gui-bench-app work"
+        ));
+    }
+    if found.iter().any(|line| line.instructions[0] == 0) {
+        return Err(format!(
+            "{side} {scenario} counted 0 instructions in a round, so the counter did not count \
+             and nothing can be judged; fix: check perf events here \
+             (cargo nextest run -p vapors-perf instructions)"
+        ));
+    }
+    Ok(first)
 }
 
 fn of_round<'a>(
@@ -91,7 +98,7 @@ fn of_round<'a>(
     lines
         .iter()
         .find(|line| line.scenario == scenario)
-        .ok_or_else(|| format!("microbench: {side} round {round} printed no {scenario} line"))
+        .ok_or_else(|| format!("{side} round {round} printed no {scenario} line; fix: read that round's output above"))
 }
 
 /// The scenarios the base's first round printed, in order, when every
@@ -104,7 +111,7 @@ pub fn scenarios(base: &[Vec<Line>], tree: &[Vec<Line>]) -> Result<Vec<String>, 
     let first = names(base.first().map_or(&[][..], Vec::as_slice));
     if first.is_empty() {
         return Err(
-            "microbench: the base's first round printed no scenarios, so nothing can be \
+            "the base's first round printed no scenarios, so nothing can be \
                     judged; fix: run its vapors-microbench by hand and read its output"
                 .to_owned(),
         );
@@ -112,7 +119,7 @@ pub fn scenarios(base: &[Vec<Line>], tree: &[Vec<Line>]) -> Result<Vec<String>, 
     for (side, rounds) in [("base", base), ("tree", tree)] {
         if let Some(round) = rounds.iter().position(|lines| names(lines) != first) {
             return Err(format!(
-                "microbench: {side} round {round} printed the scenarios {:?}, not {first:?} as \
+                "{side} round {round} printed the scenarios {:?}, not {first:?} as \
                  base round 0 did, so they do not compare; fix: run both sides' \
                  vapors-microbench by hand, and give a --base that runs the same scenarios",
                 names(&rounds[round])
@@ -159,7 +166,7 @@ pub fn work_moved(base: &Summary, tree: &Summary) -> Result<Vec<(String, u64, u6
     };
     if names(base) != names(tree) {
         return Err(format!(
-            "microbench: the base prints the work counts {:?} and the tree {:?}, so they do not \
+            "the base prints the work counts {:?} and the tree {:?}, so they do not \
              compare; fix: give a --base whose vapors-microbench prints the same counts",
             names(base),
             names(tree)
@@ -172,13 +179,13 @@ pub fn work_moved(base: &Summary, tree: &Summary) -> Result<Vec<(String, u64, u6
 }
 
 /// The nearest-rank median of `values`, which are not empty.
-fn median(values: &[u64]) -> u64 {
+pub(crate) fn median(values: &[u64]) -> u64 {
     let mut sorted = values.to_vec();
     sorted.sort_unstable();
     sorted[(sorted.len() - 1) / 2]
 }
 
-fn spread_bp(values: &[u64]) -> u64 {
+pub(crate) fn spread_bp(values: &[u64]) -> u64 {
     let (low, high) = (values.iter().min(), values.iter().max());
     match (low, high, median(values)) {
         (Some(low), Some(high), mid) if mid > 0 => (high - low) * 10_000 / mid,
