@@ -61,7 +61,27 @@ fn measure(
         .map_err(|e| format!("{name}: {e}; reproduce: {reproduce}"))?;
     samples_counted(&name, &samples)?;
     println!("{}", workload.splices().line(rows));
+    let drains = drain_lines(rows, &samples, change.frame_kinds())
+        .map_err(|e| format!("{name}: {e}; reproduce: {reproduce}"))?;
+    for line in drains {
+        println!("{line}");
+    }
     by_kind(rows, &samples, change.frame_kinds())
+}
+
+/// Each kind's drains after its frames, one line per kind: reported,
+/// not judged (DEC-B-PERF).
+pub(crate) fn drain_lines(
+    rows: usize,
+    samples: &Samples,
+    kinds: &[&str],
+) -> Result<Vec<String>, String> {
+    let line = |(kind, name): (usize, &&str)| {
+        let of_kind = samples.of_kind(kind, kinds.len())?;
+        let drains = crate::drain::drain_line(&of_kind.drained);
+        Ok(format!("{rows} rows, {name}: {drains}"))
+    };
+    kinds.iter().enumerate().map(line).collect()
 }
 
 /// The median count of the frame and of each phase `samples` recorded.

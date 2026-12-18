@@ -7,15 +7,19 @@ use std::time::Duration;
 
 use super::sections;
 use crate::args::Measure;
-use crate::run::Samples;
+use crate::run::{Drained, Samples};
 
-/// Six kept frames of 0 to 5 µs, the update phase the same, and GPU
-/// times of 10 to 15 µs.
+/// Six kept frames of 0 to 5 µs, the update phase the same, GPU times
+/// of 10 to 15 µs, and drains of 0 to 5 items.
 fn six_frames() -> Samples {
     let mut samples = Samples::default();
     for at in 0..6 {
         let time = Duration::from_micros(at);
         samples.push(time, BTreeMap::from([("update".to_owned(), time)]));
+        samples.drained.push(Drained {
+            items: usize::try_from(at).expect("small"),
+            took: time,
+        });
     }
     samples.gpu_time = Some((10..16).map(Duration::from_micros).collect());
     samples
@@ -41,6 +45,8 @@ fn an_odd_warmup_makes_the_second_kept_frame_the_first_kinds() {
         .map(Duration::as_micros)
         .collect();
     assert_eq!(gpu, [11, 13, 15]);
+    let items: Vec<_> = inserts.drained.iter().map(|d| d.items).collect();
+    assert_eq!(items, [1, 3, 5]);
 }
 
 #[test]
@@ -121,6 +127,22 @@ fn a_gpu_column_out_of_step_with_the_frames_is_refused_naming_it() {
     // Then
     assert!(
         error.starts_with("GPU time has 5 entries for 6 kept frames"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_drain_column_out_of_step_with_the_frames_is_refused_naming_it() {
+    // Given: one drain short
+    let mut samples = six_frames();
+    samples.drained.pop();
+
+    // When
+    let error = samples.of_kind(0, 2).expect_err("short");
+
+    // Then
+    assert!(
+        error.starts_with("drains has 5 entries for 6 kept frames"),
         "{error}"
     );
 }

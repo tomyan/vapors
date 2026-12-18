@@ -13,10 +13,11 @@ use std::rc::Rc;
 use vapors_app::{ElementsApp, FrameTiming};
 use vapors_platform::{App, Next};
 
+use crate::drain::drain_held;
 pub use crate::off_path_kinds::{Kind, off_path_workloads};
 use crate::off_path_moved::{animate, reclass};
 use crate::off_path_page::{UnitPage, page_viewport};
-use crate::run::{Counts, Workload};
+use crate::run::{Counts, Drained, Workload};
 
 /// The line an `--off-path` run prints after its setup, so its output
 /// names itself wherever it is pasted.
@@ -135,6 +136,12 @@ impl Workload for OffPath {
 
     fn timing(&self) -> FrameTiming {
         self.app.frame_timing()
+    }
+
+    /// As `Rows::drain`: held work dropped after each frame, untimed
+    /// (DEC-B-PERF).
+    fn drain(&mut self) -> Drained {
+        drain_held(&self.page.doc)
     }
 
     fn frame_kinds(&self) -> &'static [&'static str] {

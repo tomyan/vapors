@@ -140,6 +140,11 @@ impl App for Shot {
         self.app.tasks_woken(platform);
     }
 
+    /// Forwarded so the app drops what removals held after each present.
+    fn drawn(&mut self, platform: &Platform) {
+        self.app.drawn(platform);
+    }
+
     /// The app's own answer, so a change that asks for no frame is not
     /// hidden: after the first frame the inputs (clicks and wheels) are
     /// made and the app says whether they changed anything; the

@@ -104,6 +104,7 @@ impl Document {
             initial: crate::style::initial_style(&self.arena, self.root(), &environment(viewport)),
             styles: Styles::default(),
             used: UsedMap::default(),
+            used_forgotten: Vec::new(),
             scene: NodeMap::default(),
             refused: NodeMap::default(),
             restyled_nodes: NodeSet::default(),

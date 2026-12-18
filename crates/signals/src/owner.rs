@@ -104,7 +104,15 @@ pub(crate) struct Released {
 }
 
 impl Released {
-    fn finish(self) {
+    /// Whether finishing it only drops values and computes: no cleanup to
+    /// run, no task to remove, and something to drop.
+    pub(crate) fn only_drops(&self) -> bool {
+        self.cleanups.is_empty()
+            && self.tasks.is_empty()
+            && !(self.values.is_empty() && self.computes.is_empty())
+    }
+
+    pub(crate) fn finish(self) {
         drop(self.computes);
         drop(self.values);
         drop(crate::executor::remove_all(&self.tasks));
@@ -123,7 +131,16 @@ pub(crate) fn dispose_contents(id: OwnerId) {
 fn dispose_owner(id: OwnerId, keep: bool) {
     let mut released = Released::default();
     with_runtime(|runtime| collect_owner(runtime, id, keep, &mut released));
-    released.finish();
+    // an owner disposed for good may have its drops held
+    // (`reclaim`); an effect's scope emptied for its next run never is
+    let now = if keep {
+        Some(released)
+    } else {
+        crate::reclaim::hold(released)
+    };
+    if let Some(released) = now {
+        released.finish();
+    }
 }
 
 fn collect_owner(runtime: &mut Runtime, id: OwnerId, keep: bool, released: &mut Released) {

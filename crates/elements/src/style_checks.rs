@@ -164,6 +164,9 @@ impl Document {
         // that holds nothing is not looked in: most pages have no scene
         // anchor, no refusal and no shape.
         let mut shapes = self.shapes.borrow_mut();
+        // a freed node's id is never live again, so its used entry can
+        // wait for `reclaim`; a detached node's may be needed anew
+        let hold_used = freed && self.arena.holds_freed();
         for node in nodes(&self.arena, node) {
             if freed && !self.hover_fill_sites.is_empty() {
                 self.hover_fill_sites.remove(&node);
@@ -172,7 +175,11 @@ impl Document {
             shapes.release(node);
             if let Some(kept) = self.kept.as_mut() {
                 kept.styles.remove(node);
-                kept.used.remove(&node);
+                if hold_used {
+                    kept.used_forgotten.push(node);
+                } else {
+                    kept.used.remove(&node);
+                }
                 if !kept.scene.is_empty() {
                     kept.scene.remove(&node);
                 }

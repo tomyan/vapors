@@ -185,3 +185,20 @@ fn flex_insert_adds_a_row_to_the_list_which_its_lane_lays_out() {
     rows.change(1);
     assert_eq!(body_rows(&rows), 10);
 }
+
+#[test]
+fn the_drain_after_a_removal_drops_the_removed_row_and_holds_nothing_after() {
+    // Given: the inserted row removed by the next change, held by the app
+    let mut rows = Rows::new(10, RowChange::Insert);
+    rows.change(0);
+    rows.change(1);
+
+    // When
+    let removed = rows.drain();
+    let after = rows.drain();
+
+    // Then
+    assert!(removed.items > 0, "the removed row was held: {removed:?}");
+    assert_eq!(after.items, 0);
+    assert_eq!(rows.page.doc().borrow().held_count(), 0);
+}

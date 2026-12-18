@@ -57,6 +57,9 @@ pub(crate) struct Kept {
     pub(crate) initial: ComputedStyle,
     pub(crate) styles: Styles,
     pub(crate) used: UsedMap,
+    /// Freed nodes whose `used` entries are still to be removed, while
+    /// the document holds what it frees (`reclaim.rs`).
+    pub(crate) used_forgotten: Vec<NodeId>,
     /// Each scene anchor's used style, in place of a `Used`
     /// (`restyle_scene`).
     pub(crate) scene: NodeMap<crate::style::SceneUsed>,

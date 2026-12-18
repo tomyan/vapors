@@ -338,6 +338,18 @@ or none), so code moves between the two unchanged.
   moves only the rows that are not on the longest increasing run of old
   positions. A removed row is disposed. The todo-list example checks
   that a reorder makes only `insert_before` calls.
+- Disposal runs every `on_cleanup` at once, in the order it always has.
+  Under `ElementsApp`, the values a disposed scope owns (signals,
+  effects' closures and what they capture) and the removed nodes may be
+  dropped after the next present instead (`vapors_signals::reclaim`,
+  `Document::reclaim`). To release something promptly (a file, a
+  timer, a lock), register `on_cleanup` for it. A cleanup belonging to
+  an owner reached only through such a value (a component kept in a
+  signal or a closure, mounted without `owned_by_parent()`) runs when
+  the value is dropped, so after the present; mount it with
+  `owned_by_parent()` to have its cleanups run with its parent's.
+  An app that wraps `ElementsApp` forwards `App::drawn` to it, or the
+  held values wait for a task wake.
 - Two rows with the same key are refused when the items change. The
   message names the key and the `{for}`'s `file:line:col`. The check
   runs before any row is touched, so the rows stay as they were and

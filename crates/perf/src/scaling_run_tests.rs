@@ -111,3 +111,23 @@ fn a_first_frame_phase_is_known_to_the_mount_list_and_not_to_the_steady_table() 
     assert!(steady.expect_err("steady").contains("accessibility"));
     assert!(first.is_ok());
 }
+
+#[test]
+fn each_kind_of_frame_gets_its_own_drain_line() {
+    // Given: inserts that drain nothing alternating with removals of 5
+    let mut samples = Samples::default();
+    for frame in 0..4_u64 {
+        let took = std::time::Duration::from_micros(frame);
+        samples.push(took, std::collections::BTreeMap::new());
+        let items = if frame % 2 == 0 { 0 } else { 5 };
+        samples.drained.push(crate::run::Drained { items, took });
+    }
+
+    // When
+    let lines = super::drain_lines(10, &samples, &["insert", "remove"]).expect("whole");
+
+    // Then
+    assert!(lines[0].starts_with("10 rows, insert: "), "{lines:?}");
+    assert!(lines[0].contains("items median 0 max 0"), "{lines:?}");
+    assert!(lines[1].contains("items median 5 max 5"), "{lines:?}");
+}

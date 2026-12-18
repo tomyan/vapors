@@ -10,7 +10,7 @@ use vapors_scene::Color;
 use crate::frame_counts::Counted;
 use crate::gpu_reading::frame_gpu_time;
 use crate::gpu_time::GpuClock;
-use crate::run::{Samples, Settings, Workload};
+use crate::run::{Drained, Samples, Settings, Workload};
 use crate::spans::PhaseClock;
 
 /// The interval between frames' times, as a 60 Hz display's.
@@ -29,6 +29,8 @@ struct Measured {
     idle: Duration,
     phases: BTreeMap<String, Duration>,
     counted: Counted,
+    /// The workload's drain after the frame, untimed (`Workload::drain`).
+    drained: Drained,
 }
 
 /// A GPU and the phase clock frames are timed by.
@@ -117,6 +119,7 @@ impl<'g> Sampler<'g> {
             }
             if timed.contains(&index) {
                 samples.push_counts(measured.counted);
+                samples.drained.push(measured.drained);
                 samples.push(measured.took, measured.phases);
                 samples.counts = workload.counts();
             }

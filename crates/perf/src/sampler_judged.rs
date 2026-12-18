@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use super::{Measured, Sampler};
 use crate::gpu_reading::frame_gpu_time;
-use crate::run::{Counts, Workload};
+use crate::run::{Counts, Drained, Workload};
 
 /// One frame of the run, as it is judged and reported.
 #[derive(Clone, Debug, Default)]
@@ -24,6 +24,8 @@ pub struct JudgedFrame {
     pub phases: BTreeMap<String, Duration>,
     /// What the frame did, counted.
     pub counts: Counts,
+    /// What the workload's drain after the frame dropped; not judged.
+    pub drained: Drained,
 }
 
 /// A judged run: the app's start, before frame 0 and not judged, and
@@ -98,6 +100,7 @@ fn judged(measured: Measured, counts: &Counts, gpu: Duration, index: usize) -> J
         idle: measured.idle,
         phases: measured.phases,
         counts: *counts,
+        drained: measured.drained,
     }
 }
 
