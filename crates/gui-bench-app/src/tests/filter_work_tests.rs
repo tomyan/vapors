@@ -99,12 +99,12 @@ const SHOW: [(usize, Work); 2] = [
 
 /// Fails with every difference of every size at once, and the counts
 /// seen, so one run gives all the values a repin needs.
-fn assert_pinned(path: &str, pins: [(usize, Work); 2], run: impl Fn(usize) -> Work) {
+fn assert_pinned(scenario: &str, pins: [(usize, Work); 2], run: impl Fn(usize) -> Work) {
     let mut found = Vec::new();
     for (orders, pinned) in pins {
         let seen = run(orders);
         assert_named_covers(&pinned, &seen);
-        let lines = differences(&format!("{path}, {orders} orders"), &pinned, &seen);
+        let lines = differences(&format!("{scenario}, {orders} orders"), &pinned, &seen);
         if !lines.is_empty() {
             found.extend(lines);
             found.push(format!("seen at {orders} orders: {seen:?}"));
@@ -114,7 +114,8 @@ fn assert_pinned(path: &str, pins: [(usize, Work); 2], run: impl Fn(usize) -> Wo
 }
 
 /// [`differences`] reads the counts through `Work::named`; this holds it
-/// to `Work`'s own equality, so a field left out of `named` fails here.
+/// to `Work`'s own equality, so a field left out of `named` fails here
+/// when it differs from its pin.
 fn assert_named_covers(pinned: &Work, seen: &Work) {
     assert_eq!(
         pinned == seen,

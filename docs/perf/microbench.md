@@ -44,7 +44,7 @@ The tests check two things, in separate tests:
 | `layout_calls` | times Taffy asked a box for its layout: cache hits, hidden layouts and reused baseline rows included |
 | `boxes_laid_out` | times Taffy laid a box out instead of reading its cache |
 | `children_edited` | elements whose box children an insert or remove edited in place |
-| `children_edits_declined` | elements whose inserts and removes were built shallow instead |
+| `children_edits_declined` | elements whose inserts and removes were built shallow instead, or built by an ancestor when they have no box |
 | `order_splices` | paint order spliced for inserted and removed boxes (1 or 0) |
 | `order_walks` | paint order walked over the whole tree (1 or 0) |
 | `boxes_placed` | boxes whose rect layout worked out again |
@@ -93,7 +93,7 @@ so 20 hash seeds) all passed the exact pins, a spread of 0.
 
 ### Cost to the test flow
 
-Debug test profile (`optimized + debuginfo`), 12 logical CPUs: the five
+Test profile (`opt-level = 1`, `Cargo.toml` `[profile.test]`), 12 logical CPUs: the five
 tests take 0.004 s to 0.65 s each, about 1.7 s of test time together. Run
 in parallel on their own, they finished in 0.60 s to 0.99 s wall time over
 the 20 runs.
@@ -117,7 +117,10 @@ reverted:
   given only a ceiling. Restored: all pass.
 - **Boxes check not vacuous:** comparing a hide's boxes with a fresh layout
   that has the refunded orders shown failed on `.order-row`. Restored: passes.
-  That comparison also has a different row count. Three breaks meant to
+  That comparison also has a different row count, so a second one keeps the
+  count: the fresh layout laid out again at 1200 px wide failed on
+  `.order-row` (rows 992 px wide after the click, 912 px in the fresh
+  layout). Restored: passes. Three breaks meant to
   leave kept rows at stale positions after a hide did not reach the boxes
   test:
   - placing only the first child in `LaneView::each_offset_from`;
@@ -127,11 +130,15 @@ reverted:
   path. The third, leaving a removed row in the lane tree in
   `Lane::child_removed`, was caught first by the elements crate's own debug
   check (`layout/layout_check.rs:141`), which panicked in all four
-  scenario tests. So a stale-position break has not yet been shown failing
-  the boxes test itself.
+  scenario tests. So a stale-position break in vapors has not yet been
+  shown failing the boxes test itself; the comparison has been shown to
+  fail on same-count boxes that differ.
 - **A count missing from the failure lines:** `assert_pinned` also checks
   that `Work`'s own equality agrees with the per-count lines, so a field
-  added to `Work` but not to `Work::named` fails.
+  added to `Work` but not to `Work::named` fails when it differs from its
+  pin. Observed: `named` reading `scene_items_built` as 0, with that pin
+  off by one, failed "Work::named leaves out a field of Work that differs";
+  restored, passes.
 
 ## Layer 2: `cargo xtask microbench` (planned, S3 and S4)
 
