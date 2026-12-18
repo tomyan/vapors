@@ -20,11 +20,11 @@ const ORDERS: u64 = 3000;
 /// Kept runs per scenario in each process.
 const RUNS: u64 = 15;
 /// Processes per side.
-const ROUNDS: usize = 4;
+pub(super) const ROUNDS: usize = 4;
 
 /// One process's five scenarios: the slowest of 48 measured took 40.8 s,
 /// under load (2026-12-18, docs/perf/microbench.md, "Layer 2 cost").
-const RUN_DEADLINE: Duration = Duration::from_mins(3);
+pub(super) const RUN_DEADLINE: Duration = Duration::from_mins(3);
 
 /// Every process of both sides, in the order they ran; pinned to `at`
 /// when given.
@@ -71,14 +71,33 @@ fn run_side(
 ) -> Result<(Vec<Line>, Watched), String> {
     let shown = exe.display().to_string();
     let watched = match at {
-        Some(at) => run_pinned(
-            exe,
-            &[ORDERS.to_string(), RUNS.to_string()],
-            at,
-            RUN_DEADLINE,
-        )?,
+        Some(at) => pinned(exe, at)?,
         None => run_step(name, &shown, round),
     };
+    finish(name, &shown, round, watched)
+}
+
+/// `exe` pinned to `at.cpu` and watched; a failure names the command
+/// that reproduces it.
+fn pinned(exe: &Path, at: Reservation) -> Result<Watched, String> {
+    let args = [ORDERS.to_string(), RUNS.to_string()];
+    run_pinned(exe, &args, at, RUN_DEADLINE).map_err(|why| {
+        format!(
+            "{why}; reproduce: taskset -c {} {} {ORDERS} {RUNS}",
+            at.cpu,
+            exe.display()
+        )
+    })
+}
+
+/// A finished process's lines, refused when it failed or printed other
+/// orders or runs.
+fn finish(
+    name: &str,
+    shown: &str,
+    round: usize,
+    watched: Watched,
+) -> Result<(Vec<Line>, Watched), String> {
     if !watched.passed {
         return Err(format!(
             "the {name}'s vapors-microbench failed in round {round}; reproduce: {shown} {ORDERS} \

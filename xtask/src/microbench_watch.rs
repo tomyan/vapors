@@ -68,7 +68,7 @@ pub fn stat_fields(text: &str) -> Result<(&str, Vec<&str>), String> {
 pub fn stat_field(text: &str, number: usize) -> Result<u64, String> {
     let (_, fields) = stat_fields(text)?;
     fields
-        .get(number - 3)
+        .get(number.wrapping_sub(3))
         .and_then(|field| field.parse().ok())
         .ok_or_else(|| format!("field {number} of a stat line is missing or not a count: {text:?}"))
 }
@@ -98,7 +98,12 @@ pub fn run_pinned(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("could not start taskset for {}: {e}", exe.display()))?;
+        .map_err(|e| {
+            format!(
+                "could not start taskset for {}: {e}; fix: install util-linux (taskset)",
+                exe.display()
+            )
+        })?;
     let readers = [reader(child.stdout.take()), reader(child.stderr.take())];
     watched.passed = watch(&mut child, at, deadline, &mut watched)?;
     watched.output = readers.into_iter().map(collect).collect();
@@ -131,7 +136,8 @@ fn watch(
             let _ = child.kill();
             let _ = child.wait();
             return Err(format!(
-                "a pinned vapors-microbench ran past its {} s deadline and was killed",
+                "a pinned vapors-microbench ran past its {} s deadline and was killed; fix: find \
+                 what made it slow (the deadline is four times the slowest measured run)",
                 deadline.as_secs()
             ));
         }
@@ -143,37 +149,50 @@ fn watch(
 /// One sample; a process that has just exited leaves nothing to read,
 /// which is not an error.
 fn sample(pid: u32, cpu: usize, into: &mut Watched) {
+    into.cpus_seen.extend(thread_cpus(pid));
+    if let Some(ticks) = own_ticks(pid) {
+        into.own_ticks = ticks;
+    }
+    into.mhz.extend(clock_mhz(cpu));
+}
+
+/// The CPU each of `pid`'s threads last ran on, but taskset's own thread
+/// before it sets the affinity and execs.
+fn thread_cpus(pid: u32) -> Vec<usize> {
     let Ok(tasks) = std::fs::read_dir(format!("/proc/{pid}/task")) else {
-        return;
+        return Vec::new();
     };
-    for task in tasks.flatten() {
-        let Ok(text) = std::fs::read_to_string(task.path().join("stat")) else {
-            continue;
-        };
-        // taskset itself, before it sets the affinity and execs, is not measured
-        if stat_fields(&text).is_ok_and(|(comm, _)| comm != "taskset")
-            && let Ok(seen) = stat_field(&text, 39)
-        {
-            into.cpus_seen
-                .insert(usize::try_from(seen).unwrap_or(usize::MAX));
-        }
-    }
-    if let Ok(text) = std::fs::read_to_string(format!("/proc/{pid}/stat"))
-        && let (Ok(user), Ok(system)) = (stat_field(&text, 14), stat_field(&text, 15))
-    {
-        into.own_ticks = user + system;
-    }
-    let freq = format!("/sys/devices/system/cpu/cpu{cpu}/cpufreq/scaling_cur_freq");
-    if let Some(khz) = std::fs::read_to_string(freq)
-        .ok()
-        .and_then(|t| t.trim().parse::<u64>().ok())
-    {
-        into.mhz.push(khz / 1000);
-    }
+    tasks
+        .flatten()
+        .filter_map(|task| std::fs::read_to_string(task.path().join("stat")).ok())
+        .filter(|text| stat_fields(text).is_ok_and(|(comm, _)| comm != "taskset"))
+        .filter_map(|text| stat_field(&text, 39).ok())
+        .map(|seen| usize::try_from(seen).unwrap_or(usize::MAX))
+        .collect()
+}
+
+/// `pid`'s own CPU time, user and system, in clock ticks.
+fn own_ticks(pid: u32) -> Option<u64> {
+    let text = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    Some(stat_field(&text, 14).ok()? + stat_field(&text, 15).ok()?)
+}
+
+/// `cpu`'s clock now, MHz.
+fn clock_mhz(cpu: usize) -> Option<u64> {
+    let path = format!("/sys/devices/system/cpu/cpu{cpu}/cpufreq/scaling_cur_freq");
+    let khz = std::fs::read_to_string(path)
+        .ok()?
+        .trim()
+        .parse::<u64>()
+        .ok()?;
+    Some(khz / 1000)
 }
 
 fn read_ticks() -> Result<Ticks, String> {
-    ticks(&std::fs::read_to_string("/proc/stat").map_err(|e| format!("/proc/stat: {e}"))?)
+    let text = std::fs::read_to_string("/proc/stat").map_err(|e| {
+        format!("/proc/stat: {e}; fix: timings need Linux's /proc; run on the host")
+    })?;
+    ticks(&text)
 }
 
 /// The highest reading of `/sys/class/thermal/thermal_zone*/temp`, °C;

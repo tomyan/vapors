@@ -57,12 +57,11 @@ fn compare(base: Option<&str>, timing: bool, reporter: &Reporter) -> Result<Exit
     let reproduce = |why: String| reproducing(&why, &base);
     let sides = by_side(&processes);
     let rows = rows(&sides).map_err(reproduce)?;
-    let code = report(&rows, &base, &tree);
     if let Some(at) = at {
         let names: Vec<String> = rows.iter().map(|each| each.scenario.clone()).collect();
         timed::print(&processes, at, &names).map_err(reproduce)?;
     }
-    Ok(code)
+    Ok(report(&rows, &base, &tree))
 }
 
 /// A row per scenario, in the order the base's first round printed them.

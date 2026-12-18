@@ -87,7 +87,7 @@ fn the_least_busy_core_without_cpu_0_is_chosen() {
     .expect("reads");
 
     // When
-    let chosen = choose(&cores, &before, &after);
+    let chosen = choose(&cores, &[0, 1, 2, 3, 4, 5], (&before, &after));
 
     // Then
     assert_eq!(
@@ -105,11 +105,33 @@ fn a_machine_with_only_cpu_0s_core_is_refused() {
     let reading = ticks(&stat(&[(0, 0, 0), (1, 0, 0)])).expect("reads");
 
     // When
-    let refused = choose(&[vec![0, 1]], &reading, &reading).expect_err("refused");
+    let refused = choose(&[vec![0, 1]], &[0, 1], (&reading, &reading)).expect_err("refused");
 
     // Then
     assert!(
         refused.starts_with("no physical core but CPU 0's"),
         "{refused}"
     );
+}
+
+#[test]
+fn only_a_core_whose_cpus_are_all_allowed_is_chosen() {
+    // Given: core 4,5 is idle, but CPU 5 is outside the mask
+    let cores = vec![vec![0, 2], vec![1, 3], vec![4, 5]];
+    let before = ticks(&stat(&[(1, 0, 0), (3, 0, 0), (4, 0, 0), (5, 0, 0)])).expect("reads");
+    let after = ticks(&stat(&[(1, 50, 0), (3, 50, 0), (4, 0, 9), (5, 0, 9)])).expect("reads");
+
+    // When
+    let chosen = choose(&cores, &[0, 1, 2, 3, 4], (&before, &after));
+    let refused = choose(&cores, &[0, 2, 4], (&before, &after)).expect_err("refused");
+
+    // Then
+    assert_eq!(
+        chosen,
+        Ok(Reservation {
+            cpu: 1,
+            sibling: Some(3)
+        })
+    );
+    assert!(refused.contains("allowed: [0, 2, 4]"), "{refused}");
 }

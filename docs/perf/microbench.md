@@ -19,6 +19,54 @@ There are two layers, kept apart:
    measured noise. Wall time is printed and never judged. No ci step runs
    it: GitHub's runners have no PMU.
 
+## Summary (action 174, closed 2026-12-18)
+
+Usage:
+
+- `cargo nextest run -p vapors-gui-bench-app work`: layer 1, the exact work
+  counts of a hide, a show, and layout with nothing changed, after one name
+  changes and after the window narrows, at 80 and 160 orders. It runs in the
+  unit tier, so in ci, the gate and the pre-push hook. Its 12 tests took
+  1.05 s of wall time together on 2026-12-18 (0.01 to 1.05 s each).
+- `cargo xtask microbench [--base <rev>]`: layer 2, on a clean tree. It
+  compares instruction counts of the same five updates on 3000 orders, built
+  judged, base against tree. It exits 1 when one rises more than 30 bp. It
+  takes about 4.7 minutes with both builds up to date. It is not in ci.
+- `cargo xtask microbench --timing`: the same, with each process pinned to a
+  reserved core and advisory wall times. Only in a window the coordinator
+  grants; on this machine its timing verdicts are normally withheld (below).
+
+Evidence:
+
+- Layer 1: the counts were the same in 20 runs of each family. A child edit
+  refused, the layout cache bypassed, and isolation defeated each failed
+  the tests that see them. Each boxes test failed against the wrong fresh
+  layout, and the comparison failed on same-count boxes that differ.
+- Layer 2: five A/A runs, three quiet and two under load, all passed. The
+  largest tree-against-base difference was 13 bp, the largest spread 21 bp.
+  The limits (30 bp rise, 50 bp spread) are about twice those. A loop of 2000
+  `black_box` calls in `Lane::child_removed` leaves every work count
+  unchanged, so layer 1 passes. Layer 2 failed it: hide +2.74%, exit 1.
+  10,000 calls failed it at +14.4%, quiet and loaded.
+- Timings: five runs in one window. Placement held for all 40 processes. Other
+  work took 7 to 28% of the reserved core's sibling, mostly one Claude Code
+  session that is not a managed worker and that the run may not touch. Wall
+  time of A/A rounds spread 3 to 10%, and the 10,000-call regression moved
+  hide's wall time by 4 to 6%, inside that noise. Every timing verdict was
+  withheld, as the rules require.
+
+Feasibility limits:
+
+- The sibling of a reserved core cannot be kept free here without changing
+  processes outside the managed workers, which is not allowed, so wall-time
+  verdicts at a 2% effect are not reliable on this machine. Instructions are
+  the gating signal; wall time is advisory.
+- Layer 1's counts are from one machine and its fonts; a font change can move
+  them, and the failure line says how to repin.
+- Border work (G5) is GPU fragment work, which neither layer sees. It was
+  parked (see the action's plan); `crates/renderer/src/border_strip_tests.rs`
+  holds the band cut quad by quad.
+
 ## Layer 1: work counters
 
 Run: `cargo nextest run -p vapors-gui-bench-app work` for every scenario,
@@ -305,14 +353,17 @@ scenario. Those are advisory and never change the exit code.
 Steps added by `--timing` (`xtask/src/microbench_timed.rs`,
 `microbench_cpu.rs`, `microbench_watch.rs`):
 
-1. Take xtask's quiet lock for the run (20 minutes at most, ended when the
-   command ends), so our own ci, test and gate runs wait. Other workers'
+1. Take xtask's quiet lock for the run (25 minutes at most, every process at
+   its deadline; ended when the command ends), so our own ci, test and gate runs wait. Other workers'
    builds are held by the coordinator, not by this command.
 2. Read the physical cores from `/sys/devices/system/cpu/cpu*/topology/
    core_cpus_list` and each CPU's busy time from `/proc/stat` over 5 s.
-   Choose the least busy core that does not hold CPU 0. One of its logical
-   CPUs is reserved for the measured process; the other, its sibling, is
-   left free of our own work.
+   Choose the least busy core that does not hold CPU 0 and whose CPUs are all
+   in this process's `Cpus_allowed_list`. One of its logical
+   CPUs is reserved for the measured process. The quiet lock keeps our ci,
+   test and gate runs from starting, but nothing keeps other work off the
+   other logical CPU, its sibling, xtask's own sampling included: what runs
+   there is measured as interference (step 4).
 3. Start each process as `taskset -c <cpu> vapors-microbench 3000 15`, at the
    default priority rather than xtask's nice 10. Every 50 ms, read the CPU
    each of its threads last ran on (`/proc/<pid>/task/*/stat`, field 39), its
@@ -332,8 +383,10 @@ else off it or its sibling. The command changes nothing outside its own
 processes: no other process is moved, reniced, stopped or put in a cgroup. The
 interference in step 4 is how much exclusivity a run had, measured. Other
 work's share of the reserved CPU is that CPU's busy time less the process's
-own; its own time is read at the last sample, up to 50 ms before it exits,
-so the share can be overstated by up to 5 ticks.
+own. Its own time is read at the last sample, up to 50 ms before it exits,
+and `/proc/stat` is read just before it starts and just after it ends, so
+the share is overstated slightly: by up to 5 ticks, plus those few
+milliseconds.
 
 Every timing verdict of a run is withheld when any process was seen on
 another CPU, when other work took more than `MAX_INTERFERENCE_BP` of the

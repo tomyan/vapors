@@ -6,21 +6,29 @@
 use std::time::Duration;
 
 use super::cpu::{Reservation, choose, cores, cpu_list, ticks};
-use super::timing::{Process, Timing, interference_bp, median_mhz, run_doubts, timing, wall};
+use super::rounds::{ROUNDS, RUN_DEADLINE};
+use super::timing::{
+    Process, TICKS_PER_SECOND, Timing, interference_bp, median_mhz, run_doubts, timing, wall,
+};
 use crate::quiet_lock::{Form, Holder, Quiet, WAIT, take};
 
 /// How long the CPUs' busy time is read before choosing a core.
 const PREFLIGHT: Duration = Duration::from_secs(5);
-/// The quiet hold: a timing run of 8 processes took about 6 minutes in
-/// S3's plain runs; the hold ends when this process does.
-const HOLD: Duration = Duration::from_mins(20);
+/// The quiet hold: every process at its deadline, the preflight and a
+/// minute; it ends when this process does, so it is normally much shorter.
+const HOLD: Duration =
+    Duration::from_secs(2 * ROUNDS as u64 * RUN_DEADLINE.as_secs() + PREFLIGHT.as_secs() + 60);
 
 /// The least busy physical core without CPU 0 over [`PREFLIGHT`].
 ///
 /// # Errors
 /// The topology or `/proc/stat` does not read, or there is no such core.
 pub fn reserve() -> Result<Reservation, String> {
-    let read = |path: &str| std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"));
+    let read = |path: &str| {
+        std::fs::read_to_string(path).map_err(|e| {
+            format!("{path}: {e}; fix: timings need Linux's sysfs and /proc; run on the host, not a container")
+        })
+    };
     let online = cpu_list(&read("/sys/devices/system/cpu/online")?)?;
     let lists = online
         .iter()
@@ -33,7 +41,20 @@ pub fn reserve() -> Result<Reservation, String> {
     let before = ticks(&read("/proc/stat")?)?;
     std::thread::sleep(PREFLIGHT);
     let after = ticks(&read("/proc/stat")?)?;
-    choose(&cores(&lists)?, &before, &after)
+    let allowed = allowed_cpus(&read("/proc/self/status")?)?;
+    choose(&cores(&lists)?, &allowed, (&before, &after))
+}
+
+/// The CPUs `/proc/self/status`'s `text` allows this process.
+///
+/// # Errors
+/// No `Cpus_allowed_list` line, or one that does not read.
+pub fn allowed_cpus(text: &str) -> Result<Vec<usize>, String> {
+    let line = text
+        .lines()
+        .find_map(|line| line.strip_prefix("Cpus_allowed_list:"))
+        .ok_or("/proc/self/status has no Cpus_allowed_list line; fix: run on Linux")?;
+    cpu_list(line.trim())
 }
 
 /// xtask's quiet lock for the run, so our own ci, test and gate runs wait.
@@ -91,8 +112,8 @@ fn record(process: &Process) -> String {
         process.side,
         process.round,
         watched.cpus_seen,
-        watched.own_ticks / 100,
-        watched.own_ticks % 100,
+        watched.own_ticks / TICKS_PER_SECOND,
+        watched.own_ticks % TICKS_PER_SECOND,
         watched.wall.as_secs_f64(),
         clock(watched),
         celsius(watched.celsius[0]),
@@ -121,3 +142,7 @@ fn shown(timing: &Timing) -> String {
         Timing::Withheld(why) => format!("withheld: {why}"),
     }
 }
+
+#[cfg(test)]
+#[path = "microbench_timed_tests.rs"]
+mod tests;

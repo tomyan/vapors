@@ -32,7 +32,7 @@ pub const MAX_INTERFERENCE_BP: u64 = 500;
 pub const MAX_CLOCK_DRIFT_BP: u64 = 200;
 
 /// Clock ticks per second in `/proc` (`getconf CLK_TCK` here).
-const TICKS_PER_SECOND: u64 = 100;
+pub(super) const TICKS_PER_SECOND: u64 = 100;
 
 /// One measured process: its side, round, lines and watch.
 pub struct Process {

@@ -14,7 +14,8 @@ use std::collections::BTreeMap;
 pub struct Reservation {
     /// The CPU the measured process runs on.
     pub cpu: usize,
-    /// Its SMT sibling, kept free of our own work.
+    /// Its SMT sibling. Nothing keeps other work off it, xtask's own
+    /// sampling included; what ran there is measured as interference.
     pub sibling: Option<usize>,
 }
 
@@ -101,13 +102,21 @@ pub fn busy_between(before: &Ticks, after: &Ticks, cpu: usize) -> Result<u64, St
 }
 
 /// The core whose CPUs were least busy between `before` and `after`,
-/// leaving out the core of CPU 0, which takes most interrupts.
+/// among cores whose every CPU is in `allowed` (this process's
+/// `Cpus_allowed_list`, which its children inherit), leaving out the core
+/// of CPU 0, which takes most interrupts.
 ///
 /// # Errors
-/// No core but CPU 0's, or a CPU missing from a reading.
-pub fn choose(cores: &[Vec<usize>], before: &Ticks, after: &Ticks) -> Result<Reservation, String> {
+/// No such core, or a CPU missing from a reading.
+pub fn choose(
+    cores: &[Vec<usize>],
+    allowed: &[usize],
+    (before, after): (&Ticks, &Ticks),
+) -> Result<Reservation, String> {
+    let usable =
+        |core: &&Vec<usize>| !core.contains(&0) && core.iter().all(|cpu| allowed.contains(cpu));
     let mut best: Option<(u64, &Vec<usize>)> = None;
-    for core in cores.iter().filter(|core| !core.contains(&0)) {
+    for core in cores.iter().filter(usable) {
         let busy = core
             .iter()
             .map(|&cpu| busy_between(before, after, cpu))
@@ -116,8 +125,13 @@ pub fn choose(cores: &[Vec<usize>], before: &Ticks, after: &Ticks) -> Result<Res
             best = Some((busy, core));
         }
     }
-    let (_, core) =
-        best.ok_or("no physical core but CPU 0's to reserve; timings need two cores")?;
+    let (_, core) = best.ok_or_else(|| {
+        format!(
+            "no physical core but CPU 0's whose CPUs are all allowed here (allowed: {allowed:?}); \
+                 fix: run from a shell whose CPU mask holds a whole core other than CPU 0's \
+                 (`grep Cpus_allowed_list /proc/self/status`), on a machine of two cores or more"
+        )
+    })?;
     Ok(Reservation {
         cpu: core[0],
         sibling: core.get(1).copied(),
