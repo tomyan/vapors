@@ -282,3 +282,6 @@ fn size_ask() -> LayoutInput {
         ..layout_ask()
     }
 }
+
+#[path = "block_shell_ratio_tests.rs"]
+mod ratio;

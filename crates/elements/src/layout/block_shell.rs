@@ -13,7 +13,16 @@
 //! What the key holds, and why it is all the pass reads:
 //! - the container's style and each child's (`shared_style::same`); a
 //!   `calc()` is held by its address, so it resolves alike only where the
-//!   style that holds it is shared;
+//!   style that holds it is shared. Styles compare by value, where
+//!   `-0.0` equals `0.0`, so two styles that differ only in a zero's
+//!   sign match and share one answer (two inputs that differ so do
+//!   not). Where the pass divides by the value, the answers differ:
+//!   the container's `aspect-ratio: 0` and `-0` (the parser takes both)
+//!   give a known width's height as `+inf` and `-inf`, so a container
+//!   with a zero ratio is not kept (`is_shell`). A child's ratio does
+//!   not change the answer: the pass sizes every item by it, but reads
+//!   that size for in-flow items only (taffy 0.15.1 `compute/block.rs`
+//!   1037, 1151, 1388-1424);
 //! - the input, every float compared by its bits;
 //! - the block context as the pass reads it, with floats off (taffy's
 //!   `float_layout` is off): none, or whether it is its formatting
@@ -71,6 +80,7 @@ impl BoxTree<'_> {
         }
         let context = block.as_ref().map(|context| context.is_bfc_root());
         if let Some(output) = self.shell_answer(slot, &inputs, context) {
+            self.lane_counts.shells_answered += 1;
             return output;
         }
         let output = compute_block_layout(self, id, inputs, block);
@@ -79,10 +89,13 @@ impl BoxTree<'_> {
     }
 
     /// Whether the container in `slot` has children, every one of them
-    /// absolutely positioned and generating a box.
+    /// absolutely positioned and generating a box, and no zero aspect
+    /// ratio of either sign (`-0.0 == 0.0`), which the pass divides by.
     fn is_shell(&self, slot: usize) -> bool {
-        let children = &self.boxes[slot].children;
-        !children.is_empty()
+        let node = &self.boxes[slot];
+        let children = &node.children;
+        node.style.aspect_ratio != Some(0.0)
+            && !children.is_empty()
             && children.iter().all(|&child| {
                 let style = &self.boxes[child].style;
                 style.position == Position::Absolute && style.display != Display::None

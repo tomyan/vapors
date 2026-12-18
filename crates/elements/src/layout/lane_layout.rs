@@ -26,13 +26,20 @@ use crate::lane_decline::LaneDecline;
 
 /// How many containers a lane laid out this layout, how many were
 /// declined, the first decline, and how many times a lane asked a
-/// child for its layout.
+/// child for its layout; and two shortcuts only a layout with lanes
+/// takes: block containers answered from a shell (`block_shell.rs`),
+/// for a size query or a layout, and absolute boxes placed without
+/// Taffy's out-of-flow pass (`tree_oof.rs`), which runs on a layout
+/// only. Losing either loses only speed, so the tests that pin their
+/// wiring read these (`lay_out_tests.rs`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct LaneCounts {
     pub(crate) lanes: usize,
     pub(crate) declined: usize,
     pub(crate) decline: Option<LaneDecline>,
     pub(crate) children_asked: usize,
+    pub(crate) shells_answered: usize,
+    pub(crate) boxes_placed_directly: usize,
 }
 
 impl LaneCounts {
