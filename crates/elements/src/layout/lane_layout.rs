@@ -68,7 +68,7 @@ impl BoxTree<'_> {
             Settled::Laid(container) => self.lane_answer::<BlockLane>(id, &container),
         };
         self.counted((id, inputs), laid)
-            .unwrap_or_else(|| compute_block_layout(self, id, inputs, block))
+            .unwrap_or_else(|| self.block_or_shell(id, inputs, block))
     }
 
     /// The flex container at `id` laid out by its lane where it is a

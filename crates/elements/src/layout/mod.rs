@@ -6,6 +6,7 @@ mod alike_hash;
 mod alike_text;
 mod asked;
 mod baseline_row;
+mod block_shell;
 mod boxes;
 mod build_scratch;
 mod calcs;
@@ -156,6 +157,7 @@ pub(crate) fn lay_out(
         asides: lane_aside::Asides::default(),
         under_many: 0,
         alike: alike::Alike::default(),
+        shells: block_shell::Shells::default(),
     };
     let available = Size {
         width: AvailableSpace::Definite(size.0),

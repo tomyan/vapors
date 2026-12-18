@@ -54,6 +54,9 @@ pub(crate) struct BoxTree<'f> {
     pub(crate) under_many: usize,
     /// The first subtree of each likeness this layout (`alike.rs`).
     pub(crate) alike: super::alike::Alike,
+    /// The block containers of only absolute children laid out this
+    /// layout, by shell (`block_shell.rs`).
+    pub(crate) shells: super::block_shell::Shells,
 }
 
 impl BoxTree<'_> {

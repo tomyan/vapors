@@ -40,3 +40,33 @@ pub(crate) fn element(
     }
     node
 }
+
+/// `ask` run on the box tree of `doc`, laid out, its block containers
+/// laid out by lanes where `lanes_enabled`.
+pub(crate) fn on_box_tree<T>(
+    doc: &mut Document,
+    lanes_enabled: bool,
+    ask: impl FnOnce(&mut super::tree::BoxTree<'_>) -> T,
+) -> T {
+    let kept = doc.kept.as_ref().expect("updated");
+    let placed = std::mem::take(&mut doc.boxes.placed);
+    let mut lanes = placed.lanes.borrow_mut();
+    ask(&mut super::tree::BoxTree {
+        boxes: placed.boxes,
+        fonts: &mut doc.fonts,
+        cache: &mut doc.texts,
+        scale: VIEWPORT.scale,
+        calcs: &kept.calcs,
+        written: super::Written::default(),
+        calls: 0,
+        disowned: 0,
+        lanes: &mut lanes,
+        lanes_enabled,
+        stale: rustc_hash::FxHashSet::default(),
+        lane_counts: super::LaneCounts::default(),
+        asides: super::lane_aside::Asides::default(),
+        under_many: 0,
+        alike: super::alike::Alike::default(),
+        shells: super::block_shell::Shells::default(),
+    })
+}

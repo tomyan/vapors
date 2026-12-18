@@ -205,6 +205,7 @@ fn on_tree<T>(doc: &mut Document, ask: impl FnOnce(&mut BoxTree<'_>) -> T) -> T 
         asides: crate::layout::lane_aside::Asides::default(),
         under_many: 0,
         alike: Alike::default(),
+        shells: crate::layout::block_shell::Shells::default(),
     })
 }
 
