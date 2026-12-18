@@ -12,15 +12,23 @@ use super::line::Line;
 use super::verdict::{median, spread_bp};
 use super::watch::Watched;
 
+// The three limits below are kept strict on purpose (coordinator, DEC-S4,
+// 2026-12-18): Tom asked for unreliable verdicts to be withheld. On this
+// machine every timing verdict of the first five runs was withheld, chiefly
+// for the sibling (docs/perf/microbench.md, "What the first timing runs
+// showed").
+
 /// The smallest change of wall time reported as slower or faster, in
 /// hundredths of a percent; a side spreading half of it or more withholds
-/// the verdict. Placeholder until the first timing A/A.
+/// the verdict. A/A round medians spread 3 to 10% in the first runs, so
+/// most verdicts are withheld for this alone.
 pub const MIN_EFFECT_BP: u64 = 200;
 /// The largest share of a process's run that other work may take on the
-/// reserved CPU or its sibling. Placeholder until the first timing A/A.
+/// reserved CPU or its sibling. The first runs measured 7 to 28% on the
+/// sibling, from a process the run may not move.
 pub const MAX_INTERFERENCE_BP: u64 = 500;
 /// The largest range of the processes' median clocks over their median.
-/// Placeholder until the first timing A/A.
+/// The first quiet runs ranged 3500 to 3693 MHz (5%).
 pub const MAX_CLOCK_DRIFT_BP: u64 = 200;
 
 /// Clock ticks per second in `/proc` (`getconf CLK_TCK` here).
@@ -126,7 +134,7 @@ pub fn wall(side: &[&Process], scenario: &str) -> Result<(u64, u64), String> {
                 .map(|line| line.wall_us[0])
                 .ok_or_else(|| {
                     format!(
-                        "microbench: {} round {} printed no {scenario} line",
+                        "{} round {} printed no {scenario} line; fix: read that round's output above",
                         process.side, process.round
                     )
                 })

@@ -215,7 +215,9 @@ The command:
    own target directory there.
 3. Builds `vapors-microbench` (`crates/perf/src/microbench_main.rs`) with the
    judged profile (release, one codegen unit) in the tree and at the base.
-4. Runs the two in alternating rounds, swapping which runs first each round.
+4. Runs the two in alternating rounds, swapping which runs first each round,
+   each process as an xtask step under nice 10 (which can move wall time, not
+   instructions).
    Each process runs every scenario of layer 1 on 3000 orders, the
    benchmark's page: 2 warmup runs, then 15 kept. Each run prepares a fresh
    dashboard and then counts the instructions (this thread, user space,
@@ -340,4 +342,34 @@ the processes' median clocks range more than `MAX_CLOCK_DRIFT_BP`
 (`xtask/src/microbench_timing.rs`). A scenario's verdict is also withheld
 when either side's spread is half of `MIN_EFFECT_BP` or more. Otherwise a
 change of more than `MIN_EFFECT_BP` is slower or faster, and less is the same.
-The three limits are placeholders until the first timing A/A runs set them.
+The three limits are 200, 500 and 200 bp. They are kept strict (coordinator,
+2026-12-18): a verdict that cannot be relied on is withheld, not reported.
+
+### What the first timing runs showed
+
+Five runs on 2026-12-18 in a granted window: two quiet A/A, one A/A with six
+busy loops of ours on cores 1 to 3, and a quiet and a loaded A/B against
+10,000 `black_box` calls in `Lane::child_removed` (logs in the action's local
+folder, `s4-timing/`).
+
+- Placement held. Every thread of all 40 processes was seen only on its
+  reserved CPU, and the chosen core was never CPU 0's.
+- On the reserved CPU, other work took 0.1 to 0.6% of a process's run when the
+  machine was quiet (16% in one process) and 1 to 3% under our load.
+- On the sibling, other work took 7 to 28% of every process's run, quiet or
+  loaded. In the run that sampled running threads each second, 27 of the 30
+  threads seen on the sibling belonged to one long-running Claude Code
+  session that is not one of the managed workers. The run may not move,
+  renice or stop it, so the sibling cannot be kept free on this machine as it
+  is used now. Two of the 30 were managed workers and one was the sampler.
+- The reserved CPU's median clock ranged 3500 to 3693 MHz between processes
+  when quiet, and 3581 to 3592 MHz under load.
+- Wall time of A/A rounds spread 3 to 10% for most scenarios, and base and
+  tree differed by up to 4%.
+- Instructions caught the A/B both times (hide +14.4%, exit 1). Hide's wall
+  time rose 6.0% quiet and 4.2% loaded, inside the A/A noise.
+
+Every timing verdict of the five runs was withheld, for the sibling's
+interference (and in one run also clock drift). On this machine the wall
+times are therefore advisory and normally withheld; instruction counts are
+what the command judges.

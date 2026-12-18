@@ -54,7 +54,7 @@ fn compare(base: Option<&str>, timing: bool, reporter: &Reporter) -> Result<Exit
     let _quiet = timing.then(timed::hold).transpose()?;
     let at = timing.then(timed::reserve).transpose()?;
     let processes = rounds(&exes, at)?;
-    let reproduce = |why: String| format!("{why}; reproduce: cargo xtask microbench --base {base}");
+    let reproduce = |why: String| reproducing(&why, &base);
     let sides = by_side(&processes);
     let rows = rows(&sides).map_err(reproduce)?;
     let code = report(&rows, &base, &tree);
@@ -143,6 +143,18 @@ fn verdict_word(rows: &[Row]) -> &'static str {
     }
 }
 
+/// `why`, then the command that reproduces the run on `base`.
+fn reproducing(why: &str, base: &str) -> String {
+    format!(
+        "{why}; reproduce: cargo xtask microbench --base {}",
+        short(base)
+    )
+}
+
 fn short(sha: &str) -> &str {
     &sha[..8.min(sha.len())]
 }
+
+#[cfg(test)]
+#[path = "microbench_tests.rs"]
+mod tests;

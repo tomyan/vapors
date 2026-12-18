@@ -45,8 +45,15 @@ pub fn revisions(base: Option<&str>) -> Result<(String, String), String> {
         Some(given) => gate::git(
             ".",
             &["rev-parse", "--verify", &format!("{given}^{{commit}}")],
-        )?,
-        None => gate::git(".", &["merge-base", "HEAD", "origin/main"])?,
+        )
+        .map_err(|why| {
+            format!("--base {given} names no commit ({why}); fix: give a commit, tag or branch")
+        })?,
+        None => gate::git(".", &["merge-base", "HEAD", "origin/main"]).map_err(|why| {
+            format!(
+                "no merge-base with origin/main ({why}); fix: `git fetch origin`, or give --base"
+            )
+        })?,
     };
     Ok((base.trim().to_owned(), tree))
 }
@@ -58,7 +65,12 @@ fn base_worktree(base: &str) -> Result<PathBuf, String> {
     let dir = Path::new(&home).join(BASE_WORKTREE);
     let shown = dir.display().to_string();
     if !dir.exists() {
-        gate::git(".", &["worktree", "add", "--detach", &shown, base])?;
+        gate::git(".", &["worktree", "add", "--detach", &shown, base]).map_err(|why| {
+            format!(
+                "the base worktree {shown} could not be made ({why}); fix: if git says it is \
+                 already registered, `git worktree prune`, then rerun `cargo xtask microbench`"
+            )
+        })?;
         return Ok(dir);
     }
     let changes = gate::git(&shown, &["status", "--porcelain"])?;

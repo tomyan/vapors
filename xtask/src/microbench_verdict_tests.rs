@@ -46,7 +46,7 @@ fn a_round_with_other_work_is_refused() {
 
     // Then
     assert!(
-        refused.starts_with("microbench: tree hide did other work in round 1"),
+        refused.starts_with("tree hide did other work in round 1"),
         "{refused}"
     );
 }
@@ -60,7 +60,10 @@ fn a_round_missing_the_scenario_is_refused() {
     let refused = summary("base", "hide", &rounds).expect_err("refused");
 
     // Then
-    assert_eq!(refused, "microbench: base round 1 printed no hide line");
+    assert!(
+        refused.starts_with("base round 1 printed no hide line; fix:"),
+        "{refused}"
+    );
 }
 
 #[test]
@@ -121,7 +124,7 @@ fn a_round_that_counted_no_instructions_is_refused() {
 
     // Then
     assert!(
-        refused.starts_with("microbench: tree hide counted 0 instructions"),
+        refused.starts_with("tree hide counted 0 instructions"),
         "{refused}"
     );
 }
@@ -150,11 +153,34 @@ fn no_scenarios_or_a_round_with_other_scenarios_is_refused() {
 
     // Then
     assert!(
-        empty.starts_with("microbench: the base's first round printed no scenarios"),
+        empty.starts_with("the base's first round printed no scenarios"),
         "{empty}"
     );
     assert!(
-        other.starts_with("microbench: tree round 0 printed the scenarios"),
+        other.starts_with("tree round 0 printed the scenarios"),
         "{other}"
+    );
+}
+
+#[test]
+fn a_later_round_with_other_scenarios_is_named_by_its_own_side_and_round() {
+    // Given: two good base rounds, then a tree whose second round adds one
+    let good = || vec![line("hide", 1, 5)];
+    let base = [good(), good()];
+    let tree = [good(), vec![line("hide", 1, 5), line("sixth", 1, 5)]];
+    let bad_base = [good(), Vec::new()];
+
+    // When
+    let tree_refused = scenarios(&base, &tree).expect_err("refused");
+    let base_refused = scenarios(&bad_base, &tree[..1]).expect_err("refused");
+
+    // Then
+    assert!(
+        tree_refused.starts_with("tree round 1 printed"),
+        "{tree_refused}"
+    );
+    assert!(
+        base_refused.starts_with("base round 1 printed"),
+        "{base_refused}"
     );
 }
