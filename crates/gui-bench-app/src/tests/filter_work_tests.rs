@@ -3,16 +3,7 @@
 //! every run of one build (same-build spread recorded in
 //! `docs/perf/microbench.md`).
 use super::*;
-use crate::tests::work_counts::{assert_pinned, assert_same_boxes};
-
-/// The two page sizes: twice the orders, so a count that grows with the
-/// rows kept rather than the rows changed shows as a difference between
-/// the two pins. Both put the orders list in lane frames, as the
-/// benchmark's 3000 orders do: at 40 orders a hide leaves 30 rows, the
-/// lane is not framed (`lanes_framed` 0, damage declined `FramesMoved`)
-/// and every moved box is painted again, a case the benchmark never meets.
-const FEW: usize = 80;
-const MANY: usize = 160;
+use crate::tests::work_counts::{FEW, MANY, assert_pinned, assert_same_boxes};
 
 // Pinned from the first run on af767492 with this file, 2026-12-18.
 // Between the sizes a hide grows only where kept rows are asked again

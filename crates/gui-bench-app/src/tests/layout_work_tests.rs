@@ -3,16 +3,12 @@
 //! layout.
 use super::*;
 use crate::dashboard::WINDOW;
-use crate::tests::work_counts::{assert_pinned, assert_same_boxes};
-
-/// The page sizes `filter_work_tests.rs` uses, for the same reason:
-/// twice the orders, both in lane frames.
-const FEW: usize = 80;
-const MANY: usize = 160;
+use crate::tests::work_counts::{FEW, MANY, assert_pinned, assert_same_boxes};
 
 // Pinned from the first run on 781b98c1 with this file, 2026-12-18.
-// Nothing changed: one layout call and no other work. A changed name:
-// the same work at both sizes, so none of it grows with the other rows.
+// Nothing changed: one layout call; every other pinned count is 0. A
+// changed name: the same work at both sizes, so none of it grows with
+// the other rows.
 // Narrowing: every row is laid out again, so the work grows with the rows
 // (boxes_laid_out +800 and layout_calls +3120 for 80 more rows);
 // boxes_shifted stays 128.

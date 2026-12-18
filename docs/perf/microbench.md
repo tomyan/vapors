@@ -74,9 +74,11 @@ metric, the pinned value, the value seen, whether it rose or fell, the fix
 (the constants and file to repin) and the command to reproduce it. A count
 can fall because a fast path was declined (`children_edited` 1 to 0), not
 only because work was saved. Repin a fall only once the change is
-understood, the boxes tests pass and, for a paint count of the click filter
-(`boxes_painted`, `boxes_shifted`, `scene_items_built`),
-`gpu_filter_band_pixels` passes too. Say in the commit which counts moved
+understood and the boxes tests pass. A fall in a paint count
+(`boxes_painted`, `boxes_shifted`, `scene_items_built`) also needs a pixel
+check: for the click filter, `gpu_filter_band_pixels` passing; the
+layout-reuse scenarios have no pixel test, so compare that update's pixels
+with a full draw before repinning. Say in the commit which counts moved
 and why.
 
 ### Pinned values, as first pinned
@@ -107,15 +109,15 @@ What the pins show on main today (measurements, not targets):
   `elements_restyled` grows by 260 (13 elements a row) and `boxes_built` by
   360. Its `layout_calls` grow by 831 and `boxes_laid_out` by 402, more
   than the boxes it builds; that extra layout is not explained yet.
-- An update with nothing changed makes one layout call and does nothing
-  else.
+- An update with nothing changed makes one layout call; every other pinned
+  count is 0.
 - A changed name does the same work at 80 and 160 orders: no other row is
   laid out again.
 - Narrowing the window lays every row out again, so its work grows with the
   rows: `boxes_laid_out` grows by 800 and `layout_calls` by 3120 for 80 more
   orders.
 
-The sizes are 80 and 160 because both put the orders list in lane frames,
+The sizes (`FEW` and `MANY` in `work_counts.rs`) are 80 and 160 because both put the orders list in lane frames,
 as the benchmark's 3000 orders do. At 40 orders a hide leaves 30 rows and
 the lane is not framed (`lanes_framed` 0, damage declined `FramesMoved`),
 so every moved box is painted again (553 boxes); at 44 orders and above the
@@ -133,8 +135,9 @@ of 0.
 Test profile (`opt-level = 1`, `Cargo.toml` `[profile.test]`), 12 logical
 CPUs. The 12 tests matching `work` take 0.004 s to 1.4 s each. Run in
 parallel on their own, they finished in 0.74 s to 1.71 s wall time over 20
-runs. With the click filter alone (5 tests), the range was 0.60 s to
-0.99 s.
+runs. In S1 (on af767492) the click filter's 5 tests at the time (the
+failure-line test has since moved to `work_counts_tests.rs`) took 0.60 s
+to 0.99 s.
 
 ### Deliberate regressions
 

@@ -11,6 +11,17 @@ use vapors_elements::UpdateCounts;
 /// (`ui/order_row.wisp`).
 const ROW_CLASSES: [&str; 6] = ["order-row", "cell", "order-avatar", "pill", "track", "fill"];
 
+/// The two page sizes every scenario is pinned at: twice the orders, so a
+/// count that grows with the rows kept rather than the rows changed shows
+/// as a difference between the two pins. Both put the orders list in lane
+/// frames, as the benchmark's 3000 orders do: at 40 orders a hide leaves
+/// 30 rows, the lane is not framed (`lanes_framed` 0, damage declined
+/// `FramesMoved`) and every moved box is painted again, a case the
+/// benchmark never meets.
+pub(super) const FEW: usize = 80;
+/// See [`FEW`].
+pub(super) const MANY: usize = 160;
+
 /// Where a scenario family's pins live and the tests that hold them, for
 /// failure messages.
 pub(super) struct Pins {
@@ -95,9 +106,12 @@ impl Work {
 /// metric, both values, whether it rose or fell, the fix and the command
 /// that reproduces it. A count can fall because a fast path was declined
 /// (`children_edited` 1 to 0) as well as because work was saved, so a
-/// fall is repinned only once the change is understood, the boxes tests
-/// pass and, for a paint count, `gpu_filter_band_pixels` passes;
-/// `docs/perf/microbench.md` says what each count means.
+/// fall is repinned only once the change is understood and the boxes
+/// tests pass. A fall in a paint count also needs a pixel check: for the
+/// click filter `gpu_filter_band_pixels` passing; the layout-reuse
+/// scenarios have no pixel test, so a pixel comparison of that update
+/// with a full draw first. `docs/perf/microbench.md` says what each count
+/// means.
 pub(super) fn differences(pins: &Pins, scenario: &str, pinned: &Work, seen: &Work) -> Vec<String> {
     let fix = format!(
         "fix: find what changed this update's work, or repin {} in {} and say in the commit \
