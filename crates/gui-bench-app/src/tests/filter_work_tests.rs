@@ -3,6 +3,7 @@
 //! every run of one build (same-build spread recorded in
 //! `docs/perf/microbench.md`).
 use super::*;
+use crate::tests::work_counts::{assert_pinned, assert_same_boxes};
 
 /// The two page sizes: twice the orders, so a count that grows with the
 /// rows kept rather than the rows changed shows as a difference between
@@ -97,59 +98,16 @@ const SHOW: [(usize, Work); 2] = [
     ),
 ];
 
-/// Fails with every difference of every size at once, and the counts
-/// seen, so one run gives all the values a repin needs.
-fn assert_pinned(scenario: &str, pins: [(usize, Work); 2], run: impl Fn(usize) -> Work) {
-    let mut found = Vec::new();
-    for (orders, pinned) in pins {
-        let seen = run(orders);
-        assert_named_covers(&pinned, &seen);
-        let lines = differences(&format!("{scenario}, {orders} orders"), &pinned, &seen);
-        if !lines.is_empty() {
-            found.extend(lines);
-            found.push(format!("seen at {orders} orders: {seen:?}"));
-        }
-    }
-    assert!(found.is_empty(), "{}", found.join("\n"));
-}
-
-/// [`differences`] reads the counts through `Work::named`; this holds it
-/// to `Work`'s own equality, so a field left out of `named` fails here
-/// when it differs from its pin.
-fn assert_named_covers(pinned: &Work, seen: &Work) {
-    assert_eq!(
-        pinned == seen,
-        differences("", pinned, seen).is_empty(),
-        "Work::named leaves out a field of Work that differs: add it to `named` in \
-         filter_work.rs, then rerun `cargo nextest run -p vapors-gui-bench-app filter_work`\n\
-         pinned {pinned:?}\nseen {seen:?}"
-    );
-}
-
 #[test]
 fn a_hide_does_its_pinned_work_at_each_size() {
     // Given, When, Then: a hide at each size
-    assert_pinned("hide", HIDE, |orders| hidden(orders).0);
+    assert_pinned(&PINS, "hide", &HIDE, |orders| hidden(orders).0);
 }
 
 #[test]
 fn a_show_does_its_pinned_work_at_each_size() {
     // Given, When, Then: the show after a hide at each size
-    assert_pinned("show", SHOW, |orders| shown_again(orders).0);
-}
-
-/// Fails naming the first class whose boxes differ, the fix and the command.
-fn assert_same_boxes(clicked: &Mounted, fresh: &Mounted) {
-    let (seen, want) = (row_boxes(clicked), row_boxes(fresh));
-    let first = seen.iter().zip(&want).find(|(a, b)| a != b);
-    if let Some(((class, got), (_, expected))) = first {
-        panic!(
-            "the order rows' .{class} boxes after the click differ from a fresh layout's: \
-             the click left work undone or did it wrongly; fix the update so its boxes match, \
-             then rerun `cargo nextest run -p vapors-gui-bench-app filter_work`\n\
-             after the click: {got:?}\nfresh: {expected:?}"
-        );
-    }
+    assert_pinned(&PINS, "show", &SHOW, |orders| shown_again(orders).0);
 }
 
 #[test]
@@ -161,7 +119,7 @@ fn a_hide_leaves_the_rows_where_a_fresh_layout_puts_them() {
     let fresh = first_shown(FEW, false);
 
     // Then
-    assert_same_boxes(&clicked, &fresh);
+    assert_same_boxes(&PINS, "the click", &clicked, &fresh);
 }
 
 #[test]
@@ -173,30 +131,5 @@ fn a_show_leaves_the_rows_where_a_fresh_layout_puts_them() {
     let fresh = first_shown(FEW, true);
 
     // Then
-    assert_same_boxes(&clicked, &fresh);
-}
-
-#[test]
-fn a_count_that_differs_names_the_metric_both_values_and_the_command() {
-    // Given
-    let pinned = HIDE[0].1;
-    let seen = Work {
-        boxes_laid_out: pinned.boxes_laid_out + 7,
-        ..pinned
-    };
-
-    // When
-    let found = differences("hide, 80 orders", &pinned, &seen);
-
-    // Then
-    assert_eq!(
-        found,
-        vec![
-            "hide, 80 orders: boxes_laid_out pinned 69, seen 76 (rose); fix: find what changed this update's \
-             work, or repin HIDE/SHOW in filter_work_tests.rs and say in the commit which \
-             counts moved and why (docs/perf/microbench.md); reproduce: cargo nextest run -p \
-             vapors-gui-bench-app filter_work"
-                .to_owned()
-        ]
-    );
+    assert_same_boxes(&PINS, "the click", &clicked, &fresh);
 }
