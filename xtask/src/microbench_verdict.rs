@@ -7,12 +7,14 @@
 use crate::microbench_line::Line;
 
 /// The largest rise of a scenario's instructions over the base's that
-/// passes, in hundredths of a percent. Set from the A/A spread measured
-/// in S3 (docs/perf/microbench.md, "Layer 2 noise").
-pub const MAX_RISE_BP: u64 = 100;
+/// passes, in hundredths of a percent: about twice the largest difference
+/// five A/A runs showed, 13 bp (2026-12-18, docs/perf/microbench.md,
+/// "Layer 2 noise").
+pub const MAX_RISE_BP: u64 = 30;
 
 /// The largest spread of one side's round medians that is judged, in
-/// hundredths of a percent: wider, and the verdict is withheld.
+/// hundredths of a percent: wider, and the verdict is withheld. About
+/// twice the largest the same runs showed, 24 bp.
 pub const MAX_SPREAD_BP: u64 = 50;
 
 /// One side's rounds of one scenario, summarised.

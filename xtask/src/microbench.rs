@@ -27,8 +27,9 @@ const RUNS: &str = "15";
 /// round swapped every round so neither side always runs first.
 const ROUNDS: usize = 4;
 
-/// One process's five scenarios: set from S3's measured run time.
-const RUN_DEADLINE: Duration = Duration::from_mins(10);
+/// One process's five scenarios: the slowest of 48 measured took 40.8 s,
+/// under load (2026-12-18, docs/perf/microbench.md, "Layer 2 cost").
+const RUN_DEADLINE: Duration = Duration::from_mins(3);
 
 /// Runs the comparison, ending with the verdict line.
 pub fn run(base: Option<&str>, reporter: &Reporter) -> ExitCode {

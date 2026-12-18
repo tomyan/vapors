@@ -10,8 +10,10 @@ use crate::report::Reporter;
 use crate::steps::Step;
 use crate::{ci, gate};
 
-/// The judged build of vapors-perf took 208 s with no cache and 18 s
-/// warm (`scaling.rs`, 2026-11-16); 30 minutes is as `scaling` allows.
+/// The judged build of vapors-microbench took 211 s into the base's empty
+/// target and 94 s in the tree after a change to vapors-elements
+/// (2026-12-18, sccache holding the dependencies); 30 minutes is as
+/// `scaling` allows, for a build with an empty cache.
 const BUILD_DEADLINE: Duration = Duration::from_mins(30);
 /// The base's worktree, reused between runs, under the home directory's
 /// `.cache` as every worktree's target is (CLAUDE.md, "Builds").

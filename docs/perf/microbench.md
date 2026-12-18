@@ -237,13 +237,50 @@ reproduce it. The verdict is **withheld** when either side's spread is over
 
 ### Layer 2 noise
 
-Not yet measured: A/A runs (the same revision as base and tree), quiet and
-under load, set `MAX_RISE_BP` and `MAX_SPREAD_BP`. Until then those
-constants are placeholders and the command is not to be relied on.
+Measured on 2026-12-18 at 0bfb2ae1, with `cargo xtask microbench --base HEAD`
+(the same commit as base and tree, each built in its own target). There were
+five A/A runs: three on a quiet machine (no other cargo or rustc, xtask's
+quiet held) and two under six busy loops, one per physical core. One
+Claude process, pid 1170, ran throughout (logs in the action's local
+folder, `s3-aa/`).
+
+| | largest difference, tree against base | largest spread of one side's round medians |
+|---|---|---|
+| quiet (3 runs) | 10 bp (hide, +0.10%) | 21 bp (hide) |
+| loaded (2 runs) | 13 bp (hide, −0.13%) | 14 bp (hide) |
+
+Show, renamed and narrowed stayed within 1 bp. Unchanged (about 21,000
+instructions) moved by at most 7 instructions (3 bp). Every run passed, and
+each scenario's work counts were the same in every round.
+
+`MAX_RISE_BP` is 30, about twice the largest difference. `MAX_SPREAD_BP` is 50,
+about twice the largest spread (24 bp, on the regressed side of the A/B
+below). Wall time moved more: in one loaded run narrowed's wall median was
+62.7 ms on the base and 46.5 ms on the tree, the same commit. It is not
+judged.
+
+A deliberate regression, a loop of 2000 `black_box` calls in
+`Lane::child_removed` (`crates/elements/src/layout/lane.rs`), on the hide's
+path, leaves every work count unchanged. Layer 1
+passes on it. `cargo xtask microbench --base 0bfb2ae1` failed:
+
+```
+hide         207518690    213218177    +2.74%       9/24           46559/47496              ROSE       -
+microbench: hide instructions rose 2.74% (base 207518690, tree 213218177), over the 100 bp allowed; fix: find what the change makes this update do (its work counts above, cargo nextest run -p vapors-gui-bench-app work); reproduce: cargo xtask microbench --base 0bfb2ae1
+microbench: fail 0bfb2ae1..860f992b
+```
+
+That run's limit was the placeholder of 100 bp, which the A/A runs then
+replaced with 30. The other four scenarios held.
 
 ### Layer 2 cost
 
-Not yet measured.
+A run takes about 4.7 minutes on a quiet machine with both builds up to date
+(283 s and 282 s). Each of its 8 processes takes 35 to 36 s (the slowest of
+48 took 40.8 s, under load). It takes 5.7 minutes under the load above. The
+first run on a machine also builds the base into its own target: 211 s,
+508 s in all. After a change to vapors-elements, the tree's rebuild took 94 s.
+None of this is in ci or the gate.
 
 ## Timings on a reserved core (planned, S4)
 
