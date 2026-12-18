@@ -18,7 +18,7 @@ use crate::layout::{LaneCounts, Written};
 
 /// The holder every case's boxes are placed in: its left border and
 /// padding move the area its boxes are placed against off its corner.
-const HOLDER: &str = ".holder { position: relative; width: 240px; height: 90px; \
+pub(super) const HOLDER: &str = ".holder { position: relative; width: 240px; height: 90px; \
     border-left: 3px solid; padding: 2px 4px; }\n\
     .plain { position: absolute; left: 5px; top: 7px; }\n\
     .inner { position: absolute; left: 400px; top: 300px; width: 10px; height: 10px; }\n";
@@ -88,43 +88,9 @@ fn a_box_placed_directly_is_placed_as_taffy_places_it() {
     }
 }
 
-#[test]
-fn a_right_to_left_holder_is_placed_by_taffy() {
-    // Given: a holder whose style says right to left, which no CSS
-    // property sets yet
-    let css = format!("{HOLDER}.case {{ position: absolute; left: 1px; top: 2px; }}");
-    let rtl = |tree: &mut BoxTree<'_>, [holder, _]: [usize; 2]| {
-        style_of(tree, holder).direction = taffy::Direction::Rtl;
-    };
-
-    // When
-    let directly = placed_with(&css, true, rtl);
-
-    // Then
-    assert!(!directly.direct);
-    assert_eq!(directly.placing, placed_with(&css, false, rtl).placing);
-}
-
-#[test]
-fn a_box_with_scroll_bars_is_placed_with_them_as_taffy_places_it() {
-    // Given: scroll bars of a width, which no CSS property sets yet
-    let css =
-        format!("{HOLDER}.case {{ position: absolute; left: 1px; top: 2px; overflow: scroll; }}");
-    let wide = |tree: &mut BoxTree<'_>, [_, case]: [usize; 2]| {
-        style_of(tree, case).scrollbar_width = 15.0;
-    };
-
-    // When
-    let directly = placed_with(&css, true, wide);
-
-    // Then
-    assert!(directly.direct);
-    assert_eq!(directly.placing, placed_with(&css, false, wide).placing);
-}
-
 /// What placing the holder's boxes wrote.
 #[derive(Debug, PartialEq)]
-struct Placing {
+pub(super) struct Placing {
     layouts: Vec<Layout>,
     asked: Vec<Asks>,
     hoisted: Vec<usize>,
@@ -132,9 +98,9 @@ struct Placing {
     overflow: Rect<f32>,
 }
 
-struct Outcome {
-    direct: bool,
-    placing: Placing,
+pub(super) struct Outcome {
+    pub(super) direct: bool,
+    pub(super) placing: Placing,
 }
 
 /// The page styled by `css` laid out, then its holder laid out again
@@ -145,16 +111,20 @@ fn placed(css: &str, direct: bool) -> Outcome {
 }
 
 /// As `placed`, with the boxes first changed by `restyle`, given the
-/// holder's and the case's slots.
-fn placed_with(css: &str, direct: bool, restyle: fn(&mut BoxTree<'_>, [usize; 2])) -> Outcome {
+/// holder's, the case's and the case's inner box's slots.
+pub(super) fn placed_with(
+    css: &str,
+    direct: bool,
+    restyle: fn(&mut BoxTree<'_>, [usize; 3]),
+) -> Outcome {
     let mut built = None;
     let mut doc = page(css, |doc, body| {
         let node = element(doc, body, "holder", None);
         element(doc, node, "flow", Some("in flow"));
         let case = element(doc, node, "case", Some("Refunded order"));
-        element(doc, case, "inner", None);
+        let inner = element(doc, case, "inner", None);
         element(doc, node, "plain", Some("1,204"));
-        built = Some([node, case]);
+        built = Some([node, case, inner]);
     });
     let slots = built
         .expect("built")
@@ -165,7 +135,7 @@ fn placed_with(css: &str, direct: bool, restyle: fn(&mut BoxTree<'_>, [usize; 2]
     })
 }
 
-fn style_of<'a>(tree: &'a mut BoxTree<'_>, slot: usize) -> &'a mut taffy::Style {
+pub(super) fn style_of<'a>(tree: &'a mut BoxTree<'_>, slot: usize) -> &'a mut taffy::Style {
     std::rc::Rc::make_mut(&mut tree.boxes[slot].style)
 }
 
@@ -237,3 +207,6 @@ fn on_tree<T>(doc: &mut Document, ask: impl FnOnce(&mut BoxTree<'_>) -> T) -> T 
         alike: Alike::default(),
     })
 }
+
+#[path = "tree_oof_restyled_tests.rs"]
+mod restyled;

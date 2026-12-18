@@ -86,10 +86,10 @@ impl BoxTree<'_> {
             }
             let output = tree.in_scroll_frame(usize::from(id), |tree| {
                 let mut output = tree.dispatch(id, inputs, block);
-                let placed = |tree: &mut Self, output: &mut LayoutOutput| {
-                    tree.lanes_enabled && tree.place_oof_directly(id, output)
-                };
-                if inputs.run_mode == RunMode::PerformLayout && !placed(tree, &mut output) {
+                let laying_out = inputs.run_mode == RunMode::PerformLayout;
+                let placed =
+                    laying_out && tree.lanes_enabled && tree.place_oof_directly(id, &mut output);
+                if laying_out && !placed {
                     compute_oof_layout(tree, id, &mut output);
                 }
                 output
