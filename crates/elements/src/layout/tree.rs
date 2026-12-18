@@ -36,7 +36,8 @@ pub(crate) struct BoxTree<'f> {
     pub(crate) disowned: usize,
     /// The lanes beside the boxes (`lane.rs`), and whether a block
     /// container may be laid out by one: not in the debug check's
-    /// fresh layout, which compares a lane with Taffy.
+    /// fresh layout, which compares a lane with Taffy. That layout
+    /// also places every absolute box by Taffy (`tree_oof.rs`).
     pub(crate) lanes: &'f mut Lanes,
     pub(crate) lanes_enabled: bool,
     /// Slots built this update or whose cache this layout cleared, each
@@ -85,7 +86,10 @@ impl BoxTree<'_> {
             }
             let output = tree.in_scroll_frame(usize::from(id), |tree| {
                 let mut output = tree.dispatch(id, inputs, block);
-                if inputs.run_mode == RunMode::PerformLayout {
+                let placed = |tree: &mut Self, output: &mut LayoutOutput| {
+                    tree.lanes_enabled && tree.place_oof_directly(id, output)
+                };
+                if inputs.run_mode == RunMode::PerformLayout && !placed(tree, &mut output) {
                     compute_oof_layout(tree, id, &mut output);
                 }
                 output
@@ -245,3 +249,5 @@ impl LayoutPartialTree for BoxTree<'_> {
 pub(super) mod cache;
 #[path = "tree_containers.rs"]
 mod containers;
+#[path = "tree_oof.rs"]
+mod oof;
