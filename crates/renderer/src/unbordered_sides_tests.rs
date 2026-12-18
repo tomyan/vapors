@@ -62,12 +62,21 @@ fn cases() -> Vec<Quad> {
             [0.0, 0.5, 0.0, 0.0],
             [0.0; 4],
         ),
-        // translucent, rounded, bordered on the left: two corners between unbordered sides
+        // translucent, bordered on the left, its two corners between unbordered sides rounded
+        // (a rounded corner where a border meets none is refused upstream: `decoration.rs`)
         bordered(
             [4.25, 8.5, 58.75, 52.25],
             [10, 20, 200, 128],
             [0.0, 0.0, 0.0, 3.0],
-            [6.0; 4],
+            [0.0, 6.0, 6.0, 0.0],
+        ),
+        // transparent, top and left bordered alike with a rounded corner between them, and a
+        // rounded corner between the two unbordered sides
+        bordered(
+            [3.5, 5.25, 60.75, 57.5],
+            [0, 0, 0, 0],
+            [2.0, 0.0, 0.0, 2.0],
+            [5.0, 0.0, 4.0, 0.0],
         ),
         // opaque, bordered on all but the top
         bordered(

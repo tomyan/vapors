@@ -86,7 +86,10 @@ fn border_color(in: Out) -> vec4<f32> {
 // that edge, a box bordered on some sides drew a faint line in its
 // border colour within half a pixel inside each unbordered edge that
 // fell off pixel centres. With every side bordered this is
-// `rounded_distance` exactly.
+// `rounded_distance` exactly. A rounded corner has both of its sides
+// bordered alike or neither: the element tree refuses one where a
+// border meets none (`decoration.rs`), so keeping an arc when either
+// side is bordered is keeping it when both are.
 fn inner_edge_distance(p: vec2<f32>, inner: vec4<f32>, radii: vec4<f32>, border: vec4<f32>) -> f32 {
     let bordered = border > vec4(0.0); // top, right, bottom, left
     let sides = vec4(inner.y - p.y, p.x - inner.z, p.y - inner.w, inner.x - p.x);
