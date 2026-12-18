@@ -8,6 +8,13 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
+# The dashboard and list as a library, so vapors-perf's `vapors-microbench`
+# can drive the microbench's scenarios (`src/microbench.rs`); the binary
+# is `main.rs`, unchanged in behaviour.
+[lib]
+name = "vapors_gui_bench_app"
+path = "src/lib.rs"
+
 [[bin]]
 name = "vapors-bench"
 path = "src/main.rs"

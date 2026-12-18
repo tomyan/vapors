@@ -3,6 +3,7 @@
 //! layout.
 use super::*;
 use crate::dashboard::WINDOW;
+use crate::microbench::NARROW;
 use crate::tests::work_counts::{FEW, MANY, assert_pinned, assert_same_boxes};
 
 // Pinned from the first run on 781b98c1 with this file, 2026-12-18.
@@ -151,7 +152,7 @@ fn nothing_changed_leaves_the_rows_where_a_fresh_layout_puts_them() {
     let (_, again) = unchanged(FEW);
 
     // When
-    let fresh = first_laid_out(FEW, false, WINDOW.0);
+    let fresh = first_laid_out_at(FEW, WINDOW.0);
 
     // Then
     assert_same_boxes(&PINS, "nothing changed", &again, &fresh);
@@ -163,7 +164,7 @@ fn a_changed_name_leaves_the_rows_where_a_fresh_layout_puts_them() {
     let (_, renamed) = renamed(FEW);
 
     // When
-    let fresh = first_laid_out(FEW, true, WINDOW.0);
+    let fresh = first_laid_out_renamed(FEW);
 
     // Then
     assert_same_boxes(&PINS, "the name change", &renamed, &fresh);
@@ -175,7 +176,7 @@ fn narrowing_leaves_the_rows_where_a_fresh_layout_puts_them() {
     let (_, narrow) = narrowed(FEW);
 
     // When
-    let fresh = first_laid_out(FEW, false, NARROW);
+    let fresh = first_laid_out_at(FEW, NARROW);
 
     // Then
     assert_same_boxes(&PINS, "the narrowing", &narrow, &fresh);

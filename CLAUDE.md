@@ -36,6 +36,13 @@ cargo xtask test          one tier (default unit)
 cargo xtask scaling       vapors-perf's scaling judge (`--scaling all`, every change),
                           built with the judged profile (release, one codegen unit) on a
                           clean tree; ends `scaling: pass|fail <sha>`
+cargo xtask microbench [--base <rev>]
+                          the microbench's instructions per scenario (docs/perf/microbench.md),
+                          judged build, base (merge-base with origin/main by default, in
+                          ~/.cache/xtask-microbench-base) against this clean tree in
+                          alternating rounds; ends `microbench: pass|fail|withheld`; wall
+                          time printed, never judged. Its layer 1 gates in the unit tier:
+                          cargo nextest run -p vapors-gui-bench-app work
 scripts/nightly-scaling.sh [--install]
                           that judge on origin/main in ~/.cache/w-nightly/vapors, a GitHub
                           issue per failing change, closed when it passes; --install writes

@@ -89,6 +89,11 @@ mod layers_graph;
 mod load;
 mod load_wait;
 mod lock_owner;
+mod microbench;
+mod microbench_build;
+mod microbench_line;
+mod microbench_table;
+mod microbench_verdict;
 mod pixels;
 mod precompress;
 mod priority;
@@ -282,6 +287,7 @@ fn main() -> ExitCode {
         Command::Gate { pr: Some(number) } => return gate_pr_real::run(number),
         Command::Queue { dry_run } => return queue::run(dry_run),
         Command::Scaling => return scaling::run(&reporter),
+        Command::Microbench { base } => return microbench::run(base.as_deref(), &reporter),
         Command::Quiet { args } => return quiet_command::run(&args),
         Command::Lint => match steps::lint() {
             Ok(steps) => steps,

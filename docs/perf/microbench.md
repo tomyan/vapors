@@ -13,9 +13,11 @@ There are two layers, kept apart:
    come from the dashboard's bundled DejaVu fonts (`fonts.rs`), with system
    fonts only as a fallback for missing glyphs; they were measured on one
    machine.
-2. **Release timings and instruction counts, which are advisory.**
-   `cargo xtask microbench` (slices S3 and S4, not built yet) compares the
-   base revision with the tree. It never fails ci.
+2. **Instruction counts and timings in a release build, on demand.**
+   `cargo xtask microbench` compares the base revision with the tree and
+   fails when a scenario's instructions rise past a limit set from their
+   measured noise. Wall time is printed and never judged. No ci step runs
+   it: GitHub's runners have no PMU.
 
 ## Layer 1: work counters
 
@@ -23,7 +25,9 @@ Run: `cargo nextest run -p vapors-gui-bench-app work` for every scenario,
 or `filter_work` or `layout_work` for one family.
 
 The tests mount the real dashboard headless, as gui-bench's `app` scenario
-does, at 80 and 160 orders. There are two families:
+does, at 80 and 160 orders. The scenarios are in the library
+(`crates/gui-bench-app/src/microbench.rs`, `Scenario`), so layer 2 runs the
+same updates. There are two families:
 
 - **Click filter** (`crates/gui-bench-app/src/tests/filter_work.rs`, pins in
   `filter_work_tests.rs`): the "Refunded" checkbox clicked as the
@@ -45,13 +49,14 @@ Each scenario has two tests:
   pins.
 - **Every order row's border boxes equal those of a dashboard first laid out
   in the same state**, at 80 orders, for the `.order-row`, `.cell`,
-  `.order-avatar`, `.pill`, `.track` and `.fill` boxes. This checks layout
+  `.order-number`, `.order-avatar`, `.order-name`, `.pill`, `.track`,
+  `.fill` and `.order-amount` boxes. This checks layout
   and placement only, not paint. For the click filter,
   `gpu_filter_band_pixels.rs` (gpu tier, at 120 orders) holds each hide and
   show frame to a full draw of the same state.
 
-The shared code is in `work_counts.rs`: the counts (`Work`), the failure
-lines and the boxes comparison.
+The counts are `microbench::Work` (`microbench_work.rs`); the failure lines
+and the boxes comparison are in `tests/work_counts.rs`.
 
 | count | what it is (`UpdateCounts`, `crates/elements/src/update_counts.rs`) |
 |---|---|
@@ -85,7 +90,8 @@ and why.
 
 The current pins are the `HIDE`/`SHOW` and `UNCHANGED`/`RENAMED`/`NARROWED`
 constants; this table is a snapshot from when each was first pinned (click
-filter at af767492, layout reuse at 781b98c1, both 2026-12-18).
+filter at af767492, layout reuse at 781b98c1, both 2026-12-18). Every pin
+held unchanged on c938e511 (#750, absolute boxes placed directly).
 
 | scenario | rows | restyled | built | layout calls | laid out | edited | declined | splices | walks | placed | painted | shifted | items |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -117,12 +123,12 @@ What the pins show on main today (measurements, not targets):
   rows: `boxes_laid_out` grows by 800 and `layout_calls` by 3120 for 80 more
   orders.
 
-The sizes (`FEW` and `MANY` in `work_counts.rs`) are 80 and 160 because both put the orders list in lane frames,
-as the benchmark's 3000 orders do. At 40 orders a hide leaves 30 rows and
-the lane is not framed (`lanes_framed` 0, damage declined `FramesMoved`),
-so every moved box is painted again (553 boxes); at 44 orders and above the
-lane is framed and a hide paints 2 boxes. The benchmark never meets that
-40-order case, so it is not pinned.
+The sizes (`FEW` and `MANY` in `work_counts.rs`) are 80 and 160 because both
+put the orders list in lane frames, as the benchmark's 3000 orders do. At 40
+orders a hide leaves 30 rows and the lane is not framed (`lanes_framed` 0,
+damage declined `FramesMoved`), so every moved box is painted again (553
+boxes); at 44 orders and above the lane is framed and a hide paints 2 boxes.
+The benchmark never meets that 40-order case, so it is not pinned.
 
 ### Noise
 
@@ -176,16 +182,18 @@ tests pass again.
   count. Three breaks meant to leave kept rows at stale positions after a
   hide did not reach the boxes test:
   - placing only the first child in `LaneView::each_offset_from`
-    (`layout/lane_view.rs`);
-  - keeping the old rect of a kept framed box in `placement_walk.rs` `put`.
+    (`layout/lane_view.rs`) passed with unchanged counts: that code is not
+    on this path;
+  - keeping the old rect of a kept framed box in `placement_walk.rs` `put`
+    also passed with unchanged counts;
+  - leaving a removed row in the lane tree in `Lane::child_removed`
+    (`layout/lane.rs`) was caught first by the elements crate's own debug
+    check (`layout/layout_check.rs:141`), which panicked in all four
+    click-filter scenario tests.
 
-  Both of those passed with unchanged counts, so that code is not on this
-  path. The third, leaving a removed row in the lane tree in
-  `Lane::child_removed` (`layout/lane.rs`), was caught first by the
-  elements crate's own debug check (`layout/layout_check.rs:141`), which
-  panicked in all four click-filter scenario tests. So a stale-position
-  break in vapors has not yet been shown failing the boxes test itself;
-  the comparison has been shown to fail on same-count boxes that differ.
+  So a stale-position break in vapors has not yet been shown failing the
+  boxes test itself; the comparison has been shown to fail on same-count
+  boxes that differ.
 - **A count missing from the failure lines** (`filter_work.rs`, before it
   moved to `work_counts.rs`): `assert_pinned` also checks that `Work`'s own
   equality agrees with the per-count lines. So a field added to `Work` but
@@ -193,12 +201,98 @@ tests pass again.
   `named` reading `scene_items_built` as 0, with that pin off by one, failed
   "Work::named leaves out a field of Work that differs".
 
-## Layer 2: `cargo xtask microbench` (planned, S3 and S4)
+## Layer 2: `cargo xtask microbench`
 
-The command will build the base revision and the tree with the `judged`
-profile and print the counts above side by side with instruction counts.
-It will exit non-zero when an instruction count rises above a threshold
-set from the measured A/A spread; no ci step gates on it. Wall-clock
-timings will be printed as advisory only. They will run on one reserved
-physical core in a window the coordinator grants, never during a P2
-round.
+Run, on a branch with its changes committed: `cargo xtask microbench`, or
+`cargo xtask microbench --base <rev>` to compare with another revision than
+the merge-base with origin/main.
+
+The command:
+
+1. Refuses a tree with changes, as `cargo xtask scaling` does.
+2. Checks the base out in its own worktree, `~/.cache/xtask-microbench-base`
+   (made on first use, reused after, refused if it has changes), with its
+   own target directory there.
+3. Builds `vapors-microbench` (`crates/perf/src/microbench_main.rs`) with the
+   judged profile (release, one codegen unit) in the tree and at the base.
+4. Runs the two in alternating rounds, swapping which runs first each round.
+   Each process runs every scenario of layer 1 on 3000 orders, the
+   benchmark's page: 2 warmup runs, then 15 kept. Each run prepares a fresh
+   dashboard and then counts the instructions (this thread, user space,
+   Linux perf events) and the wall time around the scenario's update alone
+   (`Prepared::act`). A run whose work counts differ from the first run's is
+   refused.
+5. Prints a row per scenario: the median over rounds of each round's
+   instruction median for base and tree (nearest rank, so of 4 rounds the
+   lower middle one), the change, each side's spread
+   (the round medians' range over their median), the wall medians, the
+   verdict and the work counts that moved.
+6. Ends `microbench: pass|fail|withheld <base>..<tree>`. It exits 1 unless it
+   passed.
+
+A scenario **fails** when the tree's instructions are more than `MAX_RISE_BP`
+hundredths of a percent above the base's (`xtask/src/microbench_verdict.rs`).
+Its line names the scenario, both counts, the limit and the command to
+reproduce it. The verdict is **withheld** when either side's spread is over
+`MAX_SPREAD_BP`; that check comes first, so a regression measured on a noisy
+machine reads `withheld`, which also exits 1. The rise is rounded down to
+whole hundredths of a percent before the comparison. Wall time never decides
+anything.
+
+The command refuses rounds whose scenarios differ between base and tree, lines
+that ran other orders or runs than it asked for, and a round that counted 0
+instructions. Two runs at once would share the base worktree, and the second
+would check out its own base under the first; nothing stops that yet, so run
+one at a time.
+
+### Layer 2 noise
+
+Measured on 2026-12-18 at 0bfb2ae1, with `cargo xtask microbench --base HEAD`
+(the same commit as base and tree, each built in its own target). There were
+five A/A runs: three on a quiet machine (no other cargo or rustc, xtask's
+quiet held) and two under six busy loops, one per physical core. One
+Claude process, pid 1170, ran throughout (logs in the action's local
+folder, `s3-aa/`).
+
+| | largest difference, tree against base | largest spread of one side's round medians |
+|---|---|---|
+| quiet (3 runs) | 10 bp (hide, +0.10%) | 21 bp (hide) |
+| loaded (2 runs) | 13 bp (hide, −0.13%) | 14 bp (hide) |
+
+Show, renamed and narrowed stayed within 1 bp. Unchanged (about 21,000
+instructions) moved by at most 7 instructions (3 bp). Every run passed, and
+each scenario's work counts were the same in every round.
+
+`MAX_RISE_BP` is 30, about twice the largest difference. `MAX_SPREAD_BP` is 50,
+about twice the largest spread (24 bp, on the regressed side of the A/B
+below). Wall time moved more: in one loaded run narrowed's wall median was
+62.7 ms on the base and 46.5 ms on the tree, the same commit. It is not
+judged.
+
+A deliberate regression, a loop of 2000 `black_box` calls in
+`Lane::child_removed` (`crates/elements/src/layout/lane.rs`), on the hide's
+path, leaves every work count unchanged. Layer 1
+passes on it. `cargo xtask microbench --base 0bfb2ae1` failed:
+
+```
+hide         207518690    213218177    +2.74%       9/24           46559/47496              ROSE       -
+microbench: hide instructions rose 2.74% (base 207518690, tree 213218177), over the 100 bp allowed; fix: find what the change makes this update do (its work counts above, cargo nextest run -p vapors-gui-bench-app work); reproduce: cargo xtask microbench --base 0bfb2ae1
+microbench: fail 0bfb2ae1..860f992b
+```
+
+That run's limit was the placeholder of 100 bp, which the A/A runs then
+replaced with 30. The other four scenarios held.
+
+### Layer 2 cost
+
+A run takes about 4.7 minutes on a quiet machine with both builds up to date
+(283 s and 282 s). Each of its 8 processes takes 35 to 36 s (the slowest of
+48 took 40.8 s, under load). It takes 5.7 minutes under the load above. The
+first run on a machine also builds the base into its own target: 211 s,
+508 s in all. After a change to vapors-elements, the tree's rebuild took 94 s.
+None of this is in ci or the gate.
+
+## Timings on a reserved core (planned, S4)
+
+Paired wall-clock timings on one reserved physical core, in a window the
+coordinator grants, never during a P2 round. Advisory only.
