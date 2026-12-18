@@ -1,44 +1,61 @@
 # Microbench: the click-filter hot paths (entry 321, action 174)
 
 Fast local measurements of the work behind the dashboard's click-filter
-interaction, so a change that makes those paths do more work fails within
-minutes rather than in the next timed full-window round. The round stays
-decisive for performance claims; this gives earlier, cheaper signals.
+interaction and its layout reuse, so a change that makes those paths do more
+work fails within minutes rather than in the next timed full-window round.
+The round stays decisive for performance claims; this gives earlier,
+cheaper signals.
 
 There are two layers, kept apart:
 
 1. **Work counters, which gate.** Unit-tier tests that run in `cargo xtask
-   ci`, the gate and the pre-push hook, on any machine (no GPU, no PMU).
+   ci`, the gate and the pre-push hook, with no GPU and no PMU. The counts
+   come from the dashboard's bundled DejaVu fonts (`fonts.rs`), with system
+   fonts only as a fallback for missing glyphs; they were measured on one
+   machine.
 2. **Release timings and instruction counts, which are advisory.**
    `cargo xtask microbench` (slices S3 and S4, not built yet) compares the
    base revision with the tree. It never fails ci.
 
 ## Layer 1: work counters
 
-Run: `cargo nextest run -p vapors-gui-bench-app filter_work`.
+Run: `cargo nextest run -p vapors-gui-bench-app work` for every scenario,
+or `filter_work` or `layout_work` for one family.
 
-The tests (`crates/gui-bench-app/src/tests/filter_work.rs` and
-`filter_work_tests.rs`) mount the real dashboard headless, as gui-bench's
-`app` scenario does. They click the "Refunded" checkbox as the benchmark's
-runner does. Every fourth order from 1 is refunded, so a hide takes out a
-quarter of the order rows and a show puts them back. Hide and show are
-measured apart, at 80 and 160 orders.
+The tests mount the real dashboard headless, as gui-bench's `app` scenario
+does, at 80 and 160 orders. There are two families:
 
-The tests check two things, in separate tests:
+- **Click filter** (`crates/gui-bench-app/src/tests/filter_work.rs`, pins in
+  `filter_work_tests.rs`): the "Refunded" checkbox clicked as the
+  benchmark's runner clicks it. Every fourth order from 1 is refunded, so a
+  hide takes out a quarter of the order rows and a show puts them back.
+  Hide and show are measured apart.
+- **Layout reuse** (`layout_work.rs`, pins in `layout_work_tests.rs`): the
+  dashboard laid out again with nothing changed; after the middle row's
+  customer name is set (`Dom::set_text`) to one longer than any the
+  dashboard generates; and after the window narrows from the spec's 1280 px
+  to 1200 px.
 
-- **The counts of the click's update equal pinned values exactly**, at 80 and
-  160 orders. Every count is exact, so a count that falls fails just as one
-  that rises does. Pinning both sizes means a count that grows with the rows
-  kept, rather than the rows changed, shows as a difference between the pins.
+Each scenario has two tests:
+
+- **The counts of the update equal pinned values exactly**, at 80 and 160
+  orders. Every count is exact, so a count that falls fails just as one that
+  rises does. Pinning both sizes means a count that grows with the rows
+  kept, rather than the rows changed, shows as a difference between the
+  pins.
 - **Every order row's border boxes equal those of a dashboard first laid out
-  in the same filter state**, at 80 orders, for the `.order-row`, `.cell`,
+  in the same state**, at 80 orders, for the `.order-row`, `.cell`,
   `.order-avatar`, `.pill`, `.track` and `.fill` boxes. This checks layout
-  and placement only, not paint. `gpu_filter_band_pixels.rs` (gpu tier)
-  holds each hide and show frame to a full draw of the same state.
+  and placement only, not paint. For the click filter,
+  `gpu_filter_band_pixels.rs` (gpu tier, at 120 orders) holds each hide and
+  show frame to a full draw of the same state.
+
+The shared code is in `work_counts.rs`: the counts (`Work`), the failure
+lines and the boxes comparison.
 
 | count | what it is (`UpdateCounts`, `crates/elements/src/update_counts.rs`) |
 |---|---|
-| `rows_shown` | `.order-row` elements in the document after the click |
+| `rows_shown` | `.order-row` elements in the document after the update |
 | `elements_restyled` | elements the style phase restyled |
 | `boxes_built` | layout boxes built from the styled tree |
 | `layout_calls` | times Taffy asked a box for its layout: cache hits, hidden layouts and reused baseline rows included |
@@ -49,37 +66,58 @@ The tests check two things, in separate tests:
 | `order_walks` | paint order walked over the whole tree (1 or 0) |
 | `boxes_placed` | boxes whose rect layout worked out again |
 | `boxes_painted` | boxes paint drew |
-| `boxes_shifted` | moved boxes whose kept paint was shifted instead of drawn |
+| `boxes_shifted` | boxes that moved or were cut by another clip whose kept paint was shifted instead of drawn |
 | `scene_items_built` | scene items paint built |
 
 A failure prints one line per count that differs: the scenario, the
-metric, the pinned value, the value seen, whether it rose or fell, and the
-command to reproduce it. A count can fall because a fast path was declined
-(`children_edited` 1 to 0), not only because work was saved. Repin a fall
-only once the change is understood, the boxes tests pass and, for a paint
-count (`boxes_painted`, `boxes_shifted`, `scene_items_built`),
-`gpu_filter_band_pixels` passes too. Say in the commit which counts moved
+metric, the pinned value, the value seen, whether it rose or fell, the fix
+(the constants and file to repin) and the command to reproduce it. A count
+can fall because a fast path was declined (`children_edited` 1 to 0), not
+only because work was saved. Repin a fall only once the change is
+understood and the boxes tests pass. A fall in a paint count
+(`boxes_painted`, `boxes_shifted`, `scene_items_built`) also needs a pixel
+check: for the click filter, `gpu_filter_band_pixels` passing; the
+layout-reuse scenarios have no pixel test, so compare that update's pixels
+with a full draw before repinning. Say in the commit which counts moved
 and why.
 
-### Pinned values (af767492, 2026-12-18)
+### Pinned values, as first pinned
+
+The current pins are the `HIDE`/`SHOW` and `UNCHANGED`/`RENAMED`/`NARROWED`
+constants; this table is a snapshot from when each was first pinned (click
+filter at af767492, layout reuse at 781b98c1, both 2026-12-18).
 
 | scenario | rows | restyled | built | layout calls | laid out | edited | declined | splices | walks | placed | painted | shifted | items |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| hide, 80 orders | 60 | 11 | 2 | 686 | 69 | 1 | 0 | 1 | 0 | 72 | 2 | 0 | 4 |
-| hide, 160 orders | 120 | 11 | 2 | 1346 | 129 | 1 | 0 | 1 | 0 | 132 | 2 | 0 | 4 |
-| show, 80 orders | 80 | 263 | 362 | 1019 | 567 | 1 | 0 | 1 | 0 | 371 | 92 | 0 | 55 |
-| show, 160 orders | 160 | 523 | 722 | 1850 | 969 | 1 | 0 | 1 | 0 | 731 | 92 | 0 | 55 |
+| hide, 80 | 60 | 11 | 2 | 686 | 69 | 1 | 0 | 1 | 0 | 72 | 2 | 0 | 4 |
+| hide, 160 | 120 | 11 | 2 | 1346 | 129 | 1 | 0 | 1 | 0 | 132 | 2 | 0 | 4 |
+| show, 80 | 80 | 263 | 362 | 1019 | 567 | 1 | 0 | 1 | 0 | 371 | 92 | 0 | 55 |
+| show, 160 | 160 | 523 | 722 | 1850 | 969 | 1 | 0 | 1 | 0 | 731 | 92 | 0 | 55 |
+| unchanged, 80 | 80 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| unchanged, 160 | 160 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| renamed, 80 | 80 | 0 | 2 | 51 | 21 | 0 | 0 | 0 | 0 | 10 | 3 | 0 | 1 |
+| renamed, 160 | 160 | 0 | 2 | 51 | 21 | 0 | 0 | 0 | 0 | 10 | 3 | 0 | 1 |
+| narrowed, 80 | 80 | 0 | 0 | 3458 | 880 | 0 | 0 | 0 | 0 | 588 | 99 | 128 | 101 |
+| narrowed, 160 | 160 | 0 | 0 | 6578 | 1680 | 0 | 0 | 0 | 0 | 1068 | 179 | 128 | 181 |
 
-On main today a hide asks and places every kept row again: between 80 and
-160 orders, `layout_calls` grows by 660 and `boxes_laid_out` and
-`boxes_placed` by 60, for 60 more rows kept. A show restyles and builds for
-the 20 more rows it puts in: `elements_restyled` grows by 260 (13 elements a
-row) and `boxes_built` by 360. Its `layout_calls` grow by 831 and
-`boxes_laid_out` by 402, more than the boxes it builds; that extra layout
-is not explained yet. These are measurements, not targets. A change that
-removes the per-kept-row work in a hide repins those counts down.
+What the pins show on main today (measurements, not targets):
 
-The sizes are 80 and 160 because both put the orders list in lane frames,
+- A hide asks and places every kept row again: between 80 and 160 orders,
+  `layout_calls` grows by 660 and `boxes_laid_out` and `boxes_placed` by 60,
+  for 60 more rows kept.
+- A show restyles and builds for the 20 more rows it puts in:
+  `elements_restyled` grows by 260 (13 elements a row) and `boxes_built` by
+  360. Its `layout_calls` grow by 831 and `boxes_laid_out` by 402, more
+  than the boxes it builds; that extra layout is not explained yet.
+- An update with nothing changed makes one layout call; every other pinned
+  count is 0.
+- A changed name does the same work at 80 and 160 orders: no other row is
+  laid out again.
+- Narrowing the window lays every row out again, so its work grows with the
+  rows: `boxes_laid_out` grows by 800 and `layout_calls` by 3120 for 80 more
+  orders.
+
+The sizes (`FEW` and `MANY` in `work_counts.rs`) are 80 and 160 because both put the orders list in lane frames,
 as the benchmark's 3000 orders do. At 40 orders a hide leaves 30 rows and
 the lane is not framed (`lanes_framed` 0, damage declined `FramesMoved`),
 so every moved box is painted again (553 boxes); at 44 orders and above the
@@ -88,57 +126,72 @@ lane is framed and a hide paints 2 boxes. The benchmark never meets that
 
 ### Noise
 
-The counts are deterministic: 20 separate runs of one build (20 processes,
-so 20 hash seeds) all passed the exact pins, a spread of 0.
+The counts are deterministic. For each family, 20 separate runs of one
+build (20 processes, so 20 hash seeds) all passed the exact pins: a spread
+of 0.
 
 ### Cost to the test flow
 
-Test profile (`opt-level = 1`, `Cargo.toml` `[profile.test]`), 12 logical CPUs: the five
-tests take 0.004 s to 0.65 s each, about 1.7 s of test time together. Run
-in parallel on their own, they finished in 0.60 s to 0.99 s wall time over
-the 20 runs.
+Test profile (`opt-level = 1`, `Cargo.toml` `[profile.test]`), 12 logical
+CPUs. The 12 tests matching `work` take 0.004 s to 1.4 s each. Run in
+parallel on their own, they finished in 0.74 s to 1.71 s wall time over 20
+runs. In S1 (on af767492) the click filter's 5 tests at the time (the
+failure-line test has since moved to `work_counts_tests.rs`) took 0.60 s
+to 0.99 s.
 
-### Deliberate regressions (S1)
+### Deliberate regressions
 
-Each was applied to `crates/elements/src/layout/child_edits.rs`, run, and
-reverted:
+Each was applied in the file named, run, and reverted; after each, all the
+tests pass again.
 
-- **Show rebuilds every row:** `note_inserted` refuses the child edit, so a
-  show builds the list shallow. `a_show_does_its_pinned_work_at_each_size`
-  failed, naming `children_edited` 1 to 0, `children_edits_declined` 0 to 1,
+- **Show rebuilds every row** (`crates/elements/src/layout/child_edits.rs`,
+  `note_inserted` refuses the child edit, so a show builds the list
+  shallow): `a_show_does_its_pinned_work_at_each_size` failed, naming
+  `children_edited` 1 to 0, `children_edits_declined` 0 to 1,
   `layout_calls` 1019 to 1072 and `boxes_placed` 371 to 431 at 80 orders
-  (1850 to 1971 and 731 to 851 at 160). The hide test passed. Restored: all
-  pass.
-- **Hide rebuilds every row:** `note_removed` refuses the child edit.
-  `a_hide_does_its_pinned_work_at_each_size` failed, naming
+  (1850 to 1971 and 731 to 851 at 160). The hide test passed.
+- **Hide rebuilds every row** (`child_edits.rs`, `note_removed` refuses the
+  child edit): `a_hide_does_its_pinned_work_at_each_size` failed, naming
   `children_edited`, `children_edits_declined` and `layout_calls` 686 to
-  625 at 80 orders. A count can fall while the update does a different
-  kind of work, which is why every count is pinned exactly rather than
-  given only a ceiling. Restored: all pass.
-- **Boxes check not vacuous:** comparing a hide's boxes with a fresh layout
-  that has the refunded orders shown failed on `.order-row`. Restored: passes.
-  That comparison also has a different row count, so a second one keeps the
-  count: the fresh layout laid out again at 1200 px wide failed on
-  `.order-row` (rows 992 px wide after the click, 912 px in the fresh
-  layout). Restored: passes. Three breaks meant to
-  leave kept rows at stale positions after a hide did not reach the boxes
-  test:
-  - placing only the first child in `LaneView::each_offset_from`;
+  625 at 80 orders.
+- **Layout cache never read** (`crates/elements/src/layout/tree.rs`,
+  `lay_out` calls its layout closure directly instead of through
+  `compute_cached_layout`): every count test failed. For example
+  `renamed, 80 orders: boxes_laid_out pinned 21, seen 434`, `unchanged,
+  160 orders: boxes_laid_out pinned 0, seen 2`, `hide, 80 orders:
+  layout_calls pinned 686, seen 9643`. The unchanged boxes test also
+  failed, on a debug check in `frames_lane_meeting.rs:118`.
+- **Isolation check defeated** (`crates/elements/src/layout/isolated.rs`,
+  `isolate` reports every compared box as `Differs`): the renamed, hide
+  and show count tests failed, each on `layout_calls` alone, which fell:
+  51 to 50 renamed, 686 to 624 for a hide at 80 orders, 1019 to 1018 for a
+  show. No other count moved. On this page the check costs layout calls
+  (62 in a hide at 80 orders) and saves nothing these counts see. A
+  ceiling would not catch its removal; the exact pin does.
+- **Boxes check on same-count boxes** (`filter_work_tests.rs`, the fresh
+  layout laid out again at 1200 px): the hide boxes test failed on
+  `.order-row`, rows 992 px wide after the click and 912 px in the fresh
+  layout. Comparing a hide with a fresh layout that has the refunded orders
+  shown also failed on `.order-row`, though that one also differs in row
+  count. Three breaks meant to leave kept rows at stale positions after a
+  hide did not reach the boxes test:
+  - placing only the first child in `LaneView::each_offset_from`
+    (`layout/lane_view.rs`);
   - keeping the old rect of a kept framed box in `placement_walk.rs` `put`.
 
   Both of those passed with unchanged counts, so that code is not on this
   path. The third, leaving a removed row in the lane tree in
-  `Lane::child_removed`, was caught first by the elements crate's own debug
-  check (`layout/layout_check.rs:141`), which panicked in all four
-  scenario tests. So a stale-position break in vapors has not yet been
-  shown failing the boxes test itself; the comparison has been shown to
-  fail on same-count boxes that differ.
-- **A count missing from the failure lines:** `assert_pinned` also checks
-  that `Work`'s own equality agrees with the per-count lines, so a field
-  added to `Work` but not to `Work::named` fails when it differs from its
-  pin. Observed: `named` reading `scene_items_built` as 0, with that pin
-  off by one, failed "Work::named leaves out a field of Work that differs";
-  restored, passes.
+  `Lane::child_removed` (`layout/lane.rs`), was caught first by the
+  elements crate's own debug check (`layout/layout_check.rs:141`), which
+  panicked in all four click-filter scenario tests. So a stale-position
+  break in vapors has not yet been shown failing the boxes test itself;
+  the comparison has been shown to fail on same-count boxes that differ.
+- **A count missing from the failure lines** (`filter_work.rs`, before it
+  moved to `work_counts.rs`): `assert_pinned` also checks that `Work`'s own
+  equality agrees with the per-count lines. So a field added to `Work` but
+  not to `Work::named` fails when it differs from its pin. Observed:
+  `named` reading `scene_items_built` as 0, with that pin off by one, failed
+  "Work::named leaves out a field of Work that differs".
 
 ## Layer 2: `cargo xtask microbench` (planned, S3 and S4)
 
