@@ -110,3 +110,51 @@ fn work_counts_that_moved_are_listed_and_other_counts_are_refused() {
     );
     assert!(work_moved(&base, &renamed).is_err());
 }
+
+#[test]
+fn a_round_that_counted_no_instructions_is_refused() {
+    // Given
+    let rounds = vec![vec![line("hide", 1000, 5)], vec![line("hide", 0, 5)]];
+
+    // When
+    let refused = summary("tree", "hide", &rounds).expect_err("refused");
+
+    // Then
+    assert!(
+        refused.starts_with("microbench: tree hide counted 0 instructions"),
+        "{refused}"
+    );
+}
+
+#[test]
+fn the_scenarios_are_the_base_first_rounds_when_every_round_agrees() {
+    // Given
+    let round = || vec![line("hide", 1, 5), line("show", 1, 5)];
+
+    // When
+    let names = scenarios(&[round(), round()], &[round(), round()]);
+
+    // Then
+    assert_eq!(names, Ok(vec!["hide".to_owned(), "show".to_owned()]));
+}
+
+#[test]
+fn no_scenarios_or_a_round_with_other_scenarios_is_refused() {
+    // Given
+    let base = vec![vec![line("hide", 1, 5)]];
+    let extra = vec![vec![line("hide", 1, 5), line("sixth", 1, 5)]];
+
+    // When
+    let empty = scenarios(&[Vec::new()], &base).expect_err("refused");
+    let other = scenarios(&base, &extra).expect_err("refused");
+
+    // Then
+    assert!(
+        empty.starts_with("microbench: the base's first round printed no scenarios"),
+        "{empty}"
+    );
+    assert!(
+        other.starts_with("microbench: a tree round (#1 of both sides) printed"),
+        "{other}"
+    );
+}

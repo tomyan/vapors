@@ -47,6 +47,22 @@ pub fn lines(output: &str) -> Result<Vec<Line>, String> {
         .collect()
 }
 
+/// `lines` when each ran on `orders` orders with `runs` kept runs.
+///
+/// # Errors
+/// A line with other orders or runs: the binary did not run what it was
+/// asked to, naming the line's scenario and both values.
+pub fn as_asked(lines: Vec<Line>, orders: u64, runs: u64) -> Result<Vec<Line>, String> {
+    if let Some(odd) = lines.iter().find(|l| l.orders != orders || l.runs != runs) {
+        return Err(format!(
+            "a microbench line for {} ran {} orders and {} runs, not the {orders} and {runs} asked \
+             for; fix: the binary given must take `<orders> <runs>` (vapors-microbench)",
+            odd.scenario, odd.orders, odd.runs
+        ));
+    }
+    Ok(lines)
+}
+
 /// The [`Line`] `text` holds.
 ///
 /// # Errors

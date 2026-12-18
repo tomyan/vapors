@@ -13,8 +13,9 @@ use crate::microbench_line::Line;
 pub const MAX_RISE_BP: u64 = 30;
 
 /// The largest spread of one side's round medians that is judged, in
-/// hundredths of a percent: wider, and the verdict is withheld. About
-/// twice the largest the same runs showed, 24 bp.
+/// hundredths of a percent: wider, and the verdict is withheld, which
+/// wins over a rise. About twice the largest spread measured: 21 bp in
+/// the A/A runs, 24 bp on the regressed side of the A/B after them.
 pub const MAX_SPREAD_BP: u64 = 50;
 
 /// One side's rounds of one scenario, summarised.
@@ -65,6 +66,13 @@ pub fn summary(side: &str, scenario: &str, rounds: &[Vec<Line>]) -> Result<Summa
         ));
     }
     let medians: Vec<u64> = found.iter().map(|line| line.instructions[0]).collect();
+    if medians.contains(&0) {
+        return Err(format!(
+            "microbench: {side} {scenario} counted 0 instructions in a round, so the counter did \
+             not count and nothing can be judged; fix: check perf events here \
+             (cargo nextest run -p vapors-perf instructions)"
+        ));
+    }
     let walls: Vec<u64> = found.iter().map(|line| line.wall_us[0]).collect();
     Ok(Summary {
         instructions: median(&medians),
@@ -84,6 +92,40 @@ fn of_round<'a>(
         .iter()
         .find(|line| line.scenario == scenario)
         .ok_or_else(|| format!("microbench: {side} round {round} printed no {scenario} line"))
+}
+
+/// The scenarios the base's first round printed, in order, when every
+/// round of both sides printed the same.
+///
+/// # Errors
+/// No rounds or no scenarios, or a round that printed other scenarios,
+/// naming the side and round.
+pub fn scenarios(base: &[Vec<Line>], tree: &[Vec<Line>]) -> Result<Vec<String>, String> {
+    let names =
+        |lines: &[Line]| -> Vec<String> { lines.iter().map(|l| l.scenario.clone()).collect() };
+    let first = names(base.first().map_or(&[][..], Vec::as_slice));
+    if first.is_empty() {
+        return Err(
+            "microbench: the base's first round printed no scenarios, so nothing can be \
+                    judged; fix: run its vapors-microbench by hand and read its output"
+                .to_owned(),
+        );
+    }
+    let rounds = base
+        .iter()
+        .map(|r| ("base", r))
+        .chain(tree.iter().map(|r| ("tree", r)));
+    for (at, (side, round)) in rounds.enumerate() {
+        if names(round) != first {
+            return Err(format!(
+                "microbench: a {side} round (#{at} of both sides) printed the scenarios {:?}, not \
+                 the base's {first:?}, so they do not compare; fix: give a --base whose \
+                 vapors-microbench runs the same scenarios",
+                names(round)
+            ));
+        }
+    }
+    Ok(first)
 }
 
 /// The verdict on `tree` against `base`.

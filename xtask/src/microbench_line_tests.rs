@@ -67,3 +67,22 @@ fn a_line_cut_short_or_with_a_word_for_a_count_is_refused() {
         "{word}"
     );
 }
+
+#[test]
+fn lines_of_the_orders_and_runs_asked_for_are_kept_and_others_refused() {
+    // Given: the fixture ran 3000 orders and 3 runs
+    let read = lines(FIXTURE).expect("reads");
+
+    // When
+    let kept = as_asked(read.clone(), 3000, 3);
+    let refused = as_asked(read, 3000, 15).expect_err("refused");
+
+    // Then
+    assert_eq!(kept.map(|kept| kept.len()), Ok(1));
+    assert!(
+        refused.starts_with(
+            "a microbench line for hide ran 3000 orders and 3 runs, not the 3000 and 15"
+        ),
+        "{refused}"
+    );
+}

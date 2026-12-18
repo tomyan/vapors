@@ -11,18 +11,18 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
-use crate::microbench_line::{Line, lines};
+use crate::microbench_line::{Line, as_asked, lines};
 use crate::microbench_table::{HEADER, Row, row};
-use crate::microbench_verdict::{Verdict, summary, verdict, work_moved};
+use crate::microbench_verdict::{Verdict, scenarios, summary, verdict, work_moved};
 use crate::report::Reporter;
 use crate::steps::Step;
 use crate::{command, fail, microbench_build};
 
 /// The orders the scenarios run on: the benchmark's 3000, as
 /// gui-bench-app's tests name it (`tests/gpu_filter_band_pixels.rs`).
-const ORDERS: &str = "3000";
+const ORDERS: u64 = 3000;
 /// Kept runs per scenario in each process.
-const RUNS: &str = "15";
+const RUNS: u64 = 15;
 /// Processes per side, base and tree alternating, the first of each
 /// round swapped every round so neither side always runs first.
 const ROUNDS: usize = 4;
@@ -63,10 +63,11 @@ fn rounds(exes: &[(&str, PathBuf); 2]) -> Result<[Vec<Vec<Line>>; 2], String> {
 
 fn run_side(name: &str, exe: &Path, round: usize) -> Result<Vec<Line>, String> {
     let shown = exe.display().to_string();
+    let (orders, runs) = (ORDERS.to_string(), RUNS.to_string());
     let mut step = Step::new(
         &format!("{name} round {round}"),
         &shown,
-        &[ORDERS, RUNS],
+        &[&orders, &runs],
         "see above",
     );
     step.deadline = Some(RUN_DEADLINE);
@@ -82,18 +83,12 @@ fn run_side(name: &str, exe: &Path, round: usize) -> Result<Vec<Line>, String> {
         "microbench: {name} round {round} in {:.1} s",
         outcome.duration.as_secs_f64()
     );
-    lines(&outcome.output)
+    as_asked(lines(&outcome.output)?, ORDERS, RUNS)
 }
 
 /// A row per scenario, in the order the base's first round printed them.
 fn rows([base, tree]: &[Vec<Vec<Line>>; 2]) -> Result<Vec<Row>, String> {
-    let names: Vec<String> = base
-        .first()
-        .ok_or("microbench: the base ran no rounds")?
-        .iter()
-        .map(|line| line.scenario.clone())
-        .collect();
-    names
+    scenarios(base, tree)?
         .into_iter()
         .map(|scenario| compared(scenario, base, tree))
         .collect()

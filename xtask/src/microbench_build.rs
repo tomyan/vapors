@@ -62,7 +62,8 @@ fn base_worktree(base: &str) -> Result<PathBuf, String> {
     if !changes.trim().is_empty() {
         return Err(format!(
             "the base worktree {shown} has changes, which would build into the base; fix: \
-             look at them, then `git -C {shown} checkout -- .` and rerun"
+             look at them (`git -C {shown} status`), then put them away (`git -C {shown} \
+             checkout -- .` for changed files, delete untracked ones by name) and rerun"
         ));
     }
     gate::git(&shown, &["checkout", "--detach", base])?;

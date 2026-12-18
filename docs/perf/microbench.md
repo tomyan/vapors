@@ -233,7 +233,16 @@ A scenario **fails** when the tree's instructions are more than `MAX_RISE_BP`
 hundredths of a percent above the base's (`xtask/src/microbench_verdict.rs`).
 Its line names the scenario, both counts, the limit and the command to
 reproduce it. The verdict is **withheld** when either side's spread is over
-`MAX_SPREAD_BP`. Wall time never decides anything.
+`MAX_SPREAD_BP`; that check comes first, so a regression measured on a noisy
+machine reads `withheld`, which also exits 1. The rise is rounded down to
+whole hundredths of a percent before the comparison. Wall time never decides
+anything.
+
+The command refuses rounds whose scenarios differ between base and tree, lines
+that ran other orders or runs than it asked for, and a round that counted 0
+instructions. Two runs at once would share the base worktree, and the second
+would check out its own base under the first; nothing stops that yet, so run
+one at a time.
 
 ### Layer 2 noise
 
