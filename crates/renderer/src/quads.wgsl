@@ -79,6 +79,34 @@ fn border_color(in: Out) -> vec4<f32> {
     return best;
 }
 
+// Signed distance from `p` to the border's inner edge, positive in the
+// border: `rounded_distance` to `inner`, except that a side with no
+// border has no inner edge, and neither has a corner between two such
+// sides. CSS draws no border colour on a side without a border; with
+// that edge, a box bordered on some sides drew a faint line in its
+// border colour within half a pixel inside each unbordered edge that
+// fell off pixel centres. With every side bordered this is
+// `rounded_distance` exactly.
+fn inner_edge_distance(p: vec2<f32>, inner: vec4<f32>, radii: vec4<f32>, border: vec4<f32>) -> f32 {
+    let bordered = border > vec4(0.0); // top, right, bottom, left
+    let sides = vec4(inner.y - p.y, p.x - inner.z, p.y - inner.w, inner.x - p.x);
+    let edges = select(vec4(-1e9), sides, bordered);
+    var d = max(max(edges.x, edges.y), max(edges.z, edges.w));
+    if (bordered.x || bordered.w) {
+        d = max(d, corner_term(p, inner.xy, vec2(1.0, 1.0), radii.x));
+    }
+    if (bordered.x || bordered.y) {
+        d = max(d, corner_term(p, vec2(inner.z, inner.y), vec2(-1.0, 1.0), radii.y));
+    }
+    if (bordered.z || bordered.y) {
+        d = max(d, corner_term(p, inner.zw, vec2(-1.0, -1.0), radii.z));
+    }
+    if (bordered.z || bordered.w) {
+        d = max(d, corner_term(p, vec2(inner.x, inner.w), vec2(1.0, -1.0), radii.w));
+    }
+    return d;
+}
+
 @fragment
 fn fs_main(in: Out) -> @location(0) vec4<f32> {
     let widest = max(max(in.border.x, in.border.y), max(in.border.z, in.border.w));
@@ -99,7 +127,7 @@ fn fs_main(in: Out) -> @location(0) vec4<f32> {
             max(in.border.z, in.border.w),
         );
         let inner_radii = max(in.radii - meeting, vec4(0.0));
-        m = clamp(0.5 + rounded_distance(in.pixel, inner_rect, inner_radii), 0.0, 1.0);
+        m = clamp(0.5 + inner_edge_distance(in.pixel, inner_rect, inner_radii, in.border), 0.0, 1.0);
         edge = border_color(in);
     }
     // Mix premultiplied, so a border over a transparent background has

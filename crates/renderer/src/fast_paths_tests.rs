@@ -16,7 +16,7 @@ use crate::{
     clear, translation,
 };
 
-const SIDE: u32 = 64;
+pub(crate) const SIDE: u32 = 64;
 const OPAQUE: [u8; 4] = [40, 40, 40, 255];
 const TRANSLUCENT: [u8; 4] = [30, 60, 90, 128];
 
@@ -121,7 +121,7 @@ fn rows(count: usize) -> Vec<u32> {
 }
 
 /// The target's bytes after `draw` on a SIDE square cleared to `back`.
-fn image(gpu: &Gpu, back: [u8; 4], draw: impl FnOnce(&Target<'_>)) -> Vec<u8> {
+pub(crate) fn image(gpu: &Gpu, back: [u8; 4], draw: impl FnOnce(&Target<'_>)) -> Vec<u8> {
     let texture = clear(&gpu.device, &gpu.queue, SIDE, SIDE, colour(back));
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     let encoder = FrameEncoder::new(&gpu.device);

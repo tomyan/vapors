@@ -60,6 +60,8 @@ mod fast_paths_items;
 mod fast_paths_tests;
 #[cfg(test)]
 mod gpu_uniform_slots_tests;
+#[cfg(test)]
+mod unbordered_sides_tests;
 mod work;
 
 pub use arena_full::{ArenaFull, Holding};
