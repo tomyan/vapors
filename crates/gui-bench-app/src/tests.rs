@@ -12,6 +12,7 @@ mod data_colours;
 mod data_colours_oracle;
 mod filter_restyles;
 mod filter_rows;
+mod filter_work;
 mod fixed_text;
 mod gpu_compare_pixels;
 mod gpu_filter_band_pixels;
