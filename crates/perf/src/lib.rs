@@ -17,6 +17,7 @@ pub mod counted_frames;
 pub mod counter_samples;
 pub mod counter_tier;
 pub mod counters_report;
+mod drain;
 pub mod driver;
 pub mod element_memory;
 pub mod element_memory_add;

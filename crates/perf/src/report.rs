@@ -72,6 +72,7 @@ pub fn section(name: &str, samples: &Samples) -> String {
     if let Some(resolution) = samples.gpu_resolution {
         let _ = writeln!(out, "| GPU time resolution | {resolution} | | |");
     }
+    let _ = writeln!(out, "\n{}", crate::drain::drain_line(&samples.drained));
     out
 }
 

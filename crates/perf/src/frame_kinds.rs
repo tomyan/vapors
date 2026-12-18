@@ -43,6 +43,13 @@ impl Samples {
             instructions: self.instructions.as_ref().map(|i| i.every_nth(first, step)),
             counters: self.counters.as_ref().map(|c| c.every_nth(first, step)),
             counts: self.counts,
+            drained: self
+                .drained
+                .iter()
+                .copied()
+                .skip(first)
+                .step_by(step)
+                .collect(),
             warmup: self.warmup,
         })
     }
@@ -78,6 +85,7 @@ impl Samples {
             .iter()
             .map(|(phase, times)| (phase.as_str(), times.len()))
             .collect();
+        lengths.push(("drains", self.drained.len()));
         let optional = [
             ("GPU span", self.gpu.as_ref().map(Vec::len)),
             ("GPU time", self.gpu_time.as_ref().map(Vec::len)),

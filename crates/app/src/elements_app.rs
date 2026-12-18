@@ -26,6 +26,10 @@ use surfaces::AppSurfaces;
 /// or through [`ElementsApp::give`] for an app that wraps this one; one
 /// instance takes them one way only (a debug build refuses the mix).
 pub struct ElementsApp {
+    /// The document's and this thread's signals' holding, on while the
+    /// app lives; first, so what is held drops before the other fields
+    /// (`reclaim`).
+    _holding: reclaim::Holding,
     document: Rc<RefCell<Document>>,
     painter: Option<ScenePainter>,
     /// The painter's atlas; `None` sizes it for the device.
@@ -105,7 +109,10 @@ impl ElementsApp {
         document
             .borrow_mut()
             .set_shortcut_modifier(shortcut_modifier());
+        // removals and disposals drop after the present (`reclaim`)
+        let holding = reclaim::hold(&document);
         Self {
+            _holding: holding,
             document,
             painter: None,
             atlas: None,
@@ -207,9 +214,11 @@ impl App for ElementsApp {
         self.surfaces.give_waker(self.painter.as_mut());
         self.mirror_text_field(platform);
         self.hand_ax_update(platform);
+        self.reclaim_some(platform);
     }
 
     fn tasks_woken(&mut self, platform: &Platform) {
+        self.reclaim_some(platform);
         self.poll_on_wake(platform);
     }
 }
@@ -248,6 +257,11 @@ mod paste;
 mod preparing;
 #[path = "elements_app_readout.rs"]
 mod readout;
+#[path = "elements_app_reclaim.rs"]
+mod reclaim;
+#[cfg(test)]
+#[path = "elements_app_reclaim_tests.rs"]
+mod reclaim_tests;
 #[path = "elements_app_shown.rs"]
 mod shown;
 #[path = "elements_app_start.rs"]

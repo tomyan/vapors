@@ -184,6 +184,7 @@ mod range;
 mod range_drag;
 mod range_input;
 mod range_paint;
+mod reclaim;
 // `Calcs::handles` is a debug build's
 #[cfg(all(test, debug_assertions))]
 mod removal_forgets_tests;

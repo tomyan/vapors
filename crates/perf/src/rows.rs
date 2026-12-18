@@ -12,7 +12,8 @@ use vapors_dom::{Dom, NodeId};
 use vapors_elements::{Document, Viewport};
 use vapors_platform::{App, Next};
 
-use crate::run::{Counts, Workload};
+use crate::drain::drain_held;
+use crate::run::{Counts, Drained, Workload};
 use crate::splice_tally::SpliceTally;
 
 #[path = "../../elements/tests/support/basics.rs"]
@@ -229,6 +230,14 @@ impl Workload for Rows {
 
     fn timing(&self) -> FrameTiming {
         self.app.frame_timing()
+    }
+
+    /// The removals' held nodes and disposals dropped after each frame,
+    /// untimed, as an app's `drawn` does after the present (DEC-B-PERF):
+    /// the sampler never calls `drawn`, and without this they would pile
+    /// up for the run.
+    fn drain(&mut self) -> Drained {
+        drain_held(self.page.doc())
     }
 }
 

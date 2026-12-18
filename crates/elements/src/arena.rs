@@ -2,6 +2,8 @@
 //! slot's generation (high 32 bits), so an id kept after its node was
 //! freed is detected rather than read as whatever reused the slot.
 
+use std::collections::VecDeque;
+
 use vapors_dom::NodeId;
 
 use crate::node::Node;
@@ -11,11 +13,14 @@ struct Slot {
     node: Option<Node>,
 }
 
-/// The slots, and the free list of empty ones.
+/// The slots, the free list of empty ones, and, while the document
+/// holds what it frees (`Document::hold_freed`), the freed nodes not yet
+/// dropped.
 #[derive(Default)]
 pub(crate) struct Arena {
     slots: Vec<Slot>,
     free: Vec<u32>,
+    held: Option<VecDeque<Node>>,
 }
 
 impl Arena {
@@ -37,13 +42,48 @@ impl Arena {
         id(index, 0)
     }
 
-    /// Frees the node's slot; its id is stale from now on.
+    /// Frees the node's slot; its id is stale from now on. While holding,
+    /// the node is kept to be dropped later; the slot is free at once
+    /// either way, so the ids later nodes get do not depend on holding.
     pub(crate) fn free(&mut self, node: NodeId) {
         let (index, _) = self.slot_of(node, "free");
         let slot = &mut self.slots[index];
-        slot.node = None;
+        let freed = slot.node.take().expect("checked by slot_of");
         slot.generation = slot.generation.wrapping_add(1);
         self.free.push(index_of(node));
+        if let Some(held) = self.held.as_mut() {
+            held.push_back(freed);
+        }
+    }
+
+    /// Whether freed nodes are held (`hold_freed`).
+    pub(crate) fn holds_freed(&self) -> bool {
+        self.held.is_some()
+    }
+
+    /// Turns holding freed nodes on or off; off drops what is held.
+    pub(crate) fn hold_freed(&mut self, on: bool) {
+        if on {
+            self.held.get_or_insert_with(VecDeque::new);
+        } else {
+            self.held = None;
+        }
+    }
+
+    /// The freed nodes held now.
+    pub(crate) fn held_len(&self) -> usize {
+        self.held.as_ref().map_or(0, VecDeque::len)
+    }
+
+    /// Drops up to `budget` held nodes, the first freed first; the
+    /// nodes still held.
+    pub(crate) fn drop_held(&mut self, budget: usize) -> usize {
+        let Some(held) = self.held.as_mut() else {
+            return 0;
+        };
+        let count = budget.min(held.len());
+        held.drain(..count);
+        held.len()
     }
 
     /// The node, or a panic naming the call and the id when it is unknown

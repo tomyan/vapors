@@ -44,6 +44,23 @@ pub trait Workload {
     fn frame_kinds(&self) -> &'static [&'static str] {
         &["every"]
     }
+    /// Called after each frame, untimed: drops what the frame's change
+    /// left held for after the present (DEC-B-PERF: an app drops it
+    /// after the present, not in the input-to-present the frame times),
+    /// and says what it dropped. Nothing by default.
+    fn drain(&mut self) -> Drained {
+        Drained::default()
+    }
+}
+
+/// What a frame's drain dropped (`Workload::drain`): reported beside
+/// the judged frame, not judged.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Drained {
+    /// Held disposals, freed nodes and used-style ids it dropped.
+    pub items: usize,
+    /// Its wall time.
+    pub took: Duration,
 }
 
 /// What the last frame did, counted: the document's update and what the
@@ -111,6 +128,8 @@ pub struct Samples {
     pub counters: Option<CounterSamples>,
     /// The last frame's counts.
     pub counts: Counts,
+    /// What each frame's drain dropped, after the frame and untimed.
+    pub drained: Vec<Drained>,
     /// Frames run before the first kept one: kept frame `j` is frame
     /// `warmup + j`, which names its kind (`frame_kinds.rs`).
     pub warmup: usize,

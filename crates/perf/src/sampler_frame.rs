@@ -39,11 +39,14 @@ impl Sampler<'_> {
             .check(next)
             .map_err(|error| format!("frame {index}: {error}"))?;
         let (phases, counted) = self.taken_phases(counted)?;
+        // after the frame's times and phases are taken: not in them
+        let drained = workload.drain();
         Ok(Measured {
             took,
             idle,
             phases,
             counted,
+            drained,
         })
     }
 
