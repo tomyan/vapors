@@ -20,6 +20,25 @@ fn placed(pixel: vec2<f32>, frame: u32, row: u32) -> vec2<f32> {
     return (m * vec4(pixel, 0.0, 1.0)).xy;
 }
 
+// The offset `placed` adds when its transform only translates (in .xy,
+// with .z 1), or .z 0 when it also scales, rotates or skews. `placed`
+// keeps .xy of `m * (x, y, 0, 1)`, so the transform only translates
+// when its first two columns' .xy are (1, 0) and (0, 1).
+fn translation_only(frame: u32, row: u32) -> vec3<f32> {
+    let m = transforms[frame] * transforms[view.rows_base + row];
+    let only = all(m[0].xy == vec2(1.0, 0.0)) && all(m[1].xy == vec2(0.0, 1.0));
+    return select(vec3(0.0), vec3(m[3].xy, 1.0), only);
+}
+
+// A fragment's pixel in its frame's and row's coordinates: its centre on
+// the target less `shift`'s offset when `shift` only translates
+// (`translation_only`), else `interpolated`. Taken from the centre, it
+// is the same value however the rasterised geometry is cut, so a box
+// drawn over part of its rect draws the same bytes there as over all of it.
+fn local_pixel(centre: vec2<f32>, shift: vec3<f32>, interpolated: vec2<f32>) -> vec2<f32> {
+    return select(interpolated, centre - shift.xy, shift.z == 1.0);
+}
+
 // `on_target` (device pixels) in clip space.
 fn clip_position(on_target: vec2<f32>) -> vec4<f32> {
     return vec4(on_target.x / view.size.x * 2.0 - 1.0, 1.0 - on_target.y / view.size.y * 2.0, 0.0, 1.0);

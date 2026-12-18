@@ -8,7 +8,7 @@
 //! changes a byte here. The items drawn are in `fast_paths_items.rs`.
 
 use vapors_gpu_harness::{Gpu, gpu, read_rgba8};
-use vapors_scene::Size;
+use vapors_scene::{Quad, Size};
 
 use crate::fast_paths_items::{colour, quads, shadows};
 use crate::{
@@ -17,8 +17,8 @@ use crate::{
 };
 
 pub(crate) const SIDE: u32 = 64;
-const OPAQUE: [u8; 4] = [40, 40, 40, 255];
-const TRANSLUCENT: [u8; 4] = [30, 60, 90, 128];
+pub(crate) const OPAQUE: [u8; 4] = [40, 40, 40, 255];
+pub(crate) const TRANSLUCENT: [u8; 4] = [30, 60, 90, 128];
 
 /// Which shaders a pipeline is built from.
 #[derive(Clone, Copy, Debug)]
@@ -29,7 +29,7 @@ enum Source {
 
 /// How the items are drawn.
 #[derive(Clone, Copy, Debug)]
-enum Drawn {
+pub(crate) enum Drawn {
     /// In one plain draw: frame 0, no clip.
     Plainly,
     /// Kept, in a shifted frame, each in a row, under a row-relative
@@ -142,14 +142,23 @@ pub(crate) fn image(gpu: &Gpu, back: [u8; 4], draw: impl FnOnce(&Target<'_>)) ->
 }
 
 fn quads_image(gpu: &Gpu, source: Source, drawn: Drawn, back: [u8; 4]) -> Vec<u8> {
-    let mut pipeline = quad_pipeline(gpu, source);
-    let items = quads();
+    quads_drawn(gpu, &mut quad_pipeline(gpu, source), &quads(), drawn, back)
+}
+
+/// The target's bytes after `pipeline` draws `items` as `drawn` on `back`.
+pub(crate) fn quads_drawn(
+    gpu: &Gpu,
+    pipeline: &mut QuadPipeline,
+    items: &[Quad],
+    drawn: Drawn,
+    back: [u8; 4],
+) -> Vec<u8> {
     image(gpu, back, |target| match drawn {
-        Drawn::Plainly => pipeline.draw(target, &items),
+        Drawn::Plainly => pipeline.draw(target, items),
         Drawn::UnderClips => {
             let mut tables = tables(target);
             let named = (tables.frame, &[(0, tables.clip)][..]);
-            let bytes = QuadPipeline::bytes_in(&items, named, &rows(items.len()));
+            let bytes = QuadPipeline::bytes_in(items, named, &rows(items.len()));
             let range = pipeline.keep(target, &bytes).expect("room");
             let table = (&mut tables.transforms, &mut tables.clips, tables.rows_base);
             pipeline.draw_kept(target, &range, table);
@@ -176,7 +185,7 @@ fn shadows_image(gpu: &Gpu, source: Source, drawn: Drawn, back: [u8; 4]) -> Vec<
 }
 
 /// The first pixel where the two images differ, with both values.
-fn first_difference(shipped: &[u8], straight: &[u8]) -> Option<String> {
+pub(crate) fn first_difference(shipped: &[u8], straight: &[u8]) -> Option<String> {
     let (shipped, _) = shipped.as_chunks::<4>();
     let (straight, _) = straight.as_chunks::<4>();
     let at = shipped.iter().zip(straight).position(|(a, b)| a != b)?;

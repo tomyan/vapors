@@ -55,11 +55,15 @@ mod upload;
 mod word_hash;
 
 #[cfg(test)]
+mod border_strip_tests;
+#[cfg(test)]
 mod fast_paths_items;
 #[cfg(test)]
 mod fast_paths_tests;
 #[cfg(test)]
 mod gpu_uniform_slots_tests;
+#[cfg(test)]
+mod strip_geometry_tests;
 #[cfg(test)]
 mod unbordered_sides_tests;
 mod work;

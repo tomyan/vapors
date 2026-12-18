@@ -35,6 +35,35 @@ struct Out {
     @location(10) @interpolate(flat) row: u32,
     // where its clips cover a pixel exactly (clip.wgsl `exact_clip_rect`)
     @location(11) @interpolate(flat) exact: vec4<f32>,
+    // the transform's offset when it only translates (`translation_only`)
+    @location(12) @interpolate(flat) shift: vec3<f32>,
+}
+
+// The part of the box the rasteriser covers. A box with a transparent
+// background, square corners and a border on one side only draws
+// nothing more than half a pixel inside that border's inner edge (there
+// `fs_main`'s ramp `m` is 0, and with it the fragment's alpha), so it
+// covers that side's band, one pixel wider inward and cut to the box.
+// Every other box covers its whole rect. A fragment's values are the
+// same either way, as its pixel comes from its centre (`local_pixel`);
+// only fragments that blend nothing are left out. `vs_main` cuts only a
+// box whose transform only translates, the boxes `local_pixel` serves.
+fn drawn_rect(rect: vec4<f32>, background_alpha: f32, border: vec4<f32>, radii: vec4<f32>) -> vec4<f32> {
+    let bordered = border > vec4(0.0); // top, right, bottom, left
+    let sides = dot(select(vec4(0.0), vec4(1.0), bordered), vec4(1.0));
+    if (background_alpha != 0.0 || any(radii != vec4(0.0)) || sides != 1.0) {
+        return rect;
+    }
+    if (bordered.x) {
+        return vec4(rect.xyz, min(rect.w, rect.y + border.x + 1.0));
+    }
+    if (bordered.y) {
+        return vec4(max(rect.x, rect.z - border.y - 1.0), rect.yzw);
+    }
+    if (bordered.z) {
+        return vec4(rect.x, max(rect.y, rect.w - border.z - 1.0), rect.zw);
+    }
+    return vec4(rect.xy, min(rect.z, rect.x + border.w + 1.0), rect.w);
 }
 
 @vertex
@@ -43,8 +72,14 @@ fn vs_main(@builtin(vertex_index) vertex: u32, instance: Instance) -> Out {
         vec2(0.0, 0.0), vec2(1.0, 0.0), vec2(0.0, 1.0),
         vec2(1.0, 0.0), vec2(1.0, 1.0), vec2(0.0, 1.0),
     );
-    let pixel = mix(instance.rect.xy, instance.rect.zw, corners[vertex]);
+    // Only a box whose fragments take their pixel from their centre
+    // (`local_pixel`) may be cut to its band.
+    let shift = translation_only(instance.frame, instance.row);
+    let band = drawn_rect(instance.rect, instance.background.a, instance.border, instance.radii);
+    let drawn = select(instance.rect, band, shift.z == 1.0);
+    let pixel = mix(drawn.xy, drawn.zw, corners[vertex]);
     var out: Out;
+    out.shift = shift;
     out.position = clip_position(placed(pixel, instance.frame, instance.row));
     out.pixel = pixel;
     out.rect = instance.rect;
@@ -111,7 +146,9 @@ fn inner_edge_distance(p: vec2<f32>, inner: vec4<f32>, radii: vec4<f32>, border:
 }
 
 @fragment
-fn fs_main(in: Out) -> @location(0) vec4<f32> {
+fn fs_main(given: Out) -> @location(0) vec4<f32> {
+    var in = given;
+    in.pixel = local_pixel(given.position.xy, given.shift, given.pixel);
     let widest = max(max(in.border.x, in.border.y), max(in.border.z, in.border.w));
     // A box with no border has no inner edge and no border colour to
     // find (`straight/quads.wgsl` is the form that takes every step for
