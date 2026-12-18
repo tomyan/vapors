@@ -9,12 +9,9 @@ use taffy::{
     Size, SizingMode, compute_oof_layout,
 };
 
-use crate::document::Document;
-use crate::layout::alike::Alike;
 use crate::layout::asked::Asks;
-use crate::layout::lane_page::{VIEWPORT, element, page};
+use crate::layout::lane_page::{VIEWPORT, element, on_box_tree, page};
 use crate::layout::tree::BoxTree;
-use crate::layout::{LaneCounts, Written};
 
 /// The holder every case's boxes are placed in: its left border and
 /// padding move the area its boxes are placed against off its corner.
@@ -129,7 +126,7 @@ pub(super) fn placed_with(
     let slots = built
         .expect("built")
         .map(|node| doc.boxes.slot_of(node).expect("a box"));
-    on_tree(&mut doc, |tree| {
+    on_box_tree(&mut doc, false, |tree| {
         restyle(tree, slots);
         place_again(tree, slots[0], direct)
     })
@@ -181,32 +178,6 @@ fn holder_ask() -> LayoutInput {
         run_mode: RunMode::PerformLayout,
         vertical_margins_are_collapsible: Line::FALSE,
     }
-}
-
-/// `ask` run on the box tree of `doc`, laid out, with no lane: the
-/// holder is laid out by Taffy's block layout.
-fn on_tree<T>(doc: &mut Document, ask: impl FnOnce(&mut BoxTree<'_>) -> T) -> T {
-    let kept = doc.kept.as_ref().expect("updated");
-    let placed = std::mem::take(&mut doc.boxes.placed);
-    let mut lanes = placed.lanes.borrow_mut();
-    ask(&mut BoxTree {
-        boxes: placed.boxes,
-        fonts: &mut doc.fonts,
-        cache: &mut doc.texts,
-        scale: VIEWPORT.scale,
-        calcs: &kept.calcs,
-        written: Written::default(),
-        calls: 0,
-        disowned: 0,
-        lanes: &mut lanes,
-        lanes_enabled: false,
-        stale: rustc_hash::FxHashSet::default(),
-        lane_counts: LaneCounts::default(),
-        asides: crate::layout::lane_aside::Asides::default(),
-        under_many: 0,
-        alike: Alike::default(),
-        shells: crate::layout::block_shell::Shells::default(),
-    })
 }
 
 #[path = "tree_oof_restyled_tests.rs"]

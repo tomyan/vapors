@@ -48,7 +48,10 @@ impl BoxTree<'_> {
     ///
     /// Claiming no fixed box, it claims none of what a placed box
     /// surfaces: an absolute box claims every absolute box below it, so
-    /// it surfaces only fixed ones (`Sweep::surface`). A grid is refused
+    /// it surfaces only fixed ones (`Sweep::surface`). No `taffy::Style`
+    /// claims fixed boxes today (taffy 0.15.1 `CoreStyle::is_containing_block`
+    /// answers `fixed: false`); the check keeps this rule if one ever
+    /// does. A grid is refused
     /// because Taffy places a box in one against its grid area once
     /// `get_detailed_layout_info` answers `Grid`; the box tree does not
     /// implement it today, so Taffy uses the area as here.
@@ -103,6 +106,7 @@ impl BoxTree<'_> {
                 sweep.unclaimed.push(*candidate);
             }
         }
+        self.lane_counts.boxes_placed_directly += claimed.len();
         self.clear_hoisted_children(id);
         self.add_hoisted_children(id, &claimed);
         output.oof_candidates = sweep.passed_on();
