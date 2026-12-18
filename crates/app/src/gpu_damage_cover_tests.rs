@@ -1,8 +1,8 @@
 //! Damage regions an opaque card covers (`painter_cover.rs`, entry 321
 //! G4): the quads and shadows under the card, and the region's clear, are
 //! drawn only outside it, and the frame still equals a full draw. Each
-//! case also says whether the rule held back any draw, so a pass is not
-//! a frame the rule never touched. The mark that changes is translucent,
+//! case also counts the draws the rule held back, so a pass is not a
+//! frame the rule never touched. The mark that changes is translucent,
 //! so it is no occluder of its own region.
 
 use std::{cell::RefCell, rc::Rc};
@@ -92,9 +92,9 @@ fn gpu_a_region_inside_an_opaque_card_draws_nothing_under_it_and_equals_a_full_d
     let (held_back, equal) = warmed("card", "mark inside", 0.0);
 
     // Then: the page fill and the card's shadow are not drawn there
-    assert!(
-        held_back >= 2,
-        "the cover held back {held_back} draws, not the fill's and the shadow's"
+    assert_eq!(
+        held_back, 2,
+        "the cover held back other draws than the fill's and the shadow's"
     );
     assert!(equal, "the covered region differs from a full draw");
 }
@@ -105,7 +105,10 @@ fn gpu_a_region_over_the_cards_edge_draws_the_shadow_outside_it_and_equals_a_ful
     let (held_back, equal) = warmed("card", "mark peek", 0.0);
 
     // Then
-    assert!(held_back >= 2, "the cover held back {held_back} draws");
+    assert_eq!(
+        held_back, 2,
+        "the cover held back other draws than the fill's and the shadow's"
+    );
     assert!(
         equal,
         "the region over the card's edge differs from a full draw"
@@ -128,14 +131,10 @@ fn gpu_a_region_at_the_cards_rounded_corner_equals_a_full_draw() {
 fn gpu_a_translucent_card_hides_nothing_under_it_and_equals_a_full_draw() {
     // When: the card's background is 90% opaque
     let (held_back, equal) = warmed("card glass", "mark inside", 0.0);
-    let (opaque_held_back, _) = warmed("card", "mark inside", 0.0);
 
-    // Then: the occluder is the page fill under it, so its shadow and the
-    // fill are drawn
-    assert!(
-        held_back + 2 <= opaque_held_back,
-        "the translucent card held back {held_back} draws, the opaque one {opaque_held_back}"
-    );
+    // Then: the occluder is the page fill under it, with nothing painted
+    // before it, so the card's shadow and the fill are drawn
+    assert_eq!(held_back, 0, "the translucent card held draws back");
     assert!(
         equal,
         "the region under the translucent card differs from a full draw"
@@ -148,7 +147,10 @@ fn gpu_a_region_in_a_scrolled_card_equals_a_full_draw() {
     let (held_back, equal) = warmed("card", "mark inside", 25.0);
 
     // Then
-    assert!(held_back >= 2, "the cover held back {held_back} draws");
+    assert_eq!(
+        held_back, 2,
+        "the cover held back other draws than the fill's and the shadow's"
+    );
     assert!(
         equal,
         "the region in the scrolled card differs from a full draw"

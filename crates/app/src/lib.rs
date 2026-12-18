@@ -17,6 +17,8 @@ mod fling_booster;
 mod fling_curve;
 pub mod frame;
 #[cfg(test)]
+mod gpu_damage_cover_lane_tests;
+#[cfg(test)]
 mod gpu_damage_cover_tests;
 #[cfg(test)]
 mod gpu_damage_exact_tests;

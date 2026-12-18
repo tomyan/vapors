@@ -9,7 +9,7 @@ use vapors_renderer::Target;
 use vapors_scene::{Clip, Clips, Rect, Run};
 
 use super::ScenePainter;
-use super::cover::Cover;
+use super::cover::{Cover, assert_current};
 use super::errors::PaintError;
 use super::kept::Kind as KeptKind;
 use super::places::BatchPlaces;
@@ -45,17 +45,11 @@ impl ScenePainter {
         painted: &Painted,
         (kept, places): (&KeptBatched, &mut BatchPlaces),
     ) -> Result<(), PaintError> {
+        assert_current(covers, kept);
         for (at, batch) in kept.batched.batches.iter().enumerate() {
             let frame = places.frame(at, painted, kept);
-            let mut met = false;
-            for (i, target) in within.iter().enumerate().filter(|_| !batch.culled) {
-                let cover = (covers.get(i).and_then(Option::as_ref))
-                    .filter(|cover| cover.hides(at, &batch.run));
-                let parts = self.parts_of(target, cover);
-                for part in &parts {
-                    met |= self.draw_where(part, (painted, kept), (places, at, frame))?;
-                }
-            }
+            let met = !batch.culled
+                && self.draw_in_regions((within, covers), (painted, kept), (places, at, frame))?;
             if !met {
                 let device = within[0].device;
                 self.surfaces.check_clipped(device, painted, &batch.run)?;
@@ -64,19 +58,25 @@ impl ScenePainter {
         Ok(())
     }
 
-    /// Where a batch is drawn in the region `target`: the strips of
-    /// `cover`, counted as a draw held back, or the whole region.
-    fn parts_of<'t>(&mut self, target: &Target<'t>, cover: Option<&Cover>) -> Vec<Target<'t>> {
-        let Some(cover) = cover else {
-            return vec![*target];
-        };
-        self.counts.draws_under_cover += 1;
-        (cover.strips.iter())
-            .map(|&strip| Target {
-                scissor: Some(strip),
-                ..*target
-            })
-            .collect()
+    /// Draws `kept`'s batch `at` in each of `within`, or in the strips
+    /// of the region's cover where that hides it; whether it met any.
+    fn draw_in_regions(
+        &mut self,
+        (within, covers): (&[Target<'_>], &[Option<Cover>]),
+        (painted, kept): (&Painted, &KeptBatched),
+        (places, at, frame): (&mut BatchPlaces, usize, vapors_elements::FrameDraw),
+    ) -> Result<bool, PaintError> {
+        let batch = &kept.batched.batches[at];
+        let on_page = frame.on_page(batch.clips.union());
+        let mut met = false;
+        for (i, target) in within.iter().enumerate() {
+            let cover = (covers.get(i).and_then(Option::as_ref))
+                .filter(|cover| cover.hides(at, &batch.run));
+            for part in self.parts_of(target, cover, on_page) {
+                met |= self.draw_where(&part, (painted, kept), (places, at, frame))?;
+            }
+        }
+        Ok(met)
     }
 
     /// Draws `kept`'s batch `at` inside `target` where its clip on the

@@ -59,8 +59,8 @@ fn a_fractional_edge_leaves_its_partly_covered_pixel_out() {
     // When
     let part = opaque_part(&quad, None, &UNFRAMED, region());
 
-    // Then: only whole pixels inside it
-    assert_eq!(part, Some(scissor(21, 10, 89, 30)));
+    // Then: only whole pixels at least the edge margin (1 px) inside it
+    assert_eq!(part, Some(scissor(22, 10, 88, 29)));
 }
 
 #[test]
@@ -72,8 +72,9 @@ fn rounded_corners_are_kept_clear_of_on_the_side_that_leaves_more() {
     // When
     let part = opaque_part(&quad, None, &UNFRAMED, region());
 
-    // Then: the corner is far left of the region, so the inset is left and right
-    assert_eq!(part, Some(scissor(12, 20, 98, 40)));
+    // Then: the corner is far left of the region, so the inset is left and
+    // right, with the edge margin inside the top edge
+    assert_eq!(part, Some(scissor(13, 21, 97, 39)));
 }
 
 #[test]
@@ -87,7 +88,7 @@ fn a_border_is_left_out_of_the_covered_part() {
     let part = opaque_part(&quad, None, &UNFRAMED, region());
 
     // Then
-    assert_eq!(part, Some(scissor(12, 12, 98, 48)));
+    assert_eq!(part, Some(scissor(13, 13, 97, 47)));
 }
 
 #[test]
@@ -137,5 +138,20 @@ fn the_frames_shift_moves_the_quad_and_its_clip() {
     let part = opaque_part(&quad, Some(item), &frame, region());
 
     // Then
-    assert_eq!(part, Some(scissor(10, 10, 40, 30)));
+    assert_eq!(part, Some(scissor(10, 10, 40, 29)));
+}
+
+#[test]
+fn a_quad_with_a_nan_edge_or_shift_covers_nothing() {
+    // Given: a quad with a NaN left edge, and a sound quad in a frame with a NaN shift
+    let nan_edge = Quad::fill(Rect::new(f32::NAN, 0.0, 200.0, 200.0), OPAQUE);
+    let sound = Quad::fill(Rect::new(0.0, 0.0, 200.0, 200.0), OPAQUE);
+    let nan_shift = FrameDraw {
+        shift: [f32::NAN, 0.0],
+        ..UNFRAMED
+    };
+
+    // Then
+    assert_eq!(opaque_part(&nan_edge, None, &UNFRAMED, region()), None);
+    assert_eq!(opaque_part(&sound, None, &nan_shift, region()), None);
 }

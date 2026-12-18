@@ -102,6 +102,13 @@ impl ScenePainter {
         painted: &Painted,
         (within, covers): (&[Target<'_>], &[Option<Cover>]),
     ) -> Result<(), PaintError> {
+        assert!(
+            covers.is_empty() || covers.len() == within.len(),
+            "{} covers for {} regions: give none, or one a region by place \
+             (ScenePainter::covers); reproduce with `cargo xtask test`",
+            covers.len(),
+            within.len()
+        );
         self.begin_counts();
         self.atlas.begin_frame();
         self.textures.begin_frame();

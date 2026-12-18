@@ -39,14 +39,16 @@ fn a_region_covered_whole_has_no_strips() {
 
 #[test]
 fn only_quad_and_shadow_batches_before_the_occluder_are_hidden() {
-    // Given
-    let cover = Cover::new(5, scissor(0, 0, 10, 10), scissor(0, 0, 10, 10));
+    // Given: the occluder in batch 5
     let quads = Run::Quads(vec![]);
 
     // Then
-    assert!(cover.hides(4, &quads));
-    assert!(cover.hides(4, &Run::Shadows(vec![])));
-    assert!(!cover.hides(4, &Run::Texts(vec![])));
-    assert!(!cover.hides(5, &quads), "the occluder's own batch is drawn");
-    assert!(!cover.hides(6, &quads));
+    assert!(hidden_under(5, 4, &quads));
+    assert!(hidden_under(5, 4, &Run::Shadows(vec![])));
+    assert!(!hidden_under(5, 4, &Run::Texts(vec![])));
+    assert!(
+        !hidden_under(5, 5, &quads),
+        "the occluder's own batch is drawn"
+    );
+    assert!(!hidden_under(5, 6, &quads));
 }

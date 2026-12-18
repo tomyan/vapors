@@ -10,8 +10,10 @@ use vapors_elements::FrameDraw;
 use vapors_scene::{Clip, Quad, Rect, Scissor};
 
 /// The whole pixels of `within` where `quad`, under its item `clip`, in
-/// `frame`, writes its own colour; `None` for none, or for a quad whose
-/// background is not opaque.
+/// `frame`, writes its own colour; `None` for none, for a quad whose
+/// background is not opaque, and for one with an edge, border, radius,
+/// shift or clip that is not finite (`f32::max` and `min` would drop a
+/// NaN, so it is refused before any is cut).
 #[allow(clippy::float_cmp)] // exact: only an alpha of exactly 1 writes the source alone
 pub(in crate::painter) fn opaque_part(
     quad: &Quad,
@@ -19,7 +21,7 @@ pub(in crate::painter) fn opaque_part(
     frame: &FrameDraw,
     within: Rect,
 ) -> Option<Scissor> {
-    if quad.background.a != 1.0 {
+    if quad.background.a != 1.0 || !finite(quad, clip, frame) {
         return None;
     }
     let mut part = inside(
@@ -39,9 +41,26 @@ pub(in crate::painter) fn opaque_part(
     whole_inside(part)
 }
 
-/// The quad's fill clear of its border: the whole box when it has none.
+/// Whether every number `opaque_part` cuts with is finite.
+fn finite(quad: &Quad, clip: Option<Clip>, frame: &FrameDraw) -> bool {
+    let edges = |r: Rect| [r.left, r.top, r.right, r.bottom];
+    let clip_numbers = |c: Clip| {
+        let outer = c.outer().map_or([0.0; 4], edges);
+        [edges(c.rect()), c.radii(), outer].concat()
+    };
+    let mut numbers = [edges(quad.rect), quad.border, quad.radii].concat();
+    numbers.extend(frame.shift);
+    numbers.extend(clip.into_iter().chain(frame.rounded).flat_map(clip_numbers));
+    numbers.extend(frame.clip.into_iter().flat_map(edges));
+    numbers.iter().all(|n| n.is_finite())
+}
+
+/// The quad's fill clear of its border, inset by one pixel more: the
+/// shader measures its edges from the interpolated `pixel`, which can be
+/// a little off at the edge (as `exact_clip_rect` in clip.wgsl allows
+/// for its clips).
 fn fill(quad: &Quad) -> Rect {
-    let [top, right, bottom, left] = quad.border.map(|w| w.max(0.0));
+    let [top, right, bottom, left] = quad.border.map(|w| w.max(0.0) + EDGE_MARGIN);
     let r = quad.rect;
     Rect::new(
         r.left + left,
@@ -50,6 +69,9 @@ fn fill(quad: &Quad) -> Rect {
         r.bottom - bottom,
     )
 }
+
+/// Device pixels kept clear inside the quad's own edges.
+const EDGE_MARGIN: f32 = 1.0;
 
 /// `within` cut to `clip`: its rectangle clear of its corners, and its
 /// outer rectangle.
