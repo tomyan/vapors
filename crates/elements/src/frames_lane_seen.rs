@@ -25,12 +25,22 @@ impl Frames {
     }
 
     /// Framed lane `container` as it meets `view`, device pixels on the
-    /// page; `None` when it is no framed lane. The walk over the rows
-    /// meeting the view memoises each row's frame (the painter moves every
-    /// one); nothing else is read of a row between the edges.
+    /// page; `None` when it is no framed lane. The rows are those meeting
+    /// the view cut to the rows' clip (`lane_view`). The walk over them
+    /// memoises each row's frame; a row in the view but outside the clip
+    /// is not memoised here (`lane_frames_meeting` does, for the painter),
+    /// and a read of it folds its lane. Nothing else is read of a row
+    /// between the edges.
     pub(crate) fn lane_seen(&self, container: usize, view: Rect) -> Option<LaneSeen> {
         let base = *self.lanes.bases.get(&container)?;
-        let in_frame = self.view_in(base.parent, view);
+        let in_frame = self.lane_view(base, view);
+        if in_frame.is_empty() {
+            // the clip shows no row: no end, and no edge to cut one
+            return Some(LaneSeen {
+                ends: None,
+                edges: Vec::new(),
+            });
+        }
         let rows = self.lane_rows_meeting(container, in_frame);
         let ends = rows
             .first()
@@ -38,6 +48,17 @@ impl Frames {
             .map(|(&first, &last)| (first, last));
         let edges = self.lane_edges(container, base, in_frame);
         Some(LaneSeen { ends, edges })
+    }
+
+    /// `view`, device pixels on the page, in the coordinates of the frame
+    /// the lane's container holds its content in and cut to the clip its
+    /// rows are under: the container's own clip and every clip of the
+    /// frames around it (`lane_template`). A row outside it shows
+    /// nothing, so the lane's ends and edges (`LaneSeen`) are those of
+    /// what the rows' clip lets show, not of the page's view alone.
+    fn lane_view(&self, base: super::LaneBase, view: Rect) -> Rect {
+        let template = self.lane_template(base, self.at(base.parent));
+        crate::frames_draw::view_at(template, view)
     }
 
     /// The container of the framed lane `frame` is a row of. The row's own

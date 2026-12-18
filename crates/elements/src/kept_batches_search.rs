@@ -186,3 +186,7 @@ mod tests;
 #[cfg(test)]
 #[path = "kept_batches_search_cases_tests.rs"]
 mod cases_tests;
+
+#[cfg(test)]
+#[path = "kept_batches_search_clip_tests.rs"]
+mod clip_tests;
