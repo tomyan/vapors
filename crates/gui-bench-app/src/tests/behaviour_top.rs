@@ -4,11 +4,7 @@ use super::support::*;
 use crate::dashboard::*;
 use vapors_elements::{Document, TextEdit};
 
-pub(super) fn centre_of(mounted: &crate::app::Mounted, class: &str, nth: usize) -> [f32; 2] {
-    let doc = mounted.document.borrow();
-    let [x, y, w, h] = rect(&doc, by_class(&doc, class)[nth]);
-    [x + w / 2.0, y + h / 2.0]
-}
+pub(super) use crate::headless::centre_of;
 
 pub(super) fn texts(mounted: &crate::app::Mounted, class: &str) -> Vec<String> {
     let doc = mounted.document.borrow();

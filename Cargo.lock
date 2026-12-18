@@ -3237,6 +3237,7 @@ dependencies = [
  "vapors-dom",
  "vapors-elements",
  "vapors-gpu-harness",
+ "vapors-gui-bench-app",
  "vapors-one-scene",
  "vapors-platform",
  "vapors-racer",
