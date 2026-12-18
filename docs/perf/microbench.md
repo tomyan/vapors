@@ -292,7 +292,52 @@ first run on a machine also builds the base into its own target: 211 s,
 508 s in all. After a change to vapors-elements, the tree's rebuild took 94 s.
 None of this is in ci or the gate.
 
-## Timings on a reserved core (planned, S4)
+## Timings on a reserved core: `cargo xtask microbench --timing`
 
-Paired wall-clock timings on one reserved physical core, in a window the
-coordinator grants, never during a P2 round. Advisory only.
+Run only in a window the coordinator grants, never during a P2 round:
+`cargo xtask microbench --timing [--base <rev>]`. It does everything the
+plain command does, judges instructions the same way and exits the same
+way. It also pins each process to one CPU and prints wall times per
+scenario. Those are advisory and never change the exit code.
+
+Steps added by `--timing` (`xtask/src/microbench_timed.rs`,
+`microbench_cpu.rs`, `microbench_watch.rs`):
+
+1. Take xtask's quiet lock for the run (20 minutes at most, ended when the
+   command ends), so our own ci, test and gate runs wait. Other workers'
+   builds are held by the coordinator, not by this command.
+2. Read the physical cores from `/sys/devices/system/cpu/cpu*/topology/
+   core_cpus_list` and each CPU's busy time from `/proc/stat` over 5 s.
+   Choose the least busy core that does not hold CPU 0. One of its logical
+   CPUs is reserved for the measured process; the other, its sibling, is
+   left free of our own work.
+3. Start each process as `taskset -c <cpu> vapors-microbench 3000 15`, at the
+   default priority rather than xtask's nice 10. Every 50 ms, read the CPU
+   each of its threads last ran on (`/proc/<pid>/task/*/stat`, field 39), its
+   own CPU time (fields 14 and 15 of `/proc/<pid>/stat`) and the reserved
+   CPU's `scaling_cur_freq`. Before and after it, read the busy time of the
+   reserved CPU and its sibling from `/proc/stat`, and the highest thermal
+   zone.
+4. Print a line per process: the CPUs it was seen on, its own time against
+   its wall time, the share of the reserved CPU and of the sibling that other
+   work took, the clock range and median, and the temperature before and
+   after.
+5. Print a row per scenario: the median over rounds of each round's wall
+   median, each side's spread, and `slower`, `faster`, `same` or `withheld`.
+
+Affinity keeps our process on the reserved CPU but does not keep anything
+else off it or its sibling. The command changes nothing outside its own
+processes: no other process is moved, reniced, stopped or put in a cgroup. The
+interference in step 4 is how much exclusivity a run had, measured. Other
+work's share of the reserved CPU is that CPU's busy time less the process's
+own; its own time is read at the last sample, up to 50 ms before it exits,
+so the share can be overstated by up to 5 ticks.
+
+Every timing verdict of a run is withheld when any process was seen on
+another CPU, when other work took more than `MAX_INTERFERENCE_BP` of the
+reserved CPU or of its sibling, when a process's clock was not read, or when
+the processes' median clocks range more than `MAX_CLOCK_DRIFT_BP`
+(`xtask/src/microbench_timing.rs`). A scenario's verdict is also withheld
+when either side's spread is half of `MIN_EFFECT_BP` or more. Otherwise a
+change of more than `MIN_EFFECT_BP` is slower or faster, and less is the same.
+The three limits are placeholders until the first timing A/A runs set them.

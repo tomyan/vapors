@@ -4,7 +4,7 @@
 //! medians, and the work counts. Only instructions are judged; wall time
 //! is reported and never judged.
 
-use crate::microbench_line::Line;
+use super::line::Line;
 
 /// The largest rise of a scenario's instructions over the base's that
 /// passes, in hundredths of a percent: about twice the largest difference
@@ -172,13 +172,13 @@ pub fn work_moved(base: &Summary, tree: &Summary) -> Result<Vec<(String, u64, u6
 }
 
 /// The nearest-rank median of `values`, which are not empty.
-fn median(values: &[u64]) -> u64 {
+pub(crate) fn median(values: &[u64]) -> u64 {
     let mut sorted = values.to_vec();
     sorted.sort_unstable();
     sorted[(sorted.len() - 1) / 2]
 }
 
-fn spread_bp(values: &[u64]) -> u64 {
+pub(crate) fn spread_bp(values: &[u64]) -> u64 {
     let (low, high) = (values.iter().min(), values.iter().max());
     match (low, high, median(values)) {
         (Some(low), Some(high), mid) if mid > 0 => (high - low) * 10_000 / mid,
