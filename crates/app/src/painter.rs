@@ -119,6 +119,9 @@ impl ScenePainter {
 mod clips;
 #[path = "painter_counts.rs"]
 mod counts;
+#[path = "painter_cover.rs"]
+mod cover;
+pub(crate) use cover::Cover;
 #[path = "painter_kept.rs"]
 mod kept;
 #[path = "painter_multisampled.rs"]

@@ -111,6 +111,9 @@ pub struct FrameCounts {
     /// (`painter_multisampled.rs`): 1 on the first frame at a size at 4
     /// samples, and 0 after while the size holds; always 0 at 1.
     pub multisampled_made: u64,
+    /// Draws of a damage region's quad and shadow batches kept to the
+    /// strips outside an opaque quad over them (`painter_cover.rs`).
+    pub(crate) draws_under_cover: u64,
     /// How the frame drew: set by an `ElementsApp`, `Unreported` in a
     /// painter's own counts.
     pub drew: crate::Drew,

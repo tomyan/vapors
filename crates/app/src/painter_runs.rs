@@ -9,6 +9,7 @@ use vapors_renderer::Target;
 use vapors_scene::{Clip, Clips, Rect, Run};
 
 use super::ScenePainter;
+use super::cover::Cover;
 use super::errors::PaintError;
 use super::kept::Kind as KeptKind;
 use super::places::BatchPlaces;
@@ -18,12 +19,10 @@ use super::rows::Moved;
 impl ScenePainter {
     pub(super) fn paint_runs(
         &mut self,
-        within: &[Target<'_>],
+        (within, covers): (&[Target<'_>], &[Option<Cover>]),
         painted: &Painted,
     ) -> Result<(), PaintError> {
-        let seen = (within.iter().map(view))
-            .reduce(Rect::union)
-            .expect("a frame draws inside at least one target");
+        let seen = seen(within);
         let batching = tracing::trace_span!("draw step", phase = "batches").entered();
         let kept = painted.kept_batches(seen);
         drop(batching);
@@ -31,30 +30,31 @@ impl ScenePainter {
         assert_parallel(&kept);
         self.placed(painted, seen, &kept);
         let mut places = std::mem::take(&mut self.places);
-        let drawn = self.draw_batches(within, painted, (&kept, &mut places));
+        let drawn = self.draw_batches((within, covers), painted, (&kept, &mut places));
         self.places = places;
         drawn
     }
 
     /// Draws each of `kept`'s batches at its place in `places`, in each
-    /// of `within` it meets, under its scissor there; a batch that meets
-    /// none has its surfaces checked instead.
+    /// of `within` it meets, under its scissor there, or in the strips of
+    /// the region's cover where that hides it; a batch that meets none
+    /// has its surfaces checked instead.
     fn draw_batches(
         &mut self,
-        within: &[Target<'_>],
+        (within, covers): (&[Target<'_>], &[Option<Cover>]),
         painted: &Painted,
         (kept, places): (&KeptBatched, &mut BatchPlaces),
     ) -> Result<(), PaintError> {
         for (at, batch) in kept.batched.batches.iter().enumerate() {
             let frame = places.frame(at, painted, kept);
-            let on_page = frame.on_page(batch.clips.union());
             let mut met = false;
-            for target in within.iter().filter(|_| !batch.culled) {
-                let Some(clipped) = clipped(target, on_page) else {
-                    continue;
-                };
-                met = true;
-                self.draw_in(target, &clipped, (painted, kept), (places, at, frame))?;
+            for (i, target) in within.iter().enumerate().filter(|_| !batch.culled) {
+                let cover = (covers.get(i).and_then(Option::as_ref))
+                    .filter(|cover| cover.hides(at, &batch.run));
+                let parts = self.parts_of(target, cover);
+                for part in &parts {
+                    met |= self.draw_where(part, (painted, kept), (places, at, frame))?;
+                }
             }
             if !met {
                 let device = within[0].device;
@@ -62,6 +62,37 @@ impl ScenePainter {
             }
         }
         Ok(())
+    }
+
+    /// Where a batch is drawn in the region `target`: the strips of
+    /// `cover`, counted as a draw held back, or the whole region.
+    fn parts_of<'t>(&mut self, target: &Target<'t>, cover: Option<&Cover>) -> Vec<Target<'t>> {
+        let Some(cover) = cover else {
+            return vec![*target];
+        };
+        self.counts.draws_under_cover += 1;
+        (cover.strips.iter())
+            .map(|&strip| Target {
+                scissor: Some(strip),
+                ..*target
+            })
+            .collect()
+    }
+
+    /// Draws `kept`'s batch `at` inside `target` where its clip on the
+    /// page meets it; whether it did.
+    fn draw_where(
+        &mut self,
+        target: &Target<'_>,
+        (painted, kept): (&Painted, &KeptBatched),
+        (places, at, frame): (&mut BatchPlaces, usize, vapors_elements::FrameDraw),
+    ) -> Result<bool, PaintError> {
+        let on_page = frame.on_page(kept.batched.batches[at].clips.union());
+        let Some(clipped) = clipped(target, on_page) else {
+            return Ok(false);
+        };
+        self.draw_in(target, &clipped, (painted, kept), (places, at, frame))?;
+        Ok(true)
     }
 
     /// Draws `kept`'s batch `at` inside `target`, cut to the batch's
@@ -126,7 +157,12 @@ impl ScenePainter {
     /// Each batch's place for this frame: kept from the last when the
     /// paint and view are the same, else worked out again as each batch
     /// is drawn, each lane batch's table kept by key (`painter_rows.rs`).
-    fn placed(&mut self, painted: &Painted, view: vapors_scene::Rect, kept: &KeptBatched) {
+    pub(super) fn placed(
+        &mut self,
+        painted: &Painted,
+        view: vapors_scene::Rect,
+        kept: &KeptBatched,
+    ) {
         if self.places.current(painted, view, kept) {
             #[cfg(debug_assertions)]
             self.places.assert_current(painted, kept);
@@ -156,6 +192,13 @@ impl ScenePainter {
             .take_refusal()
             .map_or(Ok(()), |refused| Err(refused.into()))
     }
+}
+
+/// The area `within` covers together, which batching culls against.
+pub(super) fn seen(within: &[Target<'_>]) -> Rect {
+    (within.iter().map(view))
+        .reduce(Rect::union)
+        .expect("a frame draws inside at least one target")
 }
 
 /// Panics unless `kept` has a frame and a key for each batch: the
