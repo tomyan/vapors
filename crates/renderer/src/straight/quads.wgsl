@@ -1,9 +1,12 @@
 // TEST REFERENCE, not shipped: quads.wgsl as it was before its fast paths (entry 321), every
 // fragment taking every step. `fast_paths_tests.rs` draws with this source and with the
 // shipped one and holds the two images equal byte for byte. Change it only when the
-// shipped shader is meant to draw different pixels. Changed once since: a side with no
+// shipped shader is meant to draw different pixels. Changed twice since: a side with no
 // border has no inner edge (`inner_edge_distance`), so a box bordered on some sides no
-// longer draws a faint line of border colour along its unbordered edges.
+// longer draws a faint line of border colour along its unbordered edges; and a fragment
+// of a box that only translates takes its pixel from its centre (`local_pixel`), not
+// from interpolation over the rasterised triangles, which rounds differently when the
+// shipped shader cuts a box to its band.
 //
 // Boxes: each instance is a rectangle in device pixels with a
 // background, solid borders (a width and colour per side) and circular
@@ -40,6 +43,8 @@ struct Out {
     @location(8) @interpolate(flat) radii: vec4<f32>,
     @location(9) @interpolate(flat) clip: u32,
     @location(10) @interpolate(flat) row: u32,
+    // the transform's offset when it only translates (`translation_only`)
+    @location(11) @interpolate(flat) shift: vec3<f32>,
 }
 
 @vertex
@@ -50,6 +55,7 @@ fn vs_main(@builtin(vertex_index) vertex: u32, instance: Instance) -> Out {
     );
     let pixel = mix(instance.rect.xy, instance.rect.zw, corners[vertex]);
     var out: Out;
+    out.shift = translation_only(instance.frame, instance.row);
     out.position = clip_position(placed(pixel, instance.frame, instance.row));
     out.pixel = pixel;
     out.rect = instance.rect;
@@ -102,7 +108,9 @@ fn inner_edge_distance(p: vec2<f32>, inner: vec4<f32>, radii: vec4<f32>, border:
 }
 
 @fragment
-fn fs_main(in: Out) -> @location(0) vec4<f32> {
+fn fs_main(given: Out) -> @location(0) vec4<f32> {
+    var in = given;
+    in.pixel = local_pixel(given.position.xy, given.shift, given.pixel);
     let outer = clamp(0.5 - rounded_distance(in.pixel, in.rect, in.radii), 0.0, 1.0);
     let inner_rect = in.rect + vec4(in.border.w, in.border.x, -in.border.y, -in.border.z);
     let widest = max(max(in.border.x, in.border.y), max(in.border.z, in.border.w));

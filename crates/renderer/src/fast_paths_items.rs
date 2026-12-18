@@ -1,6 +1,7 @@
 //! What `fast_paths_tests.rs` draws: boxes of each kind the quad shader's
-//! fast paths tell apart, boxes on those paths' edges and the clip
-//! walk's, and three shadows.
+//! fast paths tell apart, transparent boxes bordered on some sides (whose
+//! inner edge leaves out the others) and on one side (drawn as its band),
+//! boxes on those paths' edges and the clip walk's, and three shadows.
 
 use vapors_scene::{Color, Quad, Rect, Shadow};
 
@@ -58,6 +59,7 @@ pub(crate) fn quads() -> Vec<Quad> {
         },
     ];
     quads.extend(partly_bordered_quads());
+    quads.extend(border_only_quads());
     quads.extend(edge_quads());
     quads.extend(clip_quads());
     quads
@@ -87,6 +89,30 @@ fn partly_bordered_quads() -> Vec<Quad> {
             radii: [6.0, 0.0, 5.0, 0.0],
             ..filled([36.25, 6.5, 60.5, 30.75], [0, 0, 0, 0])
         },
+    ]
+}
+
+/// Transparent boxes with one bordered side, which the quad shader
+/// rasterises as that side's band (`quads.wgsl` `drawn_rect`): each side,
+/// whole, half and fractional widths and edges, opaque and translucent.
+fn border_only_quads() -> Vec<Quad> {
+    let one_side = |rect: [f32; 4], side: usize, width: f32, rgba: [u8; 4]| {
+        let mut border = [0.0; 4];
+        border[side] = width;
+        let none = Color::from_rgba8(0, 0, 0, 0);
+        let mut border_colors = [none; 4];
+        border_colors[side] = colour(rgba);
+        Quad {
+            border,
+            border_colors,
+            ..filled(rect, [0, 0, 0, 0])
+        }
+    };
+    vec![
+        one_side([3.25, 4.5, 59.75, 17.25], 0, 2.0, [255, 200, 0, 255]),
+        one_side([30.5, 2.0, 61.25, 46.75], 1, 0.5, [0, 120, 255, 255]),
+        one_side([1.75, 40.25, 50.5, 62.6], 2, 1.0, [80, 255, 80, 140]),
+        one_side([6.4, 12.0, 25.0, 58.3], 3, 3.0, [255, 255, 255, 220]),
     ]
 }
 
