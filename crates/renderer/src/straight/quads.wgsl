@@ -1,7 +1,9 @@
 // TEST REFERENCE, not shipped: quads.wgsl as it was before its fast paths (entry 321), every
 // fragment taking every step. `fast_paths_tests.rs` draws with this source and with the
 // shipped one and holds the two images equal byte for byte. Change it only when the
-// shipped shader is meant to draw different pixels.
+// shipped shader is meant to draw different pixels. Changed once since: a side with no
+// border has no inner edge (`inner_edge_distance`), so a box bordered on some sides no
+// longer draws a faint line of border colour along its unbordered edges.
 //
 // Boxes: each instance is a rectangle in device pixels with a
 // background, solid borders (a width and colour per side) and circular
@@ -81,6 +83,24 @@ fn border_color(in: Out) -> vec4<f32> {
     return best;
 }
 
+// Signed distance from `p` to the border's inner edge, positive in the
+// border: `rounded_distance` to `inner`, without the edge of a side that
+// has no border or the corner between two such sides.
+fn inner_edge_distance(p: vec2<f32>, inner: vec4<f32>, radii: vec4<f32>, border: vec4<f32>) -> f32 {
+    let bordered = border > vec4(0.0); // top, right, bottom, left
+    let sides = vec4(inner.y - p.y, p.x - inner.z, p.y - inner.w, inner.x - p.x);
+    let edges = select(vec4(-1e9), sides, bordered);
+    let corners = vec4(
+        corner_term(p, inner.xy, vec2(1.0, 1.0), radii.x),
+        corner_term(p, vec2(inner.z, inner.y), vec2(-1.0, 1.0), radii.y),
+        corner_term(p, inner.zw, vec2(-1.0, -1.0), radii.z),
+        corner_term(p, vec2(inner.x, inner.w), vec2(1.0, -1.0), radii.w),
+    );
+    // a corner keeps its arc when either of its sides is bordered: top-left is top or left, ...
+    let kept = select(vec4(-1e9), corners, bordered.xyzw | bordered.wxyz);
+    return max(max(max(edges.x, edges.y), max(edges.z, edges.w)), max(max(kept.x, kept.y), max(kept.z, kept.w)));
+}
+
 @fragment
 fn fs_main(in: Out) -> @location(0) vec4<f32> {
     let outer = clamp(0.5 - rounded_distance(in.pixel, in.rect, in.radii), 0.0, 1.0);
@@ -96,7 +116,7 @@ fn fs_main(in: Out) -> @location(0) vec4<f32> {
         max(in.border.z, in.border.w),
     );
     let inner_radii = max(in.radii - meeting, vec4(0.0));
-    let in_border = clamp(0.5 + rounded_distance(in.pixel, inner_rect, inner_radii), 0.0, 1.0);
+    let in_border = clamp(0.5 + inner_edge_distance(in.pixel, inner_rect, inner_radii, in.border), 0.0, 1.0);
     let edge = select(vec4(0.0), border_color(in), widest > 0.0);
     let m = select(0.0, in_border, widest > 0.0);
     // Mix premultiplied, so a border over a transparent background has

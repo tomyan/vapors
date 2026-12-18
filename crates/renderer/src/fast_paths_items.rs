@@ -24,12 +24,6 @@ pub(crate) fn quads() -> Vec<Quad> {
             radii: [6.0, 0.0, 3.5, 10.0],
             ..filled([33.5, 3.0, 61.0, 20.0], [30, 200, 30, 255])
         },
-        // a row: transparent, a 1 px rule under it
-        Quad {
-            border: [0.0, 0.0, 1.0, 0.0],
-            border_colors: [none, none, colour([243, 244, 246, 255]), none],
-            ..filled([0.0, 22.0, 64.0, 31.0], [0, 0, 0, 0])
-        },
         // transparent, four borders of their own widths and colours, rounded
         Quad {
             border: [1.0, 2.0, 3.0, 4.0],
@@ -63,9 +57,37 @@ pub(crate) fn quads() -> Vec<Quad> {
             ..filled([10.0, 26.0, 54.0, 40.0], [250, 250, 250, 255])
         },
     ];
+    quads.extend(partly_bordered_quads());
     quads.extend(edge_quads());
     quads.extend(clip_quads());
     quads
+}
+
+/// Transparent boxes bordered on some sides only, whose inner edge leaves
+/// out the unbordered sides (`quads.wgsl` `inner_edge_distance`).
+fn partly_bordered_quads() -> Vec<Quad> {
+    let none = Color::from_rgba8(0, 0, 0, 0);
+    vec![
+        // a row: transparent, a 1 px rule under it
+        Quad {
+            border: [0.0, 0.0, 1.0, 0.0],
+            border_colors: [none, none, colour([243, 244, 246, 255]), none],
+            ..filled([0.0, 22.0, 64.0, 31.0], [0, 0, 0, 0])
+        },
+        // transparent, top and left bordered alike, rounded between them and between the
+        // unbordered sides: the inner edge leaves out the unbordered sides and their arc
+        Quad {
+            border: [1.5, 0.0, 0.0, 1.5],
+            border_colors: [
+                colour([255, 90, 90, 255]),
+                none,
+                none,
+                colour([255, 90, 90, 255]),
+            ],
+            radii: [6.0, 0.0, 5.0, 0.0],
+            ..filled([36.25, 6.5, 60.5, 30.75], [0, 0, 0, 0])
+        },
+    ]
 }
 
 /// Boxes on the fast paths' edges: the narrowest border, the smallest
