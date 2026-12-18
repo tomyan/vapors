@@ -16,8 +16,10 @@ const MANY: usize = 160;
 // Pinned from the first run on af767492 with this file, 2026-12-18.
 // Between the sizes a hide grows only where kept rows are asked again
 // (layout_calls +660, boxes_laid_out and boxes_placed +60 for 60 more
-// rows kept); a show grows by the 20 more rows it puts in (restyled +260,
-// built +360). A repin says which count moved and why.
+// rows kept); a show restyles and builds for the 20 more rows it puts in
+// (restyled +260, built +360), and its layout_calls grow by 831 and
+// boxes_laid_out by 402, more than the boxes it builds. A repin says
+// which count moved and why.
 const HIDE: [(usize, Work); 2] = [
     (
         FEW,
@@ -101,6 +103,7 @@ fn assert_pinned(path: &str, pins: [(usize, Work); 2], run: impl Fn(usize) -> Wo
     let mut found = Vec::new();
     for (orders, pinned) in pins {
         let seen = run(orders);
+        assert_named_covers(&pinned, &seen);
         let lines = differences(&format!("{path}, {orders} orders"), &pinned, &seen);
         if !lines.is_empty() {
             found.extend(lines);
@@ -108,6 +111,18 @@ fn assert_pinned(path: &str, pins: [(usize, Work); 2], run: impl Fn(usize) -> Wo
         }
     }
     assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+/// [`differences`] reads the counts through `Work::named`; this holds it
+/// to `Work`'s own equality, so a field left out of `named` fails here.
+fn assert_named_covers(pinned: &Work, seen: &Work) {
+    assert_eq!(
+        pinned == seen,
+        differences("", pinned, seen).is_empty(),
+        "Work::named leaves out a field of Work that differs: add it to `named` in \
+         filter_work.rs, then rerun `cargo nextest run -p vapors-gui-bench-app filter_work`\n\
+         pinned {pinned:?}\nseen {seen:?}"
+    );
 }
 
 #[test]
@@ -176,7 +191,9 @@ fn a_count_that_differs_names_the_metric_both_values_and_the_command() {
     assert_eq!(
         found,
         vec![
-            "hide, 80 orders: boxes_laid_out pinned 69, seen 76 (rose); reproduce: cargo nextest run -p \
+            "hide, 80 orders: boxes_laid_out pinned 69, seen 76 (rose); fix: find what changed this update's \
+             work, or repin HIDE/SHOW in filter_work_tests.rs and say in the commit which \
+             counts moved and why (docs/perf/microbench.md); reproduce: cargo nextest run -p \
              vapors-gui-bench-app filter_work"
                 .to_owned()
         ]

@@ -1,8 +1,10 @@
 //! The work a click on "Refunded" does, hide and show apart (entry 321,
 //! action 174, layer 1 of `docs/perf/microbench.md`): the counts of
-//! [`Work`] are pinned exactly at two page sizes, and every order row's
-//! boxes must equal those of a dashboard first shown in that filter state,
-//! so a change that does less of the required work fails here too.
+//! [`Work`] are pinned exactly at two page sizes, so any count that falls
+//! fails as one that rises does, and every order row's border boxes must
+//! equal those of a dashboard first shown in that filter state. The boxes
+//! check layout and placement only; paint is held to a full draw by
+//! `gpu_filter_band_pixels.rs` in the gpu tier.
 //! Every fourth order from 1 is refunded: a hide takes out a quarter of
 //! the rows, a show puts them back.
 #![allow(clippy::float_cmp)] // whole pixels, compared exactly
@@ -76,13 +78,17 @@ impl Work {
 }
 
 /// One line per count of `seen` that differs from `pinned`, naming the
-/// metric, both values, whether it rose or fell, and the command that
-/// reproduces it. A count can fall because a fast path was declined
+/// metric, both values, whether it rose or fell, the fix and the command
+/// that reproduces it. A count can fall because a fast path was declined
 /// (`children_edited` 1 to 0) as well as because work was saved, so a
-/// fall is repinned only once the change is understood and the boxes
-/// tests pass; `docs/perf/microbench.md` says what each count means.
+/// fall is repinned only once the change is understood, the boxes tests
+/// pass and, for a paint count, `gpu_filter_band_pixels` passes;
+/// `docs/perf/microbench.md` says what each count means.
 pub(super) fn differences(scenario: &str, pinned: &Work, seen: &Work) -> Vec<String> {
     let command = "cargo nextest run -p vapors-gui-bench-app filter_work";
+    let fix = "fix: find what changed this update's work, or repin HIDE/SHOW in \
+               filter_work_tests.rs and say in the commit which counts moved and why \
+               (docs/perf/microbench.md)";
     pinned
         .named()
         .into_iter()
@@ -90,7 +96,9 @@ pub(super) fn differences(scenario: &str, pinned: &Work, seen: &Work) -> Vec<Str
         .filter(|((_, want), (_, got))| want != got)
         .map(|((name, want), (_, got))| {
             let hint = if got < want { "fell" } else { "rose" };
-            format!("{scenario}: {name} pinned {want}, seen {got} ({hint}); reproduce: {command}")
+            format!(
+                "{scenario}: {name} pinned {want}, seen {got} ({hint}); {fix}; reproduce: {command}"
+            )
         })
         .collect()
 }

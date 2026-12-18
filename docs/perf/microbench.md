@@ -24,23 +24,25 @@ runner does. Every fourth order from 1 is refunded, so a hide takes out a
 quarter of the order rows and a show puts them back. Hide and show are
 measured apart, at 80 and 160 orders.
 
-Each test checks two things:
+The tests check two things, in separate tests:
 
-- **The counts of the click's update equal pinned values exactly**, at both
-  sizes. Pinning both sizes means a count that grows with the rows kept,
-  rather than the rows changed, shows as a difference between the pins.
-- **Every order row's boxes equal those of a dashboard first laid out in the
-  same filter state**, compared for the `.order-row`, `.cell`, `.order-avatar`,
-  `.pill`, `.track` and `.fill` boxes. A change that lowers a count by
-  skipping work the page needs fails here.
+- **The counts of the click's update equal pinned values exactly**, at 80 and
+  160 orders. Every count is exact, so a count that falls fails just as one
+  that rises does. Pinning both sizes means a count that grows with the rows
+  kept, rather than the rows changed, shows as a difference between the pins.
+- **Every order row's border boxes equal those of a dashboard first laid out
+  in the same filter state**, at 80 orders, for the `.order-row`, `.cell`,
+  `.order-avatar`, `.pill`, `.track` and `.fill` boxes. This checks layout
+  and placement only, not paint. `gpu_filter_band_pixels.rs` (gpu tier)
+  holds each hide and show frame to a full draw of the same state.
 
 | count | what it is (`UpdateCounts`, `crates/elements/src/update_counts.rs`) |
 |---|---|
 | `rows_shown` | `.order-row` elements in the document after the click |
 | `elements_restyled` | elements the style phase restyled |
 | `boxes_built` | layout boxes built from the styled tree |
-| `layout_calls` | times Taffy asked a box for its layout, cache hits included |
-| `boxes_laid_out` | times Taffy laid a box out instead of reading its cache; `layout_calls` minus this is the cache hits |
+| `layout_calls` | times Taffy asked a box for its layout: cache hits, hidden layouts and reused baseline rows included |
+| `boxes_laid_out` | times Taffy laid a box out instead of reading its cache |
 | `children_edited` | elements whose box children an insert or remove edited in place |
 | `children_edits_declined` | elements whose inserts and removes were built shallow instead |
 | `order_splices` | paint order spliced for inserted and removed boxes (1 or 0) |
@@ -54,8 +56,10 @@ A failure prints one line per count that differs: the scenario, the
 metric, the pinned value, the value seen, whether it rose or fell, and the
 command to reproduce it. A count can fall because a fast path was declined
 (`children_edited` 1 to 0), not only because work was saved. Repin a fall
-only once the change is understood and the boxes tests pass, and say in the
-commit which counts moved and why.
+only once the change is understood, the boxes tests pass and, for a paint
+count (`boxes_painted`, `boxes_shifted`, `scene_items_built`),
+`gpu_filter_band_pixels` passes too. Say in the commit which counts moved
+and why.
 
 ### Pinned values (af767492, 2026-12-18)
 
@@ -68,9 +72,11 @@ commit which counts moved and why.
 
 On main today a hide asks and places every kept row again: between 80 and
 160 orders, `layout_calls` grows by 660 and `boxes_laid_out` and
-`boxes_placed` by 60, for 60 more rows kept. A show's growth is the 20 more
-rows it puts in: `elements_restyled` grows by 260 (13 elements a row) and
-`boxes_built` by 360. These are measurements, not targets. A change that
+`boxes_placed` by 60, for 60 more rows kept. A show restyles and builds for
+the 20 more rows it puts in: `elements_restyled` grows by 260 (13 elements a
+row) and `boxes_built` by 360. Its `layout_calls` grow by 831 and
+`boxes_laid_out` by 402, more than the boxes it builds; that extra layout
+is not explained yet. These are measurements, not targets. A change that
 removes the per-kept-row work in a hide repins those counts down.
 
 The sizes are 80 and 160 because both put the orders list in lane frames,
@@ -111,6 +117,21 @@ reverted:
   given only a ceiling. Restored: all pass.
 - **Boxes check not vacuous:** comparing a hide's boxes with a fresh layout
   that has the refunded orders shown failed on `.order-row`. Restored: passes.
+  That comparison also has a different row count. Three breaks meant to
+  leave kept rows at stale positions after a hide did not reach the boxes
+  test:
+  - placing only the first child in `LaneView::each_offset_from`;
+  - keeping the old rect of a kept framed box in `placement_walk.rs` `put`.
+
+  Both of those passed with unchanged counts, so that code is not on this
+  path. The third, leaving a removed row in the lane tree in
+  `Lane::child_removed`, was caught first by the elements crate's own debug
+  check (`layout/layout_check.rs:141`), which panicked in all four
+  scenario tests. So a stale-position break has not yet been shown failing
+  the boxes test itself.
+- **A count missing from the failure lines:** `assert_pinned` also checks
+  that `Work`'s own equality agrees with the per-count lines, so a field
+  added to `Work` but not to `Work::named` fails.
 
 ## Layer 2: `cargo xtask microbench` (planned, S3 and S4)
 
