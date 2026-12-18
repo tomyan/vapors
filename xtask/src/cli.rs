@@ -168,8 +168,8 @@ pub enum Command {
     /// Run vapors-perf's scaling judge over every change, in release, on a clean tree.
     Scaling,
     /// Compare the microbench's instruction counts, built judged, at a base
-    /// revision and this clean tree (docs/perf/microbench.md); fails when
-    /// one rises past the allowed limit.
+    /// revision and this clean tree (docs/perf/microbench.md); exits 1 when
+    /// one rises past the allowed limit or a verdict is withheld for noise.
     Microbench {
         /// The base revision; the merge-base with origin/main by default.
         #[arg(long)]

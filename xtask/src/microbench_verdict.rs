@@ -101,8 +101,6 @@ fn of_round<'a>(
 /// No rounds or no scenarios, or a round that printed other scenarios,
 /// naming the side and round.
 pub fn scenarios(base: &[Vec<Line>], tree: &[Vec<Line>]) -> Result<Vec<String>, String> {
-    let names =
-        |lines: &[Line]| -> Vec<String> { lines.iter().map(|l| l.scenario.clone()).collect() };
     let first = names(base.first().map_or(&[][..], Vec::as_slice));
     if first.is_empty() {
         return Err(
@@ -111,21 +109,21 @@ pub fn scenarios(base: &[Vec<Line>], tree: &[Vec<Line>]) -> Result<Vec<String>, 
                 .to_owned(),
         );
     }
-    let rounds = base
-        .iter()
-        .map(|r| ("base", r))
-        .chain(tree.iter().map(|r| ("tree", r)));
-    for (at, (side, round)) in rounds.enumerate() {
-        if names(round) != first {
+    for (side, rounds) in [("base", base), ("tree", tree)] {
+        if let Some(round) = rounds.iter().position(|lines| names(lines) != first) {
             return Err(format!(
-                "microbench: a {side} round (#{at} of both sides) printed the scenarios {:?}, not \
-                 the base's {first:?}, so they do not compare; fix: give a --base whose \
-                 vapors-microbench runs the same scenarios",
-                names(round)
+                "microbench: {side} round {round} printed the scenarios {:?}, not {first:?} as \
+                 base round 0 did, so they do not compare; fix: run both sides' \
+                 vapors-microbench by hand, and give a --base that runs the same scenarios",
+                names(&rounds[round])
             ));
         }
     }
     Ok(first)
+}
+
+fn names(lines: &[Line]) -> Vec<String> {
+    lines.iter().map(|line| line.scenario.clone()).collect()
 }
 
 /// The verdict on `tree` against `base`.
@@ -162,7 +160,7 @@ pub fn work_moved(base: &Summary, tree: &Summary) -> Result<Vec<(String, u64, u6
     if names(base) != names(tree) {
         return Err(format!(
             "microbench: the base prints the work counts {:?} and the tree {:?}, so they do not \
-             compare; give a --base whose vapors-microbench prints the same counts",
+             compare; fix: give a --base whose vapors-microbench prints the same counts",
             names(base),
             names(tree)
         ));

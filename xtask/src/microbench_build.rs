@@ -17,6 +17,9 @@ use crate::{ci, gate};
 const BUILD_DEADLINE: Duration = Duration::from_mins(30);
 /// The base's worktree, reused between runs, under the home directory's
 /// `.cache` as every worktree's target is (CLAUDE.md, "Builds").
+// Relaxed guard: one path for every run and no lock, so two runs at once
+// would build and run each other's base (docs/perf/microbench.md says to
+// run one at a time). A lock held for the whole run would retire this.
 const BASE_WORKTREE: &str = ".cache/xtask-microbench-base";
 
 /// The base's and the tree's binaries, built: `[("base", ..), ("tree", ..)]`.

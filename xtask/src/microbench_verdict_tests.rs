@@ -154,7 +154,7 @@ fn no_scenarios_or_a_round_with_other_scenarios_is_refused() {
         "{empty}"
     );
     assert!(
-        other.starts_with("microbench: a tree round (#1 of both sides) printed"),
+        other.starts_with("microbench: tree round 0 printed the scenarios"),
         "{other}"
     );
 }

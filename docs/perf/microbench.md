@@ -223,7 +223,8 @@ The command:
    (`Prepared::act`). A run whose work counts differ from the first run's is
    refused.
 5. Prints a row per scenario: the median over rounds of each round's
-   instruction median for base and tree, the change, each side's spread
+   instruction median for base and tree (nearest rank, so of 4 rounds the
+   lower middle one), the change, each side's spread
    (the round medians' range over their median), the wall medians, the
    verdict and the work counts that moved.
 6. Ends `microbench: pass|fail|withheld <base>..<tree>`. It exits 1 unless it

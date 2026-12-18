@@ -44,7 +44,8 @@ fn compare(base: Option<&str>, reporter: &Reporter) -> Result<ExitCode, String> 
     println!("microbench: base {base}, tree {tree}");
     let exes = microbench_build::built(&base, reporter)?;
     let rounds = rounds(&exes)?;
-    let rows = rows(&rounds)?;
+    let reproduce = |why: String| format!("{why}; reproduce: cargo xtask microbench --base {base}");
+    let rows = rows(&rounds).map_err(reproduce)?;
     Ok(report(&rows, &base, &tree))
 }
 
@@ -83,7 +84,8 @@ fn run_side(name: &str, exe: &Path, round: usize) -> Result<Vec<Line>, String> {
         "microbench: {name} round {round} in {:.1} s",
         outcome.duration.as_secs_f64()
     );
-    as_asked(lines(&outcome.output)?, ORDERS, RUNS)
+    let reproduce = |why: String| format!("{why}; reproduce: {shown} {ORDERS} {RUNS}");
+    as_asked(lines(&outcome.output).map_err(reproduce)?, ORDERS, RUNS).map_err(reproduce)
 }
 
 /// A row per scenario, in the order the base's first round printed them.
