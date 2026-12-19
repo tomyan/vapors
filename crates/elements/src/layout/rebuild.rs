@@ -215,7 +215,7 @@ fn take_owners(
     let mut taken = Taken::default();
     for (owner, &slot) in owners.iter().zip(slots) {
         match &owner.build {
-            Build::Shallow(kept, _) => placed.take_shallow(slot, kept, &mut taken),
+            Build::Shallow(kept, _) => placed.take_shallow(slot, (kept, arena), &mut taken),
             Build::Edited(edits) => placed.take_edited(slot, (edits, arena), &mut taken),
             Build::Full => placed.take_subtree(slot, &mut taken),
         }
