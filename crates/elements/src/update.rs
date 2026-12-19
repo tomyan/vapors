@@ -56,6 +56,13 @@ impl Document {
     /// Only on a bug in this crate: a restyle that succeeds always keeps
     /// the styles layout reads.
     pub fn update(&mut self, viewport: Viewport) -> Result<&Painted, Vec<ElementError>> {
+        let result = self.render_update(viewport);
+        self.texts.finish();
+        result?;
+        Ok(self.painted().expect("a successful update keeps its paint"))
+    }
+
+    fn render_update(&mut self, viewport: Viewport) -> Result<(), Vec<ElementError>> {
         let mut last = self.painted.take();
         self.counts = crate::UpdateCounts::default();
         let refused = self.take_hit_refusals();
@@ -95,7 +102,8 @@ impl Document {
         self.counts.boxes_kept = self.boxes.keep(slotted, viewport.scale, &changed.rebuilt);
         (painted.from, painted.stackings) = (from, stackings);
         self.keep_runtime_shapes(&mut painted);
-        Ok(self.shown(painted))
+        self.shown(painted);
+        Ok(())
     }
 
     /// Shares the document's shapes with `painted`, and counts the
@@ -110,13 +118,13 @@ impl Document {
 
     /// Keeps `painted` as the last update's result, and moves the hover
     /// to what it shows.
-    fn shown(&mut self, painted: Painted) -> &Painted {
+    fn shown(&mut self, painted: Painted) {
         // Cleared before the rehover: a hover it moves is a change this
         // update did not restyle, so the a11y tree refuses until the next.
         self.changes.since_update = false;
         self.settle.due = true;
         self.rehover_in(&painted);
-        self.painted.insert(painted)
+        self.painted = Some(painted);
     }
 
     /// Notes a change to anything shown, for [`Document::take_changed`]

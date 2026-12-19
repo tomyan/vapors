@@ -25,22 +25,16 @@
 //! shaping asked too, so a shaping lives as long as a layout of it is
 //! asked for, and a later width breaks it without shaping again.
 //!
-//! A sweep runs on an insert that finds the map doubled since the last
-//! sweep, and at the start of an update when the map holds more than 4
-//! times the live set: the entries the last update asked for or the
-//! texts its paint showed, whichever is more (kept parts hold layouts
-//! without asking, so asks alone undercount it). Bound: the map holds
-//! at most twice what the last sweep left, and a document that shrinks
-//! from 3000 runs to 10 drops the 3000 it no longer shows at the next
-//! update's start.
+//! When a map starts an update above four times the previous live
+//! count (runs asked for or shown, whichever is larger), sweep it at
+//! the end of this update, including on refusal. Restoring a filtered
+//! list can then reuse matching text. Until that sweep the map holds
+//! at most its starting entries plus this update's distinct inserts.
+//! A list that stays small loses unheld older entries in the same update.
 //!
-//! Cost: an insert sweep leaves `swept_to` entries and the next needs
-//! `swept_to` more inserts, so O(1) amortised per insert. In the steady
-//! state the map holds about the live set, under 4 times it, so no
-//! update-start sweep runs and the check is O(1) per update. One that
-//! runs keeps the last update's entries and what is held, which the
-//! last paint shows, at most twice the live set; the next needs at
-//! least twice the live set in new inserts first.
+//! Otherwise sweep on insertion when the map has doubled since the
+//! last sweep. Each such scan follows at least as many inserts as the
+//! last sweep left entries, so the cost per insert is amortised O(1).
 
 use std::rc::Rc;
 
@@ -79,6 +73,21 @@ pub(crate) struct TextCache {
 }
 
 impl TextCache {
+    /// Reject absent shapes before allocating replacements. A collision
+    /// or another width can only delay eviction until finish.
+    pub(super) fn prepare<'a>(&mut self, runs: impl Iterator<Item = &'a InlineRun>, scale: f32) {
+        if !self.layouts.sweep_due && !self.shapes.sweep_due {
+            return;
+        }
+        let incoming: rustc_hash::FxHashSet<_> = runs
+            .map(|run| super::text_key::run_hash(run, scale.to_bits()))
+            .collect();
+        self.layouts
+            .prune(|key| incoming.contains(&key.shape().fingerprint()));
+        self.shapes
+            .prune(|key| incoming.contains(&key.fingerprint()));
+    }
+
     /// `run` laid out at `width` CSS pixels at `scale`: kept, or broken
     /// now from its shaping, kept or done now.
     pub(crate) fn layout(
@@ -173,6 +182,11 @@ impl TextCache {
         self.shaped = 0;
         self.layouts.begin(shown);
         self.shapes.begin(shown);
+    }
+
+    pub(crate) fn finish(&mut self) {
+        self.layouts.finish();
+        self.shapes.finish();
     }
 
     /// How many layouts this update built rather than kept.

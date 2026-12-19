@@ -57,7 +57,7 @@ fn a_layout_nothing_holds_is_gone_after_the_next_sweep() {
 }
 
 #[test]
-fn neither_map_holds_more_than_twice_what_its_last_sweep_left() {
+fn growing_maps_stay_within_twice_their_last_sweep_size() {
     // Given
     let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::default());
     cache.begin(0);
@@ -127,6 +127,7 @@ fn layouts_a_shrunk_document_no_longer_shows_are_dropped_at_the_next_update() {
 
     // When
     cache.begin(2);
+    cache.finish();
 
     // Then
     assert_eq!(cache.layouts.entries.len(), 2);
@@ -140,11 +141,12 @@ fn an_update_that_shows_what_the_map_holds_does_not_sweep_it() {
 
     // When
     cache.begin(31);
+    cache.finish();
 
     // Then
     assert_eq!(
         cache.layouts.swept_to, swept_to,
-        "a sweep ran at the start of the update"
+        "a sweep ran during the update"
     );
 }
 
@@ -155,6 +157,7 @@ fn shapings_a_shrunk_document_no_longer_shows_are_dropped_at_the_next_update() {
 
     // When
     cache.begin(2);
+    cache.finish();
 
     // Then
     assert_eq!(cache.shapes.entries.len(), 2);
@@ -177,7 +180,34 @@ fn a_shaping_whose_layouts_are_still_asked_for_is_kept() {
 
     // When: the next update, the last paint having shown one of them
     cache.begin(1);
+    cache.finish();
 
     // Then
     assert_eq!(cache.shapes.entries.len(), 30);
+}
+
+#[test]
+fn replacing_a_filtered_list_keeps_only_recent_and_reused_runs_after_the_update() {
+    // Given
+    let (mut fonts, mut cache) = shown_then(30, 2);
+
+    // When
+    cache.begin(2);
+    let mut incoming: Vec<_> = (0..40).map(|i| other(2, i)).collect();
+    incoming.push(other(0, 7));
+    cache.prepare(incoming.iter(), 1.0);
+    assert_eq!(
+        (cache.layouts.entries.len(), cache.shapes.entries.len()),
+        (3, 3)
+    );
+    for index in 0..40 {
+        cache.layout(&mut fonts, 1.0, &other(2, index), None);
+    }
+    cache.layout(&mut fonts, 1.0, &other(0, 7), None);
+    cache.finish();
+
+    // Then
+    assert_eq!((cache.shaped(), cache.built()), (40, 40));
+    assert_eq!(cache.layouts.entries.len(), 2 + 40 + 1);
+    assert_eq!(cache.shapes.entries.len(), 2 + 40 + 1);
 }

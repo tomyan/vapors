@@ -180,6 +180,10 @@ impl Key {
 }
 
 impl ShapeKey {
+    pub(super) fn fingerprint(&self) -> u64 {
+        self.hash
+    }
+
     pub(crate) fn of(run: &InlineRun, scale: f32) -> Self {
         #[cfg(test)]
         OWNED.with(|built| built.set(built.get() + 1));

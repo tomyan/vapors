@@ -113,6 +113,13 @@ pub struct BoxRect {
     pub height: f32,
 }
 
+fn text_runs(placed: &Placed) -> impl Iterator<Item = &InlineRun> {
+    placed.boxes.iter().filter_map(|node| match &node.content {
+        Content::Text(run) => Some(run),
+        _ => None,
+    })
+}
+
 /// Lays the `placed` boxes out in a viewport of `size` CSS pixels, which is the
 /// initial containing block: the root's percentages resolve against it,
 /// and an `auto` height is still its content's. A box lent its cache
@@ -138,6 +145,7 @@ pub(crate) fn lay_out(
     settling: Settling,
 ) -> Result<(Placed, LayoutWork), Box<(String, LayoutWork)>> {
     let (fonts, cache) = texts;
+    cache.prepare(text_runs(&placed), scale);
     let shared = std::rc::Rc::clone(&placed.lanes);
     let mut lanes = shared.borrow_mut();
     let lane_removed = std::mem::take(&mut lanes.removed);

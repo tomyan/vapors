@@ -29,12 +29,19 @@ pub(crate) struct Kept<K, V> {
     pub(super) swept_to: usize,
     /// How many entries this update asked for or inserted.
     asked_now: usize,
+    pub(super) sweep_due: bool,
 }
 
 #[derive(Clone)]
 pub(crate) struct Entry<V> {
     pub(super) value: V,
     pub(super) asked: u64,
+}
+
+impl<V: Held> Entry<V> {
+    fn in_use_since(&self, since: u64) -> bool {
+        self.asked >= since || self.value.held()
+    }
 }
 
 impl<K, V> Default for Kept<K, V> {
@@ -44,6 +51,7 @@ impl<K, V> Default for Kept<K, V> {
             update: 0,
             swept_to: 0,
             asked_now: 0,
+            sweep_due: false,
         }
     }
 }
@@ -70,7 +78,9 @@ impl<K: Hash + Eq, V: Held> Kept<K, V> {
     /// Keeps `value` by `key`, sweeping first when the map has doubled
     /// since the last sweep.
     pub(crate) fn insert(&mut self, key: K, value: V) {
-        if self.entries.len() >= 2 * self.swept_to.max(1) {
+        // During a shrink, even the first insertion can hit the doubling
+        // threshold. Let later requests reclaim old entries before sweeping.
+        if !self.sweep_due && self.entries.len() >= 2 * self.swept_to.max(1) {
             self.sweep();
         }
         let asked = self.update;
@@ -82,18 +92,31 @@ impl<K: Hash + Eq, V: Held> Kept<K, V> {
     /// outside the map holds.
     fn sweep(&mut self) {
         let since = self.update.saturating_sub(1);
-        self.entries
-            .retain(|_, entry| entry.asked >= since || entry.value.held());
+        self.entries.retain(|_, entry| entry.in_use_since(since));
         self.swept_to = self.entries.len();
     }
 
+    /// A possible match still has to be requested to survive finish.
+    pub(super) fn prune(&mut self, possible: impl Fn(&K) -> bool) {
+        if self.sweep_due {
+            let since = self.update.saturating_sub(1);
+            self.entries
+                .retain(|key, entry| entry.in_use_since(since) || possible(key));
+        }
+    }
+
     /// Starts an update, the last one's paint showing `shown` values;
-    /// sweeps when the map holds more than 4 times the live set.
+    /// schedules a sweep when the map holds more than 4 times the live set.
     pub(crate) fn begin(&mut self, shown: usize) {
         let live = self.asked_now.max(shown).max(1);
         self.update += 1;
         self.asked_now = 0;
-        if self.entries.len() > 4 * live {
+        self.sweep_due = self.entries.len() > 4 * live;
+    }
+
+    /// Drop unused entries after the update has had a chance to reuse them.
+    pub(crate) fn finish(&mut self) {
+        if std::mem::take(&mut self.sweep_due) {
             self.sweep();
         }
     }
