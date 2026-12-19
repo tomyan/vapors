@@ -40,9 +40,9 @@ impl Taken {
     /// paint keeps the order it is given (its dropped parts, its damage
     /// rects). The vacated are not sorted: no map is iterated on the
     /// walk that orders them (owners by slot, each owner's removed
-    /// children as recorded, each child's boxes from their `children`
-    /// lists), and a removed subtree vacates only the boxes whose node
-    /// was freed.
+    /// children as recorded or in old child order for a shallow rebuild,
+    /// each child's boxes from their `children` lists). A removed subtree
+    /// vacates only the boxes whose node was freed.
     pub(crate) fn unclaimed(&self) -> Vec<(usize, Key)> {
         let mut freed: Vec<(usize, Key)> =
             (self.slots.iter().map(|(&key, &slot)| (slot, key))).collect();
@@ -78,14 +78,20 @@ impl Placed {
     /// Takes out the box at `slot` and the subtrees of its children
     /// other than `kept`'s, which keep their slots and boxes. A kept
     /// child that is an owner too may be taken already, so its key is
-    /// read from `taken` when its slot has none.
-    pub(crate) fn take_shallow(&mut self, slot: usize, kept: &KeptChildren, taken: &mut Taken) {
+    /// read from `taken` when its slot has none. Vacate freed boxes in
+    /// place as for an edit, retaining live descendants for lending.
+    pub(crate) fn take_shallow(
+        &mut self,
+        slot: usize,
+        (kept, arena): (&KeptChildren, &crate::arena::Arena),
+        taken: &mut Taken,
+    ) {
         for child in self.take_box(slot, taken) {
             let held = |key| matches!(key, Key::Element(node) if kept.get(&node) == Some(&child));
             let key =
                 (self.slots.key(child)).or_else(|| taken.boxes.get(&child).map(|(key, _)| *key));
             if !key.is_some_and(held) {
-                self.take_subtree(child, taken);
+                self.take_removed(child, arena, taken);
             }
         }
     }
