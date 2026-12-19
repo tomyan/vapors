@@ -147,3 +147,36 @@ fn a_subtree_put_with_a_kept_box_for_its_root_is_refused_naming_its_slot() {
         (&mut taken, &mut Vec::new()),
     );
 }
+
+#[test]
+fn removed_roots_keep_edit_order_and_visit_last_children_first() {
+    // Given
+    let mut placed = Placed::default().slots.place(tree(&[
+        (1, &[1, 4]),
+        (2, &[2, 3]),
+        (3, &[]),
+        (4, &[]),
+        (5, &[5, 6]),
+        (6, &[]),
+        (7, &[]),
+    ]));
+    let mut taken = Taken::default();
+    let arena = crate::arena::Arena::default();
+
+    let edits = crate::layout::child_edits::Edits {
+        removed: vec![4, 1],
+        inserted: Vec::new(),
+        new_children: rustc_hash::FxHashSet::default(),
+    };
+
+    // When
+    placed.take_edited(0, (&edits, &arena), &mut taken);
+
+    // Then
+    let freed: Vec<_> = taken
+        .unclaimed()
+        .into_iter()
+        .map(|(slot, _)| slot)
+        .collect();
+    assert_eq!(freed, [0, 4, 6, 5, 1, 3, 2]);
+}

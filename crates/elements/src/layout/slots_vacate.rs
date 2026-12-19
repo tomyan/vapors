@@ -14,8 +14,16 @@ impl Placed {
     /// Takes out each box of the removed child's subtree at `slot` whose
     /// node is still in `arena` into `taken`, with its subtree (a move:
     /// its boxes may lend their caches), and vacates the rest in place.
-    pub(crate) fn take_removed(&mut self, slot: usize, arena: &Arena, taken: &mut Taken) {
-        let mut stack = vec![slot];
+    pub(crate) fn take_removed(
+        &mut self,
+        slot: usize,
+        arena: &Arena,
+        taken: &mut Taken,
+        stack: &mut Vec<usize>,
+    ) {
+        // Drain each root before starting its next sibling so vacated order is unchanged.
+        debug_assert_eq!(stack.len(), 0, "previous root left slots on the stack");
+        stack.push(slot);
         while let Some(at) = stack.pop() {
             if self.is_live(at, arena) {
                 self.take_subtree(at, taken);

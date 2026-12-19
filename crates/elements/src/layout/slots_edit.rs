@@ -23,8 +23,9 @@ impl Placed {
         taken: &mut Taken,
     ) {
         self.take_box(slot, taken);
+        let mut stack = Vec::new();
         for &removed in &edits.removed {
-            self.take_removed(removed, arena, taken);
+            self.take_removed(removed, arena, taken, &mut stack);
         }
     }
 

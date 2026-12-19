@@ -86,12 +86,13 @@ impl Placed {
         (kept, arena): (&KeptChildren, &crate::arena::Arena),
         taken: &mut Taken,
     ) {
+        let mut stack = Vec::new();
         for child in self.take_box(slot, taken) {
             let held = |key| matches!(key, Key::Element(node) if kept.get(&node) == Some(&child));
             let key =
                 (self.slots.key(child)).or_else(|| taken.boxes.get(&child).map(|(key, _)| *key));
             if !key.is_some_and(held) {
-                self.take_removed(child, arena, taken);
+                self.take_removed(child, arena, taken, &mut stack);
             }
         }
     }
@@ -230,16 +231,44 @@ impl Placed {
              node, or the vacate kept its key (`slots_vacate.rs`)"
         );
         let vacated = taken.vacated.iter().map(|&(slot, _)| slot);
-        let freed: Vec<usize> = taken.slots.values().copied().chain(vacated).collect();
-        for &slot in &freed {
+        let freed = taken.slots.values().copied().chain(vacated);
+        let count = taken.slots.len() + taken.vacated.len();
+        for slot in freed.clone() {
             self.lanes.borrow_mut().forget(slot);
         }
-        self.slots.free.extend(freed);
-        self.slots.free.sort_unstable_by(|a, b| b.cmp(a));
+        self.slots.release(freed, count);
         debug_assert_eq!(
             misplaced(&self.boxes),
             None,
             "a walk from the root reaches a vacant slot or misses a box"
+        );
+    }
+}
+
+impl super::Slots {
+    /// All owners have put their boxes back, so every keyless slot is vacant.
+    /// Scan only when that costs at most two keys per newly freed slot.
+    fn release(&mut self, freed: impl Iterator<Item = usize>, count: usize) {
+        if count == 0 {
+            return;
+        }
+        self.free.reserve(count);
+        if count < self.keys.len().div_ceil(2) {
+            self.free.extend(freed);
+            self.free.sort_unstable_by(|a, b| b.cmp(a));
+            return;
+        }
+        let expected = self.free.len() + count;
+        self.free.clear();
+        self.free.extend(
+            (0..self.keys.len())
+                .rev()
+                .filter(|&slot| self.keys[slot].is_none()),
+        );
+        assert_eq!(
+            self.free.len(),
+            expected,
+            "vacant keys disagree with freed slots"
         );
     }
 }

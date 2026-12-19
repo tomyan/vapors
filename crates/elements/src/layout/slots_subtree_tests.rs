@@ -59,3 +59,35 @@ fn each_freed_slot_comes_with_the_key_it_held() {
     assert!(freed.iter().all(|&(slot, held)| held == key(slot)));
     assert_eq!(freed.len(), HELD + 3);
 }
+
+#[test]
+fn freeing_more_children_includes_previous_holes_and_skips_survivors() {
+    // Given: one hole, then remove all remaining children except slot 3.
+    const FANNED: usize = 7;
+    let mut placed = Placed::default().slots.place(super::super::tests::tree(&[
+        (1, &[1, 2, 3, 4, 5, 6, 7]),
+        (2, &[]),
+        (3, &[]),
+        (4, &[]),
+        (5, &[]),
+        (6, &[]),
+        (7, &[]),
+        (8, &[]),
+    ]));
+    let mut first = Taken::default();
+    placed.take_subtree(2, &mut first);
+    placed.boxes[0].children.retain(|&slot| slot != 2);
+    placed.free_taken(&first);
+
+    // When
+    let mut next = Taken::default();
+    for slot in (1..=FANNED).rev().filter(|&slot| slot != 2 && slot != 3) {
+        placed.take_subtree(slot, &mut next);
+    }
+    placed.boxes[0].children.retain(|&slot| slot == 3);
+    placed.free_taken(&next);
+
+    // Then
+    let expected: Vec<_> = (1..=FANNED).rev().filter(|&slot| slot != 3).collect();
+    assert_eq!(placed.slots.free, expected);
+}
