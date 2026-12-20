@@ -21,21 +21,24 @@ pub(crate) enum Route {
     Shapes,
 }
 
-/// The route `svg`'s paths take; `None` before the svg is styled.
-///
-/// # Panics
-/// When the svg is styled and a path of it is not: styling gives every
-/// element a used style, as paint relies on.
+/// The route `svg`'s paths take. `None` when it cannot be told: the svg
+/// has no used style, or a path has none and no other shape decides it.
+/// An element whose CSS is refused has none (`keep_used`), and the update
+/// is refused for that CSS, so boxes and paint never meet `None`.
 pub(crate) fn route(arena: &Arena, used: &UsedMap, svg: NodeId) -> Option<Route> {
     let own = used.get(&svg)?;
-    let mut members = shapes(arena, svg).into_iter();
-    let icon = members.all(|shape| {
-        let styled = used.get(&shape).unwrap_or_else(|| {
-            panic!("a shape of a styled svg has no used style; styling gives every element one")
-        });
-        crate::svg::is(arena, shape, "path") && icon_draws(styled, own)
-    });
-    Some(if icon { Route::Icon } else { Route::Shapes })
+    let mut unknown = false;
+    for shape in shapes(arena, svg) {
+        if !crate::svg::is(arena, shape, "path") {
+            return Some(Route::Shapes);
+        }
+        match used.get(&shape) {
+            Some(styled) if !icon_draws(styled, own) => return Some(Route::Shapes),
+            Some(_) => {}
+            None => unknown = true,
+        }
+    }
+    (!unknown).then_some(Route::Icon)
 }
 
 /// Whether the icon route draws a path styled `own` in an svg styled

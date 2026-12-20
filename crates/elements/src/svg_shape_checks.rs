@@ -28,9 +28,10 @@ use crate::svg_shapes::{PaintedShape, SvgShapes, acquired, local_box, per_unit};
 const SLACK: f32 = 1e-4;
 
 /// Marks `svg` to have its shapes checked after layout, or releases
-/// them when it is off the shapes route or paints nothing: hidden, or
-/// no path of it painting a fill or a stroke (`use_for(svg, &[])`, the
-/// verify note on #379).
+/// them when it is off the shapes route, its route cannot be told
+/// (`svg_route::route`) or it paints nothing: hidden, or no path of it
+/// painting a fill or a stroke (`use_for(svg, &[])`, the verify note on
+/// #379).
 pub(crate) fn mark(
     (arena, used): (&Arena, &UsedMap),
     svg: NodeId,

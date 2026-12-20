@@ -119,8 +119,10 @@ fn svg_reasons(
 ) -> Vec<String> {
     let mut found = outside(attributes, &ATTRIBUTES, "<svg>");
     found.extend(sizes(attributes));
-    // the atlas's cap is the icon route's; shapes have none
-    if crate::svg_route::route(arena, used, node) != Some(crate::svg_route::Route::Shapes) {
+    // the atlas's cap is the icon route's; shapes have none, and an svg
+    // of no known route has CSS refused, and is checked again when that
+    // changes
+    if crate::svg_route::route(arena, used, node) == Some(crate::svg_route::Route::Icon) {
         found.extend(crate::svg_limit::reason(attributes, scale));
     }
     found.extend(named(attributes));
