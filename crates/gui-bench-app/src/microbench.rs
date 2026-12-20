@@ -33,22 +33,30 @@ pub enum Scenario {
     Renamed,
     /// The window narrowed from the spec's 1280 px to [`NARROW`].
     Narrowed,
+    /// Insert z into the focused search field.
+    SearchType,
+    /// Delete that z after the previous frame's cleanup.
+    SearchClear,
 }
 
 impl Scenario {
     /// Every scenario, in the order the microbench reports them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 7] = [
         Self::Hide,
         Self::Show,
         Self::Unchanged,
         Self::Renamed,
         Self::Narrowed,
+        Self::SearchType,
+        Self::SearchClear,
     ];
 
     /// The scenario's name, as reports and failure lines print it.
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
+            Self::SearchType => "search-type",
+            Self::SearchClear => "search-clear",
             Self::Hide => "hide",
             Self::Show => "show",
             Self::Unchanged => "unchanged",
@@ -65,7 +73,10 @@ impl Scenario {
         if self == Self::Show {
             click_refunded(&mounted);
         }
+        let app = matches!(self, Self::SearchType | Self::SearchClear)
+            .then(|| prepare_search(&mounted, self));
         Prepared {
+            app,
             scenario: self,
             mounted,
         }
@@ -74,6 +85,7 @@ impl Scenario {
 
 /// A dashboard just before its scenario's update.
 pub struct Prepared {
+    app: Option<vapors_app::ElementsApp>,
     scenario: Scenario,
     mounted: Mounted,
 }
@@ -86,6 +98,8 @@ impl Prepared {
         let mounted = self.mounted;
         match self.scenario {
             Scenario::Hide | Scenario::Show => click_refunded(&mounted),
+            Scenario::SearchType => edit_search(&mounted, "", "z"),
+            Scenario::SearchClear => edit_search(&mounted, "z", ""),
             Scenario::Unchanged => refresh(&mounted),
             Scenario::Renamed => {
                 rename_middle_row(&mounted);
@@ -93,7 +107,10 @@ impl Prepared {
             }
             Scenario::Narrowed => refresh_at(&mounted, NARROW),
         }
-        Done { mounted }
+        Done {
+            mounted,
+            _app: self.app,
+        }
     }
 
     /// Makes the scenario's update; its work and the dashboard after it,
@@ -107,6 +124,8 @@ impl Prepared {
 
 /// A dashboard just after its scenario's update.
 pub struct Done {
+    // Keep deferred destruction outside the timed interval.
+    _app: Option<vapors_app::ElementsApp>,
     mounted: Mounted,
 }
 
@@ -133,4 +152,28 @@ pub(crate) fn rename_middle_row(mounted: &Mounted) {
         .next()
         .expect("the name's text");
     doc.set_text(text, LONG_NAME);
+}
+
+fn prepare_search(mounted: &Mounted, scenario: Scenario) -> vapors_app::ElementsApp {
+    let app = vapors_app::ElementsApp::new(mounted.document.clone());
+    click(mounted, centre_of(mounted, "search-input", 0));
+    if scenario == Scenario::SearchClear {
+        edit_search(mounted, "", "z");
+        // Model an idle interval between keys. Drain the same queues as drawn and tasks_woken.
+        assert!(!vapors_signals::reclaim(usize::MAX));
+        assert!(!mounted.document.borrow_mut().reclaim(usize::MAX));
+    }
+    app
+}
+
+fn edit_search(mounted: &Mounted, before: &str, text: &str) {
+    let edit = vapors_elements::TextEdit {
+        before: before.into(),
+        text: text.into(),
+        selection: (text.len(), text.len()),
+        composing: None,
+    };
+    vapors_elements::Document::text_edited(&mounted.document, &edit)
+        .expect("search must accept the edit (cargo test -p vapors-gui-bench-app search_work)");
+    refresh(mounted);
 }

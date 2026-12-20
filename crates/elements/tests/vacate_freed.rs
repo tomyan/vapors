@@ -63,6 +63,15 @@ fn a_row_moved_to_another_list_is_taken_not_vacated() {
 
 #[test]
 fn a_row_moved_out_of_a_removed_wrapper_is_taken_and_lent() {
+    move_before_removal(false);
+}
+
+#[test]
+fn a_shallow_rebuild_keeps_a_live_row_moved_out_of_a_freed_wrapper() {
+    move_before_removal(true);
+}
+
+fn move_before_removal(remove_neighbour: bool) {
     // Given: a wrapper in the list holding an inner row, laid out
     let list = list(20, ROWS);
     let (wrapper, inner) = {
@@ -83,16 +92,24 @@ fn a_row_moved_out_of_a_removed_wrapper_is_taken_and_lent() {
         doc.insert_before(list.parent, fresh, Some(list.rows[6]));
         doc.append(fresh, inner);
         doc.remove(wrapper);
+        if remove_neighbour {
+            doc.remove(list.rows[3]);
+        }
     }
     let counts = list.update();
 
     // Then: the list's box and inner's three taken, the wrapper's one
-    // vacated, and inner's boxes lent to its new place
-    assert_eq!(
-        counts.children_edited, 1,
-        "the list was not edited in place"
-    );
-    assert_eq!((counts.boxes_taken, counts.boxes_vacated), (4, 1));
+    // vacated plus the neighbour if removed, and inner's boxes lent.
+    if remove_neighbour {
+        assert_eq!(
+            counts.children_edit_decline,
+            Some(vapors_elements::EditDecline::TextBeside)
+        );
+        assert_eq!((counts.boxes_taken, counts.boxes_vacated), (4, 4));
+    } else {
+        assert_eq!(counts.children_edited, 1);
+        assert_eq!((counts.boxes_taken, counts.boxes_vacated), (4, 1));
+    }
     assert!(
         counts.boxes_lend_visited >= 3,
         "inner's three boxes were not lent: {} visited",
@@ -128,4 +145,24 @@ fn a_new_row_in_a_freed_rows_node_slot_is_built_fresh() {
     assert_ne!(old, new);
     assert_eq!((counts.boxes_vacated, counts.boxes_built), (3, 4));
     assert_matches_full(&list.doc, VIEW(), "a row replaced in its node slot");
+}
+
+#[test]
+fn adjacent_removals_vacate_freed_boxes_during_a_shallow_rebuild() {
+    // Given
+    let list = list(20, ROWS);
+
+    // When
+    for &removed in &list.rows[5..10] {
+        list.doc.borrow_mut().remove(removed);
+    }
+    let counts = list.update();
+
+    // Then
+    assert_eq!(
+        counts.children_edit_decline,
+        Some(vapors_elements::EditDecline::TextBeside)
+    );
+    assert_eq!((counts.boxes_taken, counts.boxes_vacated), (1, 15));
+    assert_matches_full(&list.doc, VIEW(), "five adjacent rows removed");
 }

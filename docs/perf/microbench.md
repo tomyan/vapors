@@ -1,4 +1,4 @@
-# Microbench: the click-filter hot paths (entry 321, action 174)
+# Dashboard microbench (entry 321, actions 174 and 178)
 
 Fast local measurements of the work behind the dashboard's click-filter
 interaction and its layout reuse, so a change that makes those paths do more
@@ -18,6 +18,25 @@ There are two layers, kept apart:
    fails when a scenario's instructions rise past a limit set from their
    measured noise. Wall time is printed and never judged. No ci step runs
    it: GitHub's runners have no PMU.
+
+## Search (action 178)
+
+The same commands now include two more updates. Use a base containing
+both scenarios for paired runs. The comparison refuses different scenario
+sets. Run `cargo test -p vapors-gui-bench-app --lib search_work` for the
+search checks alone.
+
+- `search-type` edits the focused input from empty to z, removing all orders.
+- `search-clear` deletes z after the previous update and its cleanup,
+  restoring every order.
+
+Each sample starts with a fresh dashboard. The timed interval includes
+text editing through document update. It excludes the focus click, GPU,
+presentation and deferred destruction. The search scenarios use
+`ElementsApp` to defer destruction as the window does. The clear setup
+drains both queues before the edit, assuming idle time between keys.
+Compare each direction separately. The work pins cover layout and paint.
+They cannot detect extra work inside a single DOM removal or style lookup.
 
 ## Summary (action 174, closed 2026-12-18)
 
