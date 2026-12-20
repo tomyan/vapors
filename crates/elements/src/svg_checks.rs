@@ -59,24 +59,26 @@ pub(crate) fn refusals(
         .collect()
 }
 
-/// Marks each svg among the rechecked `nodes`, or holding a path among
-/// them, to have its shapes checked after layout, so a change to a path
-/// alone (its `d`, its paint) rechecks its svg's shapes (#381 review,
-/// H1). Called on the update's rechecked nodes only, never by the debug
-/// walk over the tree, so debug and release mark alike.
+/// Marks each of `svgs`, those [`svgs_of`] the rechecked nodes, to have
+/// its shapes checked after layout, so a change to a path alone (its
+/// `d`, its paint) rechecks its svg's shapes (#381 review, H1). Called
+/// on the update's rechecked nodes only, never by the debug walk over
+/// the tree, so debug and release mark alike.
 pub(crate) fn mark_shapes(
     arena: &Arena,
-    nodes: &[NodeId],
+    svgs: &[NodeId],
     used: &UsedMap,
     shapes: &RefCell<DocumentShapes>,
 ) {
-    for svg in svgs_of(arena, nodes) {
+    for &svg in svgs {
         crate::svg_shape_checks::mark((arena, used), svg, shapes);
     }
 }
 
-/// Each svg among `nodes` or holding a path among them, once, in order.
-fn svgs_of(arena: &Arena, nodes: &[NodeId]) -> Vec<NodeId> {
+/// Each svg among `nodes` or holding a path among them, once, in order:
+/// an svg's own checks read its shapes' paint, which decides whether it
+/// is an icon, held to a size (`svg_route`, `svg_limit`).
+pub(crate) fn svgs_of(arena: &Arena, nodes: &[NodeId]) -> Vec<NodeId> {
     let mut svgs: Vec<NodeId> = Vec::new();
     for &node in nodes {
         let svg = if crate::svg::is_shape(arena, node) {
@@ -117,8 +119,10 @@ fn svg_reasons(
 ) -> Vec<String> {
     let mut found = outside(attributes, &ATTRIBUTES, "<svg>");
     found.extend(sizes(attributes));
-    // the atlas's cap is the icon route's; shapes have none
-    if crate::svg_route::route(arena, used, node) != Some(crate::svg_route::Route::Shapes) {
+    // the atlas's cap is the icon route's; shapes have none, and an svg
+    // of no known route has CSS refused, and is checked again when that
+    // changes
+    if crate::svg_route::route(arena, used, node) == Some(crate::svg_route::Route::Icon) {
         found.extend(crate::svg_limit::reason(attributes, scale));
     }
     found.extend(named(attributes));

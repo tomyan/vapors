@@ -5,9 +5,10 @@
 
 use crate::support;
 
-use support::svg_page::{assert_refused, icon};
-use support::{refusals_at, viewport};
-use vapors_elements::Viewport;
+use support::svg_page::{PATH, SVG, assert_accepted, assert_refused, icon, with_attributes};
+use support::{element, refusals_at, viewport};
+use vapors_dom::{Dom, NodeId};
+use vapors_elements::{Document, Viewport};
 
 fn scaled(scale: f32) -> Viewport {
     Viewport {
@@ -101,4 +102,98 @@ fn a_wide_svg_is_refused_on_its_longer_side() {
 
     // When / Then
     assert_refused(&mut doc, &["300 x 10 CSS px", "draw it smaller"]);
+}
+
+/// A 300 px svg whose one path is filled, so drawn as shapes and not held
+/// to the limit, updated once; and the path.
+fn large_and_filled() -> (Document, NodeId) {
+    let (mut doc, svg) = icon(
+        "",
+        &[("width", "300"), ("height", "300")],
+        &[("fill", "red")],
+    );
+    assert_accepted(&mut doc);
+    let path = doc.children(svg)[0];
+    (doc, path)
+}
+
+#[test]
+fn a_shown_svg_over_the_limit_is_refused_once_its_path_alone_is_no_longer_filled() {
+    // Given
+    let (mut doc, path) = large_and_filled();
+
+    // When: only the path changes, which makes the svg an icon
+    doc.set_attribute(path, "fill", "none");
+
+    // Then
+    assert_refused(&mut doc, &["300 x 300 CSS px", "256 px"]);
+}
+
+#[test]
+fn an_svg_refused_once_its_path_was_not_filled_is_accepted_once_it_is_filled_again() {
+    // Given: refused
+    let (mut doc, path) = large_and_filled();
+    doc.set_attribute(path, "fill", "none");
+    assert_refused(&mut doc, &["256 px"]);
+
+    // When: only the path changes
+    doc.set_attribute(path, "fill", "red");
+
+    // Then
+    assert_accepted(&mut doc);
+}
+
+#[test]
+fn a_shown_svg_over_the_limit_is_refused_once_its_filled_path_is_taken_out_or_moved_to_another() {
+    for moved in [false, true] {
+        // Given: a filled path and a stroked one, and an icon of 16 px
+        let (mut doc, filled) = large_and_filled();
+        let svg = doc.parent(filled).expect("in the svg");
+        let body = doc.body();
+        let other = element(&mut doc, body, "svg", "icon");
+        with_attributes(&mut doc, other, SVG);
+        for parent in [svg, other] {
+            let stroked = element(&mut doc, parent, "path", "");
+            with_attributes(&mut doc, stroked, PATH);
+        }
+        assert_accepted(&mut doc);
+
+        // When
+        if moved {
+            doc.insert_before(other, filled, None);
+        } else {
+            doc.remove(filled);
+        }
+
+        // Then
+        assert_refused(&mut doc, &["300 x 300 CSS px", "256 px"]);
+    }
+}
+
+#[test]
+fn an_svg_is_checked_once_however_many_of_its_paths_change_with_it_or_without() {
+    // Given: a path that inherits its svg's colour
+    let (mut doc, svg) = icon("} .icon.blue { color: blue", &[], &[]);
+    assert_accepted(&mut doc);
+    let path = doc.children(svg)[0];
+
+    // When: only the path changes; Then: it and its svg are checked
+    doc.set_attribute(path, "stroke-width", "2");
+    assert_accepted(&mut doc);
+    assert_eq!(doc.update_counts().elements_visited, 2);
+
+    // When: two of its paths change; Then: they and it are checked
+    let second = element(&mut doc, svg, "path", "");
+    with_attributes(&mut doc, second, PATH);
+    assert_accepted(&mut doc);
+    doc.set_attribute(path, "stroke-width", "1");
+    doc.set_attribute(second, "stroke-width", "1");
+    assert_accepted(&mut doc);
+    assert_eq!(doc.update_counts().elements_visited, 3);
+
+    // When: all are restyled; Then: each is checked once
+    doc.set_attribute(svg, "class", "icon blue");
+    assert_accepted(&mut doc);
+    assert_eq!(doc.update_counts().elements_restyled, 3);
+    assert_eq!(doc.update_counts().elements_visited, 3);
 }
