@@ -160,7 +160,7 @@ impl Document {
             return Err(errors);
         }
         let rechecked = self.rechecked(touched);
-        self.recheck_styled(&rechecked, viewport.scale);
+        self.recheck_styled(rechecked, viewport.scale);
         self.checks.checked();
         errors.extend(self.all_styled_refusals(viewport.scale));
         if errors.is_empty() {

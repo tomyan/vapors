@@ -30,8 +30,8 @@ pub struct UpdateCounts {
     /// records every node in it.
     pub added_nodes_gathered: usize,
     /// Elements the style phase checked again after restyling: those
-    /// restyled, marked or added since the last update; every element
-    /// on the first update.
+    /// restyled, marked or added since the last update, and the svgs
+    /// holding a shape among them; every element on the first update.
     pub elements_visited: usize,
     /// Elements the style phase restyled; 0 when the restyle failed (the
     /// partial count of a failed restyle is not kept).
