@@ -22,14 +22,26 @@ use crate::svg_route::Route;
 /// (`svg_route`); `None` for any other element.
 ///
 /// # Panics
-/// When the svg is outside the subset: `svg_checks` refuses it before
+/// When the svg is outside the subset, or it or a path of it has no used
+/// style: `svg_checks` and the refusals of styling refuse it before
 /// layout, so reaching here with one is a bug in those checks.
 pub(crate) fn icon(arena: &Arena, used: &UsedMap, node: NodeId) -> Option<Rc<Icon>> {
     let element = arena.get(node, "svg_paint").element()?;
-    if element.tag != "svg" || crate::svg_route::route(arena, used, node)? != Route::Icon {
+    if element.tag != "svg" {
         return None;
     }
     let passed = "svg_checks passed this svg, so its view box and paths are in the subset";
+    let route = crate::svg_route::route(arena, used, node).unwrap_or_else(|| {
+        panic!(
+            "layout reached {} with a path without a used style: check that restyle either \
+             keeps the path's style or refuses it before layout; reproduce with \
+             cargo test -p vapors-elements svg_refused_css",
+            crate::check::describe(arena, node)
+        )
+    });
+    if route != Route::Icon {
+        return None;
+    }
     let view_box = view_box(&element.attributes["viewBox"]).expect(passed);
     let strokes = arena
         .children(node)

@@ -92,11 +92,11 @@ impl Document {
         }
     }
 
-    /// Checks `nodes`' used styles and media again and keeps their calcs.
-    pub(crate) fn recheck_styled(&mut self, nodes: &[NodeId], scale: f32) {
-        let used = &self.kept.as_ref().expect("restyle keeps the styles").used;
-        crate::svg_checks::mark_shapes(&self.arena, nodes, used, &self.shapes);
-        for &node in nodes {
+    /// Checks the used styles and media of `nodes`, which is sorted, and
+    /// of the svgs holding a shape among them again, and keeps their calcs.
+    pub(crate) fn recheck_styled(&mut self, mut nodes: Vec<NodeId>, scale: f32) {
+        self.mark_and_add_svgs(&mut nodes);
+        for &node in &nodes {
             self.counts.elements_visited += 1;
             let refuses = !self.styled_refusals(&[node], scale).is_empty();
             KeptChecks::note(&mut self.checks.styled, node, refuses);
@@ -107,6 +107,26 @@ impl Document {
         }
         #[cfg(debug_assertions)]
         self.assert_calcs_kept();
+    }
+
+    /// Marks the svgs among `nodes`, which is sorted, or holding a shape
+    /// among them (`svg_checks::mark_shapes`), and adds to it those it
+    /// does not hold: an svg's own checks read its shapes' paint.
+    // Out of line for the sake of `Document::styled`, its caller's caller.
+    // Inlined there, this does almost nothing on a page with no svg, but
+    // the compiler then gave the sweep of the shared styles there
+    // (`style/share.rs`) other registers, one more load per entry: +1.0%
+    // instructions in the microbench's unchanged scenario, against 1.0%
+    // under main out of line (2026-12-20). Drop the attribute once
+    // `cargo xtask microbench` passes without it.
+    #[inline(never)]
+    fn mark_and_add_svgs(&self, nodes: &mut Vec<NodeId>) {
+        debug_assert!(nodes.is_sorted_by_key(|node| node.0), "searched below");
+        let used = &self.kept.as_ref().expect("restyle keeps the styles").used;
+        let mut svgs = crate::svg_checks::svgs_of(&self.arena, nodes);
+        crate::svg_checks::mark_shapes(&self.arena, &svgs, used, &self.shapes);
+        svgs.retain(|svg| nodes.binary_search_by_key(&svg.0, |node| node.0).is_err());
+        nodes.append(&mut svgs);
     }
 
     /// The refusals after styling of `nodes`: each one's used style, for

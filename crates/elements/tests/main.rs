@@ -287,6 +287,7 @@ mod svg_paint_css;
 mod svg_paint_updates;
 mod svg_path_refused;
 mod svg_refused;
+mod svg_refused_css;
 mod svg_route;
 mod svg_scope;
 mod svg_shape_refusals;
