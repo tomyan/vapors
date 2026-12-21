@@ -30,7 +30,7 @@ design against an immediate-mode one. Earlier performance work is listed in
 - **The largest cut came from not visiting the removed boxes at all.** A
   prototype that builds the remaining boxes afresh took 55% off the
   instructions of typing `z`, and the update fell from 34.4 to 15.3 ms at
-  3,000 orders. It applies only when nearly every row goes, moves work to
+  3,000 orders, in a run with no window or GPU work. It applies only when nearly every row goes, moves work to
   after the present and uses more memory when the rows come back before that
   work is done (exploratory).
 - **Not solved.** No change measured here brings removal near egui's cost.
@@ -139,6 +139,8 @@ of the update. The app does it in portions,
 starting after the present, and input never does it. A key that arrives during a portion
 waits for that portion to end, which was measured at about 1 ms on an
 earlier click that hides rows at 3,000 orders (`crates/app/src/elements_app_reclaim.rs`).
+It can be longer after typing `z`: on a local revision the longest of 2,520
+portions took 12.4 ms, and 99% took 4.7 ms or less (exploratory).
 
 Clearing z before and after the held work is dropped, pr756, 3,000 orders:
 
@@ -311,10 +313,11 @@ above:
   instructions, and from 12.55 to 21.25 ms. The clear took 179 ms with both.
   Typing, the release and the clear together fell 4%, from 1,031 M to 987 M.
 - **Waiting for a release:** the release runs in calls of a fixed budget, and
-  input that arrives during one waits for it. The longest call rose from 12.4
-  to 21.8 ms.
+  input that arrives during one waits for it. The longest of 2,520 calls rose
+  from 12.4 to 21.8 ms, and the 99th percentile from 4.7 to 8.1 ms.
 - **A clear before the release:** the clear's median rose 2%, from 190 to
-  194 ms, and the longest release call rose from 21.9 to 28.6 ms.
+  194 ms. The release after it rose from 28.1 to 40.3 ms, and its longest call
+  from 21.9 to 28.6 ms.
 - **Memory:** when the clear comes before the release, peak memory was
   340 MB against 240 MB. After 60 rounds, with nothing left to release, the
   process still held 291 MB against 240 MB.
@@ -326,8 +329,8 @@ above:
   median cycles rose 26% (157 M to 198 M) and 29% (169 M to 219 M) at equal
   instructions, though one round in three matched the old values. With 6% and
   12.5% left the medians fell. No cause was found. The rise at 44% did not show
-  in time: 46.4 ms became 47.1 ms, and the six alternating blocks ranged from
-  1% faster to 4% slower. The 31% case was not timed.
+  in time: 46.4 ms became 47.1 ms. Five of the six alternating blocks were 2% to
+  4% slower and one was 1% faster. The 31% case was not timed.
 
 Two earlier versions did worse in some cases. One took the new path whenever
 under about half the rows remained: with 44% left, the removing update rose
