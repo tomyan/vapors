@@ -299,12 +299,13 @@ read another row's signal. A design review listed 13 such cases, so a
 bulk path has to prove that a set of rows has no cleanup and no task, or
 fall back to one row at a time, as the bulk prototype does.
 
-What building only the remaining boxes costs, at 3,000 orders, as medians of
-three rounds that alternate with the revision it was built on (exploratory):
+What building only the remaining boxes costs, at 3,000 orders, against the
+revision it was built on (exploratory). Counts are medians of three
+alternating rounds; the memory figures are one run of 60 rounds for each build:
 
 - **Work after the present:** the release rose from 38.1 M to 63.5 M
   instructions. Typing, the release and the clear together fell 4%, from
-  1,031 M to 986 M.
+  1,031 M to 987 M.
 - **Memory:** when the clear comes before the release, peak memory was
   340 MB against 240 MB. After 60 rounds, with nothing left to release, the
   process still held 291 MB against 240 MB.
@@ -312,8 +313,13 @@ three rounds that alternate with the revision it was built on (exploratory):
   of this page's rows remain. When 6% to 44% remained, it removed rows the old
   way, and the removing update's instructions were within 0.1% of before. The
   limit was measured on this page only.
+- **Cycles when more rows remain:** not settled. With 31% and 44% left, the
+  removing update's median cycles rose 26% (157 M to 198 M) and 29% (169 M to
+  219 M) at equal instructions, though one round in three matched the old
+  values. With 6% and 12.5% left the medians fell. No cause was found, and
+  timing has to show whether the rise is real.
 
-Two earlier versions did worse. One took the new path whenever under about half
+Two earlier versions did worse in some cases. One took the new path whenever under about half
 the rows remained: with 44% left, the removing update rose from 174.7 M to
 342.9 M instructions. The first did not keep the old lists' capacity, and the
 next clear cost 20.5 M more in its one recording.
