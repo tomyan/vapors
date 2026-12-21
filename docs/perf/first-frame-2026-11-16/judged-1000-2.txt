@@ -3,7 +3,7 @@ Adapter type: IntegratedGpu
 Timestamp queries: true
 Revision: 160b966372d6
 Profile: judged (release, codegen-units 1, no override the build could see)
-Shader cache: /home/tom/.cache/w-f0/ff-record/cache-judged, 1 entries at the start (warm)
+Shader cache: ~/.cache/w-f0/ff-record/cache-judged, 1 entries at the start (warm)
 Load average at the start: 1.36
 
 First frame, 1000 rows: mount 6502.8 µs, App::start to idle 75920.6 µs, frame 0 to idle 3894.4 µs (to submit 2322.2 µs); mount to frame 0 idle 86317.8 µs.

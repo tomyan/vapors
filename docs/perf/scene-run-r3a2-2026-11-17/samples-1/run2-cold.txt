@@ -3,7 +3,7 @@ Adapter type: IntegratedGpu
 Timestamp queries: true
 Revision: b1af2a0af79d
 Profile: release (the shipped profile, which scene runs are judged against)
-Shader cache: /home/tom/.cache/w-lane/runs-r3a2/samples-1-attempt-2/cache-2, empty at the start (cold)
+Shader cache: ~/.cache/w-lane/runs-r3a2/samples-1-attempt-2/cache-2, empty at the start (cold)
 Frames: 3750, each held to the frame budget, no warmup; load average at the start 0.93; samples 1
 
 vapors: racer ready

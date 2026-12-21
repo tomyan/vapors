@@ -2,9 +2,10 @@
 // disagrees with ResizeObserver device-pixel measurements.
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
+const base=process.env.RACER_URL;
+if(!base) throw new Error('RACER_URL is not set. Set it to the URL the demo page is served at, ending in /, for example: RACER_URL=http://127.0.0.1:8080/ PLAYWRIGHT_MODULE=<path to playwright-core/index.mjs> node scripts/check-racer-android.mjs');
 if(!process.env.PLAYWRIGHT_MODULE) throw new Error('Set PLAYWRIGHT_MODULE to playwright-core.');
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
-const base=process.env.RACER_URL||'https://debian.tailf56695.ts.net:8443/racer/';
 const output=process.env.RACER_EVIDENCE||'/tmp/racer-android';await mkdir(output,{recursive:true});
 const env={...process.env,VK_DRIVER_FILES:'/usr/lib/chromium/vk_swiftshader_icd.json'};delete env.DBUS_SESSION_BUS_ADDRESS;
 const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,env,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-webgpu','--enable-features=Vulkan,WebGPU','--force-device-scale-factor=3']});

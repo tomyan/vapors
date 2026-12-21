@@ -3,7 +3,7 @@ Adapter type: IntegratedGpu
 Timestamp queries: true
 Revision: 160b966372d6
 Profile: judged (release, codegen-units 1, no override the build could see)
-Shader cache: /home/tom/.cache/w-f0/attr/out/p5-post-b3/cache, 1 entries at the start (warm)
+Shader cache: ~/.cache/w-f0/attr/out/p5-post-b3/cache, 1 entries at the start (warm)
 Load average at the start: 16.10
 
 First frame, 10000 rows: mount 123321.7 µs, App::start to idle 1456536.3 µs, frame 0 to idle 5620.5 µs (to submit 3996.6 µs); mount to frame 0 idle 1585478.5 µs.
