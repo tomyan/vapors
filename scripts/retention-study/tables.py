@@ -47,7 +47,12 @@ def read(path):
         name, *words = right.split()
         if name != "microbench":
             sys.exit(f"{where}: unexpected output {name!r}")
-        out.append((settings, fields(words, where)))
+        if settings["skip"] not in ("-", *SKIPS):
+            sys.exit(f"{where}: skip={settings['skip']} has no row here; add it to SKIPS, as in run.py")
+        printed = fields(words, where)
+        if not printed.get("instructions_median", "").isdigit():
+            sys.exit(f"{where}: instructions_median is not a count: {printed.get('instructions_median')}")
+        out.append((settings, printed))
     if not out:
         sys.exit(f"{path}: empty")
     return out
@@ -171,6 +176,7 @@ def main():
     parser.add_argument("--against")
     args = parser.parse_args()
     runs = read(args.runs)
+    keyed(runs)  # refuses a run that is there twice
     lines = differences(runs, read(args.against)) if args.against else []
     if lines:
         sys.exit("\n".join(lines))

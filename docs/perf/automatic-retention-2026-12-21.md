@@ -35,7 +35,7 @@ design against an immediate-mode one. Earlier performance work is listed in
 |---|---|
 | **reproducible** | counted by the kit below on public commits; the raw output is in `automatic-retention-2026-12-21/` |
 | **archived** | timed in a window before this study; the samples and the script that makes the table are here, but the sessions are not reproducible from public sources: a Vapors build in each set and the changes to the timing runner are not public |
-| **exploratory** | from a local revision or a tool that is not public; no raw data here. Read as a lead to follow |
+| **exploratory** | from a local revision or a tool that is not public, or quoted from a pull request and not repeated here; no raw data here. Read as a lead to follow |
 
 A figure marked *inferred* was calculated from another, not measured.
 Times from different sittings are never compared with each other here.
@@ -129,8 +129,8 @@ Vapors does not run an update when nothing has changed.
 
 Vapors drops the removed nodes after the present. That "drain" is 33.1 M
 instructions at 3,000 orders, about 11,000 a row, in addition to the 225.2 M
-of the update. The app does it in portions after
-each present, and input never does it. A key that arrives during a portion
+of the update. The app does it in portions,
+starting after the present, and input never does it. A key that arrives during a portion
 waits for that portion to end, which was measured at about 1 ms on an
 earlier click that hides rows at 3,000 orders (`crates/app/src/elements_app_reclaim.rs`).
 
