@@ -27,6 +27,10 @@ design against an immediate-mode one. Earlier performance work is listed in
 - **A stack of local changes shortened removal.** Typing `z` fell from 106
   to 49 ms against main in a second sitting (archived). Part of that stack
   is pull request 756. The sessions cannot say how much each change gave.
+- **The largest cut came from not visiting the removed boxes at all.** Early
+  prototypes that build the remaining boxes afresh took 55% off the
+  instructions of typing `z`, moved more work to after the present and used
+  more memory for a time (exploratory).
 - **Not solved.** No change measured here brings removal near egui's cost.
 
 ## Which results you can check
@@ -283,8 +287,8 @@ exploratory.
 | Call a row's constant `style:` and `class:` bindings directly instead of through an effect | Ten effects a row became five. Typing `z` at 3,000 orders fell 5.4% in instructions and clearing 2.0%, both against 6080d823 | exploratory |
 | Make boxes cheaper to drop | **Explains part of the cost.** On a local revision the `vacate` control removed 29% of the layout teardown's cycles; the rest was work per slot: keys, the free list and lanes. On `controls` it removes 15% of the whole update's instructions | exploratory; the control is repeated above on `controls` |
 | Skip the drop of each box's kept paint | **Two revisions disagree.** On a local revision it saved 21 M instructions and no cycles, in one recording each. On `controls` it saves 20.9 M instructions and 20 to 30 M cycles in three rounds (above). The idea that the cost only moves to later passes is not supported on the public commit | exploratory; repeated above on `controls` |
-| Remove and create rows in bulk from compiler-generated code | **A small gain on removal and none on creation.** A prototype took the bulk path for every row of this page and kept today's order of cleanups. Typing `z` at 3,000 orders fell from 153.2 M to 148.2 M instructions, 3.3%, and clearing stayed within 0.1%. Both are against a local revision that already holds other changes. It still disposes each row and frees each node one at a time | exploratory |
-| Build only the boxes that remain, and release the removed ones after the present | **Not measured.** A local prototype exists; it had no results when this was written | exploratory |
+| Remove and create rows in bulk from compiler-generated code | **A small gain on removal and none on creation.** A prototype took the bulk path for every row that `z` removes or puts back and kept today's order of cleanups. Typing `z` at 3,000 orders fell from 153.2 M to 148.1 M instructions, 3.3%, and clearing stayed within 0.1%. Both are against a local revision that already holds other changes. It still disposes each row and frees each node one at a time | exploratory |
+| Build only the boxes that remain, and release the removed ones after the present | **The largest cut here, from early prototypes only.** In one recording each, typing `z` at 3,000 orders fell from 130.9 M to 59.5 M instructions. **Costs:** the release after the present rose from about 38 M to 63.5 M. The first prototype made the next clear 20.5 M dearer; keeping the old lists' capacity cut that to 2.2 M. When the clear came before the release, peak memory was about 342 MB against 239 MB. The finished version was not measured when this was written. Counted with a different harness from the row above, so the two are not comparable | exploratory |
 | Skip all three of paint, document and owner teardown, and free nothing | **A bound, not a design.** About 92 M of about 170 M cycles remained, in one recording. Removal that still visits each box and paint slot in the frame keeps more than half the cost | exploratory |
 
 Why bulk removal is constrained: a row's cleanup can observe the page
