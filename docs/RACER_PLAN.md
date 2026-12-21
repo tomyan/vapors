@@ -11,7 +11,9 @@ Use the existing platform App, DocumentInput, ScenePainter::draw_over and .wisp 
 `scripts/check-racer-android.mjs`, `check-racer-browser.mjs`,
 `check-racer-camera.mjs` and `check-racer-landscape.mjs` are manual. Each needs
 `RACER_URL`, the URL the demo page is served at, ending in `/`, and
-`PLAYWRIGHT_MODULE`, the path to playwright-core; there is no default URL. No
+`PLAYWRIGHT_MODULE`, the path to playwright-core's `index.mjs` (the file); there
+is no default URL. All but the Android one also need `RACER_EVIDENCE`, an output
+directory. No
 `cargo xtask` tier and no CI job runs them, so the Chromium results recorded
 below are from hand runs on the dates given, not from CI. Wiring them into a
 tier changes `xtask/` and `ci.yml`, which needs Tom's clear.
