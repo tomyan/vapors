@@ -46,7 +46,7 @@ Intel i5-10500T with Intel UHD 630 graphics. The outputs are not kept here.
 |---|---|---|
 | memory-per-element, "With #327 and the layout boxes cut" | 35715900, a commit of pull request 333, in `refs/pull/333/head` | **Repeats exactly:** every cell, in all three runs |
 | the same table | 3eec241f, pull request 333 as squashed on main | **Differs:** 12,887 bytes an element at 16,384 rows, 1,503 more than the table's 11,384. The branch had taken in later work from main before it was squashed |
-| splice-layout, "Insert" | 9d8f579b, the commit of pull request 270 the table was measured with, in `refs/pull/270/head` | Update is within 0.03% of the table, paint within 0.01%, layout within 0.1% and style within 1%. Accessibility is 0.24% to 0.29% below it |
+| splice-layout, "Insert" | 9d8f579b, the commit of pull request 270 just before the one that added the table, in `refs/pull/270/head` | Update is within 0.03% of the table, paint within 0.01%, layout within 0.1% and style within 1%. Accessibility is 0.24% to 0.29% below it |
 | the same table | 84d1498b, pull request 270 as squashed on main | Update is within 0.03%, paint within 0.01%, layout within 0.14% and style within 0.5%. Accessibility is 0.27% to 0.30% above it |
 
 Both splice-layout replays exit 1, and that is the expected result: the
