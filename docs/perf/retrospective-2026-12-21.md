@@ -44,9 +44,16 @@ Intel i5-10500T with Intel UHD 630 graphics. The outputs are not kept here.
 
 | record | revision | result |
 |---|---|---|
-| memory-per-element, "With #327 and the layout boxes cut" | 35715900, in `refs/pull/333/head` | **Repeats exactly:** every cell, in all three runs |
-| the same table | 3eec241f, pull request 333 as squashed on main | **Differs:** 12,887 bytes an element at 16,384 rows, not 11,384. The branch had taken in later work from main before it was squashed |
-| splice-layout, "Insert" | 9d8f579b, in `refs/pull/270/head`, and 84d1498b, its squash on main | Update and paint are within 0.03% of the table, layout within 0.14% and style within 1%. Accessibility repeats within 0.03% but differs from the table by 0.24% to 0.30%, below it at the first revision and above it at the second. The cause is not known. Both fail the accessibility ceilings, as the record says main did |
+| memory-per-element, "With #327 and the layout boxes cut" | 35715900, a commit of pull request 333, in `refs/pull/333/head` | **Repeats exactly:** every cell, in all three runs |
+| the same table | 3eec241f, pull request 333 as squashed on main | **Differs:** 12,887 bytes an element at 16,384 rows, 1,503 more than the table's 11,384. The branch had taken in later work from main before it was squashed |
+| splice-layout, "Insert" | 9d8f579b, the commit of pull request 270 the table was measured with, in `refs/pull/270/head` | Update is within 0.03% of the table, paint within 0.01%, layout within 0.1% and style within 1%. Accessibility is 0.24% to 0.29% below it |
+| the same table | 84d1498b, pull request 270 as squashed on main | Update is within 0.03%, paint within 0.01%, layout within 0.14% and style within 0.5%. Accessibility is 0.27% to 0.30% above it |
+
+Both splice-layout replays exit 1, and that is the expected result: the
+command fails when the accessibility phase is over its ceilings, which the
+record says main was. Accessibility repeats within 0.03% in one build and
+moves by about 0.27% from the table in each of these two, in opposite
+directions. The cause is not known.
 
 So a record is best replayed at the commit its table was measured on, which
 GitHub keeps in the pull request's `refs/pull/<number>/head`. The squashed
