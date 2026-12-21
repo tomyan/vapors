@@ -9,7 +9,9 @@ Use the existing platform App, DocumentInput, ScenePainter::draw_over and .wisp 
 ## Manual checks
 
 `scripts/check-racer-android.mjs`, `check-racer-browser.mjs`,
-`check-racer-camera.mjs` and `check-racer-landscape.mjs` are manual. No
+`check-racer-camera.mjs` and `check-racer-landscape.mjs` are manual. Each needs
+`RACER_URL`, the URL the demo page is served at, ending in `/`, and
+`PLAYWRIGHT_MODULE`, the path to playwright-core; there is no default URL. No
 `cargo xtask` tier and no CI job runs them, so the Chromium results recorded
 below are from hand runs on the dates given, not from CI. Wiring them into a
 tier changes `xtask/` and `ci.yml`, which needs Tom's clear.
@@ -33,7 +35,7 @@ Select-all is being implemented by the other coding agent. No number-field imple
 - Camera and lap checks failed under deliberate defects and passed after restoration. Invalid-tuning guard was tested red before implementation.
 - Browser checks pass: driving/steering, camera widening, idle while paused, typed tuning via Tab selection, real focus transfer, simultaneous touch input with independent release and cancellation at 390px and 320px.
 - Full `cargo xtask ci` completed all 11 steps, including native/wasm lint, unit and GPU tests. Log: `/tmp/vapors-racer-ci.log`.
-- Browser evidence: `/home/tom/.cache/vapors-racer-evidence/browser.json` and screenshots beside it. Hardware touch/stylus and non-Chromium WebGPU remain untested.
+- Browser evidence: `~/.cache/vapors-racer-evidence/browser.json` and screenshots beside it. Hardware touch/stylus and non-Chromium WebGPU remain untested.
 - Next slice: website embed, startup error and deployment validation.
 
 ## Android viewport and slow-frame regression (2026-11-09)

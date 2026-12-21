@@ -21,8 +21,8 @@ It does not imply Three.js compatibility or a general-purpose game engine.
 
 ## Existing code and coordination
 
-The main clone is `/home/tom/projects/vapors`. The racer work is isolated in
-`/home/tom/projects/vapors-racer`, branch `demo/top-down-racer`, draft PR:
+The main clone is `~/projects/vapors`. The racer work is isolated in
+`~/projects/vapors-racer`, branch `demo/top-down-racer`, draft PR:
 https://github.com/tomyan/vapors/pull/132
 
 The component-driven racer revision is `f25556a`. Inspect the current branches

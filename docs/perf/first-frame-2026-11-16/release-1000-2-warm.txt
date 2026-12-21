@@ -3,7 +3,7 @@ Adapter type: IntegratedGpu
 Timestamp queries: true
 Revision: 160b966372d6
 Profile: release (the shipped profile)
-Shader cache: /home/tom/.cache/w-f0/ff-record/cache-1000-2, 1 entries at the start (warm)
+Shader cache: ~/.cache/w-f0/ff-record/cache-1000-2, 1 entries at the start (warm)
 Load average at the start: 1.43
 
 First frame, 1000 rows: mount 6939.9 µs, App::start to idle 80327.3 µs, frame 0 to idle 3971.9 µs (to submit 2368.6 µs); mount to frame 0 idle 91239.2 µs.

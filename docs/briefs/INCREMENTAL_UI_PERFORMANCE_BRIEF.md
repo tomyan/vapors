@@ -21,7 +21,7 @@ and declarative scene APIs should preserve the same incremental-update contracts
 
 ## Evidence and starting point
 
-The review examined `f25556a` in `/home/tom/projects/vapors-racer`, branch
+The review examined `f25556a` in `~/projects/vapors-racer`, branch
 `demo/top-down-racer`, PR https://github.com/tomyan/vapors/pull/132.
 Inspect current source before implementation: other framework work may have
 advanced. Coordinate integration and do not overwrite another active checkout.
