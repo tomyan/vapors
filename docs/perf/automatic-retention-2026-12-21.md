@@ -14,7 +14,7 @@ design against an immediate-mode one. Earlier performance work is listed in
 
 - **Removing rows is dearer in Vapors, by a wide margin.** On public
   commits, hiding all of 3,000 rows takes 278.8 M instructions on main and
-  230.1 M with pull request 756 (reproducible). egui's pass for the same key
+  225.2 M with pull request 756 (reproducible). egui's pass for the same key
   takes 6.0 M (exploratory).
 - **Putting them back costs Vapors five to seven times as much as
   removing them:** 1,535 M instructions (reproducible).
@@ -54,8 +54,8 @@ of its search field are measured:
 | type `n` | all | those with an n: 1,310 of 3,000 |
 | clear `n` | 1,310 of 3,000 | all |
 
-Every app in gui-bench filters with the same function (`visible` in
-`apps/shared/dashboard.rs`), and Vapors' own memo applies the same rule:
+The five gui-bench apps compared here filter with the same function (`visible`
+in `apps/shared/dashboard.rs`), and Vapors' own memo applies the same rule:
 lowercase both strings, then `contains`.
 
 On `z`, Vapors takes each row out of four retained structures. A row is 13
@@ -78,7 +78,8 @@ key.
 `main` is bef198ec with the search scenarios added. `pr756` is d39142ce,
 the head of [pull request 756](https://github.com/tomyan/vapors/pull/756),
 open when this was written: bef198ec plus a change that vacates freed
-layout boxes in place. Counts are of user-space instructions on the
+layout boxes in place. A third build, `controls`, is used only for the
+skipped passes below. Counts are of user-space instructions on the
 updating thread: the edit, style, layout and paint recording. Event
 delivery, GPU encoding, the GPU and the present are left out. Medians of 5
 runs.
@@ -87,23 +88,23 @@ Instructions of one update by orders shown before (typing) or after (clearing):
 
 | tree | update | 1,000 | 3,000 | 10,000 | an order |
 |---|---|---|---|---|---|
-| main | type z | 95.34 M | 278.78 M | 951.96 M | 95.2 k |
-| pr756 | type z | 77.65 M | 230.06 M | 776.30 M | 77.6 k |
-| main | clear z | 541.65 M | 1535.34 M | 5005.59 M | 496.0 k |
-| pr756 | clear z | 541.61 M | 1535.06 M | 5012.34 M | 496.7 k |
+| main | type z | 95.33 M | 278.79 M | 952.03 M | 95.2 k |
+| pr756 | type z | 76.04 M | 225.23 M | 760.15 M | 76.0 k |
+| main | clear z | 541.60 M | 1535.59 M | 5013.16 M | 496.8 k |
+| pr756 | clear z | 541.69 M | 1535.52 M | 5013.19 M | 496.8 k |
 | pr756 | drain after typing z | 11.03 M | 33.09 M | 110.29 M | 11.0 k |
 
 Key n, 3,000 orders:
 
 | tree | type n | clear n |
 |---|---|---|
-| main | 274.77 M | 656.52 M |
-| pr756 | 242.68 M | 656.45 M |
+| main | 274.78 M | 656.72 M |
+| pr756 | 239.89 M | 657.08 M |
 
 - Each of the four updates grows in line with the rows. On `pr756` a row
-  costs about 78,000 instructions to remove and 497,000 to put back.
-- Vacating boxes in place takes 17.5% off typing `z` at 3,000 orders and
-  about 18.5% at the other two sizes. It leaves both clears within 0.2%.
+  costs about 76,000 instructions to remove and 497,000 to put back.
+- Vacating boxes in place takes 19.2% off typing `z` at 3,000 orders and
+  20.2% at the other two sizes. It leaves both clears within 0.1%.
 - Typing `n` removes 1,690 rows and keeps 1,310, and costs about as much as
   removing all 3,000. The per-row cost of `z` does not carry over to an edit
   that keeps some rows.
@@ -127,16 +128,18 @@ Vapors does not run an update when nothing has changed.
 ### Work left until after the frame
 
 Vapors drops the removed nodes after the present. That "drain" is 33.1 M
-instructions at 3,000 orders, about 11,000 a row, in addition to the 230.1 M
-of the update. A user who types again before it has finished could meet that
-work.
+instructions at 3,000 orders, about 11,000 a row, in addition to the 225.2 M
+of the update. The app does it in portions after
+each present, and input never does it. A key that arrives during a portion
+waits for that portion to end, which was measured at about 1 ms on an
+earlier click that hides rows at 3,000 orders (`crates/app/src/elements_app_reclaim.rs`).
 
 Clearing z before and after the held work is dropped, pr756, 3,000 orders:
 
 | clear | instructions | cycles by round, M |
 |---|---|---|
-| after the drain | 1535.06 M | 1130 / 1116 / 1109 |
-| before it | 1531.38 M | 1113 / 1135 / 1109 |
+| after the drain | 1535.52 M | 1133 / 1130 / 1121 |
+| before it | 1531.79 M | 1127 / 1123 / 1124 |
 
 Clearing before the drain costs 0.2% fewer instructions than clearing after
 it, and the cycles of the two overlap. A local revision had shown the
@@ -147,35 +150,38 @@ here.
 
 These controls ask whether the time goes with a pass when its work is not
 done. `controls.patch` skips the main per-node step of a pass and leaks
-what it would have freed. They are measuring stubs, not candidate changes:
-the page is wrong after them.
+what it would have freed. The `controls` build is `pr756` with that patch.
+Its checks cost 2.1% more instructions even when nothing is skipped, so the
+skips are compared with that build. The controls are measuring stubs, not
+candidate changes: the page is wrong after them.
 
 - `vacate`: a removed layout box stays in its slot; only its key and child
   list are taken.
-- `paint`: a removed box's kept paint is not dropped.
+- `paint`: a removed box's kept paint is not dropped, nor the old paint of
+  the few boxes painted again.
 - `dom`: a removed node's focus check, accessibility note and style
   bookkeeping are skipped.
 - `owner`: a removed row's signals, effects and owner are not disposed.
 
-Removal passes skipped, pr756, type z, 3,000 orders (cycles: median of the rounds, and each round's difference):
+Removal passes skipped, `controls` build, type z, 3,000 orders (cycles: median of the rounds, and each round's difference):
 
 | skipped | instructions | difference | cycles | difference by round, M |
 |---|---|---|---|---|
-| nothing | 230.06 M |  | 219.02 M |  |
-| vacate | 195.95 M | -34.1 M | 186.99 M | -34.7 / -31.3 / -42.2 |
-| paint | 209.11 M | -20.9 M | 192.47 M | -28.1 / -25.3 / -47.2 |
-| dom | 206.55 M | -23.5 M | 200.38 M | -19.9 / -16.5 / -39.3 |
-| owner | 208.01 M | -22.0 M | 188.04 M | -30.9 / -30.2 / -52.1 |
-| paint,dom,owner | 162.45 M | -67.6 M | 148.63 M | -70.4 / -68.3 / -94.5 |
+| nothing | 230.03 M |  | 218.91 M |  |
+| vacate | 195.51 M | -34.5 M | 185.58 M | -32.9 / -31.7 / -35.1 |
+| paint | 209.13 M | -20.9 M | 194.56 M | -24.3 / -20.1 / -30.3 |
+| dom | 206.62 M | -23.4 M | 205.41 M | -13.5 / +13.5 / -21.9 |
+| owner | 208.37 M | -21.7 M | 191.14 M | -22.9 / -28.4 / -29.6 |
+| paint,dom,owner | 162.64 M | -67.4 M | 149.97 M | -66.5 / -66.5 / -71.9 |
 
 - No single pass holds the cost. Each control removes 9% to 15% of the
   instructions.
-- With paint, document and owner teardown all skipped, 162.5 M of 230.1 M
-  instructions and 148.6 M of 219.0 M cycles remain. Removing those three
+- With paint, document and owner teardown all skipped, 162.6 M of 230.0 M
+  instructions and 150.0 M of 218.9 M cycles remain. Removing those three
   passes entirely would not halve the update.
-- The differences in cycles are larger in round 3 for every control because
-  the run they are taken from was slower in that round. The order of the
-  controls by cycles is not settled by these runs.
+- `vacate`, `paint` and `owner` save cycles in all three rounds. `dom` does
+  not: its difference changes sign, so its 23.4 M fewer instructions are not
+  shown to save time.
 
 ## Times (archived)
 
@@ -252,6 +258,12 @@ after each clear was byte-identical between the builds.
 Every report is in `*-reports.csv` with its state. `disturbed` means a
 background process of the machine used more than 2 CPUs during a measured
 iteration; `invalid` means the runner found output wakes over 2 ms late.
+The first sitting was planned as four rounds of 8 sessions. Under a rule
+fixed before it began, 5 more blocks of 4 were added for frameworks with
+too few scored sessions: 2 for egui, 1 for iced and 2 for gpui-kit-tuned,
+each with 2 Vapors sessions. It was paused for 15 minutes after session 8,
+between rounds. That is why the number of sessions differs by framework.
+
 Against the frameworks 271 of 520 reports were scored, 161 were disturbed
 and 88 invalid; in the second sitting 50 of 160 were scored, 58 disturbed
 and 52 invalid. The share scored differs by build: 98 of 220 for Vapors and
@@ -261,16 +273,16 @@ error, a skipped step or a timeout.
 
 ## Tried, and what came of it
 
-Rows marked public were counted or timed on revisions this repository's
-readers can fetch. The rest are exploratory.
+The labels are those above. A row that is only on a local revision is
+exploratory.
 
-| idea | result | status |
+| idea | result | label |
 |---|---|---|
-| Drop removed nodes and disposals after the present ([pull request 755](https://github.com/tomyan/vapors/pull/755)) | On a click that hides 750 of 3,000 rows, 8.6 M instructions leave the click and 8.9 M are done after the present. The work moves; it does not shrink | on main |
-| Vacate freed boxes in place ([pull request 756](https://github.com/tomyan/vapors/pull/756)) | Typing `z` takes fewer instructions at every size (`pr756` against `main` above); clearing is unchanged | open |
+| Drop removed nodes and disposals after the present ([pull request 755](https://github.com/tomyan/vapors/pull/755)) | On a click that hides 750 of 3,000 rows, 8.6 M instructions leave the click and 8.9 M are done after the present. The work moves; it does not shrink | on main; the figures are the pull request's and are not repeated here, so exploratory |
+| Vacate freed boxes in place ([pull request 756](https://github.com/tomyan/vapors/pull/756)) | Typing `z` takes fewer instructions at every size (`pr756` against `main` above); clearing is unchanged | reproducible; the pull request is open |
 | Call a row's constant `style:` and `class:` bindings directly instead of through an effect | Ten effects a row became five. Typing `z` at 3,000 orders fell 5.4% in instructions and clearing 2.0%, both against 6080d823 | exploratory |
-| Make boxes cheaper to drop | **Explains part of the cost.** On a local revision the `vacate` control removed 29% of the layout teardown's cycles; the rest was work per slot: keys, the free list and lanes. On `pr756` the control removes 15% of the whole update's instructions | exploratory; the control is repeated above on `pr756` |
-| Skip the drop of each box's kept paint | **Two revisions disagree.** On a local revision it saved 21 M instructions and no cycles, in one recording each. On `pr756` it saves 20.9 M instructions and 25 to 47 M cycles in three rounds (above). The idea that the cost only moves to later passes is not supported on the public commit | exploratory; repeated above on `pr756` |
+| Make boxes cheaper to drop | **Explains part of the cost.** On a local revision the `vacate` control removed 29% of the layout teardown's cycles; the rest was work per slot: keys, the free list and lanes. On `controls` it removes 15% of the whole update's instructions | exploratory; the control is repeated above on `controls` |
+| Skip the drop of each box's kept paint | **Two revisions disagree.** On a local revision it saved 21 M instructions and no cycles, in one recording each. On `controls` it saves 20.9 M instructions and 20 to 30 M cycles in three rounds (above). The idea that the cost only moves to later passes is not supported on the public commit | exploratory; repeated above on `controls` |
 | Remove rows in bulk from compiler-generated code | **Judged unlikely to be the main gain, not settled.** Cleanups must still run row by row in today's order, which leaves about 10 M instructions to batch, about 3 ms *inferred* of about 47. The estimate is uncertain, and it says nothing about creating rows in bulk | exploratory |
 | Skip all three of paint, document and owner teardown, and free nothing | **A bound, not a design.** About 92 M of about 170 M cycles remained, in one recording. Removal that still visits each box and paint slot in the frame keeps more than half the cost | exploratory |
 
@@ -307,8 +319,8 @@ surveyed.
 
 Needs Linux with perf events (`kernel.perf_event_paranoid` 2 or lower) and
 a CPU whose counters the kernel exposes, `git`, `cargo` through rustup,
-`patch`, `tar`, `python3`, and about 2 GB of disk. No GPU or display is
-used. From a clone of this repository:
+`patch`, `tar`, `python3`, `taskset` if `--core` is given,
+and about 4 GB of disk. No GPU or display is used. From a clone of this repository:
 
 ```
 scripts/retention-study/run.py <new dir>
@@ -324,7 +336,8 @@ instruction counts can move by more, because libc chooses its copy routines
 by CPU; the work counts should not. Cycles are printed and not compared.
 `--quick` runs 1,000 orders a few times to check a machine; its output does
 not match the recorded runs.
-The recorded run took 5 minutes with most of the build cached.
+The recorded run took 15 minutes, with other builds running and part of
+its own cached.
 
 The kit builds the binary that `cargo xtask microbench` runs
 (`docs/perf/microbench.md`, layer 2), from pinned commits rather than the
@@ -349,9 +362,10 @@ rules to the samples kept here.
 | CPU | Intel Core i5-10500T, one core pinned with `--core 4` |
 | kernel, libc | 6.12.107+deb13-amd64, glibc 2.41 |
 | rustc | 1.99.1 (58cf8f9c3 2026-10-13), from the repository's `rust-toolchain.toml` |
-| `main` | bef198ecb8d272876c4b48a09948abd485cc6f9c with `crates/gui-bench-app` of d39142ce; binary sha256 `0ea800ca478d...` |
-| `pr756` | d39142cefa825df73bbcf9bcc6d74e71d8e2e4dc; binary sha256 `59fb4c1762e1...` |
-| spread | instructions within a process: under 0.4%, except `owner` 1.0% and the drain at 10,000 orders 2.7% |
+| `main` | bef198ecb8d272876c4b48a09948abd485cc6f9c with `crates/gui-bench-app` of d39142ce; binary sha256 `ba3c54e03117...` |
+| `pr756` | d39142cefa825df73bbcf9bcc6d74e71d8e2e4dc; binary sha256 `7e88ac6478ee...` |
+| `controls` | `pr756` with `controls.patch`; binary sha256 `186c2b7cc105...` |
+| spread | instructions within a process: under 0.5%, except the drain, where one slow run in five gave 4.4% at 3,000 orders and 13% at 10,000 |
 
 Other work was running on the machine. A build in another directory gives
 another hash, because the binaries hold their source paths.
@@ -362,8 +376,8 @@ another hash, because the binaries hold their source paths.
 | `scripts/retention-study/measure.patch` | adds to the microbench: which key, which event, the drain, one scenario alone |
 | `scripts/retention-study/controls.patch` | the skipped removal passes |
 | `scripts/retention-study/tables.py`, `timed.py` | make the tables here |
-| `vapors-runs.txt` | each counted process's settings and output, unedited. The wall times in them were taken outside a timing window and are not used |
-| `rivals-*.csv`, `builds-*.csv` | the timed sessions: each report's state, and each iteration's GPU time and six key-to-commit times in ms |
+| `vapors-runs.txt` | each counted process's settings and output, unedited. A run with `event=cycles` holds cycles in its `instructions_*` fields. The wall times were taken outside a timing window and are not used |
+| `rivals-*.csv`, `builds-*.csv` | the timed sessions: each report's state, and each iteration's GPU time and six key-to-commit times in ms. `strict` is the state used here; `per_iteration` and `iterations_kept` come from a second rule that scores single iterations, and are not used |
 
 ## Limits
 

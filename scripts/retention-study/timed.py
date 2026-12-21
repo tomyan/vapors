@@ -44,7 +44,9 @@ def passes(record, name):
             sys.exit(f"{record / name}-reports.csv:{at}: unknown state {r['strict']!r}")
         if r["strict"] != "clean":
             continue
-        kept = of[r["session"], r["report"]]
+        kept = of.get((r["session"], r["report"]))
+        if not kept:
+            sys.exit(f"{record / name}-reports.csv:{at}: a clean report with no line in {name}-iterations.csv")
         gpu = median(float(it["gpu_ms"]) for it in kept)
         for operation, column in (("typing", "type"), ("clearing", "clear")):
             commits = [float(it[f"{column}_{n}"]) for it in kept for n in (1, 2, 3)]

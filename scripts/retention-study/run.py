@@ -6,20 +6,22 @@ usage: scripts/retention-study/run.py <new or empty dir> [--core N] [--quick]
 Builds vapors-microbench (crates/perf/src/microbench_main.rs, the
 binary behind `cargo xtask microbench`) with the judged profile from two
 public commits and counts the search scenarios on them:
-- main:  bef198ec, with crates/gui-bench-app of the commit below, which
-         has the search scenarios main lacks;
+- main: bef198ec, with crates/gui-bench-app of the commit below, which
+  has the search scenarios main lacks;
 - pr756: d39142ce, the head of pull request 756, bef198ec plus the
-         vacating of freed boxes.
-Both get measure.patch (which key, which event, the drain); pr756 also gets
-controls.patch (removal passes skipped on request, a measuring stub).
+  vacating of freed boxes;
+- controls: pr756 with controls.patch, which skips removal passes on
+  request. Its checks cost instructions even when nothing is skipped, so
+  the skips are compared with this build unskipped.
+All get measure.patch (which key, which event, the drain).
 Sources are `git archive`s under <dir>, so no worktree is left behind.
 
 Each run is one line of <dir>/runs.txt: its settings, then what the
 binary printed. tables.py reads it. A step that fails stops the run,
 naming the command. Counts are of user-space instructions, so they do not
 move with load; cycles do, and are read as a guide only. Run it with
-nothing else building. Needs Linux perf events, git and cargo. --quick: 1,000 orders and 3 runs, to
-see that everything works.
+nothing else building. Needs Linux perf events, git and cargo. --quick:
+1,000 orders and 3 runs, to see that everything works.
 """
 
 import argparse
@@ -34,9 +36,9 @@ HERE = Path(__file__).resolve().parent
 MAIN = "bef198ecb8d272876c4b48a09948abd485cc6f9c"
 PR756 = "d39142cefa825df73bbcf9bcc6d74e71d8e2e4dc"
 SIZES = (1000, 3000, 10000)
-# Over 13 processes of 15 or 7 runs, instructions spread by under 0.5% inside
-# a process, apart from one run 3.5% off, which a median of 5 leaves out.
-# Cycles move with load, so they get more runs and 3 rounds.
+# Instructions spread by a few tenths of a percent inside a process, with a
+# rare run further off, which a median of 5 leaves out (the study's setup
+# table). Cycles move with load, so they get more runs and 3 rounds.
 RUNS = {"instructions": 5, "cycles": 7}
 CYCLE_ROUNDS = 3
 SKIPS = ("vacate", "paint", "dom", "owner", "paint,dom,owner")
@@ -117,7 +119,7 @@ def pinned(command, core):
 
 def fetch(repo):
     """Makes sure both commits are here; pull request 756's is only on its own ref once its branch goes."""
-    have = subprocess.run(["git", "cat-file", "-e", f"{PR756}^{{commit}}"], cwd=repo, capture_output=True)
+    have = subprocess.run(["git", "cat-file", "-e", f"{PR756}^{{commit}}"], cwd=repo, capture_output=True, timeout=GIT_DEADLINE)
     if have.returncode != 0:
         call(["git", "fetch", "origin", MAIN, "refs/pull/756/head"], GIT_DEADLINE, repo)
     for commit in (MAIN, PR756):
@@ -137,15 +139,27 @@ def build_vapors(repo, out, record, name, patches):
         export(repo, PR756, source, "crates/gui-bench-app")
     for patch in patches:
         call(["patch", "-p1", "--fuzz=0", "-i", str(HERE / patch)], GIT_DEADLINE, source)
-    env = {**os.environ, "CARGO_TARGET_DIR": str(out / "target"), "CARGO_INCREMENTAL": "0"}
+    # A target of its own: an archive's files carry the commit's date, so in a
+    # shared target cargo takes the next tree's as built and links the last one's.
+    target = out / f"target-{name}"
+    env = {**os.environ, "CARGO_TARGET_DIR": str(target), "CARGO_INCREMENTAL": "0"}
     print(f"building {name}", flush=True)
     call(["cargo", "build", "--locked", "--profile", "judged", "-p", "vapors-perf", "--bin", "vapors-microbench"],
          BUILD_DEADLINE, source, env)
     binary = out / f"vapors-microbench-{name}"
-    (out / "target/judged/vapors-microbench").rename(binary)
+    (target / "judged/vapors-microbench").rename(binary)
     record.note(f"rustc {name}", text(["rustc", "-V"], source))
     record.note(f"binary {name} sha256", sha256(binary))
     return binary
+
+
+def refuse_equal(binaries):
+    """The three trees differ, so two equal binaries mean that one was not built from its own."""
+    names = {}
+    for name, binary in binaries.items():
+        same = names.setdefault(sha256(binary), name)
+        if same != name:
+            stop(f"{name} and {same} are the same binary, so {name} was not built from its own source; run again in a new directory")
 
 
 def vapors_plan(sizes):
@@ -159,10 +173,10 @@ def vapors_plan(sizes):
     for tree in ("main", "pr756"):
         plan += [(tree, at, s, "n", "-", "-", "instructions", 1) for s in ("search-type", "search-clear")]
     plan.append(("pr756", at, "search-clear", "z", "undrained", "-", "instructions", 1))
-    plan += [("pr756", at, "search-type", "z", "-", skip, "instructions", 1) for skip in SKIPS]
+    plan += [("controls", at, "search-type", "z", "-", skip, "instructions", 1) for skip in ("-", *SKIPS)]
     for turn in range(1, CYCLE_ROUNDS + 1):
-        plan += [("main", at, "search-type", "z", "-", "-", "cycles", turn)]
-        plan += [("pr756", at, "search-type", "z", "-", skip, "cycles", turn) for skip in ("-", *SKIPS)]
+        plan += [(tree, at, "search-type", "z", "-", "-", "cycles", turn) for tree in ("main", "pr756")]
+        plan += [("controls", at, "search-type", "z", "-", skip, "cycles", turn) for skip in ("-", *SKIPS)]
         plan += [("pr756", at, "search-type", "z", "drain", "-", "cycles", turn)]
         plan += [("pr756", at, "search-clear", "z", mode, "-", "cycles", turn) for mode in ("-", "undrained")]
     return plan
@@ -175,10 +189,13 @@ def run_vapors(out, core, quick):
     fetch(repo)
     binaries = {
         "main": build_vapors(repo, out, record, "main", ["measure.patch"]),
-        "pr756": build_vapors(repo, out, record, "pr756", ["measure.patch", "controls.patch"]),
+        "pr756": build_vapors(repo, out, record, "pr756", ["measure.patch"]),
+        "controls": build_vapors(repo, out, record, "controls", ["measure.patch", "controls.patch"]),
     }
+    refuse_equal(binaries)
     record.note("main", f"{MAIN} with crates/gui-bench-app of {PR756}")
     record.note("pr756", PR756)
+    record.note("controls", f"{PR756} with controls.patch")
     for tree, orders, scenario, key, mode, skip, event, turn in vapors_plan((1000,) if quick else SIZES):
         settings = {"app": "vapors", "tree": tree, "key": key, "mode": mode, "skip": skip, "event": event, "round": turn}
         env = {k: v for k, v in os.environ.items() if not k.startswith("RETENTION_")}
