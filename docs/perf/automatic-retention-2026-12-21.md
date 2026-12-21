@@ -283,14 +283,15 @@ exploratory.
 | Call a row's constant `style:` and `class:` bindings directly instead of through an effect | Ten effects a row became five. Typing `z` at 3,000 orders fell 5.4% in instructions and clearing 2.0%, both against 6080d823 | exploratory |
 | Make boxes cheaper to drop | **Explains part of the cost.** On a local revision the `vacate` control removed 29% of the layout teardown's cycles; the rest was work per slot: keys, the free list and lanes. On `controls` it removes 15% of the whole update's instructions | exploratory; the control is repeated above on `controls` |
 | Skip the drop of each box's kept paint | **Two revisions disagree.** On a local revision it saved 21 M instructions and no cycles, in one recording each. On `controls` it saves 20.9 M instructions and 20 to 30 M cycles in three rounds (above). The idea that the cost only moves to later passes is not supported on the public commit | exploratory; repeated above on `controls` |
-| Remove rows in bulk from compiler-generated code | **Judged unlikely to be the main gain, not settled.** Cleanups must still run row by row in today's order, which leaves about 10 M instructions to batch, about 3 ms *inferred* of about 47. The estimate is uncertain, and it says nothing about creating rows in bulk | exploratory |
+| Remove and create rows in bulk from compiler-generated code | **A small gain on removal and none on creation.** A prototype took the bulk path for every row of this page and kept today's order of cleanups. Typing `z` at 3,000 orders fell from 153.2 M to 148.2 M instructions, 3.3%, and clearing stayed within 0.1%. Both are against a local revision that already holds other changes. It still disposes each row and frees each node one at a time | exploratory |
+| Build only the boxes that remain, and release the removed ones after the present | **Not measured.** A local prototype exists; it had no results when this was written | exploratory |
 | Skip all three of paint, document and owner teardown, and free nothing | **A bound, not a design.** About 92 M of about 170 M cycles remained, in one recording. Removal that still visits each box and paint slot in the frame keeps more than half the cost | exploratory |
 
 Why bulk removal is constrained: a row's cleanup can observe the page
 between two removals. It can dispatch an event at another row's node, or
 read another row's signal. A design review listed 13 such cases, so a
 bulk path has to prove that a set of rows has no cleanup and no task, or
-fall back to one row at a time.
+fall back to one row at a time, as the prototype does.
 
 ## Related work
 
