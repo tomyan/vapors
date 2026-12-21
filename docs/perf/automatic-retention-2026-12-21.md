@@ -29,10 +29,10 @@ design against an immediate-mode one. Earlier performance work is listed in
   is pull request 756. The sessions cannot say how much each change gave.
 - **The largest cut came from not visiting the removed boxes at all.** A
   prototype that builds the remaining boxes afresh took 55% off the
-  instructions of typing `z`. It applies only when nearly every row goes,
-  moves work to after the present and uses more memory when the rows come back
-  before that work is done. Its wall-clock time is still to be measured
-  (exploratory).
+  instructions of typing `z`, and the update fell from 34.4 to 15.3 ms at
+  3,000 orders. It applies only when nearly every row goes, moves work to
+  after the present and uses more memory when the rows come back before that
+  work is done (exploratory).
 - **Not solved.** No change measured here brings removal near egui's cost.
 
 ## Which results you can check
@@ -290,7 +290,7 @@ exploratory.
 | Make boxes cheaper to drop | **Explains part of the cost.** On a local revision the `vacate` control removed 29% of the layout teardown's cycles; the rest was work per slot: keys, the free list and lanes. On `controls` it removes 15% of the whole update's instructions | exploratory; the control is repeated above on `controls` |
 | Skip the drop of each box's kept paint | **Two revisions disagree.** On a local revision it saved 21 M instructions and no cycles, in one recording each. On `controls` it saves 20.9 M instructions and 20 to 30 M cycles in three rounds (above). The idea that the cost only moves to later passes is not supported on the public commit | exploratory; repeated above on `controls` |
 | Remove and create rows in bulk from compiler-generated code | **A small gain on removal and none on creation.** A prototype took the bulk path for every row that `z` removes or puts back and kept today's order of cleanups. Typing `z` at 3,000 orders fell from 153.2 M to 148.2 M instructions, 3.3%, and clearing changed by 0.1%, less than it varies between runs. Both are against a local revision that already holds other changes. It still disposes each row and frees each node one at a time | exploratory |
-| Build only the boxes that remain, and release the removed ones after the present | **The largest cut here, when nearly every row goes.** Typing `z` at 3,000 orders fell from 130.9 M to 59.5 M instructions and from 123.7 M to 55.6 M cycles; at 1,000 orders, from 45.3 M to 23.0 M instructions. It costs more work after the present and more memory (below). Wall-clock time is still to be measured. Counted with a different harness from the row above, so the two are not comparable | exploratory |
+| Build only the boxes that remain, and release the removed ones after the present | **The largest cut here, when nearly every row goes.** Typing `z` at 3,000 orders fell from 130.9 M to 59.5 M instructions and from 123.7 M to 55.6 M cycles; at 1,000 orders, from 45.3 M to 23.0 M instructions. The update's time fell from 34.4 to 15.3 ms, and from 11.1 to 5.2 ms. It costs more work after the present and more memory (below). Counted with a different harness from the row above, so the two are not comparable | exploratory |
 | Skip all three of paint, document and owner teardown, and free nothing | **A bound, not a design.** About 92 M of about 170 M cycles remained, in one recording. Removal that still visits each box and paint slot in the frame keeps more than half the cost | exploratory |
 
 Why bulk removal is constrained: a row's cleanup can observe the page
@@ -301,11 +301,20 @@ fall back to one row at a time, as the bulk prototype does.
 
 What building only the remaining boxes costs, at 3,000 orders, against the
 revision it was built on (exploratory). Counts are medians of three
-alternating rounds; the memory figures are one run of 60 rounds for each build:
+alternating rounds; the memory figures are one run of 60 rounds for each build.
+Times are medians of 180 edits for each build, from 12 processes each in
+alternating order, pinned to one core. They cover the edit and its style, layout
+and paint, with no GPU work, so they are not comparable with the timed sessions
+above:
 
 - **Work after the present:** the release rose from 38.1 M to 63.5 M
-  instructions. Typing, the release and the clear together fell 4%, from
-  1,031 M to 987 M.
+  instructions, and from 12.55 to 21.25 ms. The clear took 179 ms with both.
+  Typing, the release and the clear together fell 4%, from 1,031 M to 987 M.
+- **Waiting for a release:** the release runs in calls of a fixed budget, and
+  input that arrives during one waits for it. The longest call rose from 12.4
+  to 21.8 ms.
+- **A clear before the release:** the clear's median rose 2%, from 190 to
+  194 ms, and the longest release call rose from 21.9 to 28.6 ms.
 - **Memory:** when the clear comes before the release, peak memory was
   340 MB against 240 MB. After 60 rounds, with nothing left to release, the
   process still held 291 MB against 240 MB.
@@ -313,16 +322,17 @@ alternating rounds; the memory figures are one run of 60 rounds for each build:
   of this page's rows remain. When 6% to 44% remained, it removed rows the old
   way, and the removing update's instructions were within 0.1% of before. The
   limit was measured on this page only.
-- **Cycles when more rows remain:** not settled. With 31% and 44% left, the
-  removing update's median cycles rose 26% (157 M to 198 M) and 29% (169 M to
-  219 M) at equal instructions, though one round in three matched the old
-  values. With 6% and 12.5% left the medians fell. No cause was found, and
-  timing has to show whether the rise is real.
+- **When more rows remain:** with 31% and 44% left, the removing update's
+  median cycles rose 26% (157 M to 198 M) and 29% (169 M to 219 M) at equal
+  instructions, though one round in three matched the old values. With 6% and
+  12.5% left the medians fell. No cause was found. The rise at 44% did not show
+  in time: 46.4 ms became 47.1 ms, and the six alternating blocks ranged from
+  1% faster to 4% slower. The 31% case was not timed.
 
-Two earlier versions did worse in some cases. One took the new path whenever under about half
-the rows remained: with 44% left, the removing update rose from 174.7 M to
-342.9 M instructions. The first did not keep the old lists' capacity, and the
-next clear cost 20.5 M more in its one recording.
+Two earlier versions did worse in some cases. One took the new path whenever
+under about half the rows remained: with 44% left, the removing update rose
+from 174.7 M to 342.9 M instructions. The first did not keep the old lists'
+capacity, and the next clear cost 20.5 M more in its one recording.
 
 ## Related work
 
