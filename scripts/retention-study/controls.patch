@@ -1,0 +1,132 @@
+diff --git a/crates/dom/src/blocks/mod.rs b/crates/dom/src/blocks/mod.rs
+index 1a7d2c29..c77cedc7 100644
+--- a/crates/dom/src/blocks/mod.rs
++++ b/crates/dom/src/blocks/mod.rs
+@@ -51,7 +51,11 @@ impl Fragment {
+     /// running cleanups) and removes them.
+     pub fn remove<D: Dom + ?Sized>(self, dom: &Rc<RefCell<D>>) {
+         let nodes = self.nodes();
+-        self.owner.dispose();
++        if crate::retention_skip("owner") {
++            std::mem::forget(self.owner);
++        } else {
++            self.owner.dispose();
++        }
+         for node in nodes {
+             dom.borrow_mut().remove(node);
+         }
+diff --git a/crates/dom/src/blocks/rows.rs b/crates/dom/src/blocks/rows.rs
+index 78fcc1df..ed561ed2 100644
+--- a/crates/dom/src/blocks/rows.rs
++++ b/crates/dom/src/blocks/rows.rs
+@@ -101,6 +101,8 @@ pub(super) fn create<D: Dom + ?Sized, K, V: Clone + 'static>(
+ pub(super) fn remove<D: Dom + ?Sized, K, V: 'static>(dom: &Rc<RefCell<D>>, row: Row<K, V>) {
+     row.fragment.remove(dom);
+     dom.borrow_mut().remove(row.marker);
+-    row.index.dispose();
+-    row.item.dispose();
++    if !crate::retention_skip("owner") {
++        row.index.dispose();
++        row.item.dispose();
++    }
+ }
+diff --git a/crates/dom/src/lib.rs b/crates/dom/src/lib.rs
+index b293f4d0..c8bab3a8 100644
+--- a/crates/dom/src/lib.rs
++++ b/crates/dom/src/lib.rs
+@@ -268,3 +268,11 @@ pub trait Dom: Listeners {
+         }
+     }
+ }
++
++/// Retention study control only: whether `RETENTION_SKIP` names `pass`.
++pub(crate) fn retention_skip(pass: &str) -> bool {
++    static SKIP: std::sync::OnceLock<String> = std::sync::OnceLock::new();
++    SKIP.get_or_init(|| std::env::var("RETENTION_SKIP").unwrap_or_default())
++        .split(',')
++        .any(|named| named == pass)
++}
+diff --git a/crates/elements/src/dom_impl.rs b/crates/elements/src/dom_impl.rs
+index 7c6a7f9a..938fb4ae 100644
+--- a/crates/elements/src/dom_impl.rs
++++ b/crates/elements/src/dom_impl.rs
+@@ -199,9 +199,11 @@ impl Dom for Document {
+             self.mark_children_changed(parent, node, false);
+             self.boxes.note_removed(&self.arena, parent, node);
+         }
+-        self.drop_focus_within(node);
++        if !crate::retention_skip("dom") {
++            self.drop_focus_within(node);
++            self.note_freed(node);
++        }
+         self.drop_scene_entries(node);
+-        self.note_freed(node);
+         self.forget_subtree(node, true);
+         self.arena.detach(node);
+         self.arena.free_subtree(node);
+diff --git a/crates/elements/src/layout/slots_vacate.rs b/crates/elements/src/layout/slots_vacate.rs
+index efb2d17c..597d6233 100644
+--- a/crates/elements/src/layout/slots_vacate.rs
++++ b/crates/elements/src/layout/slots_vacate.rs
+@@ -34,6 +34,14 @@ impl Placed {
+     /// box dropped, the slot and key noted in `taken` so the slot is
+     /// freed and reported as `take_subtree`'s are; its children.
+     fn vacate_box(&mut self, at: usize, taken: &mut Taken) -> Vec<usize> {
++        // The box stays in its keyless slot: no replace and no drop.
++        if crate::retention_skip("vacate") {
++            let children = std::mem::take(&mut self.boxes[at].children);
++            let key = self.slots.keys[at].take().expect("a keyed slot");
++            self.slots.of.remove(&key);
++            taken.vacated.push((at, key));
++            return children;
++        }
+         let old = std::mem::replace(&mut self.boxes[at], LayoutBox::vacant());
+         let key = self.slots.keys[at]
+             .take()
+diff --git a/crates/elements/src/lib.rs b/crates/elements/src/lib.rs
+index f228504f..f8534605 100644
+--- a/crates/elements/src/lib.rs
++++ b/crates/elements/src/lib.rs
+@@ -318,3 +318,11 @@ pub mod __wisp {
+ 
+ mod hover_records;
+ pub use hover_records::FillChange;
++
++/// Retention study control only: whether `RETENTION_SKIP` names `pass`.
++pub(crate) fn retention_skip(pass: &str) -> bool {
++    static SKIP: std::sync::OnceLock<String> = std::sync::OnceLock::new();
++    SKIP.get_or_init(|| std::env::var("RETENTION_SKIP").unwrap_or_default())
++        .split(',')
++        .any(|named| named == pass)
++}
+diff --git a/crates/elements/src/paint_partial.rs b/crates/elements/src/paint_partial.rs
+index 878b1990..7904485b 100644
+--- a/crates/elements/src/paint_partial.rs
++++ b/crates/elements/src/paint_partial.rs
+@@ -161,7 +161,11 @@ fn dropped(again: &[(usize, BoxFrom)], changed: &ChangedSlots, len: usize, paint
+     let freed = changed.freed.iter().map(|(slot, _)| *slot);
+     for slot in freed.chain(again.iter().map(|(slot, _)| *slot)) {
+         if let Some(gone) = painted.kept_boxes.get_mut(slot).and_then(Option::take) {
+-            gone.drop_from(painted);
++            if crate::retention_skip("paint") {
++                std::mem::forget(gone);
++            } else {
++                gone.drop_from(painted);
++            }
+         }
+     }
+     let past = len.min(painted.kept_boxes.len());
+diff --git a/crates/elements/src/style_checks.rs b/crates/elements/src/style_checks.rs
+index 9103fc2d..7b2e0cca 100644
+--- a/crates/elements/src/style_checks.rs
++++ b/crates/elements/src/style_checks.rs
+@@ -179,6 +179,9 @@ impl Document {
+     /// Drops what is kept for `node` and its subtree, which leave the
+     /// tree.
+     pub(crate) fn forget_subtree(&mut self, node: NodeId, freed: bool) {
++        if crate::retention_skip("dom") {
++            return;
++        }
+         // A removal comes through here for every node of its subtree.
+         // The shapes are borrowed once for all of them, and a collection
+         // that holds nothing is not looked in: most pages have no scene

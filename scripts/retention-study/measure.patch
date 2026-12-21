@@ -1,0 +1,136 @@
+diff --git a/crates/gui-bench-app/src/microbench.rs b/crates/gui-bench-app/src/microbench.rs
+index 11edf6f7..3a5b622b 100644
+--- a/crates/gui-bench-app/src/microbench.rs
++++ b/crates/gui-bench-app/src/microbench.rs
+@@ -75,6 +75,10 @@ impl Scenario {
+         }
+         let app = matches!(self, Self::SearchType | Self::SearchClear)
+             .then(|| prepare_search(&mounted, self));
++        // Retention study only: `drain` types here, so `act` is the drain.
++        if self == Self::SearchType && setting("RETENTION_MODE") == "drain" {
++            edit_search(&mounted, "", key());
++        }
+         Prepared {
+             app,
+             scenario: self,
+@@ -98,8 +102,9 @@ impl Prepared {
+         let mounted = self.mounted;
+         match self.scenario {
+             Scenario::Hide | Scenario::Show => click_refunded(&mounted),
+-            Scenario::SearchType => edit_search(&mounted, "", "z"),
+-            Scenario::SearchClear => edit_search(&mounted, "z", ""),
++            Scenario::SearchType if setting("RETENTION_MODE") == "drain" => drain(&mounted),
++            Scenario::SearchType => edit_search(&mounted, "", key()),
++            Scenario::SearchClear => edit_search(&mounted, key(), ""),
+             Scenario::Unchanged => refresh(&mounted),
+             Scenario::Renamed => {
+                 rename_middle_row(&mounted);
+@@ -158,7 +163,15 @@ fn prepare_search(mounted: &Mounted, scenario: Scenario) -> vapors_app::Elements
+     let app = vapors_app::ElementsApp::new(mounted.document.clone());
+     click(mounted, centre_of(mounted, "search-input", 0));
+     if scenario == Scenario::SearchClear {
+-        edit_search(mounted, "", "z");
++        edit_search(mounted, "", key());
++        // Retention study only: `undrained` clears before anything is dropped.
++        if setting("RETENTION_MODE") == "undrained" {
++            assert!(
++                vapors_signals::held_count() > 0,
++                "nothing is held to clear over"
++            );
++            return app;
++        }
+         // Model an idle interval between keys. Drain the same queues as drawn and tasks_woken.
+         assert!(!vapors_signals::reclaim(usize::MAX));
+         assert!(!mounted.document.borrow_mut().reclaim(usize::MAX));
+@@ -177,3 +190,28 @@ fn edit_search(mounted: &Mounted, before: &str, text: &str) {
+         .expect("search must accept the edit (cargo test -p vapors-gui-bench-app search_work)");
+     refresh(mounted);
+ }
++
++/// Retention study only: everything the typed update held, dropped at once,
++/// as `ElementsApp` drops it in budgets after the present.
++fn drain(mounted: &Mounted) {
++    let held = || vapors_signals::held_count() + mounted.document.borrow().held_count();
++    assert!(held() > 0, "nothing is held to drain");
++    let _ = vapors_signals::reclaim(usize::MAX);
++    let _ = mounted.document.borrow_mut().reclaim(usize::MAX);
++    let _ = vapors_signals::reclaim(usize::MAX);
++    assert!(held() == 0, "the drain left work held");
++}
++
++/// Retention study only: the key typed, z unless `RETENTION_KEY` names another.
++fn key() -> &'static str {
++    static KEY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
++    KEY.get_or_init(|| match setting("RETENTION_KEY").as_str() {
++        "" => "z".to_owned(),
++        named => named.to_owned(),
++    })
++}
++
++/// Retention study only: an environment setting, empty when unset.
++fn setting(name: &str) -> String {
++    std::env::var(name).unwrap_or_default()
++}
+diff --git a/crates/perf/src/instructions.rs b/crates/perf/src/instructions.rs
+index 9be00c45..37a5a293 100644
+--- a/crates/perf/src/instructions.rs
++++ b/crates/perf/src/instructions.rs
+@@ -49,7 +49,13 @@ mod imp {
+     use perf_event::events::Hardware;
+ 
+     pub fn open() -> Result<Counter, String> {
+-        let mut counter = Builder::new(Hardware::INSTRUCTIONS)
++        // Retention study only: RETENTION_EVENT=cycles counts user cycles instead.
++        let event = if std::env::var("RETENTION_EVENT").as_deref() == Ok("cycles") {
++            Hardware::CPU_CYCLES
++        } else {
++            Hardware::INSTRUCTIONS
++        };
++        let mut counter = Builder::new(event)
+             .exclude_kernel(true)
+             .exclude_hv(true)
+             .build()
+diff --git a/crates/perf/src/microbench_main.rs b/crates/perf/src/microbench_main.rs
+index 7ca81ad2..fc2eb750 100644
+--- a/crates/perf/src/microbench_main.rs
++++ b/crates/perf/src/microbench_main.rs
+@@ -23,11 +23,39 @@ fn main() {
+     }
+ }
+ 
++/// Retention study only: refuses a setting this build does not know, so a
++/// misspelled one cannot pass as the plain run.
++fn retention_settings() -> Result<(), String> {
++    let known: [(&str, &[&str]); 5] = [
++        ("RETENTION_ONLY", &["search-type", "search-clear"]),
++        ("RETENTION_MODE", &["drain", "undrained"]),
++        ("RETENTION_KEY", &["z", "n"]),
++        ("RETENTION_EVENT", &["instructions", "cycles"]),
++        (
++            "RETENTION_SKIP",
++            &["vacate", "paint", "dom", "owner", "paint,dom,owner"],
++        ),
++    ];
++    for (name, values) in known {
++        if let Ok(value) = std::env::var(name)
++            && !values.contains(&value.as_str())
++        {
++            return Err(format!("{name}={value}: known values are {values:?}"));
++        }
++    }
++    Ok(())
++}
++
+ fn run() -> Result<(), String> {
+     judged_build(BUILT)?;
+     let (orders, runs) = arguments(std::env::args().skip(1))?;
++    retention_settings()?;
+     let mut counter = checked_counter()?;
++    let only = std::env::var("RETENTION_ONLY").ok();
+     for scenario in Scenario::ALL {
++        if only.as_deref().is_some_and(|name| name != scenario.name()) {
++            continue;
++        }
+         let measured = measure(&mut counter, (scenario, orders), (WARMUP, runs))?;
+         println!("{}", line(&measured)?);
+     }
