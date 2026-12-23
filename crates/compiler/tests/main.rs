@@ -53,6 +53,7 @@ mod codegen_style_bindings;
 mod codegen_style_key;
 mod codegen_style_key_limits;
 mod codegen_text;
+mod codegen_text_holes;
 mod codegen_unwrap;
 mod codegen_window;
 mod every_wisp_keyed;

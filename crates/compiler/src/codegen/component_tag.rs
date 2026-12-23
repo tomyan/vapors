@@ -141,7 +141,7 @@ impl Emitter<'_> {
     /// one of another crate inside a snippet still fails in rustc. The
     /// compiler reading another crate's components retires this.
     fn mount_path(&self, name: &str, generated: bool) -> String {
-        if generated && self.dom_type == "dyn Dom" {
+        if generated && self.dom_type == super::dom_type::DomType::Dyn {
             format!("{name}::mount_before::<dyn Dom>")
         } else {
             format!("{name}::mount_before")

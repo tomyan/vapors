@@ -14,8 +14,9 @@ pub enum DomPath {
     VaporsDom,
 }
 
-/// What generated code names the dom by, before any rewrite.
-const DEFAULT: &str = "vapors_elements::__wisp::dom";
+/// What generated code names the dom by, before any rewrite
+/// (codegen writes it, `codegen::text` among others).
+pub(crate) const DEFAULT: &str = "vapors_elements::__wisp::dom";
 
 impl DomPath {
     /// `code` naming the dom this way, with a comment under its first
