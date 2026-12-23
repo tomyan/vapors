@@ -96,7 +96,7 @@ jobs:
         # It must name the tag in the comment, and a bump of the SHA must
         # move it too (gate_binstall_pin_tests.rs).
         with:
-          version: 1.30.0
+          version: 1.31.0
       - name: install pinned tools
         # binstall reads GitHub's API; unauthenticated, it was refused
         # with 403 (run 40029521532). The token is read-only.
@@ -192,7 +192,7 @@ jobs:
         # It must name the tag in the comment, and a bump of the SHA must
         # move it too (gate_binstall_pin_tests.rs).
         with:
-          version: 1.30.0
+          version: 1.31.0
       - name: install pinned tools
         # binstall reads GitHub's API; unauthenticated, it was refused
         # with 403 (run 40029521532). The token is read-only.
@@ -297,7 +297,7 @@ jobs:
         # It must name the tag in the comment, and a bump of the SHA must
         # move it too (gate_binstall_pin_tests.rs).
         with:
-          version: 1.30.0
+          version: 1.31.0
       - name: install pinned tools
         # binstall reads GitHub's API; unauthenticated, it was refused
         # with 403 (run 40029521532). The token is read-only.
@@ -396,7 +396,7 @@ jobs:
         # It must name the tag in the comment, and a bump of the SHA must
         # move it too (gate_binstall_pin_tests.rs).
         with:
-          version: 1.30.0
+          version: 1.31.0
       - name: install pinned tools
         # binstall reads GitHub's API; unauthenticated, it was refused
         # with 403 (run 40029521532). The token is read-only.
