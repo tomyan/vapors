@@ -33,9 +33,19 @@ pub(crate) fn grid(written: &str) -> Result<Display, String> {
 
 /// Whether a box of `display` makes its children flex or grid items.
 pub(crate) fn is_container(display: Display) -> bool {
+    is_grid(display) || display == Display::Flex
+}
+
+/// Whether a box of `display` is a grid container: never in a build
+/// without the feature, which refuses `display: grid` (`grid`).
+pub(crate) fn is_grid(display: Display) -> bool {
     #[cfg(feature = "grid")]
-    if display == Display::Grid {
-        return true;
+    {
+        display == Display::Grid
     }
-    display == Display::Flex
+    #[cfg(not(feature = "grid"))]
+    {
+        let _ = display;
+        false
+    }
 }
