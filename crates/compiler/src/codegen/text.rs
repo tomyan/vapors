@@ -17,10 +17,7 @@ use super::syn_map::parse_expr;
 use super::unwrap::single_ident;
 use crate::CompileError;
 use crate::ast::{Expr, Part, Text};
-use crate::build::DomPath;
-
-/// What generated code names the dom crate by (`build::DomPath`).
-const DOM: &str = "vapors_elements::__wisp::dom";
+use crate::build::{DomPath, GENERATED_DOM as DOM};
 
 impl Emitter<'_> {
     pub fn emit_text(&mut self, text: &Text, place: &Place) -> Result<(), CompileError> {

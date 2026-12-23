@@ -25,6 +25,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use crate::CompileError;
+pub(crate) use dom_path::DEFAULT as GENERATED_DOM;
 pub use dom_path::DomPath;
 pub use files::{Styles, compile_dir_into, compile_dir_into_styled, compile_dir_into_with};
 

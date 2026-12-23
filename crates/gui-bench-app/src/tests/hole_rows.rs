@@ -1,5 +1,5 @@
 //! Keyed rows on `Document` whose text holes take each path (E544, A225
-//! Rule B): a plain name of a sealed type is set once with no effect;
+//! Rule B): a plain name of a sealed type is set once with no effect of its own (its scope shares one, E554);
 //! a reactive prop, an author `Display` that reads a signal and an
 //! author type with a logged drop keep their effects, which run, drop
 //! and are remade as before through removal, moves, reuse and
@@ -9,6 +9,9 @@ use vapors_signals::batch;
 
 use super::hole_mount::Mounted;
 use super::hole_probe::{drops, owners, set_price, shown};
+
+/// Where a failure here points, and how to rerun it.
+const FIX: &str = "see crates/compiler/src/codegen/text.rs and crates/dom/src/text_hole.rs; reproduce: cargo nextest run -p vapors-gui-bench-app hole_rows";
 
 /// One row's texts: label, count, price, guard, live, label again.
 fn row(index: usize, price: u32, live: u32) -> Vec<String> {
@@ -27,12 +30,16 @@ fn row(index: usize, price: u32, live: u32) -> Vec<String> {
 /// The child owners and nodes the one recorded row owner holds.
 fn row_entries() -> usize {
     let owners = owners();
-    assert_eq!(owners.len(), 1, "one row mounted, so one owner recorded");
+    assert_eq!(
+        owners.len(),
+        1,
+        "one row mounted, so one owner recorded; {FIX}"
+    );
     owners[0].held_entries()
 }
 
 #[test]
-fn holes_of_sealed_names_make_no_effect_on_document() {
+fn holes_of_sealed_names_share_one_effect_on_document() {
     // Given
     set_price(1);
     let control = Mounted::effects(vec![0]);
@@ -43,11 +50,11 @@ fn holes_of_sealed_names_make_no_effect_on_document() {
     let set_once = row_entries();
 
     // Then: three holes set once, each without an owner and a node
-    assert_eq!(page.texts(), control.texts());
+    assert_eq!(page.texts(), control.texts(), "{FIX}");
     assert_eq!(
         with_effects.checked_sub(set_once),
-        Some(6),
-        "`label` twice and `count` set once take 3 effects' owners and nodes away ({with_effects} against {set_once}); reproduce: cargo nextest run -p vapors-gui-bench-app holes_of_sealed_names"
+        Some(4),
+        "`label` twice and `count` set once take 3 effects' owners and nodes away and the shared dom clone's one effect adds 2 back ({with_effects} against {set_once}); reproduce: cargo nextest run -p vapors-gui-bench-app holes_of_sealed_names"
     );
 }
 
@@ -62,7 +69,7 @@ fn a_reactive_prop_and_an_author_display_stay_live() {
     set_price(9);
 
     // Then
-    assert_eq!(page.texts(), vec![row(0, 9, 7), row(1, 9, 7)]);
+    assert_eq!(page.texts(), vec![row(0, 9, 7), row(1, 9, 7)], "{FIX}");
     let _ = owners();
 }
 
@@ -82,12 +89,24 @@ fn moves_removal_and_reinsertion_keep_each_row_its_key() {
     let restored = page.texts();
 
     // Then
-    assert_eq!(moved, vec![row(2, 2, 0), row(0, 2, 0), row(1, 2, 0)]);
-    assert_eq!(removed, vec![row(2, 2, 0)]);
-    assert_eq!(restored, vec![row(0, 2, 3), row(1, 2, 3), row(2, 2, 3)]);
+    assert_eq!(
+        moved,
+        vec![row(2, 2, 0), row(0, 2, 0), row(1, 2, 0)],
+        "{FIX}"
+    );
+    assert_eq!(removed, vec![row(2, 2, 0)], "{FIX}");
+    assert_eq!(
+        restored,
+        vec![row(0, 2, 3), row(1, 2, 3), row(2, 2, 3)],
+        "{FIX}"
+    );
     let fresh = Mounted::holes(vec![0, 1, 2]);
     fresh.live.set(3);
-    assert_eq!(restored, fresh.texts(), "re-inserted rows equal fresh ones");
+    assert_eq!(
+        restored,
+        fresh.texts(),
+        "re-inserted rows equal fresh ones; {FIX}"
+    );
     let _ = owners();
 }
 
@@ -126,8 +145,8 @@ fn rows_mounted_inside_a_batch_show_their_text_before_it_ends() {
     });
 
     // Then
-    assert_eq!(texts, vec![row(0, 4, 0)]);
-    assert_eq!(page.texts(), vec![row(0, 4, 0)]);
+    assert_eq!(texts, vec![row(0, 4, 0)], "{FIX}");
+    assert_eq!(page.texts(), vec![row(0, 4, 0)], "{FIX}");
     let _ = owners();
 }
 
@@ -147,11 +166,11 @@ fn effects_reading_one_signal_run_in_the_same_order_as_with_every_hole_an_effect
     let set_once = shown();
 
     // Then (A235 R7(b): readers of one signal run in creation order)
-    assert_eq!(with_effects.len(), 3, "{with_effects:?}");
+    assert_eq!(with_effects.len(), 3, "{with_effects:?}; {FIX}");
     assert_eq!(
         set_once, with_effects,
         "reproduce: cargo nextest run -p vapors-gui-bench-app effects_reading_one_signal"
     );
-    assert_eq!(page.texts().len(), 3);
+    assert_eq!(page.texts().len(), 3, "{FIX}");
     let _ = owners();
 }

@@ -1,7 +1,8 @@
 //! Rows whose only bindings are holes set once on `Document` (E544):
-//! removing one leaves no disposal to hold, while its freed nodes still
-//! wait for the drain, as `ElementsApp` runs; and an `{if}` shown again
-//! remakes them with the same text.
+//! removing one holds its disposal, which owns the dom clone its holes
+//! share (E554), and its freed nodes wait for the drain, as
+//! `ElementsApp` runs; and an `{if}` shown again remakes them with the
+//! same text.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -12,6 +13,9 @@ use vapors_signals::{Signal, held_count, hold_disposed, reclaim};
 use super::hole_mount::{document, elements, row_texts};
 use super::hole_pages::text_rows::{TextRows, TextRowsProps};
 use super::hole_probe::owners;
+
+/// Where a failure here points, and how to rerun it.
+const FIX: &str = "see crates/compiler/src/codegen/text.rs; reproduce: cargo nextest run -p vapors-gui-bench-app text_rows";
 
 /// Text rows mounted under an `{if}`, with the signals that drive them.
 struct TextPage {
@@ -54,7 +58,7 @@ fn hold(dom: &Rc<RefCell<Document>>, on: bool) {
 }
 
 #[test]
-fn a_removed_row_of_set_once_holes_holds_no_disposal() {
+fn a_removed_row_of_set_once_holes_holds_its_disposal_for_the_shared_dom() {
     // Given
     let TextPage {
         dom, keys, _page, ..
@@ -70,11 +74,11 @@ fn a_removed_row_of_set_once_holes_holds_no_disposal() {
 
     // Then
     assert_eq!(
-        disposals, 0,
-        "the row's disposal has nothing to drop, so it is not held; reproduce: cargo nextest run -p vapors-gui-bench-app a_removed_row_of_set_once_holes"
+        disposals, 1,
+        "the row's disposal holds the dom clone its holes share (E554), held as its effects' was; reproduce: cargo nextest run -p vapors-gui-bench-app a_removed_row_of_set_once_holes"
     );
-    assert!(nodes > 0, "its freed nodes still wait for the drain");
-    assert!(!signals_left && !nodes_left, "reclaim drops them");
+    assert!(nodes > 0, "its freed nodes still wait for the drain; {FIX}");
+    assert!(!signals_left && !nodes_left, "reclaim drops them; {FIX}");
     let _ = owners();
 }
 
@@ -96,8 +100,8 @@ fn an_if_shown_again_remakes_its_rows_with_the_same_text() {
         vec!["#3".to_string(), "Ada".into()],
         vec!["#4".into(), "Ada".into()],
     ];
-    assert_eq!(before, expected);
-    assert!(hidden.is_empty(), "{hidden:?}");
-    assert_eq!(texts(&dom), expected);
+    assert_eq!(before, expected, "{FIX}");
+    assert!(hidden.is_empty(), "{hidden:?}; {FIX}");
+    assert_eq!(texts(&dom), expected, "{FIX}");
     let _ = owners();
 }

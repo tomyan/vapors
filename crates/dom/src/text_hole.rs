@@ -13,7 +13,8 @@
 //! rustc first looks for the method on `Hole<T>` itself, found only for
 //! a sealed `T` ([`Sealed`], `true`), then on `&Hole<T>`, which every
 //! `T` has ([`ViaEffect`], `false`). A generic `T`, an author type, a
-//! reference to a sealed type and every type not listed take the effect.
+//! reference to a sealed type (`&str` aside, which is listed) and every
+//! type not listed take the effect.
 
 /// A borrowed hole value, asked whether its type is sealed.
 pub struct Hole<'a, T: ?Sized>(pub &'a T);

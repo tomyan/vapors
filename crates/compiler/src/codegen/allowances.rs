@@ -15,6 +15,9 @@
 //! function would retire `too_many_lines`. Generated node names need no
 //! allowance: their counters share one width per component, so clippy's
 //! `similar_names` never sees two that differ by an inserted digit.
+//! One allowance is rustc's, not clippy's: `unused_imports` on the probe
+//! `use` of a text hole that may be set once (`SealedProbe`), since the
+//! hole's type picks one of the two traits it imports.
 
 use std::fmt::Write;
 

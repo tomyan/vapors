@@ -5,6 +5,9 @@ use crate::common_build as build;
 use build::{dirs, read, write};
 use vapors_compiler::build::{DomPath, Styles, compile_dir_into_with};
 
+/// Where a failure here points, and how to rerun it.
+const FIX: &str = "the dom path is applied in crates/compiler/src/build/dom_path.rs and chosen in crates/compiler/src/codegen/text.rs; reproduce: cargo nextest run -p vapors-compiler build_dom_path";
+
 fn built(test: &str, dom: DomPath) -> String {
     let (src, out) = dirs(test);
     write(
@@ -22,11 +25,14 @@ fn by_default_the_dom_is_named_through_elements_and_the_file_says_so() {
     let code = built("dom_default", DomPath::Elements);
 
     // Then
-    assert!(code.contains("vapors_elements::__wisp::dom::"), "{code}");
-    assert!(!code.contains(" vapors_dom::"), "{code}");
+    assert!(
+        code.contains("vapors_elements::__wisp::dom::"),
+        "{code}; {FIX}"
+    );
+    assert!(!code.contains(" vapors_dom::"), "{code}; {FIX}");
     assert!(
         code.contains("// The dom is named through vapors-elements"),
-        "{code}"
+        "{code}; {FIX}"
     );
 }
 
@@ -36,9 +42,12 @@ fn below_elements_the_dom_is_named_as_vapors_dom_and_the_file_says_so() {
     let code = built("dom_below", DomPath::VaporsDom);
 
     // Then
-    assert!(code.contains("vapors_dom::StyleKey"), "{code}");
-    assert!(!code.contains("__wisp"), "{code}");
-    assert!(code.contains("// The dom is named as vapors_dom"), "{code}");
+    assert!(code.contains("vapors_dom::StyleKey"), "{code}; {FIX}");
+    assert!(!code.contains("__wisp"), "{code}; {FIX}");
+    assert!(
+        code.contains("// The dom is named as vapors_dom"),
+        "{code}; {FIX}"
+    );
 }
 
 fn built_with_hole(test: &str, dom: DomPath) -> String {
@@ -60,11 +69,11 @@ fn through_elements_a_plain_hole_checks_for_document() {
     // Then
     assert!(
         code.contains("TypeId::of::<vapors_elements::Document>()"),
-        "{code}"
+        "{code}; {FIX}"
     );
     assert!(
         code.contains("vapors_elements::__wisp::dom::text_hole::Hole(&who)"),
-        "{code}"
+        "{code}; {FIX}"
     );
 }
 
@@ -74,16 +83,19 @@ fn below_elements_a_plain_hole_keeps_its_effect_as_document_cannot_be_named() {
     let code = built_with_hole("dom_hole_below", DomPath::VaporsDom);
 
     // Then
-    assert!(!code.contains("vapors_elements"), "{code}");
+    assert!(!code.contains("vapors_elements"), "{code}; {FIX}");
     assert!(
         !code.contains("if false"),
-        "no dead Document branch:\n{code}"
+        "no dead Document branch:\n{code}; {FIX}"
     );
-    assert!(!code.contains("text_hole"), "no sealed check:\n{code}");
+    assert!(
+        !code.contains("text_hole"),
+        "no sealed check:\n{code}; {FIX}"
+    );
     assert_eq!(
         code.matches("Effect::new").count(),
         1,
-        "the hole's one effect:\n{code}"
+        "the hole's one effect:\n{code}; {FIX}"
     );
 }
 

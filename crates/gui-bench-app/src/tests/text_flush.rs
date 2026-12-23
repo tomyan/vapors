@@ -16,6 +16,9 @@ use super::hole_mount::document;
 use super::hole_pages::text_row::{TextRow, TextRowProps};
 use super::hole_probe::owners;
 
+/// Where a failure here points, and how to rerun it.
+const FIX: &str = "the set-once path's batch is emitted by crates/compiler/src/codegen/known_dom.rs; reproduce: cargo nextest run -p vapors-gui-bench-app text_flush";
+
 /// An owner holding a panicking effect and a counting one after it,
 /// with the counting one left scheduled by a caught panic, and its run
 /// count (1 after creation).
@@ -30,8 +33,15 @@ fn scheduled_after_a_caught_panic() -> (Owner, Rc<Cell<usize>>) {
         });
     });
     let caught = catch_unwind(AssertUnwindSafe(|| source.set(1)));
-    assert!(caught.is_err(), "the first effect panics in the flush");
-    assert_eq!(runs.get(), 1, "the counting effect is left scheduled");
+    assert!(
+        caught.is_err(),
+        "the first effect panics in the flush; {FIX}"
+    );
+    assert_eq!(
+        runs.get(),
+        1,
+        "the counting effect is left scheduled; {FIX}"
+    );
     (owner, runs)
 }
 
@@ -53,7 +63,7 @@ fn a_top_level_text_row_mount_runs_effects_a_caught_panic_left_scheduled() {
     assert_eq!(
         runs.get(),
         2,
-        "the mount's holes flushed the scheduled effect"
+        "the mount's holes flushed the scheduled effect; {FIX}"
     );
     owner.dispose();
     let _ = owners();
@@ -69,8 +79,8 @@ fn a_text_row_mounted_inside_a_batch_leaves_scheduled_effects_to_its_end() {
     let (_row, inside) = batch(|| (mount_text_row(&dom), runs.get()));
 
     // Then
-    assert_eq!(inside, 1, "no flush inside the batch");
-    assert_eq!(runs.get(), 2, "the batch's end flushed it");
+    assert_eq!(inside, 1, "no flush inside the batch; {FIX}");
+    assert_eq!(runs.get(), 2, "the batch's end flushed it; {FIX}");
     owner.dispose();
     let _ = owners();
 }

@@ -8,6 +8,9 @@ use crate::common_codegen as codegen;
 
 use codegen::{assert_has, generated_with, squashed};
 
+/// Where a failure here points, and how to rerun it.
+const FIX: &str = "the hole's path is chosen in crates/compiler/src/codegen/text.rs; reproduce: cargo nextest run -p vapors-compiler codegen_text_holes";
+
 const SCRIPT: &str = "let name = String::from(\"Ada\");\nlet count: Signal<u32> = Signal::new(0);\nlet items: Signal<Vec<u32>> = Signal::new(Vec::new());";
 const KNOWN: &str =
     "if ::std::any::TypeId::of::<D>() == ::std::any::TypeId::of::<vapors_elements::Document>() {";
@@ -18,11 +21,11 @@ const HOLE: &str = "= &vapors_elements::__wisp::dom::text_hole::Hole(&name);";
 /// as the formatter wraps.
 fn assert_set_once_on_document(code: &str, set: &str) {
     let (squashed_code, known, set) = (squashed(code), squashed(KNOWN), squashed(set));
-    assert_eq!(squashed_code.matches(&known).count(), 1, "{code}");
+    assert_eq!(squashed_code.matches(&known).count(), 1, "{code}; {FIX}");
     let checked = &squashed_code[squashed_code.find(&known).expect("checked")..];
     assert!(
         checked.contains(&squashed(HOLE)),
-        "the sealed check:\n{code}"
+        "the sealed check:\n{code}; {FIX}"
     );
     let (direct, fallback) = checked
         .split_once(".text_is_sealed(){")
@@ -35,17 +38,25 @@ fn assert_set_once_on_document(code: &str, set: &str) {
         .map(|(_, inside)| inside);
     assert!(
         batched.is_some_and(|inside| inside.contains(&set)),
-        "the set inside `batch`, which flushes as `Effect::new` does:\n{code}"
+        "the set inside `batch`, which flushes as `Effect::new` does:\n{code}; {FIX}"
     );
-    assert!(!direct.contains("Effect::new("), "{code}");
-    assert_eq!(fallback.matches("Effect::new(move||{").count(), 2, "{code}");
+    assert!(!direct.contains("Effect::new("), "{code}; {FIX}");
+    assert!(
+        direct.starts_with("vapors_elements::__wisp::dom::kept_dom::keep(dom);"),
+        "the scope's shared dom clone, before the text is set (E554):\n{code}; {FIX}"
+    );
+    assert_eq!(
+        fallback.matches("Effect::new(move||{").count(),
+        2,
+        "{code}; {FIX}"
+    );
 }
 
 /// The code with one effect and no check.
 fn assert_effect_only(code: &str) {
-    assert!(!code.contains("TypeId"), "{code}");
-    assert!(!code.contains("text_is_sealed"), "{code}");
-    assert_eq!(code.matches("Effect::new(").count(), 1, "{code}");
+    assert!(!code.contains("TypeId"), "{code}; {FIX}");
+    assert!(!code.contains("text_is_sealed"), "{code}; {FIX}");
+    assert_eq!(code.matches("Effect::new(").count(), 1, "{code}; {FIX}");
 }
 
 #[test]
@@ -57,7 +68,7 @@ fn a_hole_of_a_plain_name_is_set_once_on_document_when_its_type_is_sealed() {
     assert_has(&code, "let shown = &(name);");
     assert_set_once_on_document(
         &code,
-        "dom.borrow_mut().set_text_if_changed(name_text1, &value);",
+        "dom.borrow_mut().set_text_if_changed(name_text1, &value);; {FIX}",
     );
 }
 
@@ -140,8 +151,8 @@ fn a_hole_in_a_snippet_body_keeps_its_effect_as_its_dom_is_dyn() {
     );
 
     // Then
-    assert!(!code.contains("TypeId"), "{code}");
-    assert_eq!(code.matches("Effect::new(").count(), 2, "{code}");
+    assert!(!code.contains("TypeId"), "{code}; {FIX}");
+    assert_eq!(code.matches("Effect::new(").count(), 2, "{code}; {FIX}");
 }
 
 #[test]
@@ -155,11 +166,11 @@ fn an_author_binding_named_hole_is_not_shadowed_by_the_probe() {
     // Then
     assert_has(
         &code,
-        "= &vapors_elements::__wisp::dom::text_hole::Hole(&hole);",
+        "= &vapors_elements::__wisp::dom::text_hole::Hole(&hole);; {FIX}",
     );
     assert!(
         !code.contains("let hole = &vapors_elements"),
-        "the probe takes a fresh name, not the author's `hole`:\n{code}"
+        "the probe takes a fresh name, not the author's `hole`:\n{code}; {FIX}"
     );
 }
 

@@ -1,7 +1,11 @@
 //! The dashboard's order row and message card, as generated (E544):
 //! every text hole of theirs is a plain name, so each gets the
-//! `Document` check and the sealed check, and on `Document` rustc takes
-//! the set-once path for their `String` values (`hole_rows.rs` runs it).
+//! `Document` check and the sealed check. On `Document` rustc takes the
+//! set-once path for `String` values; `hole_rows.rs` runs that path on
+//! its own pages, not on these two components.
+
+/// Where a failure here points, and how to rerun it.
+const FIX: &str = "the checks are emitted by crates/compiler/src/codegen/text.rs; reproduce: cargo nextest run -p vapors-gui-bench-app ui_holes";
 
 /// The generated Rust of the `ui/` component `module`.
 fn generated(module: &str) -> String {
@@ -33,9 +37,13 @@ fn every_hole_of_the_order_row_takes_the_document_and_sealed_checks() {
     assert_eq!(
         checked_names(&code),
         ["number", "initials", "name", "label", "amount"],
-        "{code}"
+        "{code}; {FIX}"
     );
-    assert_eq!(code.matches(".text_is_sealed()").count(), 5, "{code}");
+    assert_eq!(
+        code.matches(".text_is_sealed()").count(),
+        5,
+        "{code}; {FIX}"
+    );
 }
 
 #[test]
@@ -47,7 +55,11 @@ fn every_hole_of_the_message_card_takes_the_document_and_sealed_checks() {
     assert_eq!(
         checked_names(&code),
         ["initials", "author", "time", "body"],
-        "{code}"
+        "{code}; {FIX}"
     );
-    assert_eq!(code.matches(".text_is_sealed()").count(), 4, "{code}");
+    assert_eq!(
+        code.matches(".text_is_sealed()").count(),
+        4,
+        "{code}; {FIX}"
+    );
 }
