@@ -32,9 +32,12 @@ fn ci_runs_fastest_checks_first() {
             "deny",
             "deny starter",
             "clippy",
+            "elements without grid",
             "wasm",
             "wasm release",
             "unit",
+            "elements without grid tests",
+            "elements without grid: grid_off",
             "host",
             "gpu"
         ]
@@ -119,7 +122,8 @@ fn lint_checks_layers_builds_and_imports_after_files_and_before_clippy() {
             "nightly",
             "nightly issues",
             "browser profile",
-            "clippy"
+            "clippy",
+            "elements without grid"
         ]
     );
 }

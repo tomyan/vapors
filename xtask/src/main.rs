@@ -163,6 +163,7 @@ mod stop;
 mod stream;
 mod tailscale;
 mod target_cap;
+mod tier_steps;
 mod tools;
 mod trunk;
 mod trunk_lock;
@@ -201,7 +202,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 
-use cli::{Cli, Command, Tier};
+use cli::{Cli, Command};
 
 #[allow(clippy::too_many_lines)] // the command dispatch, one arm per command
 fn main() -> ExitCode {
@@ -297,15 +298,9 @@ fn main() -> ExitCode {
             Err(message) => return fail("deny", &message),
         },
         Command::Test { tier } => {
-            if let Err(why) = quiet_wait::before("test") {
-                return fail("test", &why);
-            }
-            match tier {
-                Tier::Unit => steps::unit_tests(),
-                Tier::Gpu => steps::gpu_tests(),
-                Tier::Host => steps::host_tests(),
-                Tier::SdkHost => steps::sdk_host_tests(),
-                Tier::Pmu => steps::pmu_tests(),
+            match quiet_wait::before("test").and_then(|()| tier_steps::steps(tier)) {
+                Ok(steps) => steps,
+                Err(why) => return fail("test", &why),
             }
         }
     };

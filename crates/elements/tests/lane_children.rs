@@ -70,6 +70,7 @@ fn a_second_insert_in_one_owner_in_one_update_scans_no_child() {
 
 /// The counts of a row put in before row 5 in a grid list, which no
 /// lane lays out.
+#[cfg(feature = "grid")]
 fn inserted_into_grid() -> UpdateCounts {
     let css = format!("body {{ margin: 0; }} {ROWS} .list {{ display: grid; }}");
     header_list(100, &css, VIEW()).edited(VIEW(), |page| {
@@ -77,6 +78,8 @@ fn inserted_into_grid() -> UpdateCounts {
     })
 }
 
+// Gated: its list is a grid, which a build without the feature refuses.
+#[cfg(feature = "grid")]
 #[test]
 fn an_insert_into_an_owner_without_a_lane_searches_once_for_the_changed_run() {
     // Given, when

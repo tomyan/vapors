@@ -24,7 +24,9 @@ const CARET_CENTRE: f32 = 32.0;
 /// The number fields are given `overflow: visible`: a rounded number
 /// field's user-agent `overflow: hidden` is a refused rounded clip
 /// (`clipping_refused.rs`), and Chromium's ignores the input's overflow.
-const CASES: [(&str, &str, &str, &str); 8] = [
+/// The two grid cases run only with the feature: a build without it
+/// refuses `display: grid`.
+const CASES: &[(&str, &str, &str, &str)] = &[
     ("text", "text", "", "Ada"),
     ("number", "number", "overflow: visible;", "123"),
     ("text, author flex start", "text", FLEX_START, "Ada"),
@@ -41,7 +43,9 @@ const CASES: [(&str, &str, &str, &str); 8] = [
         NUMBER_ROW_END,
         "123",
     ),
+    #[cfg(feature = "grid")]
     ("text, author grid end", "text", GRID_END, "Ada"),
+    #[cfg(feature = "grid")]
     ("number, author grid end", "number", NUMBER_GRID_END, "123"),
 ];
 
@@ -50,7 +54,9 @@ const NUMBER_FLEX_START: &str = "overflow: visible; display: flex; align-items: 
 const ROW_END: &str =
     "display: flex; flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-end;";
 const NUMBER_ROW_END: &str = "overflow: visible; display: flex; flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-end;";
+#[cfg(feature = "grid")]
 const GRID_END: &str = "display: grid; align-items: end;";
+#[cfg(feature = "grid")]
 const NUMBER_GRID_END: &str = "overflow: visible; display: grid; align-items: end;";
 
 fn page(kind: &str, declarations: &str) -> Page {
@@ -121,7 +127,7 @@ fn line_tops(page: &Page) -> Vec<f32> {
 
 #[test]
 fn the_typed_text_and_caret_are_centred_as_chromiums() {
-    for (case, kind, declarations, typed) in CASES {
+    for (case, kind, declarations, typed) in CASES.iter().copied() {
         // Given
         let page = page(kind, declarations);
 
@@ -145,7 +151,7 @@ fn the_typed_text_and_caret_are_centred_as_chromiums() {
 
 #[test]
 fn the_placeholder_sits_on_the_typed_texts_line() {
-    for (case, kind, declarations, typed) in CASES {
+    for (case, kind, declarations, typed) in CASES.iter().copied() {
         // Given: the placeholder showing over the blank run
         let page = page(kind, declarations);
         let empty = line_tops(&page);
@@ -162,7 +168,7 @@ fn the_placeholder_sits_on_the_typed_texts_line() {
 #[test]
 fn the_imes_caret_area_is_the_painted_carets_rows() {
     // a number field has no text input, so no IME
-    for (case, kind, declarations, typed) in CASES.into_iter().filter(|c| c.1 == "text") {
+    for (case, kind, declarations, typed) in CASES.iter().copied().filter(|c| c.1 == "text") {
         // Given
         let page = page(kind, declarations);
         enter(&page, kind, typed);
@@ -182,7 +188,7 @@ fn the_imes_caret_area_is_the_painted_carets_rows() {
 
 #[test]
 fn an_authored_inner_layout_neither_moves_nor_narrows_the_run() {
-    for (case, kind, declarations, typed) in CASES {
+    for (case, kind, declarations, typed) in CASES.iter().copied() {
         // Given: the plain field of the same type, as a reference
         let (plain, at) = if kind == "text" {
             (CASES[0], 0)

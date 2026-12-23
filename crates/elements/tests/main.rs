@@ -117,6 +117,9 @@ mod img_paint;
 mod img_refused;
 mod incremental_inherit;
 mod incremental_layout;
+// Gated: one of its pages is a grid and its random stylesheet sets grid
+// properties, which a build without the feature refuses.
+#[cfg(feature = "grid")]
 mod incremental_random;
 mod incremental_scroll;
 mod incremental_styles;

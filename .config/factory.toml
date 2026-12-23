@@ -128,17 +128,18 @@ chain_hops = "3"
 # (docs/plans/one-tree.md, D3).
 "vapors-dom" = "naga, wgpu, vapors-scene3d"
 
-# The steps of `cargo xtask ci`, `lint` and `deny` that check files not
-# every repository has (xtask/src/steps_applies.rs). Each is named here
-# as "run" or "none: <reason>". Refused: one with no entry, one set to
-# "run" with a file it checks absent, and one set to "none" with any of
-# them here. The other steps, every tier among them, run in every
-# repository and cannot be set.
+# The steps of `cargo xtask ci`, `lint`, `deny` and `test --tier unit`
+# that check files not every repository has (xtask/src/steps_applies.rs).
+# Each is named here as "run" or "none: <reason>". Refused: one with no
+# entry, one set to "run" with a file it checks absent, and one set to
+# "none" with any of them here. The other steps, the tiers' own runs
+# among them, run in every repository and cannot be set.
 [ci.steps]
 "nightly" = "run"
 "nightly issues" = "run"
 "browser profile" = "run"
 "deny starter" = "run"
+"elements without grid" = "run"
 
 # `[gate] twin` names a sibling checkout whose xtask must equal this
 # one's (xtask/src/gate_twin.rs). vapors sets none: xtask changes land
