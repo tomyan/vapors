@@ -9,9 +9,10 @@
 //! sibling's or after the last in-flow box of the previous one, with
 //! their outline steps in the enclosing frame's at the matching place;
 //! its boxes positioned with `z-index: auto` go before the next kept
-//! layer sibling's steps (`order_splice_layers.rs`); a top context goes
-//! last (`order_splice_top.rs`); and the freed slots' steps are taken
-//! out. Anything else is declined, and the whole tree is walked
+//! layer sibling's steps (`order_splice_layers.rs`), or after the layer
+//! before them within their parent (`order_splice_previous.rs`); a top
+//! context goes last (`order_splice_top.rs`); and the freed slots' steps
+//! are taken out. Anything else is declined, and the whole tree is walked
 //! (`kept_order.rs`), which is the exact answer. A debug build compares
 //! every spliced order with one walked afresh (`kept_order_check.rs`).
 
@@ -50,6 +51,11 @@ pub(crate) struct Kept<'a> {
     pub(crate) up: &'a SlotList<usize>,
     pub(crate) top: &'a [(usize, i32)],
     pub(crate) order: &'a [Step],
+    /// The scroll containers with a thumb step in `order`: carried over
+    /// by every splice, which adds and takes out no thumb step (a box put
+    /// in that scrolls, or a scroller freed, declines); the debug build
+    /// holds them to the clips' scrollers (`frames_check.rs`).
+    pub(crate) thumbs: &'a [usize],
     /// The labels of `order`, strictly increasing, and each kept step's label: what `removals` finds
     /// places from, in one pass.
     pub(crate) labels: &'a [crate::paint_labels::Label],
@@ -115,8 +121,13 @@ fn owner_edits(
         for (part, positioned) in layers::parts(stackings, children.new, run) {
             let added = &mut splice.added;
             if positioned {
+                let order = (kept, place);
                 layered.push(layers::put_in(
-                    boxes, stackings, children, part, place, added,
+                    (boxes, stackings),
+                    children,
+                    part,
+                    order,
+                    added,
                 )?);
             } else {
                 flow.extend(children.flow_edits(boxes, stackings, part, place, added)?);
@@ -249,6 +260,9 @@ mod top;
 
 #[path = "order_splice_layers.rs"]
 mod layers;
+
+#[path = "order_splice_previous.rs"]
+mod previous;
 
 #[path = "order_splice_owners.rs"]
 mod owners;

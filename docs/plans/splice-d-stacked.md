@@ -204,8 +204,9 @@ tree order (`paint_order.rs`). So:
   follows a freed step: `thumb_order.rs` may have placed it after that
   step.
 - **Declines**, each named in `SpliceDecline`: `LayerUnanchored` (no such
-  kept sibling, or a kept in-flow one first, whose subtree may hold
-  layers), `LayerNotHeld`, `FreedBeforeThumb`; and as before,
+  kept sibling, and no layer before the box within its parent whose end
+  is known: `order_splice_previous.rs`), `LayerNotHeld`,
+  `FreedBeforeThumb`; and as before,
   `InsertedStacked` for a box with a `z-index` other than auto, fixed,
   scrolling, or holding a positioned box, and `FreedStacked` when such a
   box is freed.

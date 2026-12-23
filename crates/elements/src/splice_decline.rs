@@ -32,8 +32,14 @@ pub enum SpliceDecline {
     OnlyOutOfFlowKept,
     /// An inserted box positioned with `z-index: auto` has no kept
     /// sibling after it that is a layer of the same context (positioned,
-    /// `z-index` auto or 0) with only boxes put in between, so the
-    /// next layer in tree order is not known without walking.
+    /// `z-index` auto or 0) with only boxes put in between, and no layer
+    /// before it within its parent whose end is known: a kept sibling
+    /// before it is stacked or holds a stacked box, its parent is
+    /// neither an auto layer nor a stacking context's root (it is in
+    /// flow, or a positioned scroll container with `z-index: auto`) with
+    /// nothing positioned before it, or a kept scroll
+    /// container's thumb lies in the run it would follow. So its place
+    /// in tree order is not known without walking.
     LayerUnanchored,
     /// An inserted absolutely positioned box with `z-index: auto` is
     /// held by a containing block other than its parent.
