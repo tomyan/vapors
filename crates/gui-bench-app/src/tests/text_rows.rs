@@ -18,6 +18,7 @@ struct TextPage {
     dom: Rc<RefCell<Document>>,
     keys: Signal<Vec<usize>>,
     shown: Signal<bool>,
+    /// Kept alive: dropping it disposes the page and its blocks.
     _page: TextRows,
 }
 
@@ -55,7 +56,9 @@ fn hold(dom: &Rc<RefCell<Document>>, on: bool) {
 #[test]
 fn a_removed_row_of_set_once_holes_holds_no_disposal() {
     // Given
-    let TextPage { dom, keys, .. } = mounted(vec![0, 1]);
+    let TextPage {
+        dom, keys, _page, ..
+    } = mounted(vec![0, 1]);
     hold(&dom, true);
 
     // When
@@ -78,7 +81,9 @@ fn a_removed_row_of_set_once_holes_holds_no_disposal() {
 #[test]
 fn an_if_shown_again_remakes_its_rows_with_the_same_text() {
     // Given
-    let TextPage { dom, shown, .. } = mounted(vec![3, 4]);
+    let TextPage {
+        dom, shown, _page, ..
+    } = mounted(vec![3, 4]);
     let before = texts(&dom);
 
     // When

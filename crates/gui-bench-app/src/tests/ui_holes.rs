@@ -11,12 +11,16 @@ fn generated(module: &str) -> String {
     })
 }
 
-/// The names whose holes `code` asks the sealed check of, in order.
+/// The names whose holes `code` asks the sealed check of, in order,
+/// read with whitespace removed (rustfmt may wrap `Hole(&name)`).
 fn checked_names(code: &str) -> Vec<String> {
-    let marker = "text_hole::Hole(&";
-    let after = code.split(marker).skip(1);
+    let squashed: String = code.split_whitespace().collect();
+    let after = squashed.split("text_hole::Hole(&").skip(1);
     after
-        .map(|rest| rest.split(')').next().unwrap_or_default().to_string())
+        .map(|rest| {
+            let name = rest.split(')').next().unwrap_or_default();
+            name.trim_end_matches(',').to_string()
+        })
         .collect()
 }
 

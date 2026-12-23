@@ -12,4 +12,4 @@ let price = Price::new(index);
 let guard = DropLog::new(index);
 </script>
 
-<div><span>{label.clone()}</span><span>{count + 0}</span><span>{price}</span><span>{guard}</span><span>{live}</span><b>{label.clone()}</b></div>
+<div><span>{label.clone()}</span><span>{count.to_string()}</span><span>{price}</span><span>{guard}</span><span>{live}</span><b>{label.clone()}</b></div>

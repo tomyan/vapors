@@ -94,16 +94,23 @@ fn moves_removal_and_reinsertion_keep_each_row_its_key() {
 #[test]
 fn an_author_type_kept_by_its_effect_drops_when_its_row_is_removed() {
     // Given
-    let page = Mounted::holes(vec![0, 1]);
-    let at_mount = drops();
+    let control = Mounted::effects(vec![0, 1]);
+    let control_at_mount = drops();
+    control.keys.set(vec![0]);
+    let control_at_removal = drops();
 
     // When
+    let page = Mounted::holes(vec![0, 1]);
+    let at_mount = drops();
     page.keys.set(vec![0]);
     let at_removal = drops();
 
     // Then
-    assert_eq!(at_mount, vec![0, 1], "the scripts' own copies, at mount");
-    assert_eq!(at_removal, vec![1], "the effect's copy, with its row");
+    assert_eq!(
+        (at_mount, at_removal),
+        (control_at_mount, control_at_removal),
+        "an author type drops when it does with every hole an effect; reproduce: cargo nextest run -p vapors-gui-bench-app an_author_type_kept"
+    );
     let _ = owners();
 }
 

@@ -136,7 +136,7 @@ fn a_hole_in_a_snippet_body_keeps_its_effect_as_its_dom_is_dyn() {
     // When
     let code = generated_with(
         SCRIPT,
-        "{#snippet tag(label: String)}<b>{name}</b><i>{label}</i>{/snippet}<div>{@render tag(name.clone())}</div>",
+        "<div>{snippet tag(label: String)}<b>{name}</b><i>{label}</i>{/snippet}{render tag(name.clone())}</div>",
     );
 
     // Then
@@ -158,8 +158,8 @@ fn an_author_binding_named_hole_is_not_shadowed_by_the_probe() {
         "= &vapors_elements::__wisp::dom::text_hole::Hole(&hole);",
     );
     assert!(
-        !code.contains("let hole ="),
-        "the probe takes a fresh name:\n{code}"
+        !code.contains("let hole = &vapors_elements"),
+        "the probe takes a fresh name, not the author's `hole`:\n{code}"
     );
 }
 
