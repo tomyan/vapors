@@ -68,7 +68,7 @@ fn a_hole_of_a_plain_name_is_set_once_on_document_when_its_type_is_sealed() {
     assert_has(&code, "let shown = &(name);");
     assert_set_once_on_document(
         &code,
-        "dom.borrow_mut().set_text_if_changed(name_text1, &value);; {FIX}",
+        "dom.borrow_mut().set_text_if_changed(name_text1, &value);",
     );
 }
 
@@ -166,7 +166,7 @@ fn an_author_binding_named_hole_is_not_shadowed_by_the_probe() {
     // Then
     assert_has(
         &code,
-        "= &vapors_elements::__wisp::dom::text_hole::Hole(&hole);; {FIX}",
+        "= &vapors_elements::__wisp::dom::text_hole::Hole(&hole);",
     );
     assert!(
         !code.contains("let hole = &vapors_elements"),
