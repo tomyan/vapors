@@ -91,7 +91,7 @@ taffy = { version = "=0.15.1", default-features = false, features = ["std", "fle
 syn = { version = "=3.0.10", features = ["full", "visit", "visit-mut", "printing", "extra-traits", "parsing"] }
 prettyplease = "=0.3.0"
 quote = "=1.0.47"
-tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
+tracing = { version = "=0.1.45", default-features = false, features = ["std"] }
 proc-macro2 = { version = "=1.0.107", features = ["span-locations"] }
 insta = "=1.49.0"
 # The a11y driver's Command and Reply (vapors-elements `a11y_drive`) travel
