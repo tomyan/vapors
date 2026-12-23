@@ -15,7 +15,7 @@ mod grid_gate;
 mod grid_style;
 mod sibling_keys;
 
-pub(crate) use grid_gate::is_container;
+pub(crate) use grid_gate::{is_container, is_grid};
 mod globals;
 mod honoured;
 mod honoured_check;

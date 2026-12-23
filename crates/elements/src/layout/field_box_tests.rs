@@ -18,7 +18,13 @@ fn authored(display: Display) -> Style {
 
 #[test]
 fn a_fields_own_column_replaces_every_authored_inner_layout() {
-    for display in [Display::Block, Display::Flex, Display::Grid] {
+    let displays = [
+        Display::Block,
+        Display::Flex,
+        #[cfg(feature = "grid")]
+        Display::Grid,
+    ];
+    for display in displays {
         // Given
         let mut style = authored(display);
 

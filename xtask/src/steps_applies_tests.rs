@@ -2,13 +2,13 @@
 
 use super::*;
 use crate::config::Config;
-use crate::steps::{ci_with, deny_steps, lint_steps};
+use crate::steps::{ci_with, deny_steps, lint_steps, unit_steps};
 
-/// touche's shape: none of the four has anything to check there.
-pub(super) const TOUCHE: &str = "[web]\npackage = \"touche-web\"\n[ci.steps]\n\"nightly\" = \"none: no nightly scaling runner\"\n\"nightly issues\" = \"none: no nightly scaling runner\"\n\"browser profile\" = \"none: no scripts/browser.sh\"\n\"deny starter\" = \"none: no skill starter\"\n";
+/// touche's shape: none of the five has anything to check there.
+pub(super) const TOUCHE: &str = "[web]\npackage = \"touche-web\"\n[ci.steps]\n\"nightly\" = \"none: no nightly scaling runner\"\n\"nightly issues\" = \"none: no nightly scaling runner\"\n\"browser profile\" = \"none: no scripts/browser.sh\"\n\"deny starter\" = \"none: no skill starter\"\n\"elements without grid\" = \"none: no vapors-elements crate\"\n";
 
 /// vapors' shape: every optional step runs.
-pub(super) const VAPORS: &str = "[ci.steps]\n\"nightly\" = \"run\"\n\"nightly issues\" = \"run\"\n\"browser profile\" = \"run\"\n\"deny starter\" = \"run\"\n";
+pub(super) const VAPORS: &str = "[ci.steps]\n\"nightly\" = \"run\"\n\"nightly issues\" = \"run\"\n\"browser profile\" = \"run\"\n\"deny starter\" = \"run\"\n\"elements without grid\" = \"run\"\n";
 
 /// A root holding every file an optional step is checked for, each empty.
 pub(super) fn root_with_every_file(name: &str) -> crate::scratch::Scratch {
@@ -42,7 +42,7 @@ fn checked_in() -> (Applies, std::path::PathBuf) {
 }
 
 #[test]
-fn a_config_of_vapors_shape_runs_the_seventeen_ci_steps_in_order() {
+fn a_config_of_vapors_shape_runs_the_twenty_ci_steps_in_order() {
     // Given
     let root = root_with_every_file("applies-vapors-ci");
     let applies = applies(VAPORS).expect("set");
@@ -66,9 +66,12 @@ fn a_config_of_vapors_shape_runs_the_seventeen_ci_steps_in_order() {
             "deny",
             "deny starter",
             "clippy",
+            "elements without grid",
             "wasm",
             "wasm release",
             "unit",
+            "elements without grid tests",
+            "elements without grid: grid_off",
             "host",
             "gpu"
         ]
@@ -84,8 +87,17 @@ fn a_config_of_vapors_shape_runs_every_lint_and_deny_step() {
     // When
     let lint = names(&applies, lint_steps(), &root);
     let deny = names(&applies, deny_steps(None), &root);
+    let unit = names(&applies, unit_steps(), &root);
 
     // Then
+    assert_eq!(
+        unit,
+        [
+            "unit",
+            "elements without grid tests",
+            "elements without grid: grid_off"
+        ]
+    );
     assert_eq!(
         lint,
         [
@@ -97,7 +109,8 @@ fn a_config_of_vapors_shape_runs_every_lint_and_deny_step() {
             "nightly",
             "nightly issues",
             "browser profile",
-            "clippy"
+            "clippy",
+            "elements without grid"
         ]
     );
     assert_eq!(deny, ["deny", "deny starter"]);
@@ -113,8 +126,10 @@ fn a_config_of_touches_shape_runs_the_thirteen_every_repository_runs() {
     let ci = names(&applies, ci_with("touche-web", None), &root);
     let lint = names(&applies, lint_steps(), &root);
     let deny = names(&applies, deny_steps(None), &root);
+    let unit = names(&applies, unit_steps(), &root);
 
     // Then
+    assert_eq!(unit, ["unit"]);
     assert_eq!(
         ci,
         [
@@ -147,7 +162,12 @@ fn the_checked_in_settings_select_ci_lint_and_deny_without_a_refusal() {
 
     // When / Then: each step set to run has its files, and one set to
     // none has none of them
-    for listed in [ci_with("web", None), lint_steps(), deny_steps(None)] {
+    for listed in [
+        ci_with("web", None),
+        lint_steps(),
+        deny_steps(None),
+        unit_steps(),
+    ] {
         assert_eq!(applies.select(listed, &root).err(), None);
     }
 }
@@ -155,12 +175,20 @@ fn the_checked_in_settings_select_ci_lint_and_deny_without_a_refusal() {
 #[test]
 fn every_optional_step_is_listed_in_ci_and_nothing_else_is_optional() {
     // When
-    let listed: Vec<&str> = ci_with("web", None)
+    let mut listed: Vec<&str> = ci_with("web", None)
         .iter()
         .filter_map(|listed| listed.optional)
         .collect();
 
-    // Then
+    // Then: "elements without grid" names three steps (the lint, the
+    // tests, and grid_off's run alone); every other optional step names one
+    let named = listed
+        .iter()
+        .filter(|name| **name == ELEMENTS_NO_GRID)
+        .count();
+    assert_eq!(named, 3, "{listed:?}");
+    let mut seen = false;
+    listed.retain(|name| *name != ELEMENTS_NO_GRID || !std::mem::replace(&mut seen, true));
     assert_eq!(listed, OPTIONAL);
 }
 
@@ -174,11 +202,24 @@ fn every_optional_step_is_checked_for_a_file_and_for_the_script_it_starts() {
 
         // Then: the script, or for cargo deny the manifest and config it is given
         assert!(!files.is_empty(), "{name}");
-        let given = std::iter::once(&step.program).chain(&step.args);
-        for path in given.filter(|word| word.contains('/')) {
-            assert!(files.contains(&path.as_str()), "{name}: {path}");
+        for path in paths_given(&step) {
+            assert!(files.contains(&path), "{name}: {path}");
         }
     }
+}
+
+/// The words of `step`'s command line that are paths: those holding a
+/// slash, but a nextest filter after `-E`, whose regexes hold slashes.
+fn paths_given(step: &Step) -> Vec<&str> {
+    let words: Vec<&str> = std::iter::once(&step.program)
+        .chain(&step.args)
+        .map(String::as_str)
+        .collect();
+    let after_filter_flag = |at: usize| at > 0 && words[at - 1] == "-E";
+    (0..words.len())
+        .filter(|&at| words[at].contains('/') && !after_filter_flag(at))
+        .map(|at| words[at])
+        .collect()
 }
 
 #[test]

@@ -9,9 +9,11 @@ the factory plan in `~/projects/touche/FACTORY.md`.
 ```
 cargo xtask --help        every factory command
 cargo xtask setup         install pinned tools ([downloads] fetched and verified by hash) and the pre-push hook
-cargo xtask ci            what CI runs: tools, fmt, clippy, wasm, unit, gpu; fastest first
+cargo xtask ci            what CI runs: tools, fmt, clippy, wasm, unit, gpu; fastest first.
+                          clippy and unit each also build vapors-elements without its
+                          grid feature ([ci.steps] "elements without grid")
 cargo xtask deny          cargo-deny by deny.toml: advisories, bans, licences, sources
-cargo xtask lint          fmt and clippy only
+cargo xtask lint          fmt and clippy only (clippy also of vapors-elements' library without grid)
 cargo xtask reference all | <fixture> <scale> [<state>]
                           the paint tests' saved Chromium references captured with
                           Chromium into crates/elements-corpus/fixtures/references/

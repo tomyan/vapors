@@ -26,11 +26,21 @@ pub const NIGHTLY_ISSUES: &str = "nightly issues";
 pub const BROWSER_PROFILE: &str = "browser profile";
 /// The skill starter's lock, for advisories.
 pub const DENY_STARTER: &str = "deny starter";
+/// vapors-elements built without its `grid` feature.
+pub const ELEMENTS_NO_GRID: &str = "elements without grid";
 
-/// Every optional step, by the name `[ci.steps]` gives it: each is a
-/// check of files only some repositories have. A tier is never one: the
-/// host tier's tests are xtask's own, so every copy has them.
-pub const OPTIONAL: [&str; 4] = [NIGHTLY, NIGHTLY_ISSUES, BROWSER_PROFILE, DENY_STARTER];
+/// Every optional step, by the name `[ci.steps]` gives it, in `ci`'s
+/// order: each is a check of files only some repositories have. A
+/// tier's own run is never one (the host tier's tests are xtask's own, so
+/// every copy has them); a tier may hold one besides, as the unit tier
+/// holds `elements without grid`'s tests.
+pub const OPTIONAL: [&str; 5] = [
+    NIGHTLY,
+    NIGHTLY_ISSUES,
+    BROWSER_PROFILE,
+    DENY_STARTER,
+    ELEMENTS_NO_GRID,
+];
 
 /// The files an optional step is checked for before it runs, from the
 /// workspace root: the script it starts and what that script is a check
@@ -48,6 +58,7 @@ fn prerequisites(name: &str) -> &'static [&'static str] {
         ],
         BROWSER_PROFILE => &["scripts/browser-profile-check.sh", "scripts/browser.sh"],
         DENY_STARTER => &[STARTER_MANIFEST, STARTER_DENY],
+        ELEMENTS_NO_GRID => &["crates/elements/Cargo.toml"],
         _ => &[],
     }
 }

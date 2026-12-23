@@ -12,7 +12,7 @@
 //! `compute_oof_layout` whole.
 
 use taffy::{
-    CoreStyle, Direction, Display, Layout, LayoutContainingBlock, LayoutInput, LayoutOutput,
+    CoreStyle, Direction, Layout, LayoutContainingBlock, LayoutInput, LayoutOutput,
     LayoutPartialTree, MaybeMath, NodeId, OofCandidate, OofCandidates, OofPositioningArea, Point,
     Position, Rect, RunMode, Size,
 };
@@ -59,8 +59,9 @@ impl BoxTree<'_> {
         let area = output.oof_positioning_area?;
         let style = self.get_core_container_style(id);
         let claims = style.is_containing_block();
-        let plain =
-            style.direction == Direction::Ltr && style.display != Display::Grid && !claims.fixed;
+        let plain = style.direction == Direction::Ltr
+            && !crate::style::is_grid(style.display)
+            && !claims.fixed;
         let candidates = output.oof_candidates.as_slice();
         if !plain || candidates.is_empty() || !self.all_simple(candidates, claims) {
             return None;

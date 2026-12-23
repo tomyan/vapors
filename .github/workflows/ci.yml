@@ -38,7 +38,12 @@ jobs:
     # workspace crate still builds, at opt-level 1 since #233 (2026-11-12),
     # when lint and unit went from 282 s (run 43218588943) to 439 s (run
     # 43227249253, cancelled) and past the old 9 minutes (2.5x 198 s, to
-    # 2026-10-23). `cargo xtask gate` takes its ci-step deadline from this.
+    # 2026-10-23). Since #761 the job also lints and tests vapors-elements
+    # without grid: warm (full cache match) the job took 810 s in run
+    # 51340590266, the three new steps 202 s of it (27 s, 174 s, 0.5 s).
+    # Cold is estimated, not measured, at 1149 + 202 = 1351 s, which 48
+    # minutes covers 2.1 times; kept at 48 rather than raised on an
+    # estimate. `cargo xtask gate` takes its ci-step deadline from this.
     timeout-minutes: 48
     env:
       # A CJK system font is installed below, so the system-font fallback

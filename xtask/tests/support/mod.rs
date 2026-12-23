@@ -23,7 +23,7 @@ pub const NO_WORK: &str =
 /// `[ci.steps]` for a scratch workspace, which has none of the files
 /// the optional steps read: a settings file without it is refused
 /// before `ci` reaches its waits.
-pub const NO_OPTIONAL_STEPS: &str = "\n[ci.steps]\n\"nightly\" = \"none: a scratch workspace\"\n\"nightly issues\" = \"none: a scratch workspace\"\n\"browser profile\" = \"none: a scratch workspace\"\n\"deny starter\" = \"none: a scratch workspace\"\n";
+pub const NO_OPTIONAL_STEPS: &str = "\n[ci.steps]\n\"nightly\" = \"none: a scratch workspace\"\n\"nightly issues\" = \"none: a scratch workspace\"\n\"browser profile\" = \"none: a scratch workspace\"\n\"deny starter\" = \"none: a scratch workspace\"\n\"elements without grid\" = \"none: a scratch workspace\"\n";
 
 /// The stand-in `sccache`: it starts no server, and its statistics are
 /// the shape `sccache::parse` reads, with a location other than a local
@@ -55,18 +55,19 @@ fn script(path: &Path, text: &str) {
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).expect("mode");
 }
 
-/// The xtask binary run in `dir` (given an empty `.config/factory.toml`
-/// when it has none) with an empty environment but for four variables: `HOME` (`dir`), `TMPDIR` (`tmp`), `PATH` (`bin`, then the
+/// The xtask binary run in `dir` (given a `.config/factory.toml` turning
+/// every optional step off when it has none) with an empty environment but for four variables: `HOME` (`dir`), `TMPDIR` (`tmp`), `PATH` (`bin`, then the
 /// system's directories) and `GIT_CEILING_DIRECTORIES` (so git cannot
 /// look above `dir`). A test adds what its case needs with `env`.
 pub fn xtask(dir: &Path, bin: &Path, tmp: &Path) -> Command {
     let parent = dir.parent().expect("a scratch dir has a parent");
     // a workspace always has a settings file, which the build
-    // directory's cap finds the workspace by; an empty one sets nothing
+    // directory's cap finds the workspace by; this one turns every
+    // optional step off, as the unit tier reads them
     let settings = dir.join(".config/factory.toml");
     if !settings.exists() {
         std::fs::create_dir_all(dir.join(".config")).expect("settings dir");
-        std::fs::write(&settings, "").expect("settings");
+        std::fs::write(&settings, NO_OPTIONAL_STEPS).expect("settings");
     }
     let mut child = Command::new(env!("CARGO_BIN_EXE_xtask"));
     child

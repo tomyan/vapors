@@ -53,10 +53,15 @@ pub(super) const HOST_TESTS: &str = "test(/^host_/) | test(/::host_[^:]*$/)";
 /// tests stay in the unit tier.
 pub(super) const SDK_HARNESS_TESTS: &str = "package(xtask) and test(/^api_/)";
 
+/// The unit tests: those no other tier selects.
+pub(super) fn unit_filter() -> String {
+    format!("not ({GPU_TESTS}) and not ({PMU_TESTS}) and not ({HOST_TESTS})")
+}
+
 pub(super) fn unit() -> Step {
     tier(
         "unit",
-        &format!("not ({GPU_TESTS}) and not ({PMU_TESTS}) and not ({HOST_TESTS})"),
+        &unit_filter(),
         "run the failing test alone with `cargo nextest run <name>`",
     )
 }

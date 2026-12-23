@@ -1,8 +1,8 @@
 //! A build without vapors-elements' `grid` feature (touché's page, for
 //! its size) refuses `display: grid`, `inline-grid` and the grid
 //! properties, naming the feature, rather than lay grid out as anything
-//! else. Runs under `cargo test -p vapors-elements --no-default-features`
-//! (see `style/grid_gate.rs` for why ci does not run it).
+//! else. Runs in the crate's test run without the feature, which
+//! `cargo xtask ci` makes (`style/grid_gate.rs`).
 #![cfg(not(feature = "grid"))]
 
 use crate::support;

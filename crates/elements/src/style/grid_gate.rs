@@ -4,12 +4,9 @@
 //! properties, naming the feature, rather than lay grid out as anything
 //! else.
 //!
-//! RELAXED: the refusal in a build without the feature is tested by
-//! `tests/grid_off.rs`, which runs only under
-//! `cargo test -p vapors-elements --no-default-features` (where the
-//! crate's grid-using tests, gated on the feature, do not run; every
-//! other test runs in both); `cargo xtask ci` builds the default features. The ci step for no-default-features
-//! builds (vapors issue #121) retires this.
+//! Both builds are checked: `cargo xtask ci` lints the library without
+//! the feature and runs the crate's tests without it, `tests/grid_off.rs`
+//! among them. Tests whose pages use grid are gated on the feature.
 
 use taffy::Display;
 
@@ -36,9 +33,19 @@ pub(crate) fn grid(written: &str) -> Result<Display, String> {
 
 /// Whether a box of `display` makes its children flex or grid items.
 pub(crate) fn is_container(display: Display) -> bool {
+    is_grid(display) || display == Display::Flex
+}
+
+/// Whether a box of `display` is a grid container: never in a build
+/// without the feature, which refuses `display: grid` (`grid`).
+pub(crate) fn is_grid(display: Display) -> bool {
     #[cfg(feature = "grid")]
-    if display == Display::Grid {
-        return true;
+    {
+        display == Display::Grid
     }
-    display == Display::Flex
+    #[cfg(not(feature = "grid"))]
+    {
+        let _ = display;
+        false
+    }
 }

@@ -71,7 +71,7 @@ fn a_name_that_is_no_optional_step_is_refused_when_the_file_is_read() {
         // Then
         assert!(
             refusal.starts_with(&format!(
-                ".config/factory.toml:8: ci.steps.{name} is not a key"
+                ".config/factory.toml:9: ci.steps.{name} is not a key"
             )),
             "{refusal}"
         );

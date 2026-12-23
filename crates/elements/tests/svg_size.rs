@@ -58,12 +58,16 @@ fn its_attributes_are_its_css_size_wherever_it_is_laid_out() {
             [16.0, 16.0],
         ),
         ("display: block", "", None, [16.0, 16.0]),
+        // the grid cases run only with the feature: a build without it
+        // refuses `display: grid`
+        #[cfg(feature = "grid")]
         (
             "display: grid; width: 100px; height: 50px",
             "",
             None,
             [16.0, 16.0],
         ),
+        #[cfg(feature = "grid")]
         (
             "display: grid; grid-template-columns: 4px; width: 100px",
             "",

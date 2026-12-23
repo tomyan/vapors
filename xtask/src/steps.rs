@@ -21,10 +21,17 @@ mod deny;
 pub use deny::{DENY_OFFLINE, refuse_deny_offline};
 use deny::{deny_with, refused_deny};
 
+#[path = "steps_no_grid.rs"]
+mod no_grid;
+use no_grid::{elements_grid_off_ran, elements_no_grid, elements_no_grid_tests};
+
 #[path = "steps_applies.rs"]
 mod applies;
 pub use applies::OPTIONAL;
-use applies::{Applies, BROWSER_PROFILE, DENY_STARTER, Listed, NIGHTLY, NIGHTLY_ISSUES, optional};
+use applies::{
+    Applies, BROWSER_PROFILE, DENY_STARTER, ELEMENTS_NO_GRID, Listed, NIGHTLY, NIGHTLY_ISSUES,
+    optional,
+};
 
 fn tools() -> Step {
     Step::new(
@@ -161,8 +168,12 @@ pub fn ci(web_package: &str) -> Result<Vec<Step>, String> {
 
 /// [`ci`]'s steps in every repository, for [`DENY_OFFLINE`]'s value,
 /// which names one of them.
+///
+/// The unit tier's steps are [`unit_steps`]'s, so ci and
+/// `cargo xtask test --tier unit` (the hosted ci job's unit step, the
+/// pre-push hook) run one list.
 fn ci_with(web_package: &str, offline: Option<&std::ffi::OsStr>) -> Vec<Listed> {
-    vec![
+    let mut steps = vec![
         tools().into(),
         fmt().into(),
         files().into(),
@@ -175,12 +186,13 @@ fn ci_with(web_package: &str, offline: Option<&std::ffi::OsStr>) -> Vec<Listed> 
         deny_with(offline).into(),
         optional(DENY_STARTER, deny_starter_with(offline)),
         clippy().into(),
+        optional(ELEMENTS_NO_GRID, elements_no_grid()),
         wasm(web_package).into(),
         wasm_release(web_package).into(),
-        unit().into(),
-        host().into(),
-        gpu().into(),
-    ]
+    ];
+    steps.extend(unit_steps());
+    steps.extend([host().into(), gpu().into()]);
+    steps
 }
 
 /// The wasm lints alone, debug and release.
@@ -226,12 +238,38 @@ fn lint_steps() -> Vec<Listed> {
         optional(NIGHTLY_ISSUES, nightly_issues()),
         optional(BROWSER_PROFILE, browser_profile()),
         clippy().into(),
+        optional(ELEMENTS_NO_GRID, elements_no_grid()),
     ]
 }
 
-/// The unit tier.
-pub fn unit_tests() -> Vec<Step> {
-    vec![unit()]
+/// The unit tier: every package's unit tests, then vapors-elements'
+/// without grid where `[ci.steps]` says so. Its settings are the
+/// workspace's at or above the current directory, so the tier runs from
+/// any directory inside it, as it did before it had settings to read.
+///
+/// # Errors
+///
+/// No settings file there or above, naming the directory searched; or
+/// `[ci.steps]`'s refusal (`steps_applies.rs`).
+pub fn unit_tests() -> Result<Vec<Step>, String> {
+    at_workspace_root(unit_steps())
+}
+
+/// The steps of `listed` that `[ci.steps]` says run, read from the
+/// nearest workspace root at or above the current directory.
+fn at_workspace_root(listed: Vec<Listed>) -> Result<Vec<Step>, String> {
+    let here = std::env::current_dir().map_err(|e| format!("the current directory: {e}"))?;
+    let root = crate::target_cap::workspace_root(&here)?;
+    let config = crate::config::Config::load_from(&root).map_err(|e| e.to_string())?;
+    Applies::from_config(&config)?.select(listed, &root)
+}
+
+fn unit_steps() -> Vec<Listed> {
+    vec![
+        unit().into(),
+        optional(ELEMENTS_NO_GRID, elements_no_grid_tests()),
+        optional(ELEMENTS_NO_GRID, elements_grid_off_ran()),
+    ]
 }
 
 /// The GPU tier.
