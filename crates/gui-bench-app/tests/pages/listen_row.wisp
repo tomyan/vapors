@@ -8,4 +8,4 @@ let name = String::from("Ada");
 let held = DropLog::new(index);
 </script>
 
-<div><span>{number}</span><span>{name}</span><button onclick={move |_| { let _ = &held; }}>x</button></div>
+<div><span>{number}</span><span>{name}</span><button onclick={|_| { let _ = &held; }}>x</button></div>
