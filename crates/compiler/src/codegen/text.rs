@@ -1,11 +1,24 @@
 //! Text runs: a literal is one text node created once; a `{expr}` hole
 //! is a text node of its own with an effect that re-sets exactly it,
 //! when its text differs from the node's (`Dom::set_text_if_changed`).
+//!
+//! A hole whose text cannot change after mount sets it once, with no
+//! effect (E544, A225 Rule B): its expression is a bare name that does
+//! not read as a signal here and names no snippet, the mount's Dom is
+//! `Document` (`known_dom`), and rustc finds the name's type sealed
+//! (`vapors_dom::text_hole`). Each condition the compiler or rustc
+//! cannot show keeps the effect, emitted exactly as before.
 
 use super::allowances::shown_text;
 use super::emit::{Emitter, Place};
+use super::known_dom::KNOWN_DOM;
+use super::syn_map::parse_expr;
+use super::unwrap::single_ident;
 use crate::CompileError;
 use crate::ast::{Expr, Part, Text};
+
+/// What generated code names the dom crate by (`build::DomPath`).
+const DOM: &str = "vapors_elements::__wisp::dom";
 
 impl Emitter<'_> {
     pub fn emit_text(&mut self, text: &Text, place: &Place) -> Result<(), CompileError> {
@@ -38,8 +51,56 @@ impl Emitter<'_> {
         body.push(format!(
             "dom.borrow_mut().set_text_if_changed({var}, &value);"
         ));
-        self.emit_effect(&clones, &body);
+        match self.invariant_name(expr)? {
+            Some(name) => self.emit_sealed_or_effect(&name, &clones, &body),
+            None => self.emit_effect(&clones, &body),
+        }
         Ok(())
+    }
+
+    /// The hole's name when it may be set once: a bare single-segment
+    /// name that reads as no signal and names no snippet here, in a
+    /// builder whose Dom is the component's `D`.
+    fn invariant_name(&self, expr: &Expr) -> Result<Option<String>, CompileError> {
+        if self.dom_type != "D" {
+            return Ok(None);
+        }
+        let parsed = parse_expr(self.source, expr)?;
+        let Some(ident) = single_ident(&parsed) else {
+            return Ok(None);
+        };
+        let name = ident.to_string();
+        let snippet = self.snippets.iter().any(|snippet| snippet.name == name);
+        let reactive = self.unwrappable().contains(&name);
+        Ok((!snippet && !reactive).then_some(name))
+    }
+
+    /// `body` run once, directly, on `Document` when rustc finds
+    /// `name`'s type sealed; otherwise, and on any other Dom, the effect.
+    fn emit_sealed_or_effect(&mut self, name: &str, clones: &[String], body: &[String]) {
+        self.line(format!("if {KNOWN_DOM} {{"));
+        self.indent(1);
+        self.line(format!(
+            "use {DOM}::text_hole::{{Sealed as _, ViaEffect as _}};"
+        ));
+        self.line(format!("let hole = &{DOM}::text_hole::Hole(&{name});"));
+        self.line("if hole.text_is_sealed() {");
+        self.indent(1);
+        self.emit_batched(body);
+        self.dedent(1);
+        self.line("} else {");
+        self.emit_effect_indented(clones, body);
+        self.line("}");
+        self.dedent(1);
+        self.line("} else {");
+        self.emit_effect_indented(clones, body);
+        self.line("}");
+    }
+
+    fn emit_effect_indented(&mut self, clones: &[String], body: &[String]) {
+        self.indent(1);
+        self.emit_effect(clones, body);
+        self.dedent(1);
     }
 
     /// `{ let dom = Rc::clone(dom); clones; Effect::new(move || { body }); }`

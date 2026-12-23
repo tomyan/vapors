@@ -63,7 +63,7 @@ impl Unwrapper<'_> {
 }
 
 /// The identifier of a bare single-segment path, if that is what `expr` is.
-fn single_ident(expr: &syn::Expr) -> Option<&syn::Ident> {
+pub(super) fn single_ident(expr: &syn::Expr) -> Option<&syn::Ident> {
     let syn::Expr::Path(path) = expr else {
         return None;
     };

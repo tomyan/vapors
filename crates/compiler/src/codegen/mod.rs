@@ -26,6 +26,7 @@ mod for_block;
 mod format;
 mod handler_capture;
 pub(crate) mod key_parts;
+pub(crate) mod known_dom;
 mod key_winners;
 mod names;
 mod paint_attributes;
