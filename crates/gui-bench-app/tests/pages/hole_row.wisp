@@ -11,7 +11,7 @@ use crate::tests::hole_probe::{DropLog, Price, record};
 record();
 let label = format!("row {index}");
 let count = 5;
-let price = Price;
+let price = Price::new(index);
 let guard = DropLog::new(index);
 </script>
 

@@ -8,7 +8,7 @@
 use vapors_signals::batch;
 
 use super::hole_mount::Mounted;
-use super::hole_probe::{drops, owners, set_price};
+use super::hole_probe::{drops, owners, set_price, shown};
 
 /// One row's texts: label, count, price, guard, live, label again.
 fn row(index: usize, price: u32, live: u32) -> Vec<String> {
@@ -114,5 +114,30 @@ fn rows_mounted_inside_a_batch_show_their_text_before_it_ends() {
     // Then
     assert_eq!(texts, vec![row(0, 4, 0)]);
     assert_eq!(page.texts(), vec![row(0, 4, 0)]);
+    let _ = owners();
+}
+
+#[test]
+fn effects_reading_one_signal_run_in_the_same_order_as_with_every_hole_an_effect() {
+    // Given
+    let control = Mounted::effects(vec![1, 2, 3]);
+    let _ = shown();
+    set_price(5);
+    let with_effects = shown();
+    control.keys.set(Vec::new());
+
+    // When
+    let page = Mounted::holes(vec![1, 2, 3]);
+    let _ = shown();
+    set_price(6);
+    let set_once = shown();
+
+    // Then (A235 R7(b): readers of one signal run in creation order)
+    assert_eq!(with_effects.len(), 3, "{with_effects:?}");
+    assert_eq!(
+        set_once, with_effects,
+        "reproduce: cargo nextest run -p vapors-gui-bench-app effects_reading_one_signal"
+    );
+    assert_eq!(page.texts().len(), 3);
     let _ = owners();
 }
