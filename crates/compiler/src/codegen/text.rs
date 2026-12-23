@@ -9,7 +9,7 @@
 //! (`vapors_dom::text_hole`). Each condition the compiler or rustc
 //! cannot show keeps the effect, emitted exactly as before.
 
-use super::allowances::shown_text;
+use super::allowances::{Allowance, shown_text};
 use super::emit::{Emitter, Place};
 use super::known_dom::KNOWN_DOM;
 use super::syn_map::parse_expr;
@@ -80,11 +80,13 @@ impl Emitter<'_> {
     fn emit_sealed_or_effect(&mut self, name: &str, clones: &[String], body: &[String]) {
         self.line(format!("if {KNOWN_DOM} {{"));
         self.indent(1);
+        self.line(Allowance::SealedProbe.attribute());
         self.line(format!(
             "use {DOM}::text_hole::{{Sealed as _, ViaEffect as _}};"
         ));
-        self.line(format!("let hole = &{DOM}::text_hole::Hole(&{name});"));
-        self.line("if hole.text_is_sealed() {");
+        let hole = self.fresh("hole");
+        self.line(format!("let {hole} = &{DOM}::text_hole::Hole(&{name});"));
+        self.line(format!("if {hole}.text_is_sealed() {{"));
         self.indent(1);
         self.emit_batched(body);
         self.dedent(1);

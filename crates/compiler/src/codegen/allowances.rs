@@ -25,6 +25,7 @@ pub(crate) enum Allowance {
     ImplicitClone,
     MissingPanicsDoc,
     NeedlessUpdate,
+    SealedProbe,
     TooManyLines,
     UselessConversion,
 }
@@ -36,6 +37,7 @@ impl Allowance {
             Allowance::ImplicitClone => "clippy::implicit_clone",
             Allowance::MissingPanicsDoc => "clippy::missing_panics_doc",
             Allowance::NeedlessUpdate => "clippy::needless_update",
+            Allowance::SealedProbe => "unused_imports",
             Allowance::TooManyLines => "clippy::too_many_lines",
             Allowance::UselessConversion => "clippy::useless_conversion",
         }
@@ -63,6 +65,9 @@ impl Allowance {
             }
             Allowance::NeedlessUpdate => {
                 "a child's props end with ..Default::default(); the compiler cannot see when every prop is already given"
+            }
+            Allowance::SealedProbe => {
+                "a text hole's type picks one of the two probe traits (vapors_dom::text_hole); the other import goes unused, and the compiler cannot see which"
             }
         }
     }

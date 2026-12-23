@@ -21,6 +21,7 @@ pub struct Hole<'a, T: ?Sized>(pub &'a T);
 /// The answer for a type listed below: set once, no effect.
 pub trait Sealed {
     /// `true`: this hole's text cannot change after mount.
+    #[must_use]
     fn text_is_sealed(&self) -> bool {
         true
     }
@@ -29,6 +30,7 @@ pub trait Sealed {
 /// The answer for every other type: keep the effect.
 pub trait ViaEffect {
     /// `false`: this hole keeps its effect.
+    #[must_use]
     fn text_is_sealed(&self) -> bool {
         false
     }

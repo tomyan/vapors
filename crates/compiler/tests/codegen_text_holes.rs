@@ -11,7 +11,7 @@ use codegen::{assert_has, generated_with, squashed};
 const SCRIPT: &str = "let name = String::from(\"Ada\");\nlet count: Signal<u32> = Signal::new(0);\nlet items: Signal<Vec<u32>> = Signal::new(Vec::new());";
 const KNOWN: &str =
     "if ::std::any::TypeId::of::<D>() == ::std::any::TypeId::of::<vapors_elements::Document>() {";
-const HOLE: &str = "let hole = &vapors_elements::__wisp::dom::text_hole::Hole(&name);";
+const HOLE: &str = "= &vapors_elements::__wisp::dom::text_hole::Hole(&name);";
 
 /// The code with the `Document` check, the sealed check in it, the set
 /// inside `batch` and the effect after each `else`; compared squashed,
@@ -25,7 +25,7 @@ fn assert_set_once_on_document(code: &str, set: &str) {
         "the sealed check:\n{code}"
     );
     let (direct, fallback) = checked
-        .split_once("ifhole.text_is_sealed(){")
+        .split_once(".text_is_sealed(){")
         .expect("a sealed check")
         .1
         .split_once("}else{")
@@ -142,4 +142,32 @@ fn a_hole_in_a_snippet_body_keeps_its_effect_as_its_dom_is_dyn() {
     // Then
     assert!(!code.contains("TypeId"), "{code}");
     assert_eq!(code.matches("Effect::new(").count(), 2, "{code}");
+}
+
+#[test]
+fn an_author_binding_named_hole_is_not_shadowed_by_the_probe() {
+    // Given
+    let script = "let hole = String::from(\"pit\");";
+
+    // When
+    let code = generated_with(script, "<p>{hole}</p>");
+
+    // Then
+    assert_has(
+        &code,
+        "= &vapors_elements::__wisp::dom::text_hole::Hole(&hole);",
+    );
+    assert!(
+        !code.contains("let hole ="),
+        "the probe takes a fresh name:\n{code}"
+    );
+}
+
+#[test]
+fn the_probe_import_allows_the_trait_its_hole_does_not_use() {
+    // When
+    let code = generated_with(SCRIPT, "<p>{name}</p>");
+
+    // Then
+    assert_has(&code, "#[allow(unused_imports, reason =");
 }

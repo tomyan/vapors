@@ -45,9 +45,9 @@ fn holes_of_sealed_names_make_no_effect_on_document() {
     // Then: three holes set once, each without an owner and a node
     assert_eq!(page.texts(), control.texts());
     assert_eq!(
-        with_effects - set_once,
-        6,
-        "`label` twice and `count` set once take 3 effects' owners and nodes away; reproduce: cargo nextest run -p vapors-gui-bench-app holes_of_sealed_names"
+        with_effects.checked_sub(set_once),
+        Some(6),
+        "`label` twice and `count` set once take 3 effects' owners and nodes away ({with_effects} against {set_once}); reproduce: cargo nextest run -p vapors-gui-bench-app holes_of_sealed_names"
     );
 }
 

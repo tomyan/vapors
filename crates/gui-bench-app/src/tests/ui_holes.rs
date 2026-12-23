@@ -21,7 +21,7 @@ fn checked_names(code: &str) -> Vec<String> {
 }
 
 #[test]
-fn every_hole_of_the_order_row_is_set_once_on_document() {
+fn every_hole_of_the_order_row_takes_the_document_and_sealed_checks() {
     // When
     let code = generated("order_row");
 
@@ -31,11 +31,11 @@ fn every_hole_of_the_order_row_is_set_once_on_document() {
         ["number", "initials", "name", "label", "amount"],
         "{code}"
     );
-    assert_eq!(code.matches("hole.text_is_sealed()").count(), 5, "{code}");
+    assert_eq!(code.matches(".text_is_sealed()").count(), 5, "{code}");
 }
 
 #[test]
-fn every_hole_of_the_message_card_is_set_once_on_document() {
+fn every_hole_of_the_message_card_takes_the_document_and_sealed_checks() {
     // When
     let code = generated("message_card");
 
@@ -45,5 +45,5 @@ fn every_hole_of_the_message_card_is_set_once_on_document() {
         ["initials", "author", "time", "body"],
         "{code}"
     );
-    assert_eq!(code.matches("hole.text_is_sealed()").count(), 4, "{code}");
+    assert_eq!(code.matches(".text_is_sealed()").count(), 4, "{code}");
 }
