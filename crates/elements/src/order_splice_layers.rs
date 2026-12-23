@@ -14,13 +14,17 @@
 //! moved after the last of its descendants' steps (`thumb_order.rs`),
 //! stays after N's.
 //!
+//! With no such N, R's runs go after the layer before R within its
+//! parent, when that layer's end is known (`order_splice_previous.rs`).
+//!
 //! A positioned box P below R with `z-index: auto` is a layer of the
 //! same context (`paint_order.rs`, `collect`), with a run of its own: R's
 //! subtree is contiguous in tree order, so P's run comes after R's and
 //! before N's, and R's positioned descendants' runs follow R's in tree
-//! order. Anything else declines (`SpliceDecline`): an unanchored R, an
-//! absolute R or P held by a box other than its parent, or a box below R
-//! that roots a context, is fixed or scrolls.
+//! order. Anything else declines (`SpliceDecline`): an R placed neither
+//! before a next layer nor after a previous one, an absolute R or P held
+//! by a box other than its parent, or a box below R that roots a
+//! context, is fixed or scrolls.
 //!
 //! A freed layer's steps are taken out by place, as every freed slot's
 //! are, unless a kept thumb follows one of the freed steps: that thumb may
@@ -28,7 +32,7 @@
 
 use std::ops::Range;
 
-use super::{Children, Declined, Edit, Place, flow_and_stacked, placed};
+use super::{Children, Declined, Edit, Kept, Place, flow_and_stacked, placed};
 use crate::changed_slots::ChangedSlots;
 use crate::layout::LayoutBox;
 use crate::paint_order::{Stackings, Step};
@@ -52,16 +56,17 @@ pub(super) fn parts(
 }
 
 /// The edit putting `part`, positioned slots of `children.new`, in before
-/// the next kept layer sibling; each slot and its subtree added under
+/// the next kept layer sibling, or else after the layer before them
+/// (`order_splice_previous.rs`); each slot and its subtree added under
 /// their parents.
 pub(super) fn put_in(
-    boxes: &[LayoutBox],
-    stackings: &Stackings,
+    (boxes, stackings): (&[LayoutBox], &Stackings),
     children: &Children<'_>,
     part: Range<usize>,
-    place: Place<'_>,
+    order: (&Kept<'_>, Place<'_>),
     added: &mut Vec<(usize, usize)>,
 ) -> Result<Edit, Declined> {
+    let place = order.1;
     let mut inserted = Vec::new();
     // one walk's lists for every slot: a row put in is a layer, and its
     // runs listed apart were several lists for each row
@@ -80,9 +85,12 @@ pub(super) fn put_in(
             added.extend_from_slice(run);
         }
     }
-    let next = children.next_layer(stackings, part.end)?;
+    let at = match children.next_layer(stackings, part.end) {
+        Some(next) => placed(place, Step::Box(next)),
+        None => children.after_previous_layer((boxes, stackings), order, part.start)?,
+    };
     Ok(Edit {
-        at: placed(place, Step::Box(next)),
+        at,
         removed: 0,
         inserted,
     })
@@ -176,19 +184,14 @@ fn held_layer(
 
 impl Children<'_> {
     /// The first kept child at or after `from`, when it is a layer of
-    /// the same group (positioned, `z-index` auto or 0); `Declined` when
-    /// the first kept child is not, or none is: the children skipped are
+    /// the same group (positioned, `z-index` auto or 0); `None` when the
+    /// first kept child is not, or none is: the children skipped are
     /// new, and each new one is put in or declined on its own.
-    fn next_layer(&self, stackings: &Stackings, from: usize) -> Result<usize, Declined> {
-        let next = (from..self.new.len()).find(|&at| self.kept_at(at));
-        let Some(slot) = next.map(|at| self.new[at]) else {
-            return Err(Declined::LayerUnanchored);
-        };
+    fn next_layer(&self, stackings: &Stackings, from: usize) -> Option<usize> {
+        let next = (from..self.new.len()).find(|&at| self.kept_at(at))?;
+        let slot = self.new[next];
         let stacking = stackings.get(slot);
-        if stacking.positioned && matches!(stacking.z, None | Some(0)) {
-            return Ok(slot);
-        }
-        Err(Declined::LayerUnanchored)
+        (stacking.positioned && matches!(stacking.z, None | Some(0))).then_some(slot)
     }
 }
 

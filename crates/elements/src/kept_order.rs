@@ -132,6 +132,7 @@ impl KeptOrder {
             up: &input.placement.up,
             top: &self.top,
             order: &self.steps,
+            thumbs: &self.thumbs,
             labels: &self.labels,
             label_of,
         };
