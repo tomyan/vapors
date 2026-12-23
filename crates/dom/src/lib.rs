@@ -20,8 +20,8 @@ mod dispatcher;
 mod event;
 mod event_key;
 mod event_pointer;
-/// Which text holes generated code sets once, with no effect. Not for
-/// use outside generated code.
+/// The dom clone a scope of set-once text holes shares. Not for use
+/// outside generated code.
 #[doc(hidden)]
 pub mod kept_dom;
 mod key_winners;
@@ -36,6 +36,8 @@ mod scene_transform;
 mod snippet;
 mod style_key;
 mod style_key_refusals;
+/// Which text holes generated code sets once, with no effect. Not for
+/// use outside generated code.
 #[doc(hidden)]
 pub mod text_hole;
 mod window_listeners;

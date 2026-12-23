@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use vapors_signals::Owner;
+use vapors_signals::{Effect, Owner, Signal};
 
 use super::keep;
 
@@ -61,9 +61,10 @@ fn an_owner_entered_again_after_another_keeps_its_dom_until_disposed() {
     inner.dispose();
 
     // Then
-    assert!(
-        Rc::strong_count(&dom) >= 2,
-        "the outer owner still holds one; reproduce: cargo nextest run -p vapors-dom kept_dom"
+    assert_eq!(
+        Rc::strong_count(&dom),
+        3,
+        "the outer owner holds two, entered again after the inner one; reproduce: cargo nextest run -p vapors-dom kept_dom"
     );
     outer.dispose();
     assert_eq!(
@@ -71,4 +72,53 @@ fn an_owner_entered_again_after_another_keeps_its_dom_until_disposed() {
         1,
         "every clone dropped with its owner"
     );
+}
+
+#[test]
+fn an_effect_scope_run_again_gets_a_new_clone_for_the_one_its_rerun_dropped() {
+    // Given
+    let (dom, source, owner) = (Rc::new(RefCell::new(0_u8)), Signal::new(0), Owner::new());
+    let held = Rc::clone(&dom);
+    owner.with(|| {
+        Effect::new(move || {
+            let _ = source.get();
+            keep(&held);
+        });
+    });
+
+    // When
+    source.set(1);
+
+    // Then
+    assert_eq!(
+        Rc::strong_count(&dom),
+        3,
+        "the effect's own clone and its scope's new keeper; reproduce: cargo nextest run -p vapors-dom kept_dom"
+    );
+    owner.dispose();
+}
+
+#[test]
+fn two_doms_under_one_owner_each_get_a_clone() {
+    // Given
+    let (first, second, owner) = (
+        Rc::new(RefCell::new(0_u8)),
+        Rc::new(RefCell::new(0_u8)),
+        Owner::new(),
+    );
+
+    // When
+    owner.with(|| {
+        keep(&first);
+        keep(&second);
+    });
+
+    // Then
+    let counts = (Rc::strong_count(&first), Rc::strong_count(&second));
+    assert_eq!(
+        counts,
+        (2, 2),
+        "reproduce: cargo nextest run -p vapors-dom kept_dom"
+    );
+    owner.dispose();
 }

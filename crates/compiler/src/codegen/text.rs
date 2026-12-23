@@ -87,9 +87,11 @@ impl Emitter<'_> {
         self.line(format!("let {hole} = &{DOM}::text_hole::Hole(&{name});"));
         self.line(format!("if {hole}.text_is_sealed() {{"));
         self.indent(1);
-        // the scope's one dom clone, where its first hole effect was
-        self.line(format!("{DOM}::kept_dom::keep(dom);"));
-        self.emit_batched(body);
+        // the scope's one dom clone, where its first hole effect was,
+        // inside the batch as that effect's first run was
+        let mut direct = vec![format!("{DOM}::kept_dom::keep(dom);")];
+        direct.extend_from_slice(body);
+        self.emit_batched(&direct);
         self.dedent(1);
         self.line("} else {");
         self.emit_effect_indented(clones, body);
@@ -131,4 +133,20 @@ fn identifier(code: &str) -> Option<&str> {
     let is_identifier =
         (first.is_alphabetic() || first == '_') && chars.all(|c| c.is_alphanumeric() || c == '_');
     is_identifier.then_some(code)
+}
+
+impl Emitter<'_> {
+    /// `body` inside `batch`, as `Effect::new` runs an effect's first
+    /// run: at a top-level mount the batch's end flushes effects a caught
+    /// panic left scheduled, at the place the effect would flush them;
+    /// inside an outer batch or a flush it runs nothing.
+    fn emit_batched(&mut self, body: &[String]) {
+        self.line("vapors_signals::batch(|| {");
+        self.indent(1);
+        for line in body {
+            self.line(line);
+        }
+        self.dedent(1);
+        self.line("});");
+    }
 }

@@ -42,8 +42,10 @@ fn assert_set_once_on_document(code: &str, set: &str) {
     );
     assert!(!direct.contains("Effect::new("), "{code}; {FIX}");
     assert!(
-        direct.starts_with("vapors_elements::__wisp::dom::kept_dom::keep(dom);"),
-        "the scope's shared dom clone, before the text is set (E554):\n{code}; {FIX}"
+        batched.is_some_and(
+            |inside| inside.starts_with("vapors_elements::__wisp::dom::kept_dom::keep(dom);")
+        ),
+        "the scope's shared dom clone, first inside the batch (E554):\n{code}; {FIX}"
     );
     assert_eq!(
         fallback.matches("Effect::new(move||{").count(),

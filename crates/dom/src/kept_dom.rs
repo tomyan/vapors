@@ -12,30 +12,58 @@
 //! that effect did: the dom's last clone in the scope goes at the same
 //! point, and never later than the scope's disposal.
 
-use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::cell::RefCell;
+use std::rc::{Rc, Weak};
 
 use vapors_signals::{Effect, Owner};
 
+/// The last clone [`keep`] made on this thread.
+struct Last {
+    owner: Owner,
+    /// The dom's address, to tell two doms under one owner apart.
+    dom: *const (),
+    /// Dead once the effect holding the clone is dropped, as when the
+    /// owner is an effect's scope emptied for its next run.
+    alive: Weak<()>,
+}
+
 thread_local! {
-    /// The owner [`keep`] last gave a clone to on this thread.
-    static KEPT_FOR: Cell<Option<Owner>> = const { Cell::new(None) };
+    static LAST: RefCell<Option<Last>> = const { RefCell::new(None) };
 }
 
 /// Gives the current owner one effect holding a clone of `dom`, unless
-/// the last call was under the same owner. Under no owner every call
-/// makes one, as each hole's own effect would. A scope entered again
-/// after a nested one may get a second clone; never none.
+/// the last call made one for the same owner and dom and it still
+/// lives. Under no owner every call makes one, as each hole's own
+/// effect would. A scope entered again after a nested one may get a
+/// second clone; never none.
 pub fn keep<D: ?Sized + 'static>(dom: &Rc<RefCell<D>>) {
     let owner = Owner::current();
-    if owner.is_some() && KEPT_FOR.get() == owner {
+    let address = Rc::as_ptr(dom).cast::<()>();
+    if owner.is_some_and(|owner| already_kept(owner, address)) {
         return;
     }
-    KEPT_FOR.set(owner);
-    let dom = Rc::clone(dom);
+    let (token, dom) = (Rc::new(()), Rc::clone(dom));
+    if let Some(owner) = owner {
+        let alive = Rc::downgrade(&token);
+        LAST.set(Some(Last {
+            owner,
+            dom: address,
+            alive,
+        }));
+    }
     Effect::new(move || {
-        let _ = &dom;
+        let _ = (&token, &dom);
     });
+}
+
+/// Whether the last clone made was for `owner` and the dom at
+/// `address`, and its effect still lives.
+fn already_kept(owner: Owner, address: *const ()) -> bool {
+    LAST.with_borrow(|last| {
+        last.as_ref().is_some_and(|last| {
+            last.owner == owner && last.dom == address && last.alive.strong_count() > 0
+        })
+    })
 }
 
 #[cfg(test)]

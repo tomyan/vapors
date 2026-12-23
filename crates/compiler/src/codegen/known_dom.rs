@@ -9,25 +9,7 @@
 //! (`DomPath::VaporsDom`, where `Document` cannot be named) emit the
 //! effect alone, with no check.
 
-use super::emit::Emitter;
-
 /// The condition that picks the direct path: the mount's `D` is the
 /// library's own `Document`. Never emitted below `vapors-elements`.
 pub(super) const KNOWN_DOM: &str =
     "::std::any::TypeId::of::<D>() == ::std::any::TypeId::of::<vapors_elements::Document>()";
-
-impl Emitter<'_> {
-    /// `body` inside `batch`, as `Effect::new` runs an effect's first
-    /// run: at a top-level mount the batch's end flushes effects a caught
-    /// panic left scheduled, at the place the effect would flush them;
-    /// inside an outer batch or a flush it runs nothing.
-    pub(super) fn emit_batched(&mut self, body: &[String]) {
-        self.line("vapors_signals::batch(|| {");
-        self.indent(1);
-        for line in body {
-            self.line(line);
-        }
-        self.dedent(1);
-        self.line("});");
-    }
-}

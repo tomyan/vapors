@@ -20,7 +20,7 @@ use super::hole_pages::listen_rows::{ListenRows, ListenRowsProps};
 use super::hole_probe::drops;
 
 /// Where a failure here points, and how to rerun it.
-const FIX: &str = "the shared dom clone is kept by vapors_dom::text_hole::keep_dom, called from crates/compiler/src/codegen/text.rs; reproduce: cargo nextest run -p vapors-gui-bench-app listen_rows";
+const FIX: &str = "the shared dom clone is kept by vapors_dom::kept_dom::keep, called from crates/compiler/src/codegen/text.rs; reproduce: cargo nextest run -p vapors-gui-bench-app listen_rows";
 
 /// One step's observation: what dropped, and whether the document lives.
 type Seen = (Vec<usize>, bool);
@@ -135,6 +135,9 @@ fn observe_nested(mount: Nested) -> Vec<Seen> {
     steps
 }
 
+/// The `{if}` and `{for}` blocks hold dom clones of their own until the
+/// page drops, so this catches a row's clone outliving the page, not a
+/// missing one (the single-row tests catch that).
 #[test]
 fn nested_keyed_rows_free_the_document_where_their_effects_did() {
     // Given
