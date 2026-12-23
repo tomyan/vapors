@@ -15,7 +15,9 @@ fn generated(module: &str) -> String {
 fn checked_names(code: &str) -> Vec<String> {
     let marker = "text_hole::Hole(&";
     let after = code.split(marker).skip(1);
-    after.map(|rest| rest.split(')').next().unwrap_or_default().to_string()).collect()
+    after
+        .map(|rest| rest.split(')').next().unwrap_or_default().to_string())
+        .collect()
 }
 
 #[test]
@@ -24,7 +26,11 @@ fn every_hole_of_the_order_row_is_set_once_on_document() {
     let code = generated("order_row");
 
     // Then
-    assert_eq!(checked_names(&code), ["number", "initials", "name", "label", "amount"], "{code}");
+    assert_eq!(
+        checked_names(&code),
+        ["number", "initials", "name", "label", "amount"],
+        "{code}"
+    );
     assert_eq!(code.matches("hole.text_is_sealed()").count(), 5, "{code}");
 }
 
@@ -34,6 +40,10 @@ fn every_hole_of_the_message_card_is_set_once_on_document() {
     let code = generated("message_card");
 
     // Then
-    assert_eq!(checked_names(&code), ["initials", "author", "time", "body"], "{code}");
+    assert_eq!(
+        checked_names(&code),
+        ["initials", "author", "time", "body"],
+        "{code}"
+    );
     assert_eq!(code.matches("hole.text_is_sealed()").count(), 4, "{code}");
 }

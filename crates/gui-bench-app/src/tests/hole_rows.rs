@@ -14,7 +14,14 @@ use super::hole_probe::{drops, owners, set_price, shown};
 fn row(index: usize, price: u32, live: u32) -> Vec<String> {
     let label = format!("row {index}");
     let (price, guard) = (format!("£{price}"), format!("guard {index}"));
-    vec![label.clone(), "5".into(), price, guard, live.to_string(), label]
+    vec![
+        label.clone(),
+        "5".into(),
+        price,
+        guard,
+        live.to_string(),
+        label,
+    ]
 }
 
 /// The child owners and nodes the one recorded row owner holds.

@@ -20,14 +20,19 @@ fn assert_set_once_on_document(code: &str, set: &str) {
     let (squashed_code, known, set) = (squashed(code), squashed(KNOWN), squashed(set));
     assert_eq!(squashed_code.matches(&known).count(), 1, "{code}");
     let checked = &squashed_code[squashed_code.find(&known).expect("checked")..];
-    assert!(checked.contains(&squashed(HOLE)), "the sealed check:\n{code}");
+    assert!(
+        checked.contains(&squashed(HOLE)),
+        "the sealed check:\n{code}"
+    );
     let (direct, fallback) = checked
         .split_once("ifhole.text_is_sealed(){")
         .expect("a sealed check")
         .1
         .split_once("}else{")
         .expect("an else branch");
-    let batched = direct.split_once("vapors_signals::batch(||{").map(|(_, inside)| inside);
+    let batched = direct
+        .split_once("vapors_signals::batch(||{")
+        .map(|(_, inside)| inside);
     assert!(
         batched.is_some_and(|inside| inside.contains(&set)),
         "the set inside `batch`, which flushes as `Effect::new` does:\n{code}"
@@ -50,7 +55,10 @@ fn a_hole_of_a_plain_name_is_set_once_on_document_when_its_type_is_sealed() {
 
     // Then
     assert_has(&code, "let shown = &(name);");
-    assert_set_once_on_document(&code, "dom.borrow_mut().set_text_if_changed(name_text1, &value);");
+    assert_set_once_on_document(
+        &code,
+        "dom.borrow_mut().set_text_if_changed(name_text1, &value);",
+    );
 }
 
 #[test]
@@ -75,7 +83,10 @@ fn a_hole_of_an_expression_keeps_its_effect_alone() {
 #[test]
 fn a_hole_of_a_loop_binding_keeps_its_effect_alone() {
     // When
-    let code = generated_with(SCRIPT, "<ul>{for item in items.get() key=item}<li>{item}</li>{/for}</ul>");
+    let code = generated_with(
+        SCRIPT,
+        "<ul>{for item in items.get() key=item}<li>{item}</li>{/for}</ul>",
+    );
 
     // Then
     assert_effect_only(&code);
@@ -84,7 +95,10 @@ fn a_hole_of_a_loop_binding_keeps_its_effect_alone() {
 #[test]
 fn a_loop_binding_that_shadows_a_plain_name_keeps_its_effect() {
     // When
-    let code = generated_with(SCRIPT, "<ul>{for name in items.get() key=name}<li>{name}</li>{/for}</ul>");
+    let code = generated_with(
+        SCRIPT,
+        "<ul>{for name in items.get() key=name}<li>{name}</li>{/for}</ul>",
+    );
 
     // Then
     assert_effect_only(&code);
@@ -93,7 +107,8 @@ fn a_loop_binding_that_shadows_a_plain_name_keeps_its_effect() {
 #[test]
 fn a_plain_name_that_shadows_a_signal_keeps_its_effect() {
     // Given
-    let script = "let label: Signal<String> = Signal::new(String::new());\nlet label = label.get();";
+    let script =
+        "let label: Signal<String> = Signal::new(String::new());\nlet label = label.get();";
 
     // When
     let code = generated_with(script, "<p>{label}</p>");

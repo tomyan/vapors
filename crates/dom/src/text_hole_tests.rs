@@ -51,7 +51,10 @@ fn an_unannotated_integer_and_float_resolve_to_sealed_defaults() {
 
     // Then
     assert_eq!(answers, [true, true]);
-    assert_eq!((whole.to_string(), part.to_string()), ("5".into(), "2.5".into()));
+    assert_eq!(
+        (whole.to_string(), part.to_string()),
+        ("5".into(), "2.5".into())
+    );
 }
 
 #[test]
@@ -63,7 +66,10 @@ fn an_author_type_keeps_its_effect() {
     let sealed = sealed!(price);
 
     // Then
-    assert!(!sealed, "{price} must keep its effect: its Display is author code");
+    assert!(
+        !sealed,
+        "{price} must keep its effect: its Display is author code"
+    );
 }
 
 #[test]
@@ -91,5 +97,8 @@ fn a_generic_value_keeps_its_effect_even_when_it_is_a_string() {
     let sealed = asked(&String::from("z"));
 
     // Then
-    assert!(!sealed, "rustc cannot see the sealed impl through a generic T");
+    assert!(
+        !sealed,
+        "rustc cannot see the sealed impl through a generic T"
+    );
 }

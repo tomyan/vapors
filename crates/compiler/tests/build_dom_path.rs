@@ -62,7 +62,10 @@ fn through_elements_a_plain_hole_checks_for_document() {
         code.contains("TypeId::of::<vapors_elements::Document>()"),
         "{code}"
     );
-    assert!(code.contains("vapors_elements::__wisp::dom::text_hole::Hole(&who)"), "{code}");
+    assert!(
+        code.contains("vapors_elements::__wisp::dom::text_hole::Hole(&who)"),
+        "{code}"
+    );
 }
 
 #[test]

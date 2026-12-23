@@ -51,7 +51,13 @@ impl Mounted {
         page: Box<dyn std::any::Any>,
     ) -> Mounted {
         let list = elements(&dom.borrow(), body)[0];
-        Mounted { dom, keys, live, list, _page: page }
+        Mounted {
+            dom,
+            keys,
+            live,
+            list,
+            _page: page,
+        }
     }
 
     /// Each row's shown texts, in document order.
@@ -71,7 +77,10 @@ pub(super) fn row_texts(dom: &Document, row: NodeId) -> Vec<String> {
 /// The joined text of `node`'s text children.
 fn text_of(dom: &Document, node: NodeId) -> String {
     let children = dom.children(node);
-    children.iter().filter_map(|&child| dom.text(child)).collect()
+    children
+        .iter()
+        .filter_map(|&child| dom.text(child))
+        .collect()
 }
 
 /// The element children of `parent`, leaving out the list's anchors.

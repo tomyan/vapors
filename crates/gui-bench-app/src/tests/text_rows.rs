@@ -13,12 +13,25 @@ use super::hole_mount::{document, elements, row_texts};
 use super::hole_pages::text_rows::{TextRows, TextRowsProps};
 use super::hole_probe::owners;
 
-/// Text rows with `keys` under an `{if}` driven by `shown`.
-fn mounted(keys: Vec<usize>) -> (Rc<RefCell<Document>>, Signal<Vec<usize>>, Signal<bool>, TextRows) {
+/// Text rows mounted under an `{if}`, with the signals that drive them.
+struct TextPage {
+    dom: Rc<RefCell<Document>>,
+    keys: Signal<Vec<usize>>,
+    shown: Signal<bool>,
+    _page: TextRows,
+}
+
+/// Text rows with `keys` under an `{if}` that is shown.
+fn mounted(keys: Vec<usize>) -> TextPage {
     let (dom, body) = document();
     let (keys, shown) = (Signal::new(keys), Signal::new(true));
     let page = TextRows::mount(&dom, body, TextRowsProps { keys, shown });
-    (dom, keys, shown, page)
+    TextPage {
+        dom,
+        keys,
+        shown,
+        _page: page,
+    }
 }
 
 /// Each row's texts, in document order.
@@ -26,7 +39,10 @@ fn texts(dom: &Rc<RefCell<Document>>) -> Vec<Vec<String>> {
     let dom = dom.borrow();
     let body = dom.body();
     let section = elements(&dom, elements(&dom, body)[0]);
-    let rows = section.first().map(|&list| elements(&dom, list)).unwrap_or_default();
+    let rows = section
+        .first()
+        .map(|&list| elements(&dom, list))
+        .unwrap_or_default();
     rows.iter().map(|&row| row_texts(&dom, row)).collect()
 }
 
@@ -39,7 +55,7 @@ fn hold(dom: &Rc<RefCell<Document>>, on: bool) {
 #[test]
 fn a_removed_row_of_set_once_holes_holds_no_disposal() {
     // Given
-    let (dom, keys, _shown, _page) = mounted(vec![0, 1]);
+    let TextPage { dom, keys, .. } = mounted(vec![0, 1]);
     hold(&dom, true);
 
     // When
@@ -62,7 +78,7 @@ fn a_removed_row_of_set_once_holes_holds_no_disposal() {
 #[test]
 fn an_if_shown_again_remakes_its_rows_with_the_same_text() {
     // Given
-    let (dom, _keys, shown, _page) = mounted(vec![3, 4]);
+    let TextPage { dom, shown, .. } = mounted(vec![3, 4]);
     let before = texts(&dom);
 
     // When
@@ -71,7 +87,10 @@ fn an_if_shown_again_remakes_its_rows_with_the_same_text() {
     shown.set(true);
 
     // Then
-    let expected = vec![vec!["#3".to_string(), "Ada".into()], vec!["#4".into(), "Ada".into()]];
+    let expected = vec![
+        vec!["#3".to_string(), "Ada".into()],
+        vec!["#4".into(), "Ada".into()],
+    ];
     assert_eq!(before, expected);
     assert!(hidden.is_empty(), "{hidden:?}");
     assert_eq!(texts(&dom), expected);
