@@ -35,7 +35,10 @@ pub(crate) struct Emitter<'a> {
     pub scoped: bool,
     /// The Dom type builder closures take: the component's `D`, or
     /// `dyn Dom` inside a snippet (`vapors_dom::Snippet` says why).
-    pub dom_type: &'static str,
+    pub dom_type: super::dom_type::DomType,
+    /// How the generated code names the dom crate: below
+    /// `vapors-elements` it cannot name `Document` (`known_dom`).
+    pub dom_path: crate::build::DomPath,
     /// The props check: what the components a tag may name declare.
     pub tags: super::tag_props::TagCheck<'a>,
     /// The snippets declared so far: a closure that reads one gets a
@@ -69,7 +72,8 @@ impl<'a> Emitter<'a> {
             generated: HashSet::new(),
             loop_bindings: Vec::new(),
             scoped: false,
-            dom_type: "D",
+            dom_type: super::dom_type::DomType::Generic,
+            dom_path: crate::build::DomPath::Elements,
             tags: super::tag_props::TagCheck::default(),
             snippets: Vec::new(),
             row_keys: Vec::new(),
@@ -208,9 +212,13 @@ impl<'a> Emitter<'a> {
 
     /// The expression's code with signal names unwrapped.
     pub fn unwrapped(&self, expr: &Expr) -> Result<String, CompileError> {
-        let mut parsed = parse_expr(self.source, expr)?;
+        Ok(self.unwrapped_parsed(parse_expr(self.source, expr)?))
+    }
+
+    /// [`Self::unwrapped`] of an expression already parsed.
+    pub fn unwrapped_parsed(&self, mut parsed: syn::Expr) -> String {
         unwrap_signals(&mut parsed, &self.unwrappable());
-        Ok(super::syn_map::render(&parsed))
+        super::syn_map::render(&parsed)
     }
 
     /// The raw code of an expression, checked to parse.

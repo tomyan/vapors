@@ -16,6 +16,7 @@ mod blocks;
 mod component_anchor;
 mod component_tag;
 mod detached_root;
+pub(crate) mod dom_type;
 mod element;
 mod element_bind;
 mod element_bind_this;
@@ -58,6 +59,7 @@ use std::collections::HashSet;
 
 use crate::CompileError;
 use crate::ast::Component;
+use crate::build::DomPath;
 use crate::source::Source;
 use crate::styles::OtherSheets;
 use emit::Emitter;
@@ -68,13 +70,14 @@ fn emit_template<'a>(
     component: &Component,
     source: &'a Source,
     info: &'a script::ScriptInfo,
-    (width, index): (usize, Option<&'a PropsIndex>),
+    (width, index, dom): (usize, Option<&'a PropsIndex>, DomPath),
     (winners, known_names): (
         Option<&'a key_winners::Winners<'a>>,
         Option<HashSet<String>>,
     ),
 ) -> Result<Emitter<'a>, Vec<CompileError>> {
     let mut emitter = Emitter::new(source, info).with_width(width);
+    emitter.dom_path = dom;
     emitter.winners = winners;
     emitter.known_names = known_names;
     component.site_name().clone_into(&mut emitter.site_name);
@@ -103,7 +106,7 @@ fn emit_template<'a>(
 /// a signal or prop without a type, a binding that cannot be wired,
 /// or a feature that is deferred (snippets, component children).
 pub fn generate(component: &Component) -> Result<String, CompileError> {
-    generated(component, None, &OtherSheets::default())
+    generated(component, None, &OtherSheets::default(), DomPath::Elements)
         .map(|(code, _)| code)
         .map_err(|mut errors| errors.remove(0))
 }
@@ -146,7 +149,18 @@ pub fn generate_checked(
     index: &PropsIndex,
     others: &OtherSheets,
 ) -> Result<Generated, Vec<CompileError>> {
-    let (code, tags) = generated(component, Some(index), others)?;
+    generate_checked_for(component, index, others, DomPath::Elements)
+}
+
+/// [`generate_checked`] for a crate naming the dom `dom`: below
+/// `vapors-elements` no `Document` check is emitted (`known_dom`).
+pub(crate) fn generate_checked_for(
+    component: &Component,
+    index: &PropsIndex,
+    others: &OtherSheets,
+    dom: DomPath,
+) -> Result<Generated, Vec<CompileError>> {
+    let (code, tags) = generated(component, Some(index), others, dom)?;
     if !tags.errors.is_empty() {
         return Err(tags.errors);
     }
@@ -160,13 +174,14 @@ fn generated(
     component: &Component,
     index: Option<&PropsIndex>,
     others: &OtherSheets,
+    dom: DomPath,
 ) -> Result<(String, Checked), Vec<CompileError>> {
     let source = Source::new(&component.path, &component.text);
     let info = script::analyse(&source, component.script.as_ref(), component.site_name())
         .map_err(|err| vec![err])?;
     let analysis = crate::styles::analyse(component, &others.sheets).map_err(|refusal| {
         // the template's own refusal, worded for it, when codegen has one
-        emit_template(component, &source, &info, (1, index), (None, None))
+        emit_template(component, &source, &info, (1, index, dom), (None, None))
             .map_or_else(|own| own, |_| vec![refusal])
     })?;
     let hashes = others.hashes_for(component);
@@ -178,6 +193,7 @@ fn generated(
         source: &source,
         info: &info,
         index,
+        dom,
         winners: &winners,
     };
     let mut emitter = passes.emit()?;

@@ -9,10 +9,9 @@ use super::dom_path::DomPath;
 use super::tree::{Dir, scan};
 use super::{Compiled, modules, path_error};
 use crate::ast::Component;
+use crate::codegen::generate_checked_for;
 use crate::styles::CrateSheets;
-use crate::{
-    CompileError, PropsIndex, generate_checked, parse_file_global_under, parse_file_under,
-};
+use crate::{CompileError, PropsIndex, parse_file_global_under, parse_file_under};
 
 /// Whether each component's `<style>` is scoped to its own elements,
 /// or added by the app as a global sheet.
@@ -135,7 +134,7 @@ fn generate_all(
     let sheets = CrateSheets::of(indexed.iter().map(|file| &file.component));
     for file in indexed {
         let others = sheets.others_for(&file.component);
-        match generate_checked(&file.component, index, &others) {
+        match generate_checked_for(&file.component, index, &others, dom) {
             Ok(generated) => {
                 outputs.push((file.target.clone(), dom.apply(&generated.code)));
                 unchecked.extend(generated.unchecked);

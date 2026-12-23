@@ -109,7 +109,7 @@ impl Emitter<'_> {
         prelude: &[String],
     ) -> Result<(), CompileError> {
         self.indent(1);
-        let outer = std::mem::replace(&mut self.dom_type, "dyn Dom");
+        let outer = std::mem::replace(&mut self.dom_type, super::dom_type::DomType::Dyn);
         let signature = self.builder_signature(params);
         let clones = self.builder_clones(nodes);
         let built =

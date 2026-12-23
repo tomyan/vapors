@@ -10,12 +10,14 @@
 //! cannot show keeps the effect, emitted exactly as before.
 
 use super::allowances::{Allowance, shown_text};
+use super::dom_type::DomType;
 use super::emit::{Emitter, Place};
 use super::known_dom::KNOWN_DOM;
 use super::syn_map::parse_expr;
 use super::unwrap::single_ident;
 use crate::CompileError;
 use crate::ast::{Expr, Part, Text};
+use crate::build::DomPath;
 
 /// What generated code names the dom crate by (`build::DomPath`).
 const DOM: &str = "vapors_elements::__wisp::dom";
@@ -45,13 +47,15 @@ impl Emitter<'_> {
         let var = self.fresh(&stem);
         self.line(format!("let {var} = dom.borrow_mut().create_text(\"\");"));
         self.attach(&var, place);
-        let value = self.unwrapped(expr)?;
+        let parsed = parse_expr(self.source, expr)?;
+        let name = self.invariant_name(&parsed);
+        let value = self.unwrapped_parsed(parsed);
         let clones = self.clones_for(&[expr])?;
         let mut body = shown_text(&value).to_vec();
         body.push(format!(
             "dom.borrow_mut().set_text_if_changed({var}, &value);"
         ));
-        match self.invariant_name(expr)? {
+        match name {
             Some(name) => self.emit_sealed_or_effect(&name, &clones, &body),
             None => self.emit_effect(&clones, &body),
         }
@@ -60,19 +64,17 @@ impl Emitter<'_> {
 
     /// The hole's name when it may be set once: a bare single-segment
     /// name that reads as no signal and names no snippet here, in a
-    /// builder whose Dom is the component's `D`.
-    fn invariant_name(&self, expr: &Expr) -> Result<Option<String>, CompileError> {
-        if self.dom_type != "D" {
-            return Ok(None);
+    /// builder whose Dom is the component's `D`, in a crate that can
+    /// name `Document` (not below `vapors-elements`).
+    fn invariant_name(&self, parsed: &syn::Expr) -> Option<String> {
+        let generic = self.dom_type == DomType::Generic;
+        if !generic || self.dom_path != DomPath::Elements {
+            return None;
         }
-        let parsed = parse_expr(self.source, expr)?;
-        let Some(ident) = single_ident(&parsed) else {
-            return Ok(None);
-        };
-        let name = ident.to_string();
+        let name = single_ident(parsed)?.to_string();
         let snippet = self.snippets.iter().any(|snippet| snippet.name == name);
         let reactive = self.unwrappable().contains(&name);
-        Ok((!snippet && !reactive).then_some(name))
+        (!snippet && !reactive).then_some(name)
     }
 
     /// `body` run once, directly, on `Document` when rustc finds

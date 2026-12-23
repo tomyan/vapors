@@ -16,6 +16,7 @@ pub(super) struct Passes<'a> {
     pub source: &'a Source,
     pub info: &'a script::ScriptInfo,
     pub index: Option<&'a PropsIndex>,
+    pub dom: crate::build::DomPath,
     pub winners: &'a key_winners::Winners<'a>,
 }
 
@@ -55,7 +56,7 @@ impl<'a> Passes<'a> {
         width: usize,
         known: Option<HashSet<String>>,
     ) -> Result<Emitter<'a>, Vec<CompileError>> {
-        let place = (width, self.index);
+        let place = (width, self.index, self.dom);
         emit_template(
             self.component,
             self.source,

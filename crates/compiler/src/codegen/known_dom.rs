@@ -6,13 +6,14 @@
 //! taken only when the mount's `D` is the library's own `Document`; any
 //! other `D` runs the effect emitted exactly as before. A snippet body
 //! (built against `dyn Dom`) and a crate below `vapors-elements`
-//! (`DomPath::VaporsDom` rewrites the check to `false`) always run it.
+//! (`DomPath::VaporsDom`, where `Document` cannot be named) emit the
+//! effect alone, with no check.
 
 use super::emit::Emitter;
 
 /// The condition that picks the direct path: the mount's `D` is the
-/// library's own `Document`. `DomPath::VaporsDom` rewrites it to `false`.
-pub(crate) const KNOWN_DOM: &str =
+/// library's own `Document`. Never emitted below `vapors-elements`.
+pub(super) const KNOWN_DOM: &str =
     "::std::any::TypeId::of::<D>() == ::std::any::TypeId::of::<vapors_elements::Document>()";
 
 impl Emitter<'_> {
