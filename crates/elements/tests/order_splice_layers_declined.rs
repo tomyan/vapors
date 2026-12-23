@@ -1,8 +1,9 @@
 //! Positioned boxes put in or taken out that the order splice cannot
-//! place exactly (`order_splice_layers.rs`) decline and walk the whole
-//! tree, each with the condition that declined it (`SpliceDecline`); a
-//! box that roots a stacking context declines as before. Each also
-//! matches a full update through the oracle.
+//! place exactly (`order_splice_layers.rs`, `order_splice_previous.rs`)
+//! decline and walk the whole tree, each with the condition that
+//! declined it (`SpliceDecline`); a box that roots a stacking context
+//! declines as before. Each also matches a full update through the
+//! oracle.
 
 use crate::support;
 
@@ -12,39 +13,19 @@ use vapors_dom::Dom;
 use vapors_elements::SpliceDecline;
 
 #[test]
-fn a_bar_with_no_kept_positioned_sibling_after_it_declines_as_unanchored() {
+fn bars_put_in_last_with_the_second_scrolling_decline_as_stacked() {
     // Given
     let page = layers_page(8, 3, &[]);
 
-    // When: appended after the slot's kept bar, the last layer of the slot
+    // When: the first bar is placed after the kept bar
+    // (`order_splice_previous.rs`), then the second is read
     page.put(1, "", true);
+    page.put(1, "scrolling", true);
     let counts = updated(&page.rows);
 
     // Then
-    assert_declined(&counts, SpliceDecline::LayerUnanchored);
-    matches_full(&page.rows, "bar appended");
-}
-
-#[test]
-fn a_bar_before_a_kept_in_flow_sibling_declines_as_unanchored() {
-    // Given: slot 1 holds a note after its kept bar
-    let page = layers_page(8, 3, &[]);
-    page.note(page.slots[1]);
-    updated(&page.rows);
-
-    // When: a bar between the kept bar and the note, whose subtree may hold layers
-    {
-        let mut doc = page.rows.doc.borrow_mut();
-        let note = *doc.children(page.slots[1]).last().expect("the note");
-        let bar = doc.create_element("div");
-        doc.set_attribute(bar, "class", "bar");
-        doc.insert_before(page.slots[1], bar, Some(note));
-    }
-    let counts = updated(&page.rows);
-
-    // Then
-    assert_declined(&counts, SpliceDecline::LayerUnanchored);
-    matches_full(&page.rows, "bar before a note");
+    assert_declined(&counts, SpliceDecline::InsertedStacked);
+    matches_full(&page.rows, "two bars appended, the second scrolling");
 }
 
 #[test]

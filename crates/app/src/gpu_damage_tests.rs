@@ -24,6 +24,7 @@ const CSS: &str = "body { margin: 0; } \
     .plot { position: relative; height: 60px; margin: 0 8px; background-color: #f3f4f6; } \
     .bar { position: absolute; bottom: 0; left: 10px; width: 12px; height: 40px; \
         background-color: #6366f1; border-radius: 4px 4px 0 0; } \
+    .bar.raised { z-index: 1; } \
     .over { position: absolute; top: 4px; left: 4px; width: 60px; height: 76px; \
         background-color: #f59e0bcc; box-shadow: 0 2px 6px #00000080; } \
     .warm { background-color: #fca5a5; }";
@@ -102,7 +103,7 @@ pub(crate) fn put(page: &Page, parent: impl Fn(&Page) -> NodeId, class: &str) {
 }
 
 /// A child with `class` put in before the plot's first child, ahead of
-/// its kept bar, so the splice puts it in (an appended one is declined).
+/// its kept bar, so the splice puts it in before that bar.
 fn put_first_in_plot(page: &Page, class: &str) {
     let mut doc = page.doc.borrow_mut();
     let node = doc.create_element("div");
@@ -143,7 +144,8 @@ fn gpu_damage_draws_of_boxes_put_in_and_taken_out_in_flow_equal_full_draws() {
 #[test]
 fn gpu_damage_draws_of_positioned_boxes_over_content_equal_full_draws() {
     // When: an overlay with a shadow put in over the plot's bar, a second
-    // bar put in before it, the overlay taken out, then that bar
+    // bar put in before it, the overlay taken out, then that bar, then the
+    // overlay appended after the kept bar
     let drawn = frames_equal_full_draws(&[
         ("overlay put in", &|p| put_first_in_plot(p, "over")),
         ("bar put in before the overlay", &|p| {
@@ -151,6 +153,8 @@ fn gpu_damage_draws_of_positioned_boxes_over_content_equal_full_draws() {
         }),
         ("overlay taken out", &|p| take_from_plot(p, 1)),
         ("bar taken out", &|p| take_from_plot(p, 0)),
+        // no kept layer after it: placed after the kept bar
+        ("overlay appended", &|p| put(p, |p| p.plot, "over")),
     ]);
 
     // Then

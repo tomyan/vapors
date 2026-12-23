@@ -173,19 +173,17 @@ const REMOVAL_FALLBACKS: [Fallback; 5] = [
 ];
 
 #[test]
-fn a_menu_with_z_index_auto_and_no_positioned_sibling_after_it_declines_as_unanchored() {
+fn a_menu_with_z_index_auto_and_no_positioned_sibling_after_it_is_spliced_after_its_anchor() {
     // Given
     let page = menu_page(8, &[]);
 
-    // When: the anchor's only other child is its in-flow button
+    // When: the anchor's only other child is its in-flow button, so the
+    // menu goes after the anchor's frame (`order_splice_previous.rs`)
     page.open("auto", "");
     let counts = updated(&page.rows);
 
     // Then
-    assert_eq!(
-        (order(&counts), counts.splice_decline),
-        (DECLINED_WALK, Some(SpliceDecline::LayerUnanchored))
-    );
+    assert_eq!((order(&counts), counts.splice_decline), (SPLICED, None));
     matches_full(&page.rows, "z-index auto menu opened");
 }
 

@@ -202,3 +202,40 @@ fn a_bar_holding_a_positioned_box_is_spliced() {
     assert_eq!(order(&counts), SPLICED, "{:?}", counts.splice_decline);
     matches_full(&page.rows, "bar holding a pin");
 }
+
+#[test]
+fn a_bar_appended_after_the_slot_s_kept_bar_is_spliced_after_it() {
+    // Given
+    let page = layers_page(8, 3, &[]);
+
+    // When: no kept layer follows it; the kept bar before it is the
+    // previous layer (`order_splice_previous.rs`)
+    page.put(1, "", true);
+    let counts = updated(&page.rows);
+
+    // Then
+    assert_eq!((order(&counts), counts.splice_decline), (SPLICED, None));
+    matches_full(&page.rows, "bar appended");
+}
+
+#[test]
+fn a_bar_before_a_kept_in_flow_sibling_is_spliced_after_the_kept_bar() {
+    // Given: slot 1 holds a note after its kept bar
+    let page = layers_page(8, 3, &[]);
+    page.note(page.slots[1]);
+    updated(&page.rows);
+
+    // When
+    {
+        let mut doc = page.rows.doc.borrow_mut();
+        let note = *doc.children(page.slots[1]).last().expect("the note");
+        let bar = doc.create_element("div");
+        doc.set_attribute(bar, "class", "bar");
+        doc.insert_before(page.slots[1], bar, Some(note));
+    }
+    let counts = updated(&page.rows);
+
+    // Then
+    assert_eq!((order(&counts), counts.splice_decline), (SPLICED, None));
+    matches_full(&page.rows, "bar before a note");
+}

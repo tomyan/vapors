@@ -4,24 +4,32 @@
 
 use vapors_dom::Dom;
 
-use crate::gpu_damage_tests::{frames_equal_full_draws, put};
+use crate::gpu_damage_tests::frames_equal_full_draws;
 use crate::{Drew, WholeReason};
 
 #[test]
 fn gpu_a_change_whose_damage_is_declined_draws_whole_and_equals_a_full_draw() {
-    // When: an overlay appended after the plot's last layer, which the
-    // splice declines (`SpliceDecline::LayerUnanchored`)
-    let drawn = frames_equal_full_draws(&[("overlay appended", &|p| put(p, |p| p.plot, "over"))]);
+    // When: the plot's kept bar gains a z-index, so it roots a stacking
+    // context and the splice declines (`SpliceDecline::Restacked`)
+    let drawn = frames_equal_full_draws(&[("bar raised", &|p| raise_bar(p))]);
 
     // Then
-    let (_, drew, decline, _) = drawn[0];
+    let (_, drew, decline, splice) = drawn[0];
     assert_eq!(
-        (drew, decline),
+        (drew, decline, splice),
         (
             Drew::Whole(WholeReason::DamageUnknown),
-            Some(vapors_elements::DamageDecline::OrderWalked)
+            Some(vapors_elements::DamageDecline::OrderWalked),
+            Some(vapors_elements::SpliceDecline::Restacked)
         )
     );
+}
+
+/// The plot's kept bar given class `raised`.
+fn raise_bar(page: &crate::gpu_damage_tests::Page) {
+    let mut doc = page.doc.borrow_mut();
+    let bar = doc.children(page.plot)[0];
+    doc.set_attribute(bar, "class", "bar raised");
 }
 
 #[test]
