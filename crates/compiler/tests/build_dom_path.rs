@@ -75,7 +75,38 @@ fn below_elements_a_plain_hole_keeps_its_effect_as_document_cannot_be_named() {
 
     // Then
     assert!(!code.contains("vapors_elements"), "{code}");
-    assert!(code.contains("if false"), "{code}");
-    assert!(!code.contains("TypeId"), "{code}");
-    assert!(code.contains("vapors_dom::text_hole::Hole(&who)"), "{code}");
+    assert!(
+        !code.contains("if false"),
+        "no dead Document branch:\n{code}"
+    );
+    assert!(!code.contains("text_hole"), "no sealed check:\n{code}");
+    assert_eq!(
+        code.matches("Effect::new").count(),
+        1,
+        "the hole's one effect:\n{code}"
+    );
+}
+
+/// The `Document` check's exact text, as a script's string literal.
+const CHECK_TEXT: &str =
+    "::std::any::TypeId::of::<D>() == ::std::any::TypeId::of::<vapors_elements::Document>()";
+
+#[test]
+fn below_elements_a_string_literal_holding_the_document_check_text_is_kept() {
+    // Given
+    let (src, out) = dirs("dom_literal_below");
+    let script =
+        format!("<script>\nlet check = \"{CHECK_TEXT}\";\n</script>\n<p>{{check.len()}}</p>");
+    write(&src, "page.wisp", &script);
+
+    // When
+    compile_dir_into_with(&src, &out, (Styles::Scoped, DomPath::VaporsDom))
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    let code = read(&out.join("wisp/page.rs"));
+
+    // Then
+    assert!(
+        code.contains(&format!("\"{CHECK_TEXT}\"")),
+        "codegen keeps the author's literal; reproduce: cargo nextest run -p vapors-compiler build_dom_path::below_elements_a_string\n{code}"
+    );
 }
