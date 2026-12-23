@@ -10,9 +10,9 @@
 //! their outline steps in the enclosing frame's at the matching place;
 //! its boxes positioned with `z-index: auto` go before the next kept
 //! layer sibling's steps (`order_splice_layers.rs`), or after the layer
-//! before them within their parent (`order_splice_previous.rs`); a top context goes
-//! last (`order_splice_top.rs`); and the freed slots' steps are taken
-//! out. Anything else is declined, and the whole tree is walked
+//! before them within their parent (`order_splice_previous.rs`); a top
+//! context goes last (`order_splice_top.rs`); and the freed slots' steps
+//! are taken out. Anything else is declined, and the whole tree is walked
 //! (`kept_order.rs`), which is the exact answer. A debug build compares
 //! every spliced order with one walked afresh (`kept_order_check.rs`).
 
@@ -51,7 +51,10 @@ pub(crate) struct Kept<'a> {
     pub(crate) up: &'a SlotList<usize>,
     pub(crate) top: &'a [(usize, i32)],
     pub(crate) order: &'a [Step],
-    /// The scroll containers with a thumb step in `order`.
+    /// The scroll containers with a thumb step in `order`: carried over
+    /// by every splice, which adds and takes out no thumb step (a box put
+    /// in that scrolls, or a scroller freed, declines); the debug build
+    /// holds them to the clips' scrollers (`frames_check.rs`).
     pub(crate) thumbs: &'a [usize],
     /// The labels of `order`, strictly increasing, and each kept step's label: what `removals` finds
     /// places from, in one pass.

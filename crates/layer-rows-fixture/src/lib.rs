@@ -7,8 +7,8 @@
 //! badge in after its row's tag, the last child, so no kept layer follows
 //! it and the splice places it after the tag
 //! (`ui/layer_rows_after.wisp`, [`layer_rows_after::LayerRowsAfter`]).
-//! Its tests count the
-//! splice (`tests/layer_rows_counts.rs`) and draw the rows with
-//! `ElementsApp` against full draws (`tests/gpu_layer_rows.rs`).
+//! Its tests count the splice (`tests/layer_rows_counts.rs`) and draw
+//! the rows with `ElementsApp` against full draws
+//! (`tests/gpu_layer_rows.rs`).
 
 include!(concat!(env!("OUT_DIR"), "/wisp.rs"));

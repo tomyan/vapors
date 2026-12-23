@@ -18,6 +18,7 @@ const CSS: &str = ".group { display: flex; width: 600px; height: 60px; } \
     .owner.raised { z-index: 1; } \
     .owner.flat { z-index: 0; } \
     .owner.sunk { z-index: -1; } \
+    .owner.scrolls { overflow: auto; } \
     .cell { position: relative; flex: none; width: 20px; height: 10px; \
         background-color: #6366f1; } \
     .cell:hover { background-color: #f43f5e; } \

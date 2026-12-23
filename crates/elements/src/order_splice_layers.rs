@@ -63,10 +63,9 @@ pub(super) fn put_in(
     (boxes, stackings): (&[LayoutBox], &Stackings),
     children: &Children<'_>,
     part: Range<usize>,
-    order: (&Kept<'_>, Place<'_>),
+    (kept, place): (&Kept<'_>, Place<'_>),
     added: &mut Vec<(usize, usize)>,
 ) -> Result<Edit, Declined> {
-    let place = order.1;
     let mut inserted = Vec::new();
     // one walk's lists for every slot: a row put in is a layer, and its
     // runs listed apart were several lists for each row
@@ -87,7 +86,7 @@ pub(super) fn put_in(
     }
     let at = match children.next_layer(stackings, part.end) {
         Some(next) => placed(place, Step::Box(next)),
-        None => children.after_previous_layer((boxes, stackings), order, part.start)?,
+        None => children.after_previous_layer((boxes, stackings), (kept, place), part.start)?,
     };
     Ok(Edit {
         at,

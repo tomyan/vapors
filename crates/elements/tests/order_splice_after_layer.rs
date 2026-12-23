@@ -105,6 +105,21 @@ fn cells_put_into_an_owner_that_roots_a_context_are_spliced_after_its_frame() {
 }
 
 #[test]
+fn cells_put_into_a_scrolling_owner_that_roots_a_context_go_before_its_thumb() {
+    // Given: the owner's thumb step is the one just after its frame,
+    // where the cells go, so it is not inside the run they follow
+    let page = after_layer_page(&["raised scrolls", ""], "");
+    page.add(page.owners[0], "note");
+    updated(&page.rows);
+
+    // When
+    page.cells(0, 2, "");
+
+    // Then
+    spliced(&page, "raised scroller");
+}
+
+#[test]
 fn a_cell_holding_a_positioned_child_is_spliced_with_both_runs() {
     // Given
     let page = after_layer_page(&[""], "");
