@@ -100,11 +100,12 @@ fn brotli_of(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
 }
 
 /// `bytes` brotli-compressed into `sink`, returned once the stream is
-/// finished.
+/// finished. The finish writes the stream's last bytes; its error is
+/// returned, where dropping the writer would discard it.
 fn brotli_into<W: Write>(bytes: &[u8], sink: W) -> std::io::Result<W> {
     let mut writer = brotli::CompressorWriter::new(sink, 1 << 16, BROTLI_QUALITY, BROTLI_WINDOW);
     writer.write_all(bytes)?;
-    Ok(writer.into_inner())
+    writer.finish()
 }
 
 fn gzip_of(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
