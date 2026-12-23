@@ -87,6 +87,8 @@ impl Emitter<'_> {
         self.line(format!("let {hole} = &{DOM}::text_hole::Hole(&{name});"));
         self.line(format!("if {hole}.text_is_sealed() {{"));
         self.indent(1);
+        // the scope's one dom clone, where its first hole effect was
+        self.line(format!("{DOM}::kept_dom::keep(dom);"));
         self.emit_batched(body);
         self.dedent(1);
         self.line("} else {");

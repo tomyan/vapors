@@ -1,5 +1,6 @@
 //! Keyed rows on `Document` whose text holes take each path (E544, A225
-//! Rule B): a plain name of a sealed type is set once with no effect of its own (its scope shares one, E554);
+//! Rule B): a plain name of a sealed type is set once with no effect of
+//! its own (its scope shares one, E554);
 //! a reactive prop, an author `Display` that reads a signal and an
 //! author type with a logged drop keep their effects, which run, drop
 //! and are remade as before through removal, moves, reuse and
