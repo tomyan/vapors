@@ -17,7 +17,7 @@ use super::hole_pages::text_row::{TextRow, TextRowProps};
 use super::hole_probe::owners;
 
 /// Where a failure here points, and how to rerun it.
-const FIX: &str = "the set-once path's batch is emitted by crates/compiler/src/codegen/known_dom.rs; reproduce: cargo nextest run -p vapors-gui-bench-app text_flush";
+const FIX: &str = "the set-once path's batch is emitted by emit_batched in crates/compiler/src/codegen/text.rs; reproduce: cargo nextest run -p vapors-gui-bench-app text_flush";
 
 /// An owner holding a panicking effect and a counting one after it,
 /// with the counting one left scheduled by a caught panic, and its run

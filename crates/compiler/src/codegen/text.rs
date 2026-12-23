@@ -124,18 +124,7 @@ impl Emitter<'_> {
         self.dedent(1);
         self.line("}");
     }
-}
 
-/// The name when the code is a bare identifier.
-fn identifier(code: &str) -> Option<&str> {
-    let mut chars = code.chars();
-    let first = chars.next()?;
-    let is_identifier =
-        (first.is_alphabetic() || first == '_') && chars.all(|c| c.is_alphanumeric() || c == '_');
-    is_identifier.then_some(code)
-}
-
-impl Emitter<'_> {
     /// `body` inside `batch`, as `Effect::new` runs an effect's first
     /// run: at a top-level mount the batch's end flushes effects a caught
     /// panic left scheduled, at the place the effect would flush them;
@@ -149,4 +138,13 @@ impl Emitter<'_> {
         self.dedent(1);
         self.line("});");
     }
+}
+
+/// The name when the code is a bare identifier.
+fn identifier(code: &str) -> Option<&str> {
+    let mut chars = code.chars();
+    let first = chars.next()?;
+    let is_identifier =
+        (first.is_alphabetic() || first == '_') && chars.all(|c| c.is_alphanumeric() || c == '_');
+    is_identifier.then_some(code)
 }
