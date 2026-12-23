@@ -168,8 +168,12 @@ pub fn ci(web_package: &str) -> Result<Vec<Step>, String> {
 
 /// [`ci`]'s steps in every repository, for [`DENY_OFFLINE`]'s value,
 /// which names one of them.
+///
+/// The unit tier's steps are [`unit_steps`]'s, so ci and
+/// `cargo xtask test --tier unit` (the hosted ci job's unit step, the
+/// pre-push hook) run one list.
 fn ci_with(web_package: &str, offline: Option<&std::ffi::OsStr>) -> Vec<Listed> {
-    vec![
+    let mut steps = vec![
         tools().into(),
         fmt().into(),
         files().into(),
@@ -185,12 +189,10 @@ fn ci_with(web_package: &str, offline: Option<&std::ffi::OsStr>) -> Vec<Listed> 
         optional(ELEMENTS_NO_GRID, elements_no_grid()),
         wasm(web_package).into(),
         wasm_release(web_package).into(),
-        unit().into(),
-        optional(ELEMENTS_NO_GRID, elements_no_grid_tests()),
-        optional(ELEMENTS_NO_GRID, elements_grid_off_ran()),
-        host().into(),
-        gpu().into(),
-    ]
+    ];
+    steps.extend(unit_steps());
+    steps.extend([host().into(), gpu().into()]);
+    steps
 }
 
 /// The wasm lints alone, debug and release.
