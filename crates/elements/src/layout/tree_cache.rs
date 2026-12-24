@@ -114,6 +114,9 @@ impl BoxTree<'_> {
 impl CacheTree for BoxTree<'_> {
     fn cache_get(&mut self, id: NodeId, inputs: &LayoutInput) -> Option<LayoutOutput> {
         let stored = self.node(id).width_free_stored;
+        // The rule again, as a second guard: a descendant restyled since
+        // the store already clears this cache (`isolated.rs` Differs), so
+        // no test fails without it.
         let free = stored.then(|| self.width_free(id)).flatten();
         let node = self.node_mut(id);
         if let Some(output) = free.and_then(|free| free.lookup(&mut node.cache, inputs)) {
