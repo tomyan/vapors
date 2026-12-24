@@ -21,6 +21,9 @@ use vapors_perf::instructions::InstructionCounter;
 use vapors_perf::regions_templates::mount_one;
 use vapors_text::FontSystem;
 
+#[path = "regions_measure_profile.rs"]
+mod profile;
+
 #[global_allocator]
 static GLOBAL: &StatsAlloc<System> = &INSTRUMENTED_SYSTEM;
 
@@ -87,6 +90,13 @@ fn run() -> Result<(), String> {
     })?];
     out.push(step(&mut counter, "first", || update(&doc))?);
     out.push(step(&mut counter, "idle", || update(&doc))?);
+    if let Ok(chosen) = std::env::var("PROFILE_STEP") {
+        return profile::repeat(&mut counter, &chosen, rows, &|step, words| match step {
+            "idle" => update(&doc),
+            "edit1" => edit_to(&doc, std::iter::once(rows / 2), words),
+            _ => edit_to(&doc, (0..10).map(|i| i * rows / 10 + 1), words),
+        });
+    }
     out.push(step(&mut counter, "edit1", || {
         edit(&doc, std::iter::once(rows / 2));
     })?);
@@ -139,12 +149,17 @@ fn texts(doc: &Document, top: NodeId) -> Vec<NodeId> {
 }
 
 fn edit(doc: &Doc, rows: impl Iterator<Item = usize>) {
+    edit_to(doc, rows, "edited");
+}
+
+/// Sets the first text of each of `rows` to `words`, then updates.
+fn edit_to(doc: &Doc, rows: impl Iterator<Item = usize>, words: &str) {
     {
         let mut doc = doc.borrow_mut();
         let body = doc.children(doc.body());
         for row in rows {
             let text = texts(&doc, body[row])[0];
-            doc.set_text(text, "edited");
+            doc.set_text(text, words);
         }
     }
     update(doc);
@@ -168,7 +183,7 @@ fn update(doc: &Doc) {
 
 /// Writes `command` to perf's control fifo (`PERF_CTL_FIFO`) and waits
 /// for its acknowledgement (`PERF_ACK_FIFO`).
-fn perf_control(command: &str) -> Result<(), String> {
+pub(crate) fn perf_control(command: &str) -> Result<(), String> {
     use std::io::{Read, Write};
     let path = |name: &str| {
         std::env::var(name).map_err(|_| {
