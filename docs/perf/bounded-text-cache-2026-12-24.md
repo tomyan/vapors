@@ -228,10 +228,17 @@ exit 1 on resampled correct data. None of their results is used here.
   1 KiB (line 5).
 - **Growth.** From the second clear to the twelfth every process of every
   arm grows by the same +1,060 B: +10 B a cycle, +330 B at cycle 4 and
-  +650 B at cycle 8 (line 6), which fits a container doubling its capacity
-  plus 10 B a cycle. P's growth equals main's (line 7). Its source is not
-  known; it is in main as well as P. The analysis fails main's own growth
-  above 4 KiB.
+  +650 B at cycle 8 (line 6). P's growth equals main's (line 7). It is the
+  search field's undo history (`text_history.rs`), which is the same in
+  this pull request and its base. Each cycle types "zqxjv" into the field
+  and clears it; the typing joins the previous cycle's deletion step and
+  the deletion opens a new one, so one step is added a cycle, holding
+  "zqxjv" twice (10 B). A step is two `(String, Range<usize>)` snapshots,
+  80 B, in a `Vec` whose capacity goes from 4 to 8 at the fifth step
+  (cycle 4, +320 B) and to 16 at the ninth (cycle 8, +640 B). A model of
+  these rules gives the measured growth at every clear to the byte; it was
+  worked from the code, not confirmed by a run. The history keeps at most
+  1,000 steps. The analysis fails main's own growth above 4 KiB.
 - **Budget.** Unheld text is 45,830,624 B at every clear, at most
   16,775,275 B from the update that hides the rows to the next clear, never
   rising there, and never above 64 MiB (line 9; `bytes/P-*.txt`).
