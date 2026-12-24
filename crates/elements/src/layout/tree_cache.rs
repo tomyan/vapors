@@ -5,6 +5,7 @@ use taffy::{Cache, CacheTree, LayoutInput, LayoutOutput, NodeId};
 
 use super::super::asked::Asked;
 use super::super::boxes::LayoutBox;
+use super::super::width_free::Free;
 use super::BoxTree;
 
 impl BoxTree<'_> {
@@ -72,9 +73,29 @@ fn note_new_way(node: &mut LayoutBox, asked: Asked) {
     node.asked_overflowed = true;
 }
 
+impl BoxTree<'_> {
+    /// Whether the box at `id` may answer width-free (`width_free.rs`):
+    /// its style eligible, nothing hoisted to it, not a fixed text or
+    /// baseline-row site, and, a flex container, no item that grows.
+    fn width_free(&self, id: NodeId) -> Option<Free> {
+        let node = self.node(id);
+        let grows = |&child: &usize| self.boxes[child].style.flex_grow != 0.0;
+        let free = node.width_free
+            && node.hoisted.is_empty()
+            && !node.fixed_text
+            && !node.baseline_row_site
+            && !(node.style.display == taffy::Display::Flex && node.children.iter().any(grows));
+        free.then(|| Free::of(&node.style, self.scale))
+    }
+}
+
 impl CacheTree for BoxTree<'_> {
     fn cache_get(&mut self, id: NodeId, inputs: &LayoutInput) -> Option<LayoutOutput> {
+        let free = self.width_free(id);
         let node = self.node_mut(id);
+        if let Some(output) = free.and_then(|free| free.lookup(&mut node.cache, inputs)) {
+            return Some(output);
+        }
         let key = super::super::fixed_text::cache_key(
             node.fixed_text && node.hoisted.is_empty(),
             &node.style,
@@ -84,7 +105,13 @@ impl CacheTree for BoxTree<'_> {
     }
 
     fn cache_store(&mut self, id: NodeId, inputs: &LayoutInput, output: LayoutOutput) {
+        let free = self.width_free(id);
         let node = self.node_mut(id);
+        if free.is_some_and(|free| free.unconstrained(inputs, &output)) {
+            node.cache
+                .store(&super::super::width_free::key(inputs), output);
+            return;
+        }
         let key = super::super::fixed_text::cache_key(
             node.fixed_text && node.hoisted.is_empty(),
             &node.style,

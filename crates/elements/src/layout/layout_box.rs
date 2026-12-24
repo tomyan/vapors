@@ -65,6 +65,9 @@ pub(crate) struct LayoutBox {
     /// (`kept_box.rs`).
     pub(crate) kept: bool,
     pub(crate) fixed_text: bool,
+    /// Whether the box's style lets its answers be kept across a change
+    /// of its parent's width (`width_free.rs` `eligible`).
+    pub(crate) width_free: bool,
     pub(super) baseline_row_site: bool,
     /// Whether an answer since the last cache clear skipped the label subtrees.
     pub(super) baseline_row_reused: bool,
@@ -86,6 +89,7 @@ impl LayoutBox {
             extras: None,
             kept: false,
             fixed_text: false,
+            width_free: false,
             baseline_row_site: false,
             baseline_row_reused: false,
             baseline_row: None,

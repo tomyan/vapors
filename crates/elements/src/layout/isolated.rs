@@ -64,6 +64,8 @@ pub(crate) struct Before {
     pub(crate) style: std::rc::Rc<Style>,
     pub(crate) natural: Option<[f32; 2]>,
     fixed_text: bool,
+    /// Whether its cache may hold width-free answers (`width_free.rs`).
+    width_free: bool,
 }
 
 impl Before {
@@ -71,6 +73,7 @@ impl Before {
     pub(crate) fn of(old: LayoutBox) -> Self {
         Self {
             fixed_text: old.fixed_text && old.hoisted.is_empty(),
+            width_free: old.width_free && old.hoisted.is_empty() && !old.fixed_text,
             cache: old.cache,
             layout: old.layout,
             asked: old.asked,
@@ -168,6 +171,10 @@ impl BoxTree<'_> {
             let mut cached = *asked;
             cached.input =
                 super::fixed_text::cache_key(before.fixed_text, &before.style, &asked.input);
+            let free = super::width_free::Free::of(&before.style, 1.0);
+            if before.width_free && free.lookup(&mut before.cache, &asked.input).is_some() {
+                cached.input = super::width_free::key(&asked.input);
+            }
             let Some(old) = Answer::of(&cached, &mut before.cache) else {
                 return Isolation::Unknown;
             };
