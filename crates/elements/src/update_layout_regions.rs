@@ -13,6 +13,7 @@ impl Document {
         boxes: Placed,
         viewport: Viewport,
         settling: Settling,
+        unseated: &crate::layout::region::held::Unseated,
     ) -> LaidOutBoxes {
         let text_marks = self.focused_text_marks(viewport.scale);
         let kept = self.kept.as_ref().expect("styled keeps the styles");
@@ -50,7 +51,8 @@ impl Document {
             std::mem::take(&mut nested.contents),
         );
         if let Ok((placed, _)) = &laid {
-            self.boxes.keep_regions(placed, records, &nested.owed);
+            self.boxes
+                .keep_regions(placed, records, &nested.owed, unseated);
             #[cfg(debug_assertions)]
             self.boxes.assert_regions_recorded(placed);
         }

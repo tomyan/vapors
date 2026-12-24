@@ -262,6 +262,9 @@ mod check_on_tests;
 mod alike_tests;
 
 #[cfg(test)]
+#[path = "region_gone_tests.rs"]
+mod gone_tests;
+#[cfg(test)]
 #[path = "region_reuse_tests.rs"]
 mod reuse_tests;
 

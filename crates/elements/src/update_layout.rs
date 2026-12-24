@@ -32,7 +32,8 @@ impl Document {
             built: built.slots.clone(),
             lanes: self.lanes_on(),
         };
-        let laid_out = self.layout_boxes(boxes, viewport, settling);
+        let unseated = crate::layout::region::held::Unseated::of(&built);
+        let laid_out = self.layout_boxes(boxes, viewport, settling, &unseated);
         let work = match &laid_out {
             Ok((_, work)) => work,
             Err(failed) => &failed.1,
@@ -59,10 +60,11 @@ impl Document {
         boxes: Placed,
         viewport: Viewport,
         settling: Settling,
+        unseated: &crate::layout::region::held::Unseated,
     ) -> LaidOutBoxes {
         let size = (viewport.width, viewport.height);
         if self.regions_honoured() {
-            return self.layout_boxes_as_regions(boxes, viewport, settling);
+            return self.layout_boxes_as_regions(boxes, viewport, settling, unseated);
         }
         let kept = self.kept.as_ref().expect("styled keeps the styles");
         let texts = (&mut self.fonts, &mut self.texts);

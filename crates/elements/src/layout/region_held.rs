@@ -174,6 +174,35 @@ impl Regions {
     }
 }
 
+/// The kept records an update could unseat: a root no longer standing
+/// as a region has had its box built again or freed.
+pub(crate) enum Unseated {
+    /// Every box was built: any record may be unseated.
+    Every,
+    /// The slots of the boxes built and the elements whose boxes were freed.
+    Only {
+        built: Vec<usize>,
+        freed: Vec<NodeId>,
+    },
+}
+
+impl Unseated {
+    /// What `built` could unseat.
+    pub(crate) fn of(built: &crate::layout::Rebuilt) -> Self {
+        if built.every {
+            return Self::Every;
+        }
+        let freed = built.freed.iter().filter_map(|(_, key)| match key {
+            crate::layout::Key::Element(node) => Some(*node),
+            crate::layout::Key::Text(..) => None,
+        });
+        Self::Only {
+            built: built.slots.clone(),
+            freed: freed.collect(),
+        }
+    }
+}
+
 impl KeptBoxes {
     /// Keeps `laid` (the records and contents of the roots this layout
     /// laid out), then makes the copies `owed` from the standing records
@@ -186,12 +215,13 @@ impl KeptBoxes {
         placed: &Placed,
         (laid, mut contents): (NodeMap<RegionRecord>, NodeMap<RegionContent>),
         owed: &[OwedCopy],
+        unseated: &Unseated,
     ) {
         debug_assert!(
             laid.keys().all(|&root| standing(placed, root)),
             "a region laid out by this layout has no region box in it (layout/boxes.rs add_element); {LOST}"
         );
-        let gone = self.regions_gone(placed);
+        let gone = self.regions_gone(placed, unseated);
         if laid.is_empty() && gone.is_empty() && owed.is_empty() {
             return;
         }
@@ -232,9 +262,22 @@ impl KeptBoxes {
 
     /// The kept records whose root's box in `placed` is no longer a
     /// region root.
-    fn regions_gone(&self, placed: &Placed) -> Vec<NodeId> {
-        let records = self.regions.records.keys().copied();
-        records.filter(|&root| !standing(placed, root)).collect()
+    fn regions_gone(&mut self, placed: &Placed, unseated: &Unseated) -> Vec<NodeId> {
+        let checked: Vec<NodeId> = match unseated {
+            Unseated::Every => self.regions.records.keys().copied().collect(),
+            Unseated::Only { built, freed } => {
+                let built = built
+                    .iter()
+                    .filter_map(|&slot| placed.boxes[slot].element_in(0));
+                let kept = |root: &NodeId| self.regions.records.contains_key(root);
+                built.chain(freed.iter().copied()).filter(kept).collect()
+            }
+        };
+        self.region_counts.standing_checks += checked.len();
+        checked
+            .into_iter()
+            .filter(|&root| !standing(placed, root))
+            .collect()
     }
 
     #[cfg(test)]

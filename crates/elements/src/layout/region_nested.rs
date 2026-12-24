@@ -29,6 +29,9 @@ pub(crate) struct NestedCounts {
     /// Records copied from an alike root's, members mapped by position,
     /// in place of an evaluation (E606-RU, `region_reuse.rs`).
     pub(crate) copies: usize,
+    /// Kept records `keep_regions` checked for a root no longer standing
+    /// as a region (`region_held.rs` `regions_gone`).
+    pub(crate) standing_checks: usize,
     /// Times the kept regions were copied, being shared with the last
     /// paint when this layout changed them (`region_held.rs`).
     pub(crate) snapshot_clones: usize,
