@@ -81,7 +81,7 @@ fn fresh_layout_and_regions(
         built: Vec::new(),
         lanes: false,
     };
-    #[cfg(test)]
+    // Every build: a region root needs an evaluator to be laid out.
     let mut nested = source
         .regions_on
         .then(|| super::region::nested::NestedBoxes::new(source))
@@ -90,12 +90,9 @@ fn fresh_layout_and_regions(
             nested.keep = false;
             nested
         });
-    #[cfg(test)]
     let regions = nested
         .as_mut()
         .map(|n| n as &mut dyn super::region_eval::RegionEval);
-    #[cfg(not(test))]
-    let regions = None;
     let laid = lay_out(
         fresh,
         texts,
@@ -116,7 +113,7 @@ fn fresh_layout_and_regions(
         )
     });
     #[cfg(not(test))]
-    let regions = ();
+    let regions = drop(nested);
     (placed, regions)
 }
 

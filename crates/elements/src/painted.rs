@@ -47,7 +47,7 @@ pub struct Painted {
     /// (`painted_members.rs`). Released before the next layout and held
     /// again after every paint, kept or new (`update.rs`,
     /// `update_paint.rs`).
-    pub(crate) regions: crate::painted_members::SharedRegions,
+    pub(crate) regions: crate::painted::members::SharedRegions,
     /// The elements drawn: with a box and `visibility: visible` (focus,
     /// 3-E2a).
     pub(crate) visible: NodeSet,
@@ -147,7 +147,7 @@ impl Painted {
             node_frames: NodeMap::default(),
             frames: crate::frames::Frames::page(scale),
             paddings: NodeMap::default(),
-            regions: crate::painted_members::SharedRegions::None,
+            regions: crate::painted::members::SharedRegions::None,
             visible: NodeSet::default(),
             hits: std::cell::OnceCell::new(),
             hits_changed: crate::kept_hits::HitsChanged::Unknown,
@@ -312,3 +312,6 @@ fn resolved<'a, T>(value: Option<&'a T>, kind: &str, id: u32) -> &'a T {
         )
     })
 }
+
+#[path = "painted_members.rs"]
+pub(crate) mod members;

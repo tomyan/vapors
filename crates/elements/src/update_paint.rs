@@ -63,7 +63,7 @@ impl Document {
             }
         };
         if regions_honoured {
-            painted.regions = crate::painted_members::SharedRegions::Held(std::rc::Rc::clone(
+            painted.regions = crate::painted::members::SharedRegions::Held(std::rc::Rc::clone(
                 &self.boxes.regions,
             ));
         }

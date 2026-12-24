@@ -1,5 +1,5 @@
-//! A compact region's record (experimental, private, nothing reads it
-//! yet): for a subtree whose descendants need no box state of their own,
+//! A compact region's record (E559 P2; the layout path keeps one per
+//! region root the compiler hinted and the build guard admitted): for a subtree whose descendants need no box state of their own,
 //! each descendant element's place against its parent, size and padding,
 //! built from today's boxes and checked against them as it forms. Its members' rects
 //! are rebuilt by the additions today's placement makes, so they equal
@@ -10,9 +10,6 @@
 //! (`region_framing.rs`), and falls back on any answer.
 
 use vapors_dom::NodeId;
-
-#[cfg(test)]
-use crate::document::Document;
 
 #[cfg(test)]
 pub(crate) use place::RegionPlace;
@@ -109,77 +106,11 @@ pub(crate) enum Refused {
     Unresolved(NodeId),
 }
 
-/// Where a record and today's boxes disagree (the tests' record check).
 #[cfg(test)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Mismatch {
-    /// A member's slot, parent member, place, size, paddings or flags are
-    /// not today's (or, in `rects_check`, its rebuilt rect is not today's
-    /// rect).
-    Member(NodeId),
-    /// The members are not the root's descendant elements with boxes.
-    Members,
-    /// The record is another root's, or its root's slot is not the one
-    /// the root has now (a stale slot asks the framing rule about another
-    /// box's lane).
-    Root,
-    /// The subtree no longer forms a region, and why.
-    Refused(Refused),
-}
-
-/// The record check from today's boxes: the tests' oracle for kept records.
+#[path = "region_check.rs"]
+mod check;
 #[cfg(test)]
-impl Document {
-    /// `root`'s region record from today's boxes, or why it keeps them.
-    pub(crate) fn region_record(&self, root: NodeId) -> Result<RegionRecord, Refused> {
-        let painted = self.painted().ok_or(Refused::NotLaidOut)?;
-        painted.border_box(root).ok_or(Refused::Hidden)?;
-        self.admit_root(root)?;
-        let root_slot = self.slot_of(root)?;
-        let members = self.members_of(root)?;
-        let record = RegionRecord {
-            root,
-            root_slot,
-            members,
-        };
-        match self.misplaced(&record)? {
-            Some(node) => Err(Refused::Misplaced(node)),
-            None => Ok(record),
-        }
-    }
-
-    /// `root`'s descendant elements with boxes as members, each admitted.
-    fn members_of(&self, root: NodeId) -> Result<Vec<Member>, Refused> {
-        let mut members: Vec<Member> = Vec::new();
-        for node in self.descendant_elements(root)? {
-            self.admit(node)?;
-            let parent = self.parent_member(node, root, &members)?;
-            members.push(self.member(node, root, parent)?);
-        }
-        Ok(members)
-    }
-
-    /// Whether `record` is the record `root` forms now, whole: its root,
-    /// its root's slot, and its members, each with today's slot, parent
-    /// member, place, size, paddings and flags. A fresh record's rebuilt rects are today's (formation checks
-    /// them), so equal members rebuild today's rects too.
-    pub(crate) fn region_check(&self, root: NodeId, record: &RegionRecord) -> Result<(), Mismatch> {
-        let fresh = self.region_record(root).map_err(Mismatch::Refused)?;
-        if (fresh.root, fresh.root_slot) != (record.root, record.root_slot) {
-            return Err(Mismatch::Root);
-        }
-        let nodes = |r: &RegionRecord| r.members.iter().map(|m| m.node).collect::<Vec<_>>();
-        if nodes(&fresh) != nodes(record) {
-            return Err(Mismatch::Members);
-        }
-        let differs = fresh
-            .members
-            .iter()
-            .zip(&record.members)
-            .find(|(f, r)| f != r);
-        differs.map_or(Ok(()), |(member, _)| Err(Mismatch::Member(member.node)))
-    }
-}
+pub(crate) use check::Mismatch;
 
 #[cfg(test)]
 #[path = "region_member.rs"]

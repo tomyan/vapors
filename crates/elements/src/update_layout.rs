@@ -77,55 +77,6 @@ impl Document {
         )
     }
 
-    fn layout_boxes_as_regions(
-        &mut self,
-        boxes: Placed,
-        viewport: Viewport,
-        settling: Settling,
-    ) -> LaidOutBoxes {
-        let text_marks = self.focused_text_marks(viewport.scale);
-        let kept = self.kept.as_ref().expect("styled keeps the styles");
-        let source = crate::layout::Source {
-            arena: &self.arena,
-            used: &kept.used,
-            images: &self.images,
-            text_marks,
-            regions_on: true,
-            guard_built: Default::default(),
-        };
-        let mut nested = crate::layout::region::nested::NestedBoxes::new(&source);
-        #[cfg(test)]
-        {
-            nested.reuse = !self.boxes.region_reuse_off;
-            nested.fingerprints_collide = self.boxes.region_fingerprints_collide;
-        }
-        nested.hold_guard_builds(std::mem::take(&mut self.boxes.guard_built));
-        let texts = (&mut self.fonts, &mut self.texts);
-        let size = (viewport.width, viewport.height);
-        let laid = lay_out(
-            boxes,
-            texts,
-            viewport.scale,
-            size,
-            &kept.calcs,
-            settling,
-            Some(&mut nested),
-        );
-        nested.finish_copies();
-        nested.finish_held();
-        self.boxes.region_counts = nested.counts;
-        let records = (
-            std::mem::take(&mut nested.records),
-            std::mem::take(&mut nested.contents),
-        );
-        if let Ok((placed, _)) = &laid {
-            self.boxes.keep_regions(placed, records);
-            #[cfg(debug_assertions)]
-            self.boxes.assert_regions_recorded(placed);
-        }
-        laid
-    }
-
     /// Whether this update lays containers out by lane: always, but
     /// for the in-crate lane tests' pages (`KeptBoxes::lanes_off`).
     #[cfg_attr(
@@ -138,24 +89,6 @@ impl Document {
     fn lanes_on(&self) -> bool {
         #[cfg(test)]
         return !self.boxes.lanes_off;
-        #[cfg(not(test))]
-        true
-    }
-
-    /// Whether this update honours the compiler's region hints: always,
-    /// but for the tests' regions-off reference pages
-    /// (`KeptBoxes::regions_off`). The run-time guard still verifies
-    /// every hinted root and falls back to ordinary boxes.
-    #[cfg_attr(
-        not(test),
-        expect(
-            clippy::unused_self,
-            reason = "only the test build reads `regions_off`; outside tests every update honours hints"
-        )
-    )]
-    pub(crate) fn regions_honoured(&self) -> bool {
-        #[cfg(test)]
-        return !self.boxes.regions_off;
         #[cfg(not(test))]
         true
     }
@@ -341,3 +274,6 @@ impl Document {
         }
     }
 }
+
+#[path = "update_layout_regions.rs"]
+mod regions;
