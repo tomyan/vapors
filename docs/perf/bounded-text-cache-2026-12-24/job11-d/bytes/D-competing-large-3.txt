@@ -1,0 +1,17 @@
+E605B sequence=competing-large part=Update("zqxjv") unheld=16774909 live=158155592 rss_kib=251892 minflt=61557 anon_huge_kib=36864 heap_kib=150924
+E605B sequence=competing-large part=Release("zqxjv") unheld=16774909 live=150376016 rss_kib=251892 minflt=61557 anon_huge_kib=36864 heap_kib=150924
+E605B sequence=competing-large part=Update("update") unheld=16774909 live=148956267 rss_kib=251892 minflt=61557 anon_huge_kib=36864 heap_kib=150924
+E605B sequence=competing-large part=Release("update") unheld=16774909 live=148956267 rss_kib=251892 minflt=61557 anon_huge_kib=36864 heap_kib=150924
+E605B sequence=competing-large part=Update("load") unheld=16774909 live=232908650 rss_kib=268604 minflt=65736 anon_huge_kib=36864 heap_kib=163284
+E605B sequence=competing-large part=Release("load") unheld=16774909 live=232908650 rss_kib=268620 minflt=65740 anon_huge_kib=36864 heap_kib=163428
+E605B sequence=competing-large part=Update("load-update") unheld=16774909 live=232884453 rss_kib=268620 minflt=65740 anon_huge_kib=36864 heap_kib=163428
+E605B sequence=competing-large part=Release("load-update") unheld=16774909 live=232884453 rss_kib=268620 minflt=65740 anon_huge_kib=36864 heap_kib=163428
+E605B sequence=competing-large part=Update("hold") unheld=16774909 live=232884453 rss_kib=268620 minflt=65740 anon_huge_kib=36864 heap_kib=163428
+E605B sequence=competing-large part=Release("hold") unheld=16774909 live=232884453 rss_kib=268620 minflt=65740 anon_huge_kib=36864 heap_kib=163428
+E605B sequence=competing-large part=Update("trim") unheld=0 live=215100614 rss_kib=268620 minflt=65742 anon_huge_kib=36864 heap_kib=163428
+E605B sequence=competing-large part=Release("trim") unheld=0 live=215100614 rss_kib=268620 minflt=65742 anon_huge_kib=36864 heap_kib=163428
+E605B sequence=competing-large part=Update("drop") unheld=0 live=131099846 rss_kib=268620 minflt=65746 anon_huge_kib=36864 heap_kib=163428
+E605B sequence=competing-large part=Release("drop") unheld=0 live=131099846 rss_kib=268620 minflt=65746 anon_huge_kib=36864 heap_kib=163428
+E605B sequence=competing-large part=Update("clear") unheld=45830624 live=201978326 rss_kib=268620 minflt=65746 anon_huge_kib=36864 heap_kib=163428
+E605B sequence=competing-large part=Release("clear") unheld=45830624 live=201978326 rss_kib=268620 minflt=65746 anon_huge_kib=36864 heap_kib=163428
+E605B sequence=competing-large part=Teardown unheld=none live=10421346 rss_kib=179124 minflt=65746 anon_huge_kib=0 heap_kib=163428

@@ -1,0 +1,46 @@
+seq sequence=alternating part=update:olivia-1 instructions_median=274094842 built=1 shaped=1 kept_layouts=12782 kept_shapes=6392 indirect_shaping_bytes=0 unheld_bytes=45528015
+seq sequence=alternating part=release:olivia-1 instructions_median=26336019 built=1 shaped=1 kept_layouts=12782 kept_shapes=6392 indirect_shaping_bytes=0 unheld_bytes=45528015
+seq sequence=alternating part=update:felix-1 instructions_median=192941723 built=799 shaped=400 kept_layouts=1246 kept_shapes=401 indirect_shaping_bytes=0 unheld_bytes=3696639
+seq sequence=alternating part=release:felix-1 instructions_median=1768858 built=799 shaped=400 kept_layouts=1246 kept_shapes=401 indirect_shaping_bytes=0 unheld_bytes=3696639
+seq sequence=alternating part=update:olivia-2 instructions_median=119886458 built=401 shaped=401 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=release:olivia-2 instructions_median=2155648 built=401 shaped=401 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=update:felix-2 instructions_median=94987157 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=release:felix-2 instructions_median=1677252 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=update:olivia-3 instructions_median=95338965 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=release:olivia-3 instructions_median=1818033 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=update:felix-3 instructions_median=95036604 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=release:felix-3 instructions_median=1886324 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=update:olivia-4 instructions_median=95158085 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=release:olivia-4 instructions_median=1673024 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=update:felix-4 instructions_median=95104664 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=release:felix-4 instructions_median=1683152 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=update:olivia-5 instructions_median=95287896 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=release:olivia-5 instructions_median=1671336 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=update:felix-5 instructions_median=95086689 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=release:felix-5 instructions_median=1811706 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=update:olivia-6 instructions_median=95167764 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=release:olivia-6 instructions_median=1672926 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=update:felix-6 instructions_median=95099504 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=release:felix-6 instructions_median=1853428 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=update:olivia-7 instructions_median=95130608 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=release:olivia-7 instructions_median=1672612 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=update:felix-7 instructions_median=95106457 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=release:felix-7 instructions_median=1817275 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=update:olivia-8 instructions_median=95167734 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=release:olivia-8 instructions_median=1672424 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=update:felix-8 instructions_median=95085218 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=release:felix-8 instructions_median=1682066 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=update:olivia-9 instructions_median=95182970 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=release:olivia-9 instructions_median=1670224 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=update:felix-9 instructions_median=95049903 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=release:felix-9 instructions_median=1681845 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=update:olivia-10 instructions_median=95208493 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=release:olivia-10 instructions_median=1672202 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5687980
+seq sequence=alternating part=update:felix-10 instructions_median=94972769 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=release:felix-10 instructions_median=1681301 built=0 shaped=0 kept_layouts=1647 kept_shapes=802 indirect_shaping_bytes=0 unheld_bytes=5688127
+seq sequence=alternating part=update:clear instructions_median=1376660098 built=11874 shaped=5930 kept_layouts=12736 kept_shapes=6347 indirect_shaping_bytes=0 unheld_bytes=45910996
+seq sequence=alternating part=release:clear instructions_median=694 built=11874 shaped=5930 kept_layouts=12736 kept_shapes=6347 indirect_shaping_bytes=0 unheld_bytes=45910996
+seq sequence=alternating part=teardown instructions_median=141289048 built=0 shaped=0 kept_layouts=0 kept_shapes=0 indirect_shaping_bytes=0 unheld_bytes=0
+indirectshapings sequence=alternating max_estimated_bytes=0
+seqtotal sequence=alternating orders=3000 runs=9 total_median=3781653415 no_teardown_median=3640367466 worst_step_part=update:clear worst_step_median=1376660098
+memory sequence=alternating vmhwm_kib=349264 vmrss_kib=214736

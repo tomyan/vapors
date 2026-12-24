@@ -1,0 +1,20 @@
+seq sequence=partial-updates part=update:olivia instructions_median=274135796 built=1 shaped=1 kept_layouts=12782 kept_shapes=6392 indirect_shaping_bytes=0 unheld_bytes=45528015
+seq sequence=partial-updates part=release:olivia instructions_median=26339774 built=1 shaped=1 kept_layouts=12782 kept_shapes=6392 indirect_shaping_bytes=0 unheld_bytes=45528015
+seq sequence=partial-updates part=update:idle-1 instructions_median=62946613 built=0 shaped=0 kept_layouts=447 kept_shapes=1 indirect_shaping_bytes=0 unheld_bytes=2584
+seq sequence=partial-updates part=release:idle-1 instructions_median=821 built=0 shaped=0 kept_layouts=447 kept_shapes=1 indirect_shaping_bytes=0 unheld_bytes=2584
+seq sequence=partial-updates part=update:idle-2 instructions_median=381175 built=0 shaped=0 kept_layouts=447 kept_shapes=1 indirect_shaping_bytes=0 unheld_bytes=2584
+seq sequence=partial-updates part=release:idle-2 instructions_median=821 built=0 shaped=0 kept_layouts=447 kept_shapes=1 indirect_shaping_bytes=0 unheld_bytes=2584
+seq sequence=partial-updates part=update:idle-3 instructions_median=381175 built=0 shaped=0 kept_layouts=447 kept_shapes=1 indirect_shaping_bytes=0 unheld_bytes=2584
+seq sequence=partial-updates part=release:idle-3 instructions_median=821 built=0 shaped=0 kept_layouts=447 kept_shapes=1 indirect_shaping_bytes=0 unheld_bytes=2584
+seq sequence=partial-updates part=update:idle-4 instructions_median=381175 built=0 shaped=0 kept_layouts=447 kept_shapes=1 indirect_shaping_bytes=0 unheld_bytes=2584
+seq sequence=partial-updates part=release:idle-4 instructions_median=821 built=0 shaped=0 kept_layouts=447 kept_shapes=1 indirect_shaping_bytes=0 unheld_bytes=2584
+seq sequence=partial-updates part=update:idle-5 instructions_median=381175 built=0 shaped=0 kept_layouts=447 kept_shapes=1 indirect_shaping_bytes=0 unheld_bytes=2584
+seq sequence=partial-updates part=release:idle-5 instructions_median=821 built=0 shaped=0 kept_layouts=447 kept_shapes=1 indirect_shaping_bytes=0 unheld_bytes=2584
+seq sequence=partial-updates part=update:idle-6 instructions_median=381175 built=0 shaped=0 kept_layouts=447 kept_shapes=1 indirect_shaping_bytes=0 unheld_bytes=2584
+seq sequence=partial-updates part=release:idle-6 instructions_median=821 built=0 shaped=0 kept_layouts=447 kept_shapes=1 indirect_shaping_bytes=0 unheld_bytes=2584
+seq sequence=partial-updates part=update:clear instructions_median=1374977771 built=11889 shaped=5946 kept_layouts=12336 kept_shapes=5946 indirect_shaping_bytes=0 unheld_bytes=43147660
+seq sequence=partial-updates part=release:clear instructions_median=694 built=11889 shaped=5946 kept_layouts=12336 kept_shapes=5946 indirect_shaping_bytes=0 unheld_bytes=43147660
+seq sequence=partial-updates part=teardown instructions_median=139690562 built=0 shaped=0 kept_layouts=0 kept_shapes=0 indirect_shaping_bytes=0 unheld_bytes=0
+indirectshapings sequence=partial-updates max_estimated_bytes=0
+seqtotal sequence=partial-updates orders=3000 runs=9 total_median=1881394731 no_teardown_median=1741789160 worst_step_part=update:clear worst_step_median=1374977771
+memory sequence=partial-updates vmhwm_kib=350360 vmrss_kib=198908

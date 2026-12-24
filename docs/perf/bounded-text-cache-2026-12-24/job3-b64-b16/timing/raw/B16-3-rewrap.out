@@ -1,0 +1,10 @@
+seq sequence=rewrap part=update:narrowed instructions_median=278400661 built=8 shaped=0 kept_layouts=8932 kept_shapes=6391 indirect_shaping_bytes=6729114 unheld_bytes=12619698
+seq sequence=rewrap part=release:narrowed instructions_median=509 built=8 shaped=0 kept_layouts=8932 kept_shapes=6391 indirect_shaping_bytes=6729114 unheld_bytes=12619698
+seq sequence=rewrap part=update:widened instructions_median=206923559 built=0 shaped=0 kept_layouts=8932 kept_shapes=6391 indirect_shaping_bytes=6729114 unheld_bytes=12619698
+seq sequence=rewrap part=release:widened instructions_median=509 built=0 shaped=0 kept_layouts=8932 kept_shapes=6391 indirect_shaping_bytes=6729114 unheld_bytes=12619698
+seq sequence=rewrap part=update:narrowed-again instructions_median=209812367 built=0 shaped=0 kept_layouts=8932 kept_shapes=6391 indirect_shaping_bytes=6729114 unheld_bytes=12619698
+seq sequence=rewrap part=release:narrowed-again instructions_median=509 built=0 shaped=0 kept_layouts=8932 kept_shapes=6391 indirect_shaping_bytes=6729114 unheld_bytes=12619698
+seq sequence=rewrap part=teardown instructions_median=143673107 built=0 shaped=0 kept_layouts=0 kept_shapes=0 indirect_shaping_bytes=0 unheld_bytes=0
+indirectshapings sequence=rewrap max_estimated_bytes=6729114
+seqtotal sequence=rewrap orders=3000 runs=9 total_median=838803570 no_teardown_median=695092769 worst_step_part=update:narrowed worst_step_median=278400661
+memory sequence=rewrap vmhwm_kib=250804 vmrss_kib=178812

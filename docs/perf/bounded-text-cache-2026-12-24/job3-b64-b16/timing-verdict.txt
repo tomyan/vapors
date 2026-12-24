@@ -1,0 +1,102 @@
+immediate: main/main 0.5 bp
+  main: total 1962.232M; worst step update:clear 1521.088M; VmHWM 340.8 MiB; most unheld 44.3 MiB (indirect 0.0)
+  A: total 1434.980M; A-main -527.252M (-2687.0 bp), without teardown -527.452M; worst step update:clear 993.574M; VmHWM 341.6 MiB; most unheld 44.3 MiB (indirect 0.0)
+  B64: total 1434.917M; B64-main -527.316M (-2687.3 bp), without teardown -527.522M; worst step update:clear 993.523M; VmHWM 341.3 MiB; most unheld 60.3 MiB (indirect 32.2)
+  B16: total 1797.504M; B16-main -164.728M (-839.5 bp), without teardown -165.146M; worst step update:clear 1356.133M; VmHWM 341.1 MiB; most unheld 59.7 MiB (indirect 31.8)
+    update:z: main 271.730M 1/1 kept 12782/6392 unheld 44.3; A 271.727M 1/1 kept 12782/6392 unheld 44.3; B64 271.788M 1/1 kept 12782/6392 unheld 60.3; B16 271.480M 1/1 kept 8925/6392 unheld 42.1
+    release:z: main 28.139M 1/1 kept 12782/6392 unheld 44.3; A 28.131M 1/1 kept 12782/6392 unheld 44.3; B64 28.146M 1/1 kept 12782/6392 unheld 60.3; B16 28.125M 1/1 kept 8925/6392 unheld 42.1
+    update:clear: main 1521.088M 12690/6346 kept 12736/6352 unheld 43.9; A 993.574M 0/0 kept 12782/6392 unheld 44.1; B64 993.523M 0/0 kept 12782/6392 unheld 59.9; B16 1356.133M 11001/3814 kept 12736/6392 unheld 59.7
+    release:clear: main 0.001M 12690/6346 kept 12736/6352 unheld 43.9; A 0.001M 0/0 kept 12782/6392 unheld 44.1; B64 0.001M 0/0 kept 12782/6392 unheld 59.9; B16 0.001M 11001/3814 kept 12736/6392 unheld 59.7
+    teardown: main 141.240M 0/0 kept 0/0 unheld 0.0; A 141.430M 0/0 kept 0/0 unheld 0.0; B64 141.457M 0/0 kept 0/0 unheld 0.0; B16 141.716M 0/0 kept 0/0 unheld 0.0
+late: main/main 0.3 bp
+  main: total 1986.538M; worst step update:clear 1465.629M; VmHWM 343.1 MiB; most unheld 44.3 MiB (indirect 0.0)
+  A: total 1986.491M; A-main -0.047M (-0.2 bp), without teardown -0.024M; worst step update:clear 1465.600M; VmHWM 343.9 MiB; most unheld 44.3 MiB (indirect 0.0)
+  B64: total 1458.943M; B64-main -527.595M (-2655.9 bp), without teardown -527.701M; worst step update:clear 997.790M; VmHWM 341.2 MiB; most unheld 60.3 MiB (indirect 32.2)
+  B16: total 1821.125M; B16-main -165.413M (-832.7 bp), without teardown -165.843M; worst step update:clear 1326.776M; VmHWM 342.3 MiB; most unheld 59.7 MiB (indirect 31.9)
+    update:z: main 271.739M 1/1 kept 12782/6392 unheld 44.3; A 271.741M 1/1 kept 12782/6392 unheld 44.3; B64 271.816M 1/1 kept 12782/6392 unheld 60.3; B16 271.418M 1/1 kept 8925/6392 unheld 42.1
+    release:z: main 28.146M 1/1 kept 12782/6392 unheld 44.3; A 28.137M 1/1 kept 12782/6392 unheld 44.3; B64 28.147M 1/1 kept 12782/6392 unheld 60.3; B16 28.126M 1/1 kept 8925/6392 unheld 42.1
+    update:zq: main 74.446M 1/1 kept 47/7 unheld 0.0; A 14.503M 1/1 kept 12783/6393 unheld 44.3; B64 14.505M 1/1 kept 12783/6393 unheld 60.3; B16 47.776M 1/1 kept 2579/2579 unheld 12.0
+    release:zq: main 0.001M 1/1 kept 47/7 unheld 0.0; A 0.001M 1/1 kept 12783/6393 unheld 44.3; B64 0.001M 1/1 kept 12783/6393 unheld 60.3; B16 0.001M 1/1 kept 2579/2579 unheld 12.0
+    update:zqx: main 5.264M 1/1 kept 48/8 unheld 0.0; A 65.159M 1/1 kept 47/2 unheld 0.0; B64 5.203M 1/1 kept 12784/6394 unheld 60.3; B16 5.212M 1/1 kept 2580/2580 unheld 12.0
+    release:zqx: main 0.001M 1/1 kept 48/8 unheld 0.0; A 0.001M 1/1 kept 47/2 unheld 0.0; B64 0.001M 1/1 kept 12784/6394 unheld 60.3; B16 0.001M 1/1 kept 2580/2580 unheld 12.0
+    update:clear: main 1465.629M 12690/6346 kept 12736/6347 unheld 43.9; A 1465.600M 12690/6346 kept 12736/6347 unheld 43.9; B64 997.790M 0/0 kept 12784/6394 unheld 60.0; B16 1326.776M 11001/3814 kept 12738/6394 unheld 59.7
+    release:clear: main 0.001M 12690/6346 kept 12736/6347 unheld 43.9; A 0.001M 12690/6346 kept 12736/6347 unheld 43.9; B64 0.001M 0/0 kept 12784/6394 unheld 60.0; B16 0.001M 11001/3814 kept 12738/6394 unheld 59.7
+    teardown: main 141.327M 0/0 kept 0/0 unheld 0.0; A 141.327M 0/0 kept 0/0 unheld 0.0; B64 141.465M 0/0 kept 0/0 unheld 0.0; B16 141.729M 0/0 kept 0/0 unheld 0.0
+unrelated: main/main 0.7 bp
+  main: total 2134.608M; worst step update:clear 1376.051M; VmHWM 339.8 MiB; most unheld 43.8 MiB (indirect 0.0)
+  A: total 2104.696M; A-main -29.912M (-140.1 bp), without teardown -29.848M; worst step update:clear 1374.053M; VmHWM 340.4 MiB; most unheld 44.2 MiB (indirect 0.0)
+  B64: total 1578.421M; B64-main -556.187M (-2605.6 bp), without teardown -556.298M; worst step update:clear 935.670M; VmHWM 340.3 MiB; most unheld 60.0 MiB (indirect 32.0)
+  B16: total 1995.577M; B16-main -139.031M (-651.3 bp), without teardown -139.342M; worst step update:clear 1291.819M; VmHWM 340.9 MiB; most unheld 59.5 MiB (indirect 31.7)
+    update:olivia: main 274.187M 1/1 kept 12782/6392 unheld 43.4; A 274.174M 1/1 kept 12782/6392 unheld 43.4; B64 274.248M 1/1 kept 12782/6392 unheld 58.4; B16 273.786M 1/1 kept 8925/6392 unheld 40.2
+    release:olivia: main 26.339M 1/1 kept 12782/6392 unheld 43.4; A 26.338M 1/1 kept 12782/6392 unheld 43.4; B64 26.339M 1/1 kept 12782/6392 unheld 58.4; B16 26.331M 1/1 kept 8925/6392 unheld 40.2
+    update:felix: main 192.920M 799/400 kept 1246/401 unheld 3.5; A 102.403M 1/1 kept 12783/6393 unheld 44.2; B64 102.401M 1/1 kept 12783/6393 unheld 60.0; B16 153.706M 634/235 kept 3611/3212 unheld 16.6
+    release:felix: main 1.768M 799/400 kept 1246/401 unheld 3.5; A 1.671M 1/1 kept 12783/6393 unheld 44.2; B64 1.671M 1/1 kept 12783/6393 unheld 60.0; B16 1.675M 634/235 kept 3611/3212 unheld 16.6
+    update:olivia-again: main 119.886M 401/401 kept 1647/802 unheld 5.4; A 182.804M 803/402 kept 1647/802 unheld 5.4; B64 94.654M 0/0 kept 12783/6393 unheld 60.0; B16 104.611M 401/0 kept 2833/3212 unheld 15.9
+    release:olivia-again: main 2.155M 401/401 kept 1647/802 unheld 5.4; A 2.144M 803/402 kept 1647/802 unheld 5.4; B64 1.957M 0/0 kept 12783/6393 unheld 60.0; B16 2.042M 401/0 kept 2833/3212 unheld 15.9
+    update:clear: main 1376.051M 11878/5932 kept 12736/6347 unheld 43.8; A 1374.053M 11886/5886 kept 12736/6347 unheld 43.8; B64 935.670M 0/0 kept 12783/6393 unheld 59.7; B16 1291.819M 10750/4360 kept 12737/6393 unheld 59.5
+    release:clear: main 0.001M 11878/5932 kept 12736/6347 unheld 43.8; A 0.001M 11886/5886 kept 12736/6347 unheld 43.8; B64 0.001M 0/0 kept 12783/6393 unheld 59.7; B16 0.001M 10750/4360 kept 12737/6393 unheld 59.5
+    teardown: main 141.291M 0/0 kept 0/0 unheld 0.0; A 141.204M 0/0 kept 0/0 unheld 0.0; B64 141.394M 0/0 kept 0/0 unheld 0.0; B16 141.612M 0/0 kept 0/0 unheld 0.0
+churn: main/main 0.5 bp
+  main: total 907.615M; worst step update:rename-again 375.801M; VmHWM 259.5 MiB; most unheld 33.5 MiB (indirect 0.0)
+  A: total 907.621M; A-main +0.006M (+0.1 bp), without teardown -0.013M; worst step update:rename-again 375.780M; VmHWM 260.7 MiB; most unheld 33.5 MiB (indirect 0.0)
+  B64: total 907.845M; B64-main +0.230M (+2.5 bp), without teardown +0.182M; worst step update:rename-again 376.166M; VmHWM 260.7 MiB; most unheld 34.6 MiB (indirect 18.4)
+  B16: total 919.336M; B16-main +11.721M (+129.1 bp), without teardown +25.866M; worst step update:rename 397.108M; VmHWM 247.8 MiB; most unheld 17.7 MiB (indirect 9.4)
+    update:rename: main 374.659M 416/208 kept 13197/6599 unheld 31.9; A 374.653M 416/208 kept 13197/6599 unheld 31.9; B64 374.510M 416/208 kept 13197/6599 unheld 32.4; B16 397.108M 2004/208 kept 10083/6599 unheld 17.7
+    release:rename: main 0.001M 416/208 kept 13197/6599 unheld 31.9; A 0.001M 416/208 kept 13197/6599 unheld 31.9; B64 0.001M 416/208 kept 13197/6599 unheld 32.4; B16 0.001M 2004/208 kept 10083/6599 unheld 17.7
+    update:rename-again: main 375.801M 416/208 kept 13613/6807 unheld 33.5; A 375.780M 416/208 kept 13613/6807 unheld 33.5; B64 376.166M 416/208 kept 13613/6807 unheld 34.6; B16 379.251M 416/208 kept 9447/6807 unheld 14.9
+    release:rename-again: main 0.001M 416/208 kept 13613/6807 unheld 33.5; A 0.001M 416/208 kept 13613/6807 unheld 33.5; B64 0.001M 416/208 kept 13613/6807 unheld 34.6; B16 0.001M 416/208 kept 9447/6807 unheld 14.9
+    teardown: main 157.142M 0/0 kept 0/0 unheld 0.0; A 157.146M 0/0 kept 0/0 unheld 0.0; B64 157.197M 0/0 kept 0/0 unheld 0.0; B16 143.019M 0/0 kept 0/0 unheld 0.0
+cold-shrink: main/main 1.4 bp
+  main: total 382.030M; worst step update:z 271.718M; VmHWM 340.7 MiB; most unheld 44.3 MiB (indirect 0.0)
+  A: total 382.046M; A-main +0.015M (+0.4 bp), without teardown +0.193M; worst step update:z 271.749M; VmHWM 340.8 MiB; most unheld 44.3 MiB (indirect 0.0)
+  B64: total 381.286M; B64-main -0.744M (-19.5 bp), without teardown -59.908M; worst step update:z 271.803M; VmHWM 340.7 MiB; most unheld 60.3 MiB (indirect 32.2)
+  B16: total 369.613M; B16-main -12.417M (-325.0 bp), without teardown -27.655M; worst step update:z 271.422M; VmHWM 340.7 MiB; most unheld 42.1 MiB (indirect 22.4)
+    update:z: main 271.718M 1/1 kept 12782/6392 unheld 44.3; A 271.749M 1/1 kept 12782/6392 unheld 44.3; B64 271.803M 1/1 kept 12782/6392 unheld 60.3; B16 271.422M 1/1 kept 8925/6392 unheld 42.1
+    release:z: main 28.146M 1/1 kept 12782/6392 unheld 44.3; A 28.142M 1/1 kept 12782/6392 unheld 44.3; B64 28.139M 1/1 kept 12782/6392 unheld 60.3; B16 28.126M 1/1 kept 8925/6392 unheld 42.1
+    update:idle-1: main 69.424M 0/0 kept 46/6 unheld 0.0; A 9.355M 0/0 kept 12782/6392 unheld 44.3; B64 9.363M 0/0 kept 12782/6392 unheld 60.3; B16 42.006M 0/0 kept 2578/2578 unheld 12.0
+    release:idle-1: main 0.001M 0/0 kept 46/6 unheld 0.0; A 0.001M 0/0 kept 12782/6392 unheld 44.3; B64 0.001M 0/0 kept 12782/6392 unheld 60.3; B16 0.001M 0/0 kept 2578/2578 unheld 12.0
+    update:idle-2: main 0.480M 0/0 kept 46/6 unheld 0.0; A 60.567M 0/0 kept 46/0 unheld 0.0; B64 0.480M 0/0 kept 12782/6392 unheld 60.3; B16 0.480M 0/0 kept 2578/2578 unheld 12.0
+    release:idle-2: main 0.001M 0/0 kept 46/6 unheld 0.0; A 0.001M 0/0 kept 46/0 unheld 0.0; B64 0.001M 0/0 kept 12782/6392 unheld 60.3; B16 0.001M 0/0 kept 2578/2578 unheld 12.0
+    update:idle-3: main 0.414M 0/0 kept 46/6 unheld 0.0; A 0.414M 0/0 kept 46/0 unheld 0.0; B64 0.414M 0/0 kept 12782/6392 unheld 60.3; B16 0.414M 0/0 kept 2578/2578 unheld 12.0
+    release:idle-3: main 0.001M 0/0 kept 46/6 unheld 0.0; A 0.001M 0/0 kept 46/0 unheld 0.0; B64 0.001M 0/0 kept 12782/6392 unheld 60.3; B16 0.001M 0/0 kept 2578/2578 unheld 12.0
+    teardown: main 11.720M 0/0 kept 0/0 unheld 0.0; A 11.623M 0/0 kept 0/0 unheld 0.0; B64 70.993M 0/0 kept 0/0 unheld 0.0; B16 27.114M 0/0 kept 0/0 unheld 0.0
+template: main/main 2.2 bp
+  main: total 4617.219M; worst step update:orders 1154.382M; VmHWM 430.0 MiB; most unheld 47.2 MiB (indirect 0.0)
+  A: total 4617.193M; A-main -0.025M (-0.1 bp), without teardown -0.552M; worst step update:orders 1154.352M; VmHWM 430.1 MiB; most unheld 47.2 MiB (indirect 0.0)
+  B64: total 4617.348M; B64-main +0.129M (+0.3 bp), without teardown -0.164M; worst step update:orders 1154.286M; VmHWM 430.8 MiB; most unheld 64.2 MiB (indirect 34.2)
+  B16: total 5180.259M; B16-main +563.040M (+1219.4 bp), without teardown +560.766M; worst step update:orders-again 1552.181M; VmHWM 424.9 MiB; most unheld 64.1 MiB (indirect 34.2)
+    update:messages: main 1092.442M 817/411 kept 13598/6802 unheld 47.2; A 1092.208M 817/411 kept 13598/6802 unheld 47.2; B64 1092.802M 817/411 kept 13598/6802 unheld 64.2; B16 1095.501M 818/411 kept 8897/6802 unheld 41.9
+    release:messages: main 26.904M 817/411 kept 13598/6802 unheld 47.2; A 26.904M 817/411 kept 13598/6802 unheld 47.2; B64 26.904M 817/411 kept 13598/6802 unheld 64.2; B16 26.905M 818/411 kept 8897/6802 unheld 41.9
+    update:orders: main 1154.382M 0/0 kept 13598/6802 unheld 47.2; A 1154.352M 0/0 kept 13598/6802 unheld 47.2; B64 1154.286M 0/0 kept 13598/6802 unheld 64.1; B16 1241.917M 6029/0 kept 13582/6802 unheld 64.0
+    release:orders: main 18.058M 0/0 kept 13598/6802 unheld 47.2; A 18.071M 0/0 kept 13598/6802 unheld 47.2; B64 18.055M 0/0 kept 13598/6802 unheld 64.1; B16 17.672M 6029/0 kept 13582/6802 unheld 64.0
+    update:messages-again: main 1012.716M 0/0 kept 13598/6802 unheld 47.2; A 1012.761M 0/0 kept 13598/6802 unheld 47.2; B64 1012.652M 0/0 kept 13598/6802 unheld 64.2; B16 1046.569M 761/354 kept 13582/6802 unheld 64.1
+    release:messages-again: main 29.928M 0/0 kept 13598/6802 unheld 47.2; A 29.626M 0/0 kept 13598/6802 unheld 47.2; B64 34.883M 0/0 kept 13598/6802 unheld 64.2; B16 29.573M 761/354 kept 13582/6802 unheld 64.1
+    update:orders-again: main 1114.430M 0/0 kept 13598/6802 unheld 47.2; A 1114.962M 0/0 kept 13598/6802 unheld 47.2; B64 1110.924M 0/0 kept 13598/6802 unheld 64.1; B16 1552.181M 11840/4731 kept 13582/6802 unheld 64.0
+    release:orders-again: main 17.078M 0/0 kept 13598/6802 unheld 47.2; A 15.990M 0/0 kept 13598/6802 unheld 47.2; B64 16.922M 0/0 kept 13598/6802 unheld 64.1; B16 15.004M 11840/4731 kept 13582/6802 unheld 64.0
+    teardown: main 150.179M 0/0 kept 0/0 unheld 0.0; A 151.220M 0/0 kept 0/0 unheld 0.0; B64 150.465M 0/0 kept 0/0 unheld 0.0; B16 152.765M 0/0 kept 0/0 unheld 0.0
+scroll: main/main 0.0 bp
+  main: total 153.672M; worst step update:scroll-two-thirds 0.122M; VmHWM 231.4 MiB; most unheld 30.3 MiB (indirect 0.0)
+  A: total 153.671M; A-main -0.001M (-0.0 bp), without teardown +0.000M; worst step update:scroll-top 0.122M; VmHWM 230.2 MiB; most unheld 30.3 MiB (indirect 0.0)
+  B64: total 153.694M; B64-main +0.022M (+1.4 bp), without teardown +0.000M; worst step update:scroll-top 0.122M; VmHWM 232.5 MiB; most unheld 30.3 MiB (indirect 16.1)
+  B16: total 140.813M; B16-main -12.859M (-836.8 bp), without teardown +0.000M; worst step update:scroll-top 0.122M; VmHWM 232.5 MiB; most unheld 12.0 MiB (indirect 6.4)
+    update:idle: main 0.025M 0/0 kept 12781/6391 unheld 30.3; A 0.025M 0/0 kept 12781/6391 unheld 30.3; B64 0.025M 0/0 kept 12781/6391 unheld 30.3; B16 0.025M 0/0 kept 8924/6391 unheld 12.0
+    release:idle: main 0.001M 0/0 kept 12781/6391 unheld 30.3; A 0.001M 0/0 kept 12781/6391 unheld 30.3; B64 0.001M 0/0 kept 12781/6391 unheld 30.3; B16 0.001M 0/0 kept 8924/6391 unheld 12.0
+    update:scroll-third: main 0.113M 0/0 kept 12781/6391 unheld 30.3; A 0.113M 0/0 kept 12781/6391 unheld 30.3; B64 0.113M 0/0 kept 12781/6391 unheld 30.3; B16 0.112M 0/0 kept 8924/6391 unheld 12.0
+    release:scroll-third: main 0.001M 0/0 kept 12781/6391 unheld 30.3; A 0.001M 0/0 kept 12781/6391 unheld 30.3; B64 0.001M 0/0 kept 12781/6391 unheld 30.3; B16 0.001M 0/0 kept 8924/6391 unheld 12.0
+    update:scroll-two-thirds: main 0.122M 0/0 kept 12781/6391 unheld 30.3; A 0.122M 0/0 kept 12781/6391 unheld 30.3; B64 0.122M 0/0 kept 12781/6391 unheld 30.3; B16 0.122M 0/0 kept 8924/6391 unheld 12.0
+    release:scroll-two-thirds: main 0.001M 0/0 kept 12781/6391 unheld 30.3; A 0.001M 0/0 kept 12781/6391 unheld 30.3; B64 0.001M 0/0 kept 12781/6391 unheld 30.3; B16 0.001M 0/0 kept 8924/6391 unheld 12.0
+    update:scroll-top: main 0.122M 0/0 kept 12781/6391 unheld 30.3; A 0.122M 0/0 kept 12781/6391 unheld 30.3; B64 0.122M 0/0 kept 12781/6391 unheld 30.3; B16 0.122M 0/0 kept 8924/6391 unheld 12.0
+    release:scroll-top: main 0.001M 0/0 kept 12781/6391 unheld 30.3; A 0.001M 0/0 kept 12781/6391 unheld 30.3; B64 0.001M 0/0 kept 12781/6391 unheld 30.3; B16 0.001M 0/0 kept 8924/6391 unheld 12.0
+    teardown: main 153.289M 0/0 kept 0/0 unheld 0.0; A 153.289M 0/0 kept 0/0 unheld 0.0; B64 153.311M 0/0 kept 0/0 unheld 0.0; B16 140.430M 0/0 kept 0/0 unheld 0.0
+rewrap: main/main 0.2 bp
+  main: total 851.650M; worst step update:narrowed 277.758M; VmHWM 256.9 MiB; most unheld 30.3 MiB (indirect 0.0)
+  A: total 851.660M; A-main +0.009M (+0.1 bp), without teardown -0.008M; worst step update:narrowed 277.728M; VmHWM 257.0 MiB; most unheld 30.3 MiB (indirect 0.0)
+  B64: total 851.697M; B64-main +0.047M (+0.6 bp), without teardown +0.003M; worst step update:narrowed 277.685M; VmHWM 256.8 MiB; most unheld 30.3 MiB (indirect 16.2)
+  B16: total 838.844M; B16-main -12.807M (-150.4 bp), without teardown +0.117M; worst step update:narrowed 278.423M; VmHWM 245.5 MiB; most unheld 12.0 MiB (indirect 6.4)
+    update:narrowed: main 277.758M 8/0 kept 12789/6391 unheld 30.3; A 277.728M 8/0 kept 12789/6391 unheld 30.3; B64 277.685M 8/0 kept 12789/6391 unheld 30.3; B16 278.423M 8/0 kept 8932/6391 unheld 12.0
+    release:narrowed: main 0.001M 8/0 kept 12789/6391 unheld 30.3; A 0.001M 8/0 kept 12789/6391 unheld 30.3; B64 0.001M 8/0 kept 12789/6391 unheld 30.3; B16 0.001M 8/0 kept 8932/6391 unheld 12.0
+    update:widened: main 206.985M 0/0 kept 12789/6391 unheld 30.3; A 206.987M 0/0 kept 12789/6391 unheld 30.3; B64 206.988M 0/0 kept 12789/6391 unheld 30.3; B16 206.913M 0/0 kept 8932/6391 unheld 12.0
+    release:widened: main 0.001M 0/0 kept 12789/6391 unheld 30.3; A 0.001M 0/0 kept 12789/6391 unheld 30.3; B64 0.001M 0/0 kept 12789/6391 unheld 30.3; B16 0.001M 0/0 kept 8932/6391 unheld 12.0
+    update:narrowed-again: main 210.302M 0/0 kept 12789/6391 unheld 30.3; A 210.310M 0/0 kept 12789/6391 unheld 30.3; B64 210.308M 0/0 kept 12789/6391 unheld 30.3; B16 209.808M 0/0 kept 8932/6391 unheld 12.0
+    release:narrowed-again: main 0.001M 0/0 kept 12789/6391 unheld 30.3; A 0.001M 0/0 kept 12789/6391 unheld 30.3; B64 0.001M 0/0 kept 12789/6391 unheld 30.3; B16 0.001M 0/0 kept 8932/6391 unheld 12.0
+    teardown: main 156.636M 0/0 kept 0/0 unheld 0.0; A 156.647M 0/0 kept 0/0 unheld 0.0; B64 156.665M 0/0 kept 0/0 unheld 0.0; B16 143.710M 0/0 kept 0/0 unheld 0.0

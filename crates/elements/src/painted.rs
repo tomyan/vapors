@@ -107,6 +107,12 @@ pub struct Painted {
 }
 
 impl Painted {
+    /// The texts it shows, painted or placed unpainted: the count the
+    /// text cache judges a shrink by.
+    pub(crate) fn shown_texts(&self) -> usize {
+        self.slabs.texts.live() + self.unpainted.texts()
+    }
+
     /// Each per-slot list it keeps: name, length, capacity (the growth
     /// test, `slot_list_document_tests.rs`, reads these alone).
     #[cfg(test)]

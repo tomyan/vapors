@@ -1,0 +1,139 @@
+diff --git a/crates/elements/src/layout/text_budget.rs b/crates/elements/src/layout/text_budget.rs
+index 35f056b5..9e8af911 100644
+--- a/crates/elements/src/layout/text_budget.rs
++++ b/crates/elements/src/layout/text_budget.rs
+@@ -135,21 +135,6 @@ impl Budget {
+         None
+     }
+ 
+-    /// E605 (private trial): the trim to run once this update's paint,
+-    /// showing `shown`, is kept. A paint that hides text by the shrink
+-    /// rule (see [`Self::hidden`]) before any update has seen the shrink
+-    /// trims unheld text to a quarter of the cap at once (16 MiB at the
+-    /// 64 MiB cap), so nothing the app allocates after this update comes
+-    /// before it; held text is never taken. The next update still sees
+-    /// the shrink, and its shrink trim still comes GRACE updates later.
+-    pub(crate) fn painted(&self, shown: usize) -> Option<Trim> {
+-        (self.shrink_seen.is_none() && self.hidden(shown)).then_some(Trim {
+-            since: self.update,
+-            target: self.cap / 4,
+-            then_cap: false,
+-        })
+-    }
+-
+     /// E592 (private experiment): whether text a shrink hid is kept,
+     /// the last paint having shown `shown`: under half of the most shown
+     /// since the last shrink trim, the rule the next update judges a
+@@ -204,7 +189,3 @@ mod tests;
+ #[cfg(test)]
+ #[path = "text_budget_release_tests.rs"]
+ mod release_tests;
+-
+-#[cfg(test)]
+-#[path = "text_budget_painted_tests.rs"]
+-mod painted_tests;
+diff --git a/crates/elements/src/layout/text_cache_release.rs b/crates/elements/src/layout/text_cache_release.rs
+index 6574e0ee..d2cbf1e2 100644
+--- a/crates/elements/src/layout/text_cache_release.rs
++++ b/crates/elements/src/layout/text_cache_release.rs
+@@ -1,8 +1,6 @@
+ //! E592 (private experiment): what an idle app's release reads and
+ //! runs on the text cache: hidden text kept, the release, and the
+-//! updates that did text work (`worked`: those before this one). E605
+-//! (private trial): the trim of hidden text when the paint that hid it
+-//! is kept.
++//! updates that did text work (`worked`: those before this one).
+ 
+ use super::TextCache;
+ 
+@@ -19,13 +17,6 @@ impl TextCache {
+         self.trim(trim);
+     }
+ 
+-    /// E605: this update's paint, showing `shown` texts, is kept: the
+-    /// budget's trim for a paint that hides text, if it calls for one.
+-    pub(crate) fn painted(&mut self, shown: usize) {
+-        let trim = self.budget.painted(shown);
+-        self.trim(trim);
+-    }
+-
+     /// E592: the updates so far, this one included, that built or
+     /// shaped text: an edit that changes text does; a frame whose update
+     /// finds all its text kept (a hover, the frame at a deadline) does not.
+@@ -37,7 +28,3 @@ impl TextCache {
+ #[cfg(test)]
+ #[path = "text_cache_release_tests.rs"]
+ mod tests;
+-
+-#[cfg(test)]
+-#[path = "text_cache_painted_tests.rs"]
+-mod painted_tests;
+diff --git a/crates/elements/src/text_release.rs b/crates/elements/src/text_release.rs
+index acead833..9c2da717 100644
+--- a/crates/elements/src/text_release.rs
++++ b/crates/elements/src/text_release.rs
+@@ -1,39 +1,28 @@
+-//! E592 (private experiment): what an idle app needs to release text a
+-//! shrink hid once input settles (`vapors-app`'s `text_settle`).
++//! E592 job 3 arm file: main's and C's text caches have no idle release;
++//! these answer as a cache that never keeps hidden text, so the harness's
++//! expiry step is an update with nothing changed and no release.
+ 
+ use crate::document::Document;
+ use crate::painted::Painted;
+ 
+ impl Document {
+-    /// E592: whether the text cache keeps text a shrink hid, the last
+-    /// paint having shown what it shows.
+-    #[doc(hidden)]
++    /// Never: this arm's cache has no idle release.
+     #[must_use]
+     pub fn hidden_text_kept(&self) -> bool {
+-        self.texts.hidden_kept(shown_texts(self.painted.as_ref()))
++        false
+     }
+ 
+-    /// E592: frees the text cache's unheld text the last update did not
+-    /// ask for, when it keeps text a shrink hid; nothing otherwise. Marks
+-    /// nothing changed: the paint holds what it shows.
+-    #[doc(hidden)]
+-    pub fn release_hidden_text(&mut self) {
+-        let shown = shown_texts(self.painted.as_ref());
+-        self.texts.release_hidden(shown);
+-    }
++    /// Nothing: this arm's cache has no idle release.
++    pub fn release_hidden_text(&mut self) {}
+ 
+-    /// E592: the updates so far that built or shaped text, so a caller
+-    /// can tell whether text changed since it last looked. Every frame
+-    /// runs an update; one that finds all its text kept is not counted.
+-    #[doc(hidden)]
++    /// Zero: this arm's cache does not count text work.
+     #[must_use]
+     pub fn text_work_updates(&self) -> u64 {
+-        self.texts.work_updates()
++        0
+     }
+ }
+ 
+-/// The texts `painted` shows, painted or placed unpainted: the count the
+-/// text cache's shrink is judged on.
++/// The texts `painted` shows (unchanged from the head).
+ pub(crate) fn shown_texts(painted: Option<&Painted>) -> usize {
+     painted.map_or(0, |painted| {
+         painted.slabs.texts.live() + painted.unpainted.texts()
+diff --git a/crates/elements/src/update.rs b/crates/elements/src/update.rs
+index 3ce7a9c2..051786e8 100644
+--- a/crates/elements/src/update.rs
++++ b/crates/elements/src/update.rs
+@@ -115,10 +115,6 @@ impl Document {
+         self.changes.since_update = false;
+         self.settle.due = true;
+         self.rehover_in(&painted);
+-        // E605: the last paint is dropped, so text it alone held is
+-        // unheld now; the trim runs before this update returns
+-        self.texts
+-            .painted(crate::text_release::shown_texts(Some(&painted)));
+         self.painted.insert(painted)
+     }
+ 

@@ -1,0 +1,28 @@
+competing-large: main/main 0.0 bp
+  main: total 3670.306M; worst step update:clear 1465.964M; VmHWM 343.0 MiB; most unheld (estimate) 44.3 MiB
+  C: total 3637.569M; C-main -32.737M (-89.2 bp), without teardown -32.702M; worst step update:clear 1465.360M; VmHWM 342.0 MiB; most unheld (estimate) 44.2 MiB
+  A/A M2-M: total -0.001M, without teardown -0.008M; VmHWM +1.9 MiB
+    update:zqxjv: main 272.521M 1/1 kept 12782/6392 unheld 44.3; C 272.557M 1/1 kept 12782/6392 unheld 44.2; C-main +0.036M, M2-M -0.009M
+    release:zqxjv: main 28.143M 1/1 kept 12782/6392 unheld 44.3; C 28.146M 1/1 kept 12782/6392 unheld 44.2; C-main +0.002M, M2-M +0.002M
+    update:update: main 69.405M 0/0 kept 46/6 unheld 0.0; C 4.287M 0/0 kept 12782/6392 unheld 44.2; C-main -65.117M, M2-M +0.024M
+    release:update: main 0.001M 0/0 kept 46/6 unheld 0.0; C 0.001M 0/0 kept 12782/6392 unheld 44.2; C-main +0.000M, M2-M +0.000M
+    update:load: main 1356.860M 0/0 kept 46/6 unheld 0.0; C 1366.392M 0/0 kept 12782/6392 unheld 44.2; C-main +9.532M, M2-M -0.059M
+    release:load: main 0.001M 0/0 kept 46/6 unheld 0.0; C 0.001M 0/0 kept 12782/6392 unheld 44.2; C-main +0.000M, M2-M +0.000M
+    update:load-update: main 0.415M 0/0 kept 46/6 unheld 0.0; C 0.415M 0/0 kept 12782/6392 unheld 44.2; C-main +0.000M, M2-M -0.000M
+    release:load-update: main 0.001M 0/0 kept 46/6 unheld 0.0; C 0.001M 0/0 kept 12782/6392 unheld 44.2; C-main +0.000M, M2-M +0.000M
+    update:hold: main 0.415M 0/0 kept 46/6 unheld 0.0; C 0.398M 0/0 kept 12782/6392 unheld 44.2; C-main -0.016M, M2-M +0.008M
+    release:hold: main 0.001M 0/0 kept 46/6 unheld 0.0; C 0.001M 0/0 kept 12782/6392 unheld 44.2; C-main +0.000M, M2-M +0.000M
+    update:trim: main 0.398M 0/0 kept 46/6 unheld 0.0; C 50.470M 0/0 kept 46/46 unheld 0.0; C-main +50.072M, M2-M +0.000M
+    release:trim: main 0.001M 0/0 kept 46/6 unheld 0.0; C 0.001M 0/0 kept 46/46 unheld 0.0; C-main +0.000M, M2-M +0.000M
+    update:drop: main 334.834M 0/0 kept 46/6 unheld 0.0; C 308.241M 0/0 kept 46/46 unheld 0.0; C-main -26.593M, M2-M -0.001M
+    release:drop: main 0.001M 0/0 kept 46/6 unheld 0.0; C 0.001M 0/0 kept 46/46 unheld 0.0; C-main +0.000M, M2-M +0.000M
+    update:clear: main 1465.964M 12690/6346 kept 12736/6346 unheld 43.9; C 1465.360M 12690/6346 kept 12736/6392 unheld 43.7; C-main -0.604M, M2-M +0.009M
+    release:clear: main 0.001M 12690/6346 kept 12736/6346 unheld 43.9; C 0.001M 12690/6346 kept 12736/6392 unheld 43.7; C-main +0.000M, M2-M +0.000M
+    teardown: main 141.318M 0/0 kept 0/0 unheld 0.0; C 141.280M 0/0 kept 0/0 unheld 0.0; C-main -0.038M, M2-M -0.006M
+per round, M against M2 over all sequences (bp of M), with load and busy processes before the round:
+  round 1: -0.2 bp; 10.82 11.68 10.70
+  round 2: +0.1 bp; 8.02 10.79 10.44
+  round 3: +0.3 bp; 6.25 9.99 10.18
+  round 4: -0.8 bp; 5.97 9.41 9.98
+  round 5: +0.1 bp; 6.10 9.00 9.82
+  round 6: +0.0 bp; 5.21 8.40 9.57

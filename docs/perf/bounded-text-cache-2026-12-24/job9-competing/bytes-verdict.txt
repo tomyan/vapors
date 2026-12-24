@@ -1,0 +1,84 @@
+alternating (64M cap, 3 processes per arm):
+  largest spread within an arm (max - min over its processes): live M 0 B at Update("olivia-1"), M2 12544 B at Update("clear"), C 12544 B at Update("clear"); VmRSS M 1.5 MiB at Update("olivia-4"), M2 1.3 MiB at Update("olivia-1"), C 2.5 MiB at Update("olivia-4")
+  live: main peak 192.9 MiB, C peak 192.9 MiB; C-main largest +43.1 MiB at Update("felix-1") (M2-M there +0.0), at the end +0.0 MiB (M2-M -0.0); largest |M2-M| 0.0 MiB
+  VmRSS: main peak 250.0 MiB, C peak 252.3 MiB; C-main largest +2.2 MiB at Update("olivia-6") (M2-M there -0.4), at the end +2.2 MiB (M2-M -0.4); largest |M2-M| 0.4 MiB
+    Update("olivia-1"): live main 183.9, C-main -0.1, M2-M +0.0; VmRSS main 249.4, C-main +1.5, M2-M -0.4 MiB
+    Release("olivia-1"): live main 177.0, C-main -0.1, M2-M +0.0; VmRSS main 249.4, C-main +1.5, M2-M -0.4 MiB
+    Update("felix-1"): live main 134.1, C-main +43.1, M2-M +0.0; VmRSS main 250.0, C-main +1.5, M2-M -0.4 MiB
+    Release("felix-1"): live main 133.6, C-main +43.1, M2-M +0.0; VmRSS main 250.0, C-main +1.5, M2-M -0.4 MiB
+    Update("olivia-2"): live main 136.1, C-main +41.1, M2-M +0.0; VmRSS main 250.0, C-main +1.5, M2-M -0.4 MiB
+    Release("olivia-2"): live main 135.6, C-main +41.1, M2-M +0.0; VmRSS main 250.0, C-main +1.5, M2-M -0.4 MiB
+    Update("felix-2"): live main 136.1, C-main +41.1, M2-M +0.0; VmRSS main 250.0, C-main +1.5, M2-M -0.4 MiB
+    Release("felix-2"): live main 135.6, C-main +41.1, M2-M +0.0; VmRSS main 250.0, C-main +1.5, M2-M -0.4 MiB
+    Update("olivia-3"): live main 136.1, C-main +41.1, M2-M +0.0; VmRSS main 250.0, C-main +1.5, M2-M -0.4 MiB
+    Release("olivia-3"): live main 135.6, C-main +41.1, M2-M +0.0; VmRSS main 250.0, C-main +1.5, M2-M -0.4 MiB
+    Update("felix-3"): live main 136.1, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.1, M2-M -0.4 MiB
+    Release("felix-3"): live main 135.6, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.1, M2-M -0.4 MiB
+    Update("olivia-4"): live main 136.1, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.1, M2-M -0.4 MiB
+    Release("olivia-4"): live main 135.6, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.1, M2-M -0.4 MiB
+    Update("felix-4"): live main 136.1, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Release("felix-4"): live main 135.6, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Update("olivia-5"): live main 136.1, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Release("olivia-5"): live main 135.6, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Update("felix-5"): live main 136.1, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Release("felix-5"): live main 135.6, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Update("olivia-6"): live main 136.1, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Release("olivia-6"): live main 135.6, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Update("felix-6"): live main 136.1, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Release("felix-6"): live main 135.6, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Update("olivia-7"): live main 136.1, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Release("olivia-7"): live main 135.6, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Update("felix-7"): live main 136.1, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Release("felix-7"): live main 135.6, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Update("olivia-8"): live main 136.1, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Release("olivia-8"): live main 135.6, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Update("felix-8"): live main 136.1, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Release("felix-8"): live main 135.6, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Update("olivia-9"): live main 136.1, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Release("olivia-9"): live main 135.6, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Update("felix-9"): live main 136.1, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Release("felix-9"): live main 135.6, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Update("olivia-10"): live main 136.1, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Release("olivia-10"): live main 135.6, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Update("felix-10"): live main 136.1, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Release("felix-10"): live main 135.6, C-main +0.1, M2-M +0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Update("clear"): live main 192.9, C-main +0.0, M2-M -0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+    Release("clear"): live main 192.9, C-main +0.0, M2-M -0.0; VmRSS main 250.0, C-main +2.2, M2-M -0.4 MiB
+partial-updates (64M cap, 3 processes per arm):
+  largest spread within an arm (max - min over its processes): live M 0 B at Update("olivia"), M2 0 B at Update("olivia"), C 12544 B at Update("clear"); VmRSS M 0.4 MiB at Update("olivia"), M2 3.6 MiB at Update("olivia"), C 3.5 MiB at Update("clear")
+  live: main peak 192.6 MiB, C peak 193.7 MiB; C-main largest +46.1 MiB at Update("idle-1") (M2-M there +0.0), at the end +1.1 MiB (M2-M +0.0); largest |M2-M| 0.0 MiB
+  VmRSS: main peak 250.6 MiB, C peak 252.5 MiB; C-main largest +2.0 MiB at Release("olivia") (M2-M there +1.0), at the end +1.9 MiB (M2-M +1.0); largest |M2-M| 1.0 MiB
+    Update("olivia"): live main 183.9, C-main -0.1, M2-M +0.0; VmRSS main 248.6, C-main +1.9, M2-M +1.0 MiB
+    Release("olivia"): live main 177.0, C-main -0.1, M2-M +0.0; VmRSS main 248.6, C-main +2.0, M2-M +1.0 MiB
+    Update("idle-1"): live main 130.7, C-main +46.1, M2-M +0.0; VmRSS main 248.6, C-main +2.0, M2-M +1.0 MiB
+    Release("idle-1"): live main 130.7, C-main +46.1, M2-M +0.0; VmRSS main 248.6, C-main +2.0, M2-M +1.0 MiB
+    Update("idle-2"): live main 130.7, C-main +46.1, M2-M +0.0; VmRSS main 248.6, C-main +2.0, M2-M +1.0 MiB
+    Release("idle-2"): live main 130.7, C-main +46.1, M2-M +0.0; VmRSS main 248.6, C-main +2.0, M2-M +1.0 MiB
+    Update("idle-3"): live main 130.7, C-main +46.1, M2-M +0.0; VmRSS main 248.6, C-main +2.0, M2-M +1.0 MiB
+    Release("idle-3"): live main 130.7, C-main +46.1, M2-M +0.0; VmRSS main 248.6, C-main +2.0, M2-M +1.0 MiB
+    Update("idle-4"): live main 130.7, C-main +46.1, M2-M +0.0; VmRSS main 248.6, C-main +2.0, M2-M +1.0 MiB
+    Release("idle-4"): live main 130.7, C-main +46.1, M2-M +0.0; VmRSS main 248.6, C-main +2.0, M2-M +1.0 MiB
+    Update("idle-5"): live main 130.7, C-main +1.1, M2-M +0.0; VmRSS main 248.6, C-main +2.0, M2-M +1.0 MiB
+    Release("idle-5"): live main 130.7, C-main +1.1, M2-M +0.0; VmRSS main 248.6, C-main +2.0, M2-M +1.0 MiB
+    Update("idle-6"): live main 130.7, C-main +1.1, M2-M +0.0; VmRSS main 248.6, C-main +2.0, M2-M +1.0 MiB
+    Release("idle-6"): live main 130.7, C-main +1.1, M2-M +0.0; VmRSS main 248.6, C-main +2.0, M2-M +1.0 MiB
+    Update("clear"): live main 192.6, C-main +1.1, M2-M +0.0; VmRSS main 250.6, C-main +1.9, M2-M +1.0 MiB
+    Release("clear"): live main 192.6, C-main +1.1, M2-M +0.0; VmRSS main 250.6, C-main +1.9, M2-M +1.0 MiB
+competing (64M cap, 3 processes per arm):
+  largest spread within an arm (max - min over its processes): live M 124364 B at Update("clear"), M2 218480 B at Update("messages"), C 147040 B at Update("messages"); VmRSS M 0.4 MiB at Update("clear"), M2 1.5 MiB at Update("clear"), C 3.4 MiB at Update("clear")
+  live: main peak 195.1 MiB, C peak 198.6 MiB; C-main largest +50.1 MiB at Update("focus") (M2-M there -0.0), at the end +3.4 MiB (M2-M +0.0); largest |M2-M| 0.0 MiB
+  VmRSS: main peak 270.0 MiB, C peak 269.2 MiB; C-main largest -1.3 MiB at Update("zqxjv") (M2-M there -1.0), at the end -0.8 MiB (M2-M -1.0); largest |M2-M| 1.0 MiB
+    Update("zqxjv"): live main 180.9, C-main -0.1, M2-M +0.0; VmRSS main 251.1, C-main -1.3, M2-M -1.0 MiB
+    Release("zqxjv"): live main 173.5, C-main -0.1, M2-M +0.0; VmRSS main 251.1, C-main -1.3, M2-M -1.0 MiB
+    Update("update"): live main 125.1, C-main +47.0, M2-M +0.0; VmRSS main 251.1, C-main -1.3, M2-M -1.0 MiB
+    Release("update"): live main 125.1, C-main +47.0, M2-M +0.0; VmRSS main 251.1, C-main -1.3, M2-M -1.0 MiB
+    Update("messages"): live main 146.0, C-main +47.0, M2-M -0.0; VmRSS main 269.4, C-main -0.7, M2-M -1.0 MiB
+    Release("messages"): live main 145.7, C-main +47.0, M2-M -0.0; VmRSS main 269.2, C-main -0.7, M2-M -1.0 MiB
+    Update("messages-update"): live main 145.4, C-main +47.0, M2-M -0.0; VmRSS main 269.2, C-main -0.7, M2-M -1.0 MiB
+    Release("messages-update"): live main 145.4, C-main +47.0, M2-M -0.0; VmRSS main 269.2, C-main -0.7, M2-M -1.0 MiB
+    Update("orders"): live main 135.8, C-main +46.9, M2-M -0.0; VmRSS main 269.2, C-main -0.7, M2-M -1.0 MiB
+    Release("orders"): live main 131.3, C-main +46.9, M2-M -0.0; VmRSS main 269.2, C-main -0.7, M2-M -1.0 MiB
+    Update("focus"): live main 127.9, C-main +50.1, M2-M -0.0; VmRSS main 269.2, C-main -0.7, M2-M -1.0 MiB
+    Release("focus"): live main 127.9, C-main +50.1, M2-M -0.0; VmRSS main 269.2, C-main -0.7, M2-M -1.0 MiB
+    Update("clear"): live main 195.1, C-main +3.4, M2-M +0.0; VmRSS main 270.0, C-main -0.8, M2-M -1.0 MiB
+    Release("clear"): live main 195.1, C-main +3.4, M2-M +0.0; VmRSS main 270.0, C-main -0.8, M2-M -1.0 MiB

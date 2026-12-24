@@ -1,0 +1,100 @@
+competing-large (3 processes per arm, main thread):
+  overlap check passed: from the hiding update through the hold C keeps 44.2 MiB unheld (estimate), D 16.0; main under 1% of C's; C and D under a tenth of it at the trim
+  fresh pages per part (minor faults x 4 KiB, MiB, medians): Release("zqxjv") M 0.0 M2 0.0 C 0.0 D 0.0; Update("update") M 0.0 M2 0.0 C 0.0 D 0.0; Release("update") M 0.0 M2 0.0 C 0.0 D 0.0; Update("load") M 3.3 M2 3.3 C 48.8 D 16.1; Release("load") M 0.0 M2 0.0 C 0.0 D 0.0; Update("load-update") M 0.0 M2 0.0 C 0.0 D 0.0; Release("load-update") M 0.0 M2 0.0 C 0.0 D 0.0; Update("hold") M 0.0 M2 0.0 C 0.0 D 0.0; Release("hold") M 0.0 M2 0.0 C 0.0 D 0.0; Update("trim") M 0.0 M2 0.0 C 0.0 D 0.0; Release("trim") M 0.0 M2 0.0 C 0.0 D 0.0; Update("drop") M 0.0 M2 0.0 C 0.0 D 0.0; Release("drop") M 0.0 M2 0.0 C 0.0 D 0.0; Update("clear") M 0.0 M2 0.0 C 0.0 D 0.0; Release("clear") M 0.0 M2 0.0 C 0.0 D 0.0; Teardown M 0.0 M2 0.0 C 0.0 D 0.0
+  AnonHugePages through the hold and at the teardown (KiB, medians; the teardown not checked): M 36864/2048 M2 38912/4096 C 40960/4096 D 38912/2048
+  [heap] at the load (KiB, medians): M 151200 M2 151208 C 196848 D 163364
+  largest live spread within an arm: M 0.01 MiB, M2 0.02 MiB, C 0.01 MiB, D 0.01 MiB
+  live largest at a part boundary (MiB): M 205.1, M2 205.1, C 252.1, D 222.1
+  largest VmRSS spread within an arm: M 1.25 MiB, M2 1.26 MiB, C 1.55 MiB, D 1.30 MiB
+  VmRSS largest at a part boundary (MiB): M 250.2, M2 250.7, C 297.0, D 263.2
+    Update("zqxjv"): live main 180.9 MiB (C-main -0.1, D-main -30.1, D-C -30.0, M2-M +0.0); VmRSS main 246.9 MiB (C-main +1.3, D-main +0.2, D-C -1.1, M2-M +0.5)
+    Release("zqxjv"): live main 173.5 MiB (C-main -0.1, D-main -30.1, D-C -30.0, M2-M +0.0); VmRSS main 246.9 MiB (C-main +1.3, D-main +0.2, D-C -1.1, M2-M +0.5)
+    Update("update"): live main 125.1 MiB (C-main +47.0, D-main +17.0, D-C -30.0, M2-M -0.0); VmRSS main 246.9 MiB (C-main +1.3, D-main +0.2, D-C -1.1, M2-M +0.5)
+    Release("update"): live main 125.1 MiB (C-main +47.0, D-main +17.0, D-C -30.0, M2-M -0.0); VmRSS main 246.9 MiB (C-main +1.3, D-main +0.2, D-C -1.1, M2-M +0.5)
+    Update("load"): live main 205.1 MiB (C-main +47.0, D-main +17.0, D-C -30.0, M2-M +0.0); VmRSS main 250.2 MiB (C-main +46.8, D-main +13.0, D-C -33.8, M2-M +0.5)
+    Release("load"): live main 205.1 MiB (C-main +47.0, D-main +17.0, D-C -30.0, M2-M +0.0); VmRSS main 250.2 MiB (C-main +46.8, D-main +13.0, D-C -33.8, M2-M +0.5)
+    Update("load-update"): live main 205.1 MiB (C-main +47.0, D-main +17.0, D-C -30.0, M2-M -0.0); VmRSS main 250.2 MiB (C-main +46.8, D-main +13.0, D-C -33.8, M2-M +0.5)
+    Release("load-update"): live main 205.1 MiB (C-main +47.0, D-main +17.0, D-C -30.0, M2-M -0.0); VmRSS main 250.2 MiB (C-main +46.8, D-main +13.0, D-C -33.8, M2-M +0.5)
+    Update("hold"): live main 205.1 MiB (C-main +47.0, D-main +17.0, D-C -30.0, M2-M +0.0); VmRSS main 250.2 MiB (C-main +46.8, D-main +13.0, D-C -33.8, M2-M +0.5)
+    Release("hold"): live main 205.1 MiB (C-main +47.0, D-main +17.0, D-C -30.0, M2-M +0.0); VmRSS main 250.2 MiB (C-main +46.8, D-main +13.0, D-C -33.8, M2-M +0.5)
+    Update("trim"): live main 205.1 MiB (C-main +0.0, D-main +0.0, D-C +0.0, M2-M +0.0); VmRSS main 250.2 MiB (C-main +46.8, D-main +13.0, D-C -33.8, M2-M +0.5)
+    Release("trim"): live main 205.1 MiB (C-main +0.0, D-main +0.0, D-C +0.0, M2-M +0.0); VmRSS main 250.2 MiB (C-main +46.8, D-main +13.0, D-C -33.8, M2-M +0.5)
+    Update("drop"): live main 125.0 MiB (C-main +0.0, D-main +0.0, D-C +0.0, M2-M +0.0); VmRSS main 250.2 MiB (C-main +46.8, D-main +13.0, D-C -33.8, M2-M +0.5)
+    Release("drop"): live main 125.0 MiB (C-main +0.0, D-main +0.0, D-C +0.0, M2-M +0.0); VmRSS main 250.2 MiB (C-main +46.8, D-main +13.0, D-C -33.8, M2-M +0.5)
+    Update("clear"): live main 192.6 MiB (C-main +0.1, D-main +0.1, D-C +0.0, M2-M +0.0); VmRSS main 250.2 MiB (C-main -2.3, D-main +13.0, D-C +15.3, M2-M +0.5)
+    Release("clear"): live main 192.6 MiB (C-main +0.1, D-main +0.1, D-C +0.0, M2-M +0.0); VmRSS main 250.2 MiB (C-main -2.3, D-main +13.0, D-C +15.3, M2-M +0.5)
+    Teardown: live main 9.9 MiB (C-main -0.0, D-main -0.0, D-C +0.0, M2-M +0.0); VmRSS main 162.2 MiB (C-main -2.6, D-main +12.7, D-C +15.3, M2-M +0.8)
+immediate (3 processes per arm, main thread):
+  largest live spread within an arm: M 0.00 MiB, M2 0.00 MiB, C 0.00 MiB, D 0.00 MiB
+  live largest at a part boundary (MiB): M 192.6, M2 192.6, C 192.7, D 193.5
+  largest VmRSS spread within an arm: M 2.48 MiB, M2 1.14 MiB, C 2.25 MiB, D 1.83 MiB
+  VmRSS largest at a part boundary (MiB): M 246.8, M2 246.7, C 247.0, D 246.6
+    Update("z"): live main 180.9 MiB (C-main -0.1, D-main -30.1, D-C -30.0, M2-M +0.0); VmRSS main 246.7 MiB (C-main +0.2, D-main -0.2, D-C -0.4, M2-M -0.1)
+    Release("z"): live main 173.5 MiB (C-main -0.1, D-main -30.1, D-C -30.0, M2-M +0.0); VmRSS main 246.7 MiB (C-main +0.2, D-main -0.2, D-C -0.4, M2-M -0.1)
+    Update("clear"): live main 192.6 MiB (C-main +0.1, D-main +0.9, D-C +0.8, M2-M +0.0); VmRSS main 246.8 MiB (C-main +0.2, D-main -0.2, D-C -0.4, M2-M -0.1)
+    Release("clear"): live main 192.6 MiB (C-main +0.1, D-main +0.9, D-C +0.8, M2-M +0.0); VmRSS main 246.8 MiB (C-main +0.2, D-main -0.2, D-C -0.4, M2-M -0.1)
+    Teardown: live main 9.9 MiB (C-main -0.0, D-main -0.0, D-C +0.0, M2-M +0.0); VmRSS main 159.7 MiB (C-main -0.7, D-main -0.9, D-C -0.1, M2-M -0.8)
+late (3 processes per arm, main thread):
+  largest live spread within an arm: M 0.01 MiB, M2 0.01 MiB, C 0.01 MiB, D 0.01 MiB
+  live largest at a part boundary (MiB): M 192.6, M2 192.6, C 192.7, D 193.5
+  largest VmRSS spread within an arm: M 1.16 MiB, M2 2.54 MiB, C 1.55 MiB, D 2.47 MiB
+  VmRSS largest at a part boundary (MiB): M 246.0, M2 247.3, C 246.0, D 248.1
+    Update("z"): live main 180.9 MiB (C-main -0.1, D-main -30.1, D-C -30.0, M2-M +0.0); VmRSS main 246.0 MiB (C-main -0.1, D-main +2.0, D-C +2.1, M2-M +1.3)
+    Release("z"): live main 173.5 MiB (C-main -0.1, D-main -30.1, D-C -30.0, M2-M +0.0); VmRSS main 246.0 MiB (C-main -0.1, D-main +2.0, D-C +2.1, M2-M +1.3)
+    Update("zq"): live main 125.1 MiB (C-main +47.0, D-main +17.0, D-C -30.0, M2-M +0.0); VmRSS main 246.0 MiB (C-main -0.1, D-main +2.0, D-C +2.1, M2-M +1.3)
+    Release("zq"): live main 125.1 MiB (C-main +47.0, D-main +17.0, D-C -30.0, M2-M +0.0); VmRSS main 246.0 MiB (C-main -0.1, D-main +2.0, D-C +2.1, M2-M +1.3)
+    Update("zqx"): live main 125.0 MiB (C-main +47.0, D-main +17.0, D-C -30.0, M2-M -0.0); VmRSS main 246.0 MiB (C-main -0.1, D-main +2.0, D-C +2.1, M2-M +1.3)
+    Release("zqx"): live main 125.0 MiB (C-main +47.0, D-main +17.0, D-C -30.0, M2-M -0.0); VmRSS main 246.0 MiB (C-main -0.1, D-main +2.0, D-C +2.1, M2-M +1.3)
+    Update("clear"): live main 192.6 MiB (C-main +0.2, D-main +0.9, D-C +0.8, M2-M +0.0); VmRSS main 246.0 MiB (C-main -0.1, D-main +2.0, D-C +2.1, M2-M +1.3)
+    Release("clear"): live main 192.6 MiB (C-main +0.2, D-main +0.9, D-C +0.8, M2-M +0.0); VmRSS main 246.0 MiB (C-main -0.1, D-main +2.0, D-C +2.1, M2-M +1.3)
+    Teardown: live main 9.9 MiB (C-main -0.0, D-main -0.0, D-C +0.0, M2-M +0.0); VmRSS main 158.9 MiB (C-main -0.0, D-main +0.8, D-C +0.8, M2-M +0.6)
+unrelated (3 processes per arm, main thread):
+  largest live spread within an arm: M 0.01 MiB, M2 0.01 MiB, C 0.00 MiB, D 0.00 MiB
+  live largest at a part boundary (MiB): M 192.8, M2 192.8, C 193.0, D 193.7
+  largest VmRSS spread within an arm: M 1.81 MiB, M2 1.07 MiB, C 2.35 MiB, D 2.35 MiB
+  VmRSS largest at a part boundary (MiB): M 246.2, M2 247.6, C 247.8, D 247.7
+    Update("olivia"): live main 183.9 MiB (C-main -0.1, D-main -28.1, D-C -28.0, M2-M +0.0); VmRSS main 245.6 MiB (C-main +1.6, D-main +1.4, D-C -0.1, M2-M +1.3)
+    Release("olivia"): live main 176.9 MiB (C-main -0.1, D-main -28.1, D-C -28.0, M2-M +0.0); VmRSS main 245.6 MiB (C-main +1.6, D-main +1.4, D-C -0.1, M2-M +1.3)
+    Update("felix"): live main 134.1 MiB (C-main +43.1, D-main +17.0, D-C -26.1, M2-M +0.0); VmRSS main 246.2 MiB (C-main +1.6, D-main +1.4, D-C -0.1, M2-M +1.4)
+    Release("felix"): live main 133.6 MiB (C-main +43.1, D-main +17.0, D-C -26.1, M2-M +0.0); VmRSS main 246.2 MiB (C-main +1.6, D-main +1.4, D-C -0.1, M2-M +1.4)
+    Update("olivia-again"): live main 136.1 MiB (C-main +41.1, D-main +15.9, D-C -25.2, M2-M +0.0); VmRSS main 246.2 MiB (C-main +1.6, D-main +1.5, D-C -0.1, M2-M +1.4)
+    Release("olivia-again"): live main 135.6 MiB (C-main +41.1, D-main +15.9, D-C -25.2, M2-M +0.0); VmRSS main 246.2 MiB (C-main +1.6, D-main +1.5, D-C -0.1, M2-M +1.4)
+    Update("clear"): live main 192.8 MiB (C-main +0.2, D-main +0.8, D-C +0.7, M2-M +0.0); VmRSS main 246.2 MiB (C-main +1.6, D-main +1.5, D-C -0.1, M2-M +1.4)
+    Release("clear"): live main 192.8 MiB (C-main +0.2, D-main +0.8, D-C +0.7, M2-M +0.0); VmRSS main 246.2 MiB (C-main +1.6, D-main +1.5, D-C -0.1, M2-M +1.4)
+    Teardown: live main 9.9 MiB (C-main -0.0, D-main -0.0, D-C +0.0, M2-M +0.0); VmRSS main 160.3 MiB (C-main +0.1, D-main +0.4, D-C +0.3, M2-M +0.3)
+partial-updates (3 processes per arm, main thread):
+  largest live spread within an arm: M 0.01 MiB, M2 0.01 MiB, C 0.00 MiB, D 0.00 MiB
+  live largest at a part boundary (MiB): M 192.6, M2 192.6, C 193.7, D 193.7
+  largest VmRSS spread within an arm: M 0.90 MiB, M2 3.09 MiB, C 1.73 MiB, D 3.46 MiB
+  VmRSS largest at a part boundary (MiB): M 247.4, M2 249.5, C 249.0, D 248.9
+    Update("olivia"): live main 183.9 MiB (C-main -0.1, D-main -28.1, D-C -28.0, M2-M +0.0); VmRSS main 245.4 MiB (C-main +1.5, D-main +1.4, D-C -0.1, M2-M +2.0)
+    Release("olivia"): live main 176.9 MiB (C-main -0.1, D-main -28.1, D-C -28.0, M2-M +0.0); VmRSS main 245.4 MiB (C-main +1.5, D-main +1.4, D-C -0.1, M2-M +2.0)
+    Update("idle-1"): live main 130.7 MiB (C-main +46.1, D-main +18.0, D-C -28.0, M2-M +0.0); VmRSS main 245.4 MiB (C-main +1.5, D-main +1.4, D-C -0.1, M2-M +2.0)
+    Release("idle-1"): live main 130.7 MiB (C-main +46.1, D-main +18.0, D-C -28.0, M2-M +0.0); VmRSS main 245.4 MiB (C-main +1.5, D-main +1.4, D-C -0.1, M2-M +2.0)
+    Update("idle-2"): live main 130.7 MiB (C-main +46.1, D-main +18.0, D-C -28.0, M2-M +0.0); VmRSS main 245.4 MiB (C-main +1.5, D-main +1.4, D-C -0.1, M2-M +2.0)
+    Release("idle-2"): live main 130.7 MiB (C-main +46.1, D-main +18.0, D-C -28.0, M2-M +0.0); VmRSS main 245.4 MiB (C-main +1.5, D-main +1.4, D-C -0.1, M2-M +2.0)
+    Update("idle-3"): live main 130.7 MiB (C-main +46.1, D-main +18.0, D-C -28.0, M2-M +0.0); VmRSS main 245.4 MiB (C-main +1.5, D-main +1.4, D-C -0.1, M2-M +2.0)
+    Release("idle-3"): live main 130.7 MiB (C-main +46.1, D-main +18.0, D-C -28.0, M2-M +0.0); VmRSS main 245.4 MiB (C-main +1.5, D-main +1.4, D-C -0.1, M2-M +2.0)
+    Update("idle-4"): live main 130.7 MiB (C-main +46.1, D-main +18.0, D-C -28.0, M2-M +0.0); VmRSS main 245.4 MiB (C-main +1.5, D-main +1.4, D-C -0.1, M2-M +2.0)
+    Release("idle-4"): live main 130.7 MiB (C-main +46.1, D-main +18.0, D-C -28.0, M2-M +0.0); VmRSS main 245.4 MiB (C-main +1.5, D-main +1.4, D-C -0.1, M2-M +2.0)
+    Update("idle-5"): live main 130.7 MiB (C-main +1.1, D-main +1.1, D-C +0.0, M2-M +0.0); VmRSS main 245.4 MiB (C-main +1.5, D-main +1.4, D-C -0.1, M2-M +2.0)
+    Release("idle-5"): live main 130.7 MiB (C-main +1.1, D-main +1.1, D-C +0.0, M2-M +0.0); VmRSS main 245.4 MiB (C-main +1.5, D-main +1.4, D-C -0.1, M2-M +2.0)
+    Update("idle-6"): live main 130.7 MiB (C-main +1.1, D-main +1.1, D-C +0.0, M2-M +0.0); VmRSS main 245.4 MiB (C-main +1.5, D-main +1.4, D-C -0.1, M2-M +2.0)
+    Release("idle-6"): live main 130.7 MiB (C-main +1.1, D-main +1.1, D-C +0.0, M2-M +0.0); VmRSS main 245.4 MiB (C-main +1.5, D-main +1.4, D-C -0.1, M2-M +2.0)
+    Update("clear"): live main 192.6 MiB (C-main +1.1, D-main +1.1, D-C +0.0, M2-M +0.0); VmRSS main 247.4 MiB (C-main +1.6, D-main +1.5, D-C -0.1, M2-M +2.1)
+    Release("clear"): live main 192.6 MiB (C-main +1.1, D-main +1.1, D-C +0.0, M2-M +0.0); VmRSS main 247.4 MiB (C-main +1.6, D-main +1.5, D-C -0.1, M2-M +2.1)
+    Teardown: live main 9.9 MiB (C-main -0.0, D-main -0.0, D-C +0.0, M2-M +0.0); VmRSS main 162.1 MiB (C-main -0.4, D-main -0.2, D-C +0.1, M2-M -0.3)
+template (3 processes per arm, main thread):
+  largest live spread within an arm: M 0.00 MiB, M2 0.00 MiB, C 0.00 MiB, D 0.00 MiB
+  live largest at a part boundary (MiB): M 261.6, M2 261.6, C 261.6, D 261.6
+  largest VmRSS spread within an arm: M 46.90 MiB, M2 7.78 MiB, C 6.80 MiB, D 5.53 MiB
+  VmRSS largest at a part boundary (MiB): M 343.9, M2 341.0, C 345.0, D 340.8
+    Update("messages"): live main 255.8 MiB (C-main -0.1, D-main -0.1, D-C +0.0, M2-M +0.0); VmRSS main 309.9 MiB (C-main +1.1, D-main -1.8, D-C -2.9, M2-M -2.0)
+    Release("messages"): live main 247.0 MiB (C-main -0.1, D-main -0.1, D-C +0.0, M2-M +0.0); VmRSS main 309.3 MiB (C-main +1.1, D-main -1.8, D-C -2.9, M2-M -2.0)
+    Update("orders"): live main 259.0 MiB (C-main -0.1, D-main -0.1, D-C +0.0, M2-M +0.0); VmRSS main 335.0 MiB (C-main +1.2, D-main -3.1, D-C -4.2, M2-M -2.9)
+    Release("orders"): live main 254.4 MiB (C-main -0.1, D-main -0.1, D-C +0.0, M2-M +0.0); VmRSS main 335.0 MiB (C-main +1.2, D-main -3.1, D-C -4.2, M2-M -2.9)
+    Update("messages-again"): live main 261.6 MiB (C-main -0.1, D-main -0.1, D-C +0.0, M2-M +0.0); VmRSS main 343.9 MiB (C-main +1.1, D-main -3.1, D-C -4.2, M2-M -3.0)
+    Release("messages-again"): live main 252.8 MiB (C-main -0.1, D-main -0.1, D-C +0.0, M2-M +0.0); VmRSS main 343.9 MiB (C-main +1.1, D-main -3.1, D-C -4.2, M2-M -3.0)
+    Update("orders-again"): live main 261.0 MiB (C-main -0.1, D-main -0.1, D-C +0.0, M2-M +0.0); VmRSS main 341.9 MiB (C-main +1.1, D-main -2.1, D-C -3.2, M2-M -1.9)
+    Release("orders-again"): live main 256.5 MiB (C-main -0.1, D-main -0.1, D-C +0.0, M2-M +0.0); VmRSS main 341.9 MiB (C-main +1.1, D-main -2.1, D-C -3.2, M2-M -1.9)
+    Teardown: live main 9.6 MiB (C-main -0.0, D-main -0.0, D-C +0.0, M2-M +0.0); VmRSS main 229.8 MiB (C-main -56.3, D-main -55.9, D-C +0.4, M2-M -53.6)

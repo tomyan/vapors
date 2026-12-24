@@ -1,0 +1,54 @@
+diff --git a/crates/elements/src/text_release.rs b/crates/elements/src/text_release.rs
+index acead833..9c2da717 100644
+--- a/crates/elements/src/text_release.rs
++++ b/crates/elements/src/text_release.rs
+@@ -1,39 +1,28 @@
+-//! E592 (private experiment): what an idle app needs to release text a
+-//! shrink hid once input settles (`vapors-app`'s `text_settle`).
++//! E592 job 3 arm file: main's and C's text caches have no idle release;
++//! these answer as a cache that never keeps hidden text, so the harness's
++//! expiry step is an update with nothing changed and no release.
+ 
+ use crate::document::Document;
+ use crate::painted::Painted;
+ 
+ impl Document {
+-    /// E592: whether the text cache keeps text a shrink hid, the last
+-    /// paint having shown what it shows.
+-    #[doc(hidden)]
++    /// Never: this arm's cache has no idle release.
+     #[must_use]
+     pub fn hidden_text_kept(&self) -> bool {
+-        self.texts.hidden_kept(shown_texts(self.painted.as_ref()))
++        false
+     }
+ 
+-    /// E592: frees the text cache's unheld text the last update did not
+-    /// ask for, when it keeps text a shrink hid; nothing otherwise. Marks
+-    /// nothing changed: the paint holds what it shows.
+-    #[doc(hidden)]
+-    pub fn release_hidden_text(&mut self) {
+-        let shown = shown_texts(self.painted.as_ref());
+-        self.texts.release_hidden(shown);
+-    }
++    /// Nothing: this arm's cache has no idle release.
++    pub fn release_hidden_text(&mut self) {}
+ 
+-    /// E592: the updates so far that built or shaped text, so a caller
+-    /// can tell whether text changed since it last looked. Every frame
+-    /// runs an update; one that finds all its text kept is not counted.
+-    #[doc(hidden)]
++    /// Zero: this arm's cache does not count text work.
+     #[must_use]
+     pub fn text_work_updates(&self) -> u64 {
+-        self.texts.work_updates()
++        0
+     }
+ }
+ 
+-/// The texts `painted` shows, painted or placed unpainted: the count the
+-/// text cache's shrink is judged on.
++/// The texts `painted` shows (unchanged from the head).
+ pub(crate) fn shown_texts(painted: Option<&Painted>) -> usize {
+     painted.map_or(0, |painted| {
+         painted.slabs.texts.live() + painted.unpainted.texts()

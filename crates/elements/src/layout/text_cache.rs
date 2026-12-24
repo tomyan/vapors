@@ -16,31 +16,38 @@
 //! Reuse compares widths in device pixels, so at a fractional scale
 //! rounding may stop it firing: a performance limit, not a correctness
 //! one.
-//! An entry records the update that last asked for it. A sweep drops
-//! those older than the last update that nothing else holds (a kept
-//! paint holds the layouts it shows; nothing outside holds a shaping,
-//! a layout holds its own copy). Both maps follow the rules below
-//! (`text_kept.rs`), each counting its own entries, so the shapings
-//! kept are bounded as the layouts are. A layout asked for marks its
-//! shaping asked too, so a shaping lives as long as a layout of it is
-//! asked for, and a later width breaks it without shaping again.
+//! An entry records the update that last asked for it. A layout asked
+//! for marks its shaping asked too, so a later width breaks it without
+//! shaping again.
 //!
-//! A sweep runs on an insert that finds the map doubled since the last
-//! sweep, and at the start of an update when the map holds more than 4
-//! times the live set: the entries the last update asked for or the
-//! texts its paint showed, whichever is more (kept parts hold layouts
-//! without asking, so asks alone undercount it). Bound: the map holds
-//! at most twice what the last sweep left, and a document that shrinks
-//! from 3000 runs to 10 drops the 3000 it no longer shows at the next
-//! update's start.
+//! Byte-bounded: each entry carries an estimate of
+//! its own bytes, fixed when inserted; a kept layout holds no shaping,
+//! so each byte is counted once. One budget, `TEXT_CAP_BYTES`, bounds the
+//! unheld bytes of both maps together (`text_budget.rs` decides when a
+//! trim runs). A trim measures what the paint holds, stamps each held
+//! layout and its shaping as asked by the last update at least (kept
+//! parts never ask for what the paint shows, so once unheld it is not
+//! taken for the oldest, and a later width finds the shaping; the last
+//! update, because the paint holding it may be the one this update
+//! replaces), and drops the oldest unheld entries of either map asked
+//! before its start (`text_kept.rs`).
 //!
-//! Cost: an insert sweep leaves `swept_to` entries and the next needs
-//! `swept_to` more inserts, so O(1) amortised per insert. In the steady
-//! state the map holds about the live set, under 4 times it, so no
-//! update-start sweep runs and the check is O(1) per update. One that
-//! runs keeps the last update's entries and what is held, which the
-//! last paint shows, at most twice the live set; the next needs at
-//! least twice the live set in new inserts first.
+//! An over-cap trim, at an update's start or once an update on an
+//! insert, leaves at most three quarters of the cap of entries the last
+//! update and this one did not ask for. A shrink, a paint showing under
+//! half of the most shown since the last shrink trim, trims to the cap
+//! at the update s that first sees it (the held bytes measured with the
+//! hidden text unheld), and is freed at the start of s + `GRACE`, unless
+//! the shown count comes back: everything the updates before s asked
+//! for that nothing holds goes, whether or not anything trimmed before,
+//! and then the cap trim if the maps are still over.
+//!
+//! Bound after any trim, and its limits: `text_budget.rs`.
+//!
+//! Cost: a trim is one pass over both maps plus the entries it drops.
+//! An update's start is O(1) unless a trim runs; in the steady state
+//! (under the cap, no shrink) none does. While the entries asked by the
+//! last two updates alone exceed the cap, every update trims.
 
 use std::rc::Rc;
 
@@ -50,7 +57,8 @@ use super::inline::InlineRun;
 #[cfg(test)]
 use super::measure::text_layout;
 use super::measure::text_shaped;
-use super::text_kept::{Held, Kept};
+use super::text_estimate::{layout_estimate, shaping_estimate};
+use super::text_kept::{Held, Kept, trim_pair};
 pub(crate) use super::text_key::Key;
 use super::text_key::{KeyLike, KeyRef, ShapeKey, ShapeRef};
 
@@ -69,16 +77,66 @@ impl Held for Laid {
     }
 }
 
+/// The estimated unheld bytes both maps may keep together, each entry
+/// counted once.
+pub(crate) const TEXT_CAP_BYTES: usize = 64 << 20;
+
 /// The layouts kept, and the shaped runs they were broken from.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub(crate) struct TextCache {
     layouts: Kept<Key, Laid>,
     shapes: Kept<Rc<ShapeKey>, Rc<Shaped>>,
+    budget: Budget,
     built: usize,
     shaped: usize,
 }
 
+impl Default for TextCache {
+    fn default() -> Self {
+        Self::with_cap(TEXT_CAP_BYTES)
+    }
+}
+
 impl TextCache {
+    /// An empty cache whose maps keep `cap` unheld bytes together.
+    pub(crate) fn with_cap(cap: usize) -> Self {
+        Self {
+            layouts: Kept::default(),
+            shapes: Kept::default(),
+            budget: Budget::new(cap),
+            built: 0,
+            shaped: 0,
+        }
+    }
+
+    /// Both maps' estimated bytes.
+    fn bytes(&self) -> usize {
+        self.layouts.bytes() + self.shapes.bytes()
+    }
+
+    /// Runs `trim` over both maps, each held layout keeping its shaping.
+    fn trim(&mut self, trim: Option<Trim>) {
+        let Some(trim) = trim else { return };
+        let trimmed = trim_pair(
+            &mut self.layouts,
+            &mut self.shapes,
+            trim.since,
+            trim.target,
+            |laid| Some(&laid.shape),
+        );
+        self.budget.trimmed(trimmed);
+        if trim.then_cap {
+            let cap_trim = self.budget.over_cap(self.bytes());
+            self.trim(cap_trim);
+        }
+    }
+
+    /// After an insert: the budget's trim, if it calls for one.
+    fn inserted(&mut self) {
+        let trim = self.budget.inserted(self.bytes());
+        self.trim(trim);
+    }
+
     /// `run` laid out at `width` CSS pixels at `scale`: kept, or broken
     /// now from its shaping, kept or done now.
     pub(crate) fn layout(
@@ -111,7 +169,8 @@ impl TextCache {
             layout: Rc::clone(&layout),
             shape,
         };
-        self.layouts.insert(key, laid);
+        self.layouts.insert(key, laid, layout_estimate(&run.text));
+        self.inserted();
         layout
     }
 
@@ -128,7 +187,12 @@ impl TextCache {
         }
         self.shaped += 1;
         let shaped = Rc::new(text_shaped(fonts, scale, run));
-        self.shapes.insert(Rc::clone(key), Rc::clone(&shaped));
+        self.shapes.insert(
+            Rc::clone(key),
+            Rc::clone(&shaped),
+            shaping_estimate(&run.text),
+        );
+        self.inserted();
         shaped
     }
 
@@ -171,8 +235,21 @@ impl TextCache {
     pub(crate) fn begin(&mut self, shown: usize) {
         self.built = 0;
         self.shaped = 0;
-        self.layouts.begin(shown);
-        self.shapes.begin(shown);
+        let update = self.layouts.begin();
+        assert_eq!(
+            update,
+            self.shapes.begin(),
+            "the maps' update counts disagree"
+        );
+        let trim = self.budget.begin(update, shown, self.bytes());
+        self.trim(trim);
+    }
+
+    /// This update's paint, showing `shown` texts, is kept: the budget's
+    /// trim for a paint that hides text, if it calls for one.
+    pub(crate) fn painted(&mut self, shown: usize) {
+        let trim = self.budget.painted(shown);
+        self.trim(trim);
     }
 
     /// How many layouts this update built rather than kept.
@@ -196,12 +273,36 @@ fn reusable(run: &InlineRun) -> bool {
 }
 
 #[cfg(test)]
+#[path = "text_cache_bytes.rs"]
+mod bytes;
+
+#[cfg(test)]
+#[path = "text_cache_painted_tests.rs"]
+mod painted_tests;
+
+#[cfg(test)]
+#[path = "text_cache_painted_after_trim_tests.rs"]
+mod painted_after_trim_tests;
+
+#[path = "text_budget.rs"]
+mod budget;
+use budget::{Budget, Trim};
+
+#[cfg(test)]
 #[path = "text_cache_tests.rs"]
 mod tests;
 
 #[cfg(test)]
 #[path = "text_cache_age_tests.rs"]
 mod age_tests;
+
+#[cfg(test)]
+#[path = "text_cache_bounded_tests.rs"]
+mod bounded_tests;
+
+#[cfg(test)]
+#[path = "text_cache_accounting_tests.rs"]
+mod accounting_tests;
 
 #[cfg(test)]
 #[path = "text_cache_shape_tests.rs"]
