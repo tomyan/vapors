@@ -83,15 +83,15 @@ fn run() -> Result<(), String> {
     let doc: Doc = Rc::new(RefCell::new(Document::new(FontSystem::bundle_only())));
     let mut parts: Vec<Box<dyn Any>> = Vec::new();
     let mut out = vec![step(&mut counter, "mount", || {
-        parts = mount(&doc, name, rows, varied)
+        parts = mount(&doc, name, rows, varied);
     })?];
     out.push(step(&mut counter, "first", || update(&doc))?);
     out.push(step(&mut counter, "idle", || update(&doc))?);
     out.push(step(&mut counter, "edit1", || {
-        edit(&doc, std::iter::once(rows / 2))
+        edit(&doc, std::iter::once(rows / 2));
     })?);
     out.push(step(&mut counter, "edit10", || {
-        edit(&doc, (0..10).map(|i| i * rows / 10 + 1))
+        edit(&doc, (0..10).map(|i| i * rows / 10 + 1));
     })?);
     out.push(step(&mut counter, "type", || type_search(&doc))?);
     out.push(step(&mut counter, "clear", || {
