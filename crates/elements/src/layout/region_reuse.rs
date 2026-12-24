@@ -114,6 +114,15 @@ fn same_node(source: &Source<'_>, a: NodeId, b: NodeId) -> Option<bool> {
     })
 }
 
+/// A copy owed to `ours` from `theirs`, which this layout did not lay
+/// out: `theirs` took no edit, so its standing record is its answer, and
+/// `keep_regions` copies it once this layout's records are kept.
+pub(crate) struct OwedCopy {
+    pub(crate) theirs: NodeId,
+    pub(crate) ours: (NodeId, usize),
+    pub(crate) pairs: FxHashMap<NodeId, NodeId>,
+}
+
 /// `theirs`'s record and content for the root `ours` in `ours_slot`,
 /// each member's node mapped by `pairs`; panics when one has no pair,
 /// which `alike_members` made for every element.

@@ -24,6 +24,8 @@ impl NestedBoxes<'_> {
     /// Gives each root that took an alike root's answers and was not laid
     /// out after all a copy of that root's record, in the order they
     /// were copied, so a root copied from a copy finds its record made.
+    /// A root this layout did not lay out has no record here: its copy
+    /// is owed, made from its standing record by `keep_regions`.
     pub(crate) fn finish_copies(&mut self) {
         for (theirs, ours) in std::mem::take(&mut self.copies) {
             if self.records.contains_key(&ours.0) {
@@ -33,12 +35,12 @@ impl NestedBoxes<'_> {
                 .expect("alike when copied, and nothing changes during a layout");
             let kept = (self.records.get(&theirs), self.contents.get(&theirs));
             let (Some(record), Some(content)) = kept else {
-                panic!(
-                    "{:?} took the answers of {theirs:?}, which has no record: an alike root is laid out before \
-                     those copied from it (layout/region_reuse.rs); reproduce with cargo nextest run -p \
-                     vapors-elements layout::region::reuse",
-                    ours.0
-                );
+                self.owed.push(super::super::reuse::OwedCopy {
+                    theirs,
+                    ours,
+                    pairs,
+                });
+                continue;
             };
             let (record, content) =
                 super::super::reuse::copied_record((record, content), ours, &pairs);

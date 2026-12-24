@@ -65,6 +65,9 @@ pub(crate) struct NestedBoxes<'s> {
     pub(crate) reuse: bool,
     /// Each root that took an alike root's answers, with that root.
     copies: Vec<(NodeId, (NodeId, usize))>,
+    /// The copies whose source this layout did not lay out, in the order
+    /// they were copied, for `keep_regions` (`region_reuse.rs`).
+    pub(crate) owed: Vec<super::reuse::OwedCopy>,
     /// Each region root's fingerprint this layout (`region_reuse.rs`).
     fingerprints: rustc_hash::FxHashMap<NodeId, u64>,
     /// Whether a root's boxes are held between its asks (E606-W7); not
@@ -85,6 +88,7 @@ impl<'s> NestedBoxes<'s> {
             counts: NestedCounts::default(),
             reuse: true,
             copies: Vec::new(),
+            owed: Vec::new(),
             fingerprints: rustc_hash::FxHashMap::default(),
             keep: true,
             fingerprints_collide: false,

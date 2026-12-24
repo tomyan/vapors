@@ -50,7 +50,7 @@ impl Document {
             std::mem::take(&mut nested.contents),
         );
         if let Ok((placed, _)) = &laid {
-            self.boxes.keep_regions(placed, records);
+            self.boxes.keep_regions(placed, records, &nested.owed);
             #[cfg(debug_assertions)]
             self.boxes.assert_regions_recorded(placed);
         }

@@ -7,6 +7,7 @@ use vapors_dom::NodeId;
 
 use super::RegionRecord;
 use super::content::RegionContent;
+use super::reuse::{OwedCopy, copied_record};
 use crate::document::Document;
 #[cfg(test)]
 use crate::layout::BoxRect;
@@ -24,6 +25,38 @@ pub(crate) struct Regions {
     records: NodeMap<RegionRecord>,
     roots: NodeMap<NodeId>,
     contents: NodeMap<RegionContent>,
+}
+
+impl Regions {
+    /// Enters `root`'s record and content in place of any it had.
+    fn enter(&mut self, root: NodeId, record: RegionRecord, content: RegionContent) {
+        self.forget(root);
+        self.contents.insert(root, content);
+        record.members.iter().for_each(|member| {
+            self.roots.insert(member.node, root);
+        });
+        self.records.insert(root, record);
+    }
+
+    /// Enters the copy `owed` of a standing record: its source was not
+    /// laid out, so what it stands with is what it answered.
+    fn copy_standing(&mut self, owed: &OwedCopy) {
+        let ours = owed.ours.0;
+        let standing = (
+            self.records.get(&owed.theirs),
+            self.contents.get(&owed.theirs),
+        );
+        let (Some(record), Some(content)) = standing else {
+            panic!(
+                "{ours:?} took the answers of {:?}, which was not laid out and has no standing record: a \
+                 region root is laid out or copied before it answers (layout/region_reuse.rs); reproduce with \
+                 cargo nextest run -p vapors-elements --test tests compiled_region_rows",
+                owed.theirs
+            );
+        };
+        let (record, content) = copied_record((record, content), owed.ours, &owed.pairs);
+        self.enter(ours, record, content);
+    }
 }
 
 impl Regions {
@@ -143,20 +176,23 @@ impl Regions {
 
 impl KeptBoxes {
     /// Keeps `laid` (the records and contents of the roots this layout
-    /// laid out) and drops every record whose root's box in `placed` is
-    /// not a region root. The regions are copied only when they change
-    /// while the last paint shares them; each copy is counted.
+    /// laid out), then makes the copies `owed` from the standing records
+    /// of roots it did not lay out, in order, and drops every record
+    /// whose root's box in `placed` is not a region root. The regions are
+    /// copied only when they change while the last paint shares them;
+    /// each copy is counted.
     pub(crate) fn keep_regions(
         &mut self,
         placed: &Placed,
         (laid, mut contents): (NodeMap<RegionRecord>, NodeMap<RegionContent>),
+        owed: &[OwedCopy],
     ) {
         debug_assert!(
             laid.keys().all(|&root| standing(placed, root)),
             "a region laid out by this layout has no region box in it (layout/boxes.rs add_element); {LOST}"
         );
         let gone = self.regions_gone(placed);
-        if laid.is_empty() && gone.is_empty() {
+        if laid.is_empty() && gone.is_empty() && owed.is_empty() {
             return;
         }
         if std::rc::Rc::strong_count(&self.regions) > 1 {
@@ -167,15 +203,14 @@ impl KeptBoxes {
             regions.forget(root);
         }
         for (root, record) in laid {
-            regions.forget(root);
             let content = contents.remove(&root).unwrap_or_else(|| {
                 panic!("region {root:?} laid out with no content (layout/region_nested.rs)")
             });
-            regions.contents.insert(root, content);
-            record.members.iter().for_each(|member| {
-                regions.roots.insert(member.node, root);
-            });
-            regions.records.insert(root, record);
+            regions.enter(root, record, content);
+        }
+        self.region_counts.copies += owed.len();
+        for copy in owed {
+            regions.copy_standing(copy);
         }
     }
 
