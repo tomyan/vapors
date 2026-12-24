@@ -34,8 +34,10 @@ work on the same search is in
   146,588 KiB as glibc trims its top, while D's stays at 163,372 KiB, about
   12 MiB above main's 151,200 KiB (`job11-d/bytes/C-competing-large-1.txt`,
   `D-competing-large-1.txt`, `M-competing-large-1.txt`, lines 14 and 15).
-  Whether that residue holds steady or grows over repeated cycles is what
-  the port validation below measures.
+  The port validation (job 12, below) repeats the cycle 12 times with
+  transparent huge pages off: there, after the last clear, P's VmRSS is
+  612 KiB below main's and its `[heap]` 588 KiB below, with an A/A guard
+  of 11.8 MiB (`job12-port/bytes-verdict.txt` lines 11, 15).
 - **A global 16 MiB cap on every unheld byte (revision B16) costs 563M
   instructions more than main on a page switch that comes back to a
   template** (job 3; `job3-b64-b16/timing-verdict.txt` line 67), because
@@ -55,7 +57,7 @@ the `[heap]` mapping. None is a time.
 | label | meaning |
 |---|---|
 | **retrospective** | jobs 1, 3, 9, 10 and 11 ran before this study was written. Their raw outputs, the analysis scripts of record and the harness each job built (as patches) are in `bounded-text-cache-2026-12-24/`; each verdict here was regenerated from those files alone |
-| **port validation** | job 12, on this pull request's head and base; added to this study when it has run |
+| **port validation** | job 12, on this pull request's head and base, read by an analysis frozen before the run; raw outputs, analysis, verdict and patches in `bounded-text-cache-2026-12-24/job12-port/` |
 
 ## The rule this pull request carries
 
@@ -98,8 +100,8 @@ names the runs). Other scripts, fonts and wrapped text were not measured.
   binary with a counting allocator. Jobs 11 and 12 run a release example
   binary on the process's main thread instead, so allocations go to glibc's
   main arena as in the app. It refuses any line written while the process
-  has a second thread, and the analysis refuses unless `[heap]` holds the
-  load's bytes. The libtest thread of jobs 9 and 10 allocated in a thread
+  has a second thread. Job 11's analysis refuses unless `[heap]` holds the
+  load's bytes; job 12's reads live bytes first (below). The libtest thread of jobs 9 and 10 allocated in a thread
   arena, so job 10's overlap figure is from a different arena than the app
   uses.
 - **Competing allocation (jobs 10 to 12).** After the search hides every
@@ -186,11 +188,94 @@ raw files.
 
 ## Port validation (job 12)
 
-Not yet run. It repeats job 11's competing cycle six times on this pull
-request's head (P) against its base (M, M2), and refuses unless the overlap
-holds in every process and cycle. Its verdict reports whether VmRSS and
-`[heap]` after each cycle's clear stay level, whether live bytes return each
-cycle, and the residual VmRSS after the last cycle and the teardown.
+Job 12 ran job 11's competing cycle 12 times in one process: search hides
+every row, an update, the 80 MiB history loaded, held, trimmed, dropped, the
+search cleared. Ten rounds, each one process per arm in the order M, M2, P:
+main twice and this pull request's code with the harness, memory
+only, 3,000 rows, transparent huge pages off for each process (set with
+`prctl(PR_SET_THP_DISABLE)` and read back before the binary starts;
+`scripts/thpoff607-v2.py`). The binaries were built once, by the commands
+under Reproduce, and checked against their recorded sha256 before every
+process. The production code P measured is this pull request's code: the
+harness commits on top of it change the text cache's files only to compile
+its test-only byte accessors into the build, to make one setter test-only,
+and to add a module that reads the kept counts and unheld bytes
+(`patches/head.patch`, files `text_cache.rs`, `text_cache_bytes.rs`, `text_kept.rs`, `text_counts.rs`
+and the two `*_harness.rs`).
+
+**Analysis.** `scripts/retention607-v2.py` was written, proved on planted
+failures and on resamples of two earlier runs of the same binaries, reviewed
+and frozen before this run; its verdict is `bytes-verdict.txt`. Its primary
+reading is live bytes from the counting allocator, compared with main's
+modal value over 20 processes, within 1 KiB: P's offset from main at every
+clear, P's processes against each other, P's growth from the second clear
+against main's, the teardown, and the text budget. Its secondary reading,
+VmRSS, `[heap]` and peak, can only raise flags for investigation; its guard
+`G` is the largest difference between any M and any M2 process in the run.
+Earlier analyses of these binaries' runs were replaced before this run,
+after one refused a run on page-refault steps and a later revision gave
+exit 1 on resampled correct data. None of their results is used here.
+
+**Result: exit 0, primary pass, no secondary flag**
+(`job12-port/bytes-verdict.txt` line 22).
+
+- **Live bytes.** P minus main's mode is 518,981 B at all 12 clears (lines
+  2, 4), the value two earlier runs measured, which the analysis requires
+  within 1 KiB. It is text P still holds after the clear: the first job 12
+  run counted 6,392 layouts kept in P against main's 6,346, with the same
+  12,736 shapings (its timing output, not in this folder). At the teardown
+  P is +32 B (line 3). Every P process agrees with P's median within
+  1 KiB (line 5).
+- **Growth.** From the second clear to the twelfth every process of every
+  arm grows by the same +1,060 B: +10 B a cycle, +330 B at cycle 4 and
+  +650 B at cycle 8 (line 6), which fits a container doubling its capacity
+  plus 10 B a cycle. P's growth equals main's (line 7). Its source is not
+  known; it is in main as well as P. The analysis fails main's own growth
+  above 4 KiB.
+- **Budget.** Unheld text is 45,830,624 B at every clear, at most
+  16,775,275 B from the update that hides the rows to the next clear, never
+  rising there, and never above 64 MiB (line 9; `bytes/P-*.txt`).
+- **VmRSS and `[heap]`.** P minus main: −612 KiB VmRSS and −588 KiB `[heap]`
+  at the last clear and at the teardown, −612 KiB peak (lines 11–19). This
+  run's guard was wide, 11.8 MiB at the last clear and 56.9 MiB at the
+  teardown (lines 11, 13), because three main processes differed from the rest: one
+  made no heap step, one stepped only at cycle 12, and one's `[heap]` shrank
+  by 54.6 MiB at the teardown as glibc trimmed its top. So this run would not
+  have flagged a resident excess in P smaller than that. The earlier runs of
+  the same binaries had guards of about 5 MiB.
+
+**What live bytes do not count.** The counter is `stats_alloc`'s
+instrumented system allocator as Rust's global allocator: it counts the size
+requested through Rust's allocator, every thread. It does not count glibc's
+chunk overhead and the free memory glibc keeps, file mappings (fontique maps
+system font files), stacks, or C allocations: fontconfig and the libraries
+it loads with dlopen (freetype, expat, libpng, zlib, brotli, bz2) allocate
+about 170 KB through malloc outside the counter, measured with an
+`LD_PRELOAD` shim, the same in P and main and constant from cycle 1 to the
+teardown. The analysis's own docstring says no native library allocates
+outside the counter; that is wrong, and the frozen file is kept as it ran.
+
+**What a pass does not show.** It shows the measured values stayed within
+these bounds; it does not show that nothing leaks. These would pass:
+
+- in live bytes, P-specific retention up to 1 KiB at the clears; shared
+  retention made before the second clear, or up to about 3 KiB from there
+  to the twelfth on top of the +1,060 B; memory held during a cycle and
+  given back by its clear; a P leak matched by a majority of main's
+  processes;
+- in VmRSS and `[heap]`, retention up to `G` (about 4.7 MiB on data like
+  the first earlier run, 6.7 MiB on the second, 11.8 MiB here); growth in
+  steps of 2 MiB or more, or before the second clear; growth in 4 or fewer of P's 10 processes; creep
+  under about 64 to 72 KiB over the run;
+- anything outside the counter: C allocations, mappings, stacks.
+
+The analysis gives exit 1 if a P process shows a transient live dip like
+one main process did in an earlier run (−8,448 B at the first clear, gone by
+the third); that did not happen here. A bulk file move on the machine
+overlapped rounds 6 to 8; their readings are within the other rounds'
+ranges except one M2 VmRSS 112 KiB above the other M2s (inside M's range)
+and one P process with 16 steps whose faults exceed its VmRSS growth by
+more than 8 KiB, against the other P processes' 12 to 15.
 
 ## Reproduce
 
@@ -198,7 +283,7 @@ Needs Linux with perf events (`kernel.perf_event_paranoid` 2 or lower),
 `git`, `cargo` through rustup, `taskset` and `python3`.
 
 Each job folder has `patches/head.patch`, the harness commit the job built,
-against the public commit a2f04987, and `patches/arm-<name>.patch` for
+against the public commit a2f04987 (job 12: against 37d4f617), and `patches/arm-<name>.patch` for
 each arm that differs from that head. To build an arm:
 
 ```
@@ -209,12 +294,22 @@ git apply <job>/patches/arm-<name>.patch   # not for the arm that is the head
 cargo build --locked --profile judged -p vapors-perf --bin vapors-microbench
 ```
 
+Job 12's memory binary, from its head patch and each arm:
+
+```
+cargo build --locked --release -p vapors-gui-bench-app \
+  --features vapors-gui-bench-app/e562-bytes --example e605_bytes
+E605_SEQ=competing-cycles E607_CYCLES=12 E562_ROWS=3000 \
+  python3 job12-port/scripts/thpoff607-v2.py target/release/examples/e605_bytes
+```
+
 The head patches are measurement harnesses and were never merged: they add
 the sequences, a counting allocator behind the `e562-bytes` feature, and
 measurement accessors on `Document`. Each analysis takes the folder of a
 job's outputs and prints its verdict. For example, from this folder:
 
 ```
+python3 job12-port/scripts/retention607-v2.py job12-port/bytes
 python3 job11-d/scripts/seqanalyse.py job11-d/timing
 python3 job11-d/scripts/bytes605.py job11-d/bytes
 python3 job1-c/scripts/job1-seqanalyse.py job1-c/timing job3-b64-b16/timing
@@ -227,7 +322,7 @@ regenerated verdicts print those averages alone.
 ## Limits
 
 - One machine, one page, glibc's allocator, transparent huge pages set to
-  "always". The text estimate was fitted for one font, size and script.
+  "always" (job 12: off for each measured process). The text estimate was fitted for one font, size and script.
 - Instructions are not time. No latency was measured for this change.
 - Memory is read at the end of each step, so a peak inside a step shows only
   in the process's VmHWM. A step that allocates and frees between two reads

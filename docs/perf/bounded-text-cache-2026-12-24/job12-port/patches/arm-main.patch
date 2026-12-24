@@ -1,0 +1,1964 @@
+diff --git a/crates/elements/src/layout/mod.rs b/crates/elements/src/layout/mod.rs
+index f5647517..e23d262c 100644
+--- a/crates/elements/src/layout/mod.rs
++++ b/crates/elements/src/layout/mod.rs
+@@ -76,7 +76,6 @@ mod shared_style;
+ mod slots;
+ pub(crate) use boxes::Source;
+ mod text_cache;
+-mod text_estimate;
+ mod text_kept;
+ mod text_key;
+ mod tree;
+diff --git a/crates/elements/src/layout/text_budget.rs b/crates/elements/src/layout/text_budget.rs
+deleted file mode 100644
+index 0706aee0..00000000
+--- a/crates/elements/src/layout/text_budget.rs
++++ /dev/null
+@@ -1,185 +0,0 @@
+-//! When the text cache trims, and how far: over
+-//! the cap, at an update's start or once per update on an insert; and
+-//! GRACE updates after a shrink is first seen, whether or not anything
+-//! trimmed before. No maps here: `text_kept.rs` trims, `text_cache.rs`
+-//! wires the two.
+-//!
+-//! Bound after any trim: the held bytes it measured, the cap, and what
+-//! the last two updates asked for. Limits:
+-//! - held bytes are measured only at a trim. After a partial shrink
+-//!   (the shown count at or above half the peak) or a rewrap, text the
+-//!   paint stopped holding still counts as held until the next trim, so
+-//!   unheld bytes may exceed the cap by that text until an insert or an
+-//!   update start takes the maps over that bound.
+-//! - held entries are stamped as asked only by a trim. A page shown for
+-//!   many updates with no trim keeps the update it was built at, so once
+-//!   hidden, a cap trim may take it before unheld text asked since.
+-//! - nothing runs between updates: an idle app, which makes none, keeps
+-//!   what the cache held at its last update.
+-
+-use crate::layout::text_kept::Trimmed;
+-
+-/// A shrink seen at update s is freed at the start of s + GRACE. A
+-/// search of up to four keys, then cleared, finds the page's text: the
+-/// shrink is seen at the second key's update (s), and the clear after
+-/// the fourth key is s + 3; with GRACE 3 the clear itself would free it.
+-pub(crate) const GRACE: u64 = 4;
+-
+-/// A trim to run: entries asked before `since` may go, down to
+-/// `target` unheld bytes; then, when `then_cap`, the cap trim if the
+-/// maps are still over (the shrink trim keeps the asks of every update
+-/// since the shrink was seen, which may be more than the last two).
+-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+-pub(crate) struct Trim {
+-    pub(crate) since: u64,
+-    pub(crate) target: usize,
+-    pub(crate) then_cap: bool,
+-}
+-
+-/// The cap, the update under way, and what the last trim and the shown
+-/// counts since tell the next decision.
+-#[derive(Clone, Debug)]
+-pub(crate) struct Budget {
+-    cap: usize,
+-    update: u64,
+-    /// The held bytes the last trim measured.
+-    held_at_trim: usize,
+-    /// The update whose insert last trimmed: one insert trim per update.
+-    insert_trimmed: u64,
+-    /// The most a paint has shown since the last shrink trim.
+-    peak_shown: usize,
+-    /// The update that first saw the last paint show under half of
+-    /// `peak_shown`, while the shrink stands.
+-    shrink_seen: Option<u64>,
+-}
+-
+-impl Budget {
+-    /// A budget allowing `cap` unheld bytes.
+-    pub(crate) fn new(cap: usize) -> Self {
+-        Self {
+-            cap,
+-            update: 0,
+-            held_at_trim: 0,
+-            insert_trimmed: 0,
+-            peak_shown: 0,
+-            shrink_seen: None,
+-        }
+-    }
+-
+-    /// Starts update `update` (each map's own count, which a trim's
+-    /// `since` is read against), the last paint having shown `shown`
+-    /// values and the maps holding `bytes`: the trim to run first, if any.
+-    pub(crate) fn begin(&mut self, update: u64, shown: usize, bytes: usize) -> Option<Trim> {
+-        self.update += 1;
+-        assert_eq!(
+-            update, self.update,
+-            "the maps' update count and the budget's disagree"
+-        );
+-        self.shrink(shown)
+-            .or_else(|| self.over(bytes).then(|| self.cap_trim()))
+-    }
+-
+-    /// After an insert left the maps holding `bytes`: the trim to run, at
+-    /// most one an update.
+-    pub(crate) fn inserted(&mut self, bytes: usize) -> Option<Trim> {
+-        if !self.over(bytes) || self.insert_trimmed == self.update {
+-            return None;
+-        }
+-        self.insert_trimmed = self.update;
+-        Some(self.cap_trim())
+-    }
+-
+-    /// Records what a trim measured and left.
+-    pub(crate) fn trimmed(&mut self, trimmed: Trimmed) {
+-        self.held_at_trim = trimmed.held;
+-    }
+-
+-    /// A shrink is a paint showing under half of the most shown since
+-    /// the last shrink trim; the shown count coming back to half of that
+-    /// ends it. The update that first sees one trims to the cap, so the
+-    /// held bytes are measured with the hidden text unheld and what it
+-    /// hid is kept only within the cap; GRACE updates later, if it
+-    /// stands, the shrink trim frees what the updates before it asked
+-    /// for and nothing holds.
+-    fn shrink(&mut self, shown: usize) -> Option<Trim> {
+-        self.peak_shown = self.peak_shown.max(shown);
+-        let shrunk = shown < self.peak_shown / 2;
+-        match self.shrink_seen {
+-            None if shrunk => {
+-                self.shrink_seen = Some(self.update);
+-                return Some(self.cap_trim());
+-            }
+-            Some(_) if !shrunk => self.shrink_seen = None,
+-            Some(seen) if self.update - seen >= GRACE => {
+-                self.shrink_seen = None;
+-                self.peak_shown = shown;
+-                return Some(Trim {
+-                    since: seen,
+-                    target: 0,
+-                    then_cap: true,
+-                });
+-            }
+-            _ => {}
+-        }
+-        None
+-    }
+-
+-    /// The trim to run once this update's paint, showing `shown`, is
+-    /// kept. A paint that hides text by the shrink rule (see
+-    /// [`Self::hidden`]) before any update has seen the shrink trims
+-    /// unheld text to a quarter of the cap at once (16 MiB at the 64 MiB
+-    /// cap), so nothing the app allocates after this update comes before
+-    /// it; held text is never taken. The next update still sees the
+-    /// shrink, and its shrink trim still comes `GRACE` updates later.
+-    pub(crate) fn painted(&self, shown: usize) -> Option<Trim> {
+-        (self.shrink_seen.is_none() && self.hidden(shown)).then_some(Trim {
+-            since: self.update,
+-            target: self.cap / 4,
+-            then_cap: false,
+-        })
+-    }
+-
+-    /// Whether a paint showing `shown` hides text: under half of the
+-    /// most shown since the last shrink trim, the rule the next update
+-    /// judges a shrink by, so a paint that shows the page again hides
+-    /// nothing.
+-    fn hidden(&self, shown: usize) -> bool {
+-        shown < self.peak_shown.max(shown) / 2
+-    }
+-
+-    /// Allows `cap` unheld bytes from now on, for tests at a small scale.
+-    #[cfg(test)]
+-    pub(crate) fn set_cap(&mut self, cap: usize) {
+-        self.cap = cap;
+-    }
+-
+-    /// The cap trim, when the maps holding `bytes` are over the cap.
+-    pub(crate) fn over_cap(&self, bytes: usize) -> Option<Trim> {
+-        self.over(bytes).then(|| self.cap_trim())
+-    }
+-
+-    /// Whether the maps hold more than the held bytes the last trim
+-    /// measured and the cap.
+-    fn over(&self, bytes: usize) -> bool {
+-        bytes > self.held_at_trim.saturating_add(self.cap)
+-    }
+-
+-    /// Down to three quarters of the cap, from what the last update and
+-    /// this one did not ask for: the quarter left keeps the next trim at
+-    /// least a quarter of the cap of inserts away.
+-    fn cap_trim(&self) -> Trim {
+-        Trim {
+-            since: self.update.saturating_sub(1),
+-            target: self.cap / 4 * 3,
+-            then_cap: false,
+-        }
+-    }
+-}
+-
+-#[cfg(test)]
+-#[path = "text_budget_tests.rs"]
+-mod tests;
+-
+-#[cfg(test)]
+-#[path = "text_budget_painted_tests.rs"]
+-mod painted_tests;
+diff --git a/crates/elements/src/layout/text_budget_painted_tests.rs b/crates/elements/src/layout/text_budget_painted_tests.rs
+deleted file mode 100644
+index 318fa609..00000000
+--- a/crates/elements/src/layout/text_budget_painted_tests.rs
++++ /dev/null
+@@ -1,106 +0,0 @@
+-//! The paint that hides text trims it to a quarter of the cap at once,
+-//! before the update that would first see the shrink.
+-
+-use super::{Budget, GRACE, Trim};
+-
+-const CAP: usize = 1_000;
+-
+-/// The next update's start, the last paint having shown `shown`.
+-fn begin(budget: &mut Budget, shown: usize) -> Option<Trim> {
+-    let update = budget.update + 1;
+-    budget.begin(update, shown, 0)
+-}
+-
+-/// A budget whose updates have shown 100 texts.
+-fn showing_100() -> Budget {
+-    let mut budget = Budget::new(CAP);
+-    begin(&mut budget, 100);
+-    begin(&mut budget, 100);
+-    budget
+-}
+-
+-#[test]
+-fn a_paint_showing_under_half_the_peak_trims_unheld_text_to_a_quarter_of_the_cap_at_once() {
+-    // Given
+-    let budget = showing_100();
+-
+-    // When
+-    let trim = budget.painted(49);
+-
+-    // Then
+-    assert_eq!(
+-        trim,
+-        Some(Trim {
+-            since: budget.update,
+-            target: CAP / 4,
+-            then_cap: false,
+-        })
+-    );
+-}
+-
+-#[test]
+-fn a_paint_showing_half_the_peak_or_more_trims_nothing() {
+-    // Given
+-    let budget = showing_100();
+-
+-    // When, Then
+-    assert_eq!(budget.painted(50), None);
+-    assert_eq!(budget.painted(100), None);
+-}
+-
+-#[test]
+-fn the_first_paint_trims_nothing() {
+-    // Given
+-    let mut budget = Budget::new(CAP);
+-    begin(&mut budget, 0);
+-
+-    // When, Then
+-    assert_eq!(budget.painted(10), None);
+-}
+-
+-#[test]
+-fn a_paint_after_the_update_that_saw_the_shrink_trims_nothing_more() {
+-    // Given
+-    let mut budget = showing_100();
+-    budget.painted(10);
+-    begin(&mut budget, 10);
+-
+-    // When, Then
+-    assert_eq!(budget.painted(10), None);
+-}
+-
+-#[test]
+-fn the_shrink_trim_still_comes_grace_updates_after_the_update_that_sees_the_shrink() {
+-    // Given
+-    let mut budget = showing_100();
+-    budget.painted(10);
+-    let seen = budget.update + 1;
+-
+-    // When
+-    let trims: Vec<Option<Trim>> = (0..=GRACE).map(|_| begin(&mut budget, 10)).collect();
+-
+-    // Then
+-    let last = trims.last().copied().flatten();
+-    assert_eq!(
+-        last,
+-        Some(Trim {
+-            since: seen,
+-            target: 0,
+-            then_cap: true,
+-        })
+-    );
+-    assert!(trims[1..trims.len() - 1].iter().all(Option::is_none));
+-}
+-
+-#[test]
+-fn a_paint_after_the_shrink_trim_trims_nothing() {
+-    // Given
+-    let mut budget = showing_100();
+-    budget.painted(10);
+-    for _ in 0..=GRACE {
+-        begin(&mut budget, 10);
+-    }
+-
+-    // When, Then
+-    assert_eq!(budget.painted(10), None);
+-}
+diff --git a/crates/elements/src/layout/text_budget_tests.rs b/crates/elements/src/layout/text_budget_tests.rs
+deleted file mode 100644
+index 9d6c5bac..00000000
+--- a/crates/elements/src/layout/text_budget_tests.rs
++++ /dev/null
+@@ -1,166 +0,0 @@
+-//! When the budget calls for a trim, and how far.
+-
+-use super::{Budget, GRACE, Trim};
+-use crate::layout::text_kept::Trimmed;
+-
+-const CAP: usize = 1_000;
+-
+-/// A trim's record: `held` held bytes, the rest unheld.
+-fn trimmed(held: usize) -> Trimmed {
+-    Trimmed {
+-        held,
+-        before: 0,
+-        after: 0,
+-    }
+-}
+-
+-/// The next update's start, showing `shown` with `bytes` kept.
+-fn begin(budget: &mut Budget, shown: usize, bytes: usize) -> Option<Trim> {
+-    let update = budget.update + 1;
+-    budget.begin(update, shown, bytes)
+-}
+-
+-/// `count` update starts, each showing `shown` with `bytes` kept; the
+-/// trims called for.
+-fn starts(budget: &mut Budget, count: usize, shown: usize, bytes: usize) -> Vec<Option<Trim>> {
+-    (0..count).map(|_| begin(budget, shown, bytes)).collect()
+-}
+-
+-#[test]
+-fn an_update_start_under_the_cap_with_no_shrink_calls_for_no_trim() {
+-    // Given, When
+-    let mut budget = Budget::new(CAP);
+-    let trims = starts(&mut budget, 10, 100, CAP);
+-
+-    // Then
+-    assert!(trims.iter().all(Option::is_none));
+-}
+-
+-#[test]
+-fn an_update_start_over_the_cap_trims_to_three_quarters_from_what_the_last_update_did_not_ask() {
+-    // Given
+-    let mut budget = Budget::new(CAP);
+-    begin(&mut budget, 100, 0);
+-
+-    // When
+-    let trim = begin(&mut budget, 100, CAP + 1);
+-
+-    // Then
+-    assert_eq!(
+-        trim,
+-        Some(Trim {
+-            since: 1,
+-            target: 750,
+-            then_cap: false,
+-        })
+-    );
+-}
+-
+-#[test]
+-fn the_cap_counts_from_the_held_bytes_the_last_trim_measured() {
+-    // Given: a trim that found 5,000 bytes held
+-    let mut budget = Budget::new(CAP);
+-    begin(&mut budget, 100, 0);
+-    budget.trimmed(trimmed(5_000));
+-
+-    // When, Then
+-    assert_eq!(begin(&mut budget, 100, 5_000 + CAP), None);
+-    assert!(begin(&mut budget, 100, 5_000 + CAP + 1).is_some());
+-}
+-
+-#[test]
+-fn at_most_one_insert_trim_runs_in_an_update() {
+-    // Given
+-    let mut budget = Budget::new(CAP);
+-    begin(&mut budget, 100, 0);
+-
+-    // When
+-    let first = budget.inserted(CAP + 1);
+-    let second = budget.inserted(CAP + 2);
+-    begin(&mut budget, 100, 0);
+-    let next_update = budget.inserted(CAP + 1);
+-
+-    // Then
+-    assert_eq!(
+-        (first.is_some(), second, next_update.is_some()),
+-        (true, None, true)
+-    );
+-}
+-
+-#[test]
+-fn a_shrink_with_no_trim_before_trims_to_the_cap_when_seen_and_frees_what_came_before_it_grace_updates_later()
+- {
+-    // Given: 100 shown, then 10, under the cap throughout
+-    let mut budget = Budget::new(CAP);
+-    begin(&mut budget, 100, 0);
+-    let seen_and_after = starts(
+-        &mut budget,
+-        1 + usize::try_from(GRACE).expect("small"),
+-        10,
+-        0,
+-    );
+-
+-    // Then: the update that saw it (update 2) trims to the cap; nothing until GRACE updates after
+-    let cap_trim = Some(Trim {
+-        since: 1,
+-        target: 750,
+-        then_cap: false,
+-    });
+-    let freed = Some(Trim {
+-        since: 2,
+-        target: 0,
+-        then_cap: true,
+-    });
+-    let (last, wait) = seen_and_after[1..].split_last().expect("GRACE > 0");
+-    assert_eq!((seen_and_after[0], *last), (cap_trim, freed));
+-    assert!(wait.iter().all(Option::is_none));
+-}
+-
+-#[test]
+-fn a_shrink_the_shown_count_comes_back_from_calls_for_no_trim() {
+-    // Given: a shrink seen, then the page back at half
+-    let mut budget = Budget::new(CAP);
+-    begin(&mut budget, 100, 0);
+-    begin(&mut budget, 10, 0);
+-
+-    // When
+-    let trims = starts(&mut budget, 10, 50, 0);
+-
+-    // Then: no shrink trim follows the cap trim the shrink's first update ran
+-    assert!(trims.iter().all(Option::is_none));
+-}
+-
+-#[test]
+-fn after_a_shrink_trim_the_shrunk_count_is_the_new_peak() {
+-    // Given: a shrink freed
+-    let mut budget = Budget::new(CAP);
+-    begin(&mut budget, 100, 0);
+-    starts(&mut budget, 5, 10, 0);
+-
+-    // When: the count stays where the shrink left it
+-    let trims = starts(&mut budget, 10, 10, 0);
+-
+-    // Then
+-    assert!(trims.iter().all(Option::is_none));
+-}
+-
+-#[test]
+-#[should_panic(expected = "the maps' update count and the budget's disagree")]
+-fn an_update_start_the_maps_count_differently_is_refused() {
+-    // Given
+-    let mut budget = Budget::new(CAP);
+-
+-    // When: the maps say update 2 where the budget's first is 1
+-    budget.begin(2, 100, 0);
+-}
+-
+-#[test]
+-fn a_fall_to_half_the_peak_is_no_shrink() {
+-    // Given, When
+-    let mut budget = Budget::new(CAP);
+-    begin(&mut budget, 100, 0);
+-    let trims = starts(&mut budget, 10, 50, 0);
+-
+-    // Then
+-    assert!(trims.iter().all(Option::is_none));
+-}
+diff --git a/crates/elements/src/layout/text_cache.rs b/crates/elements/src/layout/text_cache.rs
+index d88c5e60..210bcebc 100644
+--- a/crates/elements/src/layout/text_cache.rs
++++ b/crates/elements/src/layout/text_cache.rs
+@@ -16,36 +16,31 @@
+ //! Reuse compares widths in device pixels, so at a fractional scale
+ //! rounding may stop it firing: a performance limit, not a correctness
+ //! one.
+-//! An entry records the update that last asked for it. A layout asked
+-//! for marks its shaping asked too, so a later width breaks it without
+-//! shaping again.
++//! An entry records the update that last asked for it. A sweep drops
++//! those older than the last update that nothing else holds (a kept
++//! paint holds the layouts it shows; nothing outside holds a shaping,
++//! a layout holds its own copy). Both maps follow the rules below
++//! (`text_kept.rs`), each counting its own entries, so the shapings
++//! kept are bounded as the layouts are. A layout asked for marks its
++//! shaping asked too, so a shaping lives as long as a layout of it is
++//! asked for, and a later width breaks it without shaping again.
+ //!
+-//! Byte-bounded: each entry carries an estimate of
+-//! its own bytes, fixed when inserted; a kept layout holds no shaping,
+-//! so each byte is counted once. One budget, `TEXT_CAP_BYTES`, bounds the
+-//! unheld bytes of both maps together (`text_budget.rs` decides when a
+-//! trim runs). A trim measures what the paint holds, stamps each held
+-//! layout and its shaping as asked now (kept parts never ask for what
+-//! the paint shows, so once unheld it is not taken for the oldest, and
+-//! a later width finds the shaping), and drops the oldest unheld
+-//! entries of either map asked before its start (`text_kept.rs`).
++//! A sweep runs on an insert that finds the map doubled since the last
++//! sweep, and at the start of an update when the map holds more than 4
++//! times the live set: the entries the last update asked for or the
++//! texts its paint showed, whichever is more (kept parts hold layouts
++//! without asking, so asks alone undercount it). Bound: the map holds
++//! at most twice what the last sweep left, and a document that shrinks
++//! from 3000 runs to 10 drops the 3000 it no longer shows at the next
++//! update's start.
+ //!
+-//! An over-cap trim, at an update's start or once an update on an
+-//! insert, leaves at most three quarters of the cap of entries the last
+-//! update and this one did not ask for. A shrink, a paint showing under
+-//! half of the most shown since the last shrink trim, trims to the cap
+-//! at the update s that first sees it (the held bytes measured with the
+-//! hidden text unheld), and is freed at the start of s + `GRACE`, unless
+-//! the shown count comes back: everything the updates before s asked
+-//! for that nothing holds goes, whether or not anything trimmed before,
+-//! and then the cap trim if the maps are still over.
+-//!
+-//! Bound after any trim, and its limits: `text_budget.rs`.
+-//!
+-//! Cost: a trim is one pass over both maps plus the entries it drops.
+-//! An update's start is O(1) unless a trim runs; in the steady state
+-//! (under the cap, no shrink) none does. While the entries asked by the
+-//! last two updates alone exceed the cap, every update trims.
++//! Cost: an insert sweep leaves `swept_to` entries and the next needs
++//! `swept_to` more inserts, so O(1) amortised per insert. In the steady
++//! state the map holds about the live set, under 4 times it, so no
++//! update-start sweep runs and the check is O(1) per update. One that
++//! runs keeps the last update's entries and what is held, which the
++//! last paint shows, at most twice the live set; the next needs at
++//! least twice the live set in new inserts first.
+ 
+ use std::rc::Rc;
+ 
+@@ -55,8 +50,7 @@ use super::inline::InlineRun;
+ #[cfg(test)]
+ use super::measure::text_layout;
+ use super::measure::text_shaped;
+-use super::text_estimate::{layout_estimate, shaping_estimate};
+-use super::text_kept::{Held, Kept, trim_pair};
++use super::text_kept::{Held, Kept};
+ pub(crate) use super::text_key::Key;
+ use super::text_key::{KeyLike, KeyRef, ShapeKey, ShapeRef};
+ 
+@@ -75,66 +69,16 @@ impl Held for Laid {
+     }
+ }
+ 
+-/// The estimated unheld bytes both maps may keep together, each entry
+-/// counted once.
+-pub(crate) const TEXT_CAP_BYTES: usize = 64 << 20;
+-
+ /// The layouts kept, and the shaped runs they were broken from.
+-#[derive(Clone)]
++#[derive(Clone, Default)]
+ pub(crate) struct TextCache {
+     layouts: Kept<Key, Laid>,
+     shapes: Kept<Rc<ShapeKey>, Rc<Shaped>>,
+-    budget: Budget,
+     built: usize,
+     shaped: usize,
+ }
+ 
+-impl Default for TextCache {
+-    fn default() -> Self {
+-        Self::with_cap(TEXT_CAP_BYTES)
+-    }
+-}
+-
+ impl TextCache {
+-    /// An empty cache whose maps keep `cap` unheld bytes together.
+-    pub(crate) fn with_cap(cap: usize) -> Self {
+-        Self {
+-            layouts: Kept::default(),
+-            shapes: Kept::default(),
+-            budget: Budget::new(cap),
+-            built: 0,
+-            shaped: 0,
+-        }
+-    }
+-
+-    /// Both maps' estimated bytes.
+-    fn bytes(&self) -> usize {
+-        self.layouts.bytes() + self.shapes.bytes()
+-    }
+-
+-    /// Runs `trim` over both maps, each held layout keeping its shaping.
+-    fn trim(&mut self, trim: Option<Trim>) {
+-        let Some(trim) = trim else { return };
+-        let trimmed = trim_pair(
+-            &mut self.layouts,
+-            &mut self.shapes,
+-            trim.since,
+-            trim.target,
+-            |laid| Some(&laid.shape),
+-        );
+-        self.budget.trimmed(trimmed);
+-        if trim.then_cap {
+-            let cap_trim = self.budget.over_cap(self.bytes());
+-            self.trim(cap_trim);
+-        }
+-    }
+-
+-    /// After an insert: the budget's trim, if it calls for one.
+-    fn inserted(&mut self) {
+-        let trim = self.budget.inserted(self.bytes());
+-        self.trim(trim);
+-    }
+-
+     /// `run` laid out at `width` CSS pixels at `scale`: kept, or broken
+     /// now from its shaping, kept or done now.
+     pub(crate) fn layout(
+@@ -167,8 +111,7 @@ impl TextCache {
+             layout: Rc::clone(&layout),
+             shape,
+         };
+-        self.layouts.insert(key, laid, layout_estimate(&run.text));
+-        self.inserted();
++        self.layouts.insert(key, laid);
+         layout
+     }
+ 
+@@ -185,12 +128,7 @@ impl TextCache {
+         }
+         self.shaped += 1;
+         let shaped = Rc::new(text_shaped(fonts, scale, run));
+-        self.shapes.insert(
+-            Rc::clone(key),
+-            Rc::clone(&shaped),
+-            shaping_estimate(&run.text),
+-        );
+-        self.inserted();
++        self.shapes.insert(Rc::clone(key), Rc::clone(&shaped));
+         shaped
+     }
+ 
+@@ -233,21 +171,8 @@ impl TextCache {
+     pub(crate) fn begin(&mut self, shown: usize) {
+         self.built = 0;
+         self.shaped = 0;
+-        let update = self.layouts.begin();
+-        assert_eq!(
+-            update,
+-            self.shapes.begin(),
+-            "the maps' update counts disagree"
+-        );
+-        let trim = self.budget.begin(update, shown, self.bytes());
+-        self.trim(trim);
+-    }
+-
+-    /// This update's paint, showing `shown` texts, is kept: the budget's
+-    /// trim for a paint that hides text, if it calls for one.
+-    pub(crate) fn painted(&mut self, shown: usize) {
+-        let trim = self.budget.painted(shown);
+-        self.trim(trim);
++        self.layouts.begin(shown);
++        self.shapes.begin(shown);
+     }
+ 
+     /// How many layouts this update built rather than kept.
+@@ -270,20 +195,6 @@ fn reusable(run: &InlineRun) -> bool {
+     matches!(run.style.align, Align::Start) && run.advances_forward()
+ }
+ 
+-// Measurement harness only, never ported: the byte reads are test-only in the PR.
+-#[path = "text_cache_bytes.rs"]
+-mod bytes;
+-#[path = "text_cache_harness.rs"]
+-mod harness;
+-
+-#[cfg(test)]
+-#[path = "text_cache_painted_tests.rs"]
+-mod painted_tests;
+-
+-#[path = "text_budget.rs"]
+-mod budget;
+-use budget::{Budget, Trim};
+-
+ #[cfg(test)]
+ #[path = "text_cache_tests.rs"]
+ mod tests;
+@@ -292,14 +203,10 @@ mod tests;
+ #[path = "text_cache_age_tests.rs"]
+ mod age_tests;
+ 
+-#[cfg(test)]
+-#[path = "text_cache_bounded_tests.rs"]
+-mod bounded_tests;
+-
+-#[cfg(test)]
+-#[path = "text_cache_accounting_tests.rs"]
+-mod accounting_tests;
+-
+ #[cfg(test)]
+ #[path = "text_cache_shape_tests.rs"]
+ mod shape_tests;
++
++// Measurement harness only, never ported (E607 port validation).
++#[path = "text_cache_harness.rs"]
++mod harness;
+diff --git a/crates/elements/src/layout/text_cache_accounting_tests.rs b/crates/elements/src/layout/text_cache_accounting_tests.rs
+deleted file mode 100644
+index 2bf7e784..00000000
+--- a/crates/elements/src/layout/text_cache_accounting_tests.rs
++++ /dev/null
+@@ -1,100 +0,0 @@
+-//! Each entry counted once, by its own estimate;
+-//! the shapings of layouts the paint holds kept by the trim and counted
+-//! as held, by the trim and by the measurement alike.
+-
+-use std::rc::Rc;
+-
+-use vapors_text::{Align, FontSystem, Layout};
+-
+-use super::super::inline::InlineRun;
+-use super::super::text_estimate::{layout_estimate, shaping_estimate};
+-use super::tests::run;
+-use super::{TEXT_CAP_BYTES, TextCache};
+-
+-/// A run no other call names: `group`'s `n`th.
+-fn named(group: usize, n: usize) -> InlineRun {
+-    run(&format!("{group} {n}"), Align::Start)
+-}
+-
+-fn show(
+-    cache: &mut TextCache,
+-    fonts: &mut FontSystem,
+-    group: usize,
+-    width: Option<f32>,
+-) -> Vec<Rc<Layout>> {
+-    (0..10)
+-        .map(|n| cache.layout(fonts, 1.0, &named(group, n), width))
+-        .collect()
+-}
+-
+-/// Three update starts, each showing ten.
+-fn three_updates(cache: &mut TextCache) {
+-    for _ in 0..3 {
+-        cache.begin(10);
+-    }
+-}
+-
+-#[test]
+-fn a_kept_layout_holds_no_shaping_and_each_entry_is_counted_once_by_its_own_estimate() {
+-    // Given
+-    let (mut fonts, mut cache) = (
+-        FontSystem::bundle_only(),
+-        TextCache::with_cap(TEXT_CAP_BYTES),
+-    );
+-    cache.begin(0);
+-    let _shown = show(&mut cache, &mut fonts, 0, None);
+-
+-    // When
+-    cache.begin(10);
+-
+-    // Then: only the map holds each shaping; the kept bytes are a layout's and a shaping's estimate per run
+-    assert!(
+-        cache
+-            .shapes
+-            .entries
+-            .values()
+-            .all(|e| Rc::strong_count(&e.value) == 1)
+-    );
+-    let expected: usize = (0..10)
+-        .map(|n| named(0, n).text)
+-        .map(|text| layout_estimate(&text) + shaping_estimate(&text))
+-        .sum();
+-    assert_eq!(cache.kept_bytes(), expected);
+-}
+-
+-#[test]
+-fn a_trim_keeps_held_layouts_shapings_and_drops_an_old_unheld_ones() {
+-    // Given: ten runs held, ten not, with no unheld bytes allowed
+-    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::with_cap(0));
+-    cache.begin(0);
+-    let _held = show(&mut cache, &mut fonts, 0, None);
+-    drop(show(&mut cache, &mut fonts, 1, None));
+-
+-    // When: two updates later, each trimming
+-    three_updates(&mut cache);
+-
+-    // Then
+-    assert_eq!(
+-        (cache.layouts.entries.len(), cache.shapes.entries.len()),
+-        (10, 10)
+-    );
+-}
+-
+-#[test]
+-fn a_shaping_held_through_a_second_widths_layout_counts_as_held_in_the_measurement() {
+-    // Given: ten runs laid out unbroken and let go, then held at a width that breaks them; no unheld bytes allowed
+-    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::with_cap(0));
+-    cache.begin(0);
+-    drop(show(&mut cache, &mut fonts, 0, None));
+-    let _held = show(&mut cache, &mut fonts, 0, Some(1.0));
+-
+-    // When: the unbroken layouts trimmed away
+-    three_updates(&mut cache);
+-
+-    // Then: what is left is held, the shapings through the held layouts
+-    assert_eq!(
+-        (cache.layouts.entries.len(), cache.shapes.entries.len()),
+-        (10, 10)
+-    );
+-    assert_eq!(cache.unheld_bytes(), 0);
+-}
+diff --git a/crates/elements/src/layout/text_cache_age_tests.rs b/crates/elements/src/layout/text_cache_age_tests.rs
+index 9d04c558..29f4deb0 100644
+--- a/crates/elements/src/layout/text_cache_age_tests.rs
++++ b/crates/elements/src/layout/text_cache_age_tests.rs
+@@ -25,10 +25,9 @@ fn later_updates(cache: &mut TextCache, fonts: &mut FontSystem, check: &dyn Fn(&
+ 
+ /// `text` laid out in a first update, then the layout `held` keeps
+ /// after `later_updates`, and the layout asked for again and how many
+-/// layouts that built; no unheld bytes allowed, so what nothing
+-/// holds goes at the first trim.
++/// layouts that built.
+ fn asked_again(text: &str, held: bool) -> (Option<Rc<Layout>>, Rc<Layout>, usize) {
+-    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::with_cap(0));
++    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::default());
+     cache.begin(0);
+     let first = cache.layout(&mut fonts, 1.0, &run(text, Align::Start), None);
+     let first = held.then_some(first);
+@@ -49,7 +48,7 @@ fn a_layout_a_kept_part_holds_survives_updates_that_do_not_ask_for_it() {
+ }
+ 
+ #[test]
+-fn a_layout_nothing_holds_is_gone_after_a_trim_with_a_zero_cap() {
++fn a_layout_nothing_holds_is_gone_after_the_next_sweep() {
+     // Given, When
+     let (_, _, built) = asked_again("dropped", false);
+ 
+@@ -57,12 +56,30 @@ fn a_layout_nothing_holds_is_gone_after_a_trim_with_a_zero_cap() {
+     assert_eq!(built, 1);
+ }
+ 
+-// The bound on each map's bytes is tested on the map alone (text_kept_tests.rs).
++#[test]
++fn neither_map_holds_more_than_twice_what_its_last_sweep_left() {
++    // Given
++    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::default());
++    cache.begin(0);
++    let _held: Vec<_> = (0..5)
++        .map(|n| cache.layout(&mut fonts, 1.0, &other(0, n), None))
++        .collect();
++
++    // When, Then
++    later_updates(&mut cache, &mut fonts, &|cache| {
++        let bound = 2 * cache.layouts.swept_to.max(1);
++        let layouts = cache.layouts.entries.len();
++        assert!(layouts <= bound, "layouts: {layouts} > {bound}");
++        let bound = 2 * cache.shapes.swept_to.max(1);
++        let shapes = cache.shapes.entries.len();
++        assert!(shapes <= bound, "shapings: {shapes} > {bound}");
++    });
++}
+ 
+ #[test]
+-fn a_layout_reused_at_a_width_is_dropped_once_nothing_holds_it_with_a_zero_cap() {
++fn a_layout_reused_at_a_width_is_dropped_once_nothing_holds_it() {
+     // Given
+-    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::with_cap(0));
++    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::default());
+     let label = run("label", Align::Start);
+     cache.begin(0);
+     cache.layout(&mut fonts, 1.0, &label, None);
+@@ -87,9 +104,9 @@ fn a_layout_reused_at_a_width_is_dropped_once_nothing_holds_it_with_a_zero_cap()
+ }
+ 
+ /// A first update showing `before` runs, then one showing `after`, the
+-/// first's layouts no longer held; `cap` unheld bytes allowed.
+-fn shown_then(before: usize, after: usize, cap: usize) -> (FontSystem, TextCache) {
+-    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::with_cap(cap));
++/// first's layouts no longer held.
++fn shown_then(before: usize, after: usize) -> (FontSystem, TextCache) {
++    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::default());
+     let mut show = |cache: &mut TextCache, update: usize, count: usize| -> Vec<_> {
+         (0..count)
+             .map(|n| cache.layout(&mut fonts, 1.0, &other(update, n), None))
+@@ -104,82 +121,63 @@ fn shown_then(before: usize, after: usize, cap: usize) -> (FontSystem, TextCache
+ }
+ 
+ #[test]
+-fn a_shaping_whose_layouts_are_still_asked_for_is_kept() {
+-    // Given: 30 runs shaped, then asked for again from their layouts, no cap
+-    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::with_cap(0));
+-    let runs: Vec<_> = (0..30).map(|n| other(0, n)).collect();
+-    let mut ask = |cache: &mut TextCache| {
+-        for run in &runs {
+-            cache.layout(&mut fonts, 1.0, run, None);
+-        }
+-    };
+-    cache.begin(0);
+-    ask(&mut cache);
+-    cache.begin(30);
+-    ask(&mut cache);
++fn layouts_a_shrunk_document_no_longer_shows_are_dropped_at_the_next_update() {
++    // Given
++    let (_fonts, mut cache) = shown_then(30, 2);
+ 
+-    // When: the next update, the last paint having shown one of them
+-    cache.begin(1);
++    // When
++    cache.begin(2);
+ 
+     // Then
+-    assert_eq!(cache.shapes.entries.len(), 30);
+-}
+-
+-/// Runs shown in a first update, hidden for
+-/// one (`shown_then`), then asked for again; how many layouts and
+-/// shapings that built.
+-fn hidden_for_one_update(hidden: usize) -> (usize, usize) {
+-    let (mut fonts, mut cache) = shown_then(30, hidden, super::TEXT_CAP_BYTES);
+-    cache.begin(hidden);
+-    for n in 0..30 {
+-        cache.layout(&mut fonts, 1.0, &other(0, n), None);
+-    }
+-    (cache.built(), cache.shaped())
++    assert_eq!(cache.layouts.entries.len(), 2);
+ }
+ 
+ #[test]
+-fn runs_hidden_for_one_update_are_found_when_shown_again() {
+-    // Given, When: 30 shown, 2 shown, the 30 again
+-    let (built, shaped) = hidden_for_one_update(2);
++fn an_update_that_shows_what_the_map_holds_does_not_sweep_it() {
++    // Given
++    let (_fonts, mut cache) = shown_then(30, 1);
++    let swept_to = cache.layouts.swept_to;
++
++    // When
++    cache.begin(31);
+ 
+     // Then
+-    assert_eq!((built, shaped), (0, 0));
++    assert_eq!(
++        cache.layouts.swept_to, swept_to,
++        "a sweep ran at the start of the update"
++    );
+ }
+ 
+ #[test]
+-fn a_shrunk_documents_layouts_go_by_the_second_update_after_at_a_zero_cap() {
+-    // Given: 30 shown, then 2, then the same 2
+-    let (mut fonts, mut cache) = shown_then(30, 2, 0);
+-    cache.begin(2);
+-    for n in 0..2 {
+-        cache.layout(&mut fonts, 1.0, &other(1, n), None);
+-    }
++fn shapings_a_shrunk_document_no_longer_shows_are_dropped_at_the_next_update() {
++    // Given
++    let (_fonts, mut cache) = shown_then(30, 2);
+ 
+     // When
+     cache.begin(2);
+ 
+     // Then
+-    assert_eq!(cache.layouts.entries.len(), 2);
+     assert_eq!(cache.shapes.entries.len(), 2);
+ }
+ 
+ #[test]
+-fn a_shown_pages_shapings_survive_a_trim_so_a_new_width_shapes_nothing() {
+-    // Given: 30 runs laid out and held, as a paint holds them, with a zero cap
+-    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::with_cap(0));
++fn a_shaping_whose_layouts_are_still_asked_for_is_kept() {
++    // Given: 30 runs shaped, then asked for again from their layouts
++    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::default());
+     let runs: Vec<_> = (0..30).map(|n| other(0, n)).collect();
++    let mut ask = |cache: &mut TextCache| {
++        for run in &runs {
++            cache.layout(&mut fonts, 1.0, run, None);
++        }
++    };
+     cache.begin(0);
+-    let _shown: Vec<_> = (runs.iter())
+-        .map(|run| cache.layout(&mut fonts, 1.0, run, None))
+-        .collect();
+-
+-    // When: later updates that do not ask for them trim, then a narrow width
+-    later_updates(&mut cache, &mut fonts, &|_| {});
++    ask(&mut cache);
+     cache.begin(30);
+-    for run in &runs {
+-        cache.layout(&mut fonts, 1.0, run, Some(10.0));
+-    }
++    ask(&mut cache);
++
++    // When: the next update, the last paint having shown one of them
++    cache.begin(1);
+ 
+     // Then
+-    assert_eq!(cache.shaped(), 0);
++    assert_eq!(cache.shapes.entries.len(), 30);
+ }
+diff --git a/crates/elements/src/layout/text_cache_bounded_tests.rs b/crates/elements/src/layout/text_cache_bounded_tests.rs
+deleted file mode 100644
+index ad95bd84..00000000
+--- a/crates/elements/src/layout/text_cache_bounded_tests.rs
++++ /dev/null
+@@ -1,159 +0,0 @@
+-//! A shrink seen at update s is freed at the start
+-//! of s + GRACE, whether or not anything trimmed before, unless the shown
+-//! count comes back; the bound holds at the update that frees it.
+-
+-use std::rc::Rc;
+-
+-use vapors_text::{Align, FontSystem, Layout};
+-
+-use super::super::inline::InlineRun;
+-use super::tests::run;
+-use super::{TEXT_CAP_BYTES, TextCache};
+-
+-/// A run no other call names: `group`'s `n`th.
+-fn named(group: usize, n: usize) -> InlineRun {
+-    run(&format!("{group} {n}"), Align::Start)
+-}
+-
+-fn show(
+-    cache: &mut TextCache,
+-    fonts: &mut FontSystem,
+-    group: usize,
+-    count: usize,
+-) -> Vec<Rc<Layout>> {
+-    (0..count)
+-        .map(|n| cache.layout(fonts, 1.0, &named(group, n), None))
+-        .collect()
+-}
+-
+-/// 30 runs shown and held, then 2 shown and held in their place: the
+-/// update after that is the first to see the shrink. The full cap, so
+-/// nothing is over it and nothing trims before the shrink.
+-fn shrunk() -> (FontSystem, TextCache, Vec<Rc<Layout>>) {
+-    let (mut fonts, mut cache) = (
+-        FontSystem::bundle_only(),
+-        TextCache::with_cap(TEXT_CAP_BYTES),
+-    );
+-    cache.begin(0);
+-    let page = show(&mut cache, &mut fonts, 0, 30);
+-    cache.begin(30);
+-    drop(page);
+-    let kept = show(&mut cache, &mut fonts, 1, 2);
+-    (fonts, cache, kept)
+-}
+-
+-/// `updates` update starts, the last paint having shown `shown`.
+-fn updates(cache: &mut TextCache, shown: usize, updates: usize) {
+-    for _ in 0..updates {
+-        cache.begin(shown);
+-    }
+-}
+-
+-#[test]
+-fn a_shrink_with_no_trim_before_keeps_the_hidden_text_through_the_update_that_sees_it_and_three_more()
+- {
+-    // Given
+-    let (_fonts, mut cache, _kept) = shrunk();
+-
+-    // When: the update that sees the shrink, and three more; an idle app
+-    // starts no update, so this is also all an idle app ever frees
+-    updates(&mut cache, 2, 4);
+-
+-    // Then
+-    assert_eq!(cache.layouts.entries.len(), 32);
+-}
+-
+-#[test]
+-fn a_shrink_with_no_trim_before_frees_the_hidden_text_at_the_fourth_update_after_the_one_that_sees_it()
+- {
+-    // Given
+-    let (_fonts, mut cache, _kept) = shrunk();
+-
+-    // When
+-    updates(&mut cache, 2, 5);
+-
+-    // Then
+-    assert_eq!(
+-        (cache.layouts.entries.len(), cache.shapes.entries.len()),
+-        (2, 2)
+-    );
+-}
+-
+-#[test]
+-fn a_permanent_shrink_keeps_only_held_text_and_text_asked_since() {
+-    // Given: three runs asked, not held, at the update that sees the shrink
+-    let (mut fonts, mut cache, _kept) = shrunk();
+-    cache.begin(2);
+-    drop(show(&mut cache, &mut fonts, 2, 3));
+-
+-    // When
+-    updates(&mut cache, 2, 4);
+-
+-    // Then
+-    assert_eq!(
+-        (cache.layouts.entries.len(), cache.shapes.entries.len()),
+-        (5, 5)
+-    );
+-}
+-
+-#[test]
+-fn a_shrink_the_shown_count_comes_back_from_frees_nothing() {
+-    // Given: the shrink seen, then the shown count back at the peak, the hidden runs never asked again
+-    let (_fonts, mut cache, _kept) = shrunk();
+-    cache.begin(2);
+-
+-    // When: past the update a standing shrink would be freed at
+-    updates(&mut cache, 30, 6);
+-
+-    // Then
+-    assert_eq!(cache.layouts.entries.len(), 32);
+-}
+-
+-#[test]
+-fn the_update_that_frees_a_shrink_also_trims_what_two_updates_before_left_over_the_cap() {
+-    // Given: a cap of 20,000 bytes; a shrink seen at update s; at s + 2, forty runs asked and let go
+-    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::with_cap(20_000));
+-    cache.begin(0);
+-    let page = show(&mut cache, &mut fonts, 0, 30);
+-    cache.begin(30);
+-    drop(page);
+-    let _kept = show(&mut cache, &mut fonts, 1, 2);
+-    updates(&mut cache, 2, 3);
+-    drop(show(&mut cache, &mut fonts, 2, 40));
+-
+-    // When: s + 3 asks nothing, then s + 4 frees the shrink
+-    updates(&mut cache, 2, 2);
+-
+-    // Then: no more than the cap unheld, the last two updates having asked for nothing
+-    let unheld = cache.unheld_bytes();
+-    assert!(unheld <= 20_000, "{unheld} unheld bytes");
+-}
+-
+-/// At most one insert trim runs in an update (`text_budget.rs`), so the
+-/// inserts after it may take the maps over the cap again until the next
+-/// update's start; this pins that the cache runs it.
+-#[test]
+-fn inserts_that_take_the_maps_over_the_cap_trim_mid_update_what_two_updates_before_asked() {
+-    // Given: 30 runs let go in a first update, with the cap at one and a
+-    // half times their bytes, and an update that asks for nothing
+-    let (mut fonts, mut cache) = (
+-        FontSystem::bundle_only(),
+-        TextCache::with_cap(TEXT_CAP_BYTES),
+-    );
+-    cache.begin(0);
+-    drop(show(&mut cache, &mut fonts, 0, 30));
+-    let cap = cache.unheld_bytes() * 3 / 2;
+-    cache.set_cap(cap);
+-    cache.begin(0);
+-    cache.begin(0);
+-
+-    // When: 30 more runs in this update, each let go once laid out, over
+-    // the cap together
+-    for n in 0..30 {
+-        drop(cache.layout(&mut fonts, 1.0, &named(1, n), None));
+-    }
+-
+-    // Then: some of the first update's 30 layouts went
+-    let (layouts, _) = cache.kept_counts();
+-    assert!(layouts < 60, "{layouts} layouts kept: no insert trim ran");
+-}
+diff --git a/crates/elements/src/layout/text_cache_bytes.rs b/crates/elements/src/layout/text_cache_bytes.rs
+deleted file mode 100644
+index 014bfb80..00000000
+--- a/crates/elements/src/layout/text_cache_bytes.rs
++++ /dev/null
+@@ -1,42 +0,0 @@
+-//! The text cache's estimated bytes, each read in one pass over its
+-//! maps, for its tests.
+-
+-use super::TextCache;
+-use crate::layout::text_kept::Held;
+-
+-impl TextCache {
+-    /// The layouts and shapings kept.
+-    #[cfg_attr(not(test), allow(dead_code, reason = "measurement harness only"))]
+-    pub(crate) fn kept_counts(&self) -> (usize, usize) {
+-        (self.layouts.entries.len(), self.shapes.entries.len())
+-    }
+-
+-    /// The unheld bytes capped at `cap` from now on.
+-    #[cfg(test)]
+-    pub(crate) fn set_cap(&mut self, cap: usize) {
+-        self.budget.set_cap(cap);
+-    }
+-
+-    /// The bytes both maps are estimated to hold, each entry once.
+-    pub(crate) fn kept_bytes(&self) -> usize {
+-        self.layouts.bytes() + self.shapes.bytes()
+-    }
+-
+-    /// The estimated bytes the paint does not hold, which the cap bounds:
+-    /// a shaping a held layout was broken from counts as held, once.
+-    pub(crate) fn unheld_bytes(&self) -> usize {
+-        self.kept_bytes() - self.layouts.held_bytes() - self.shown_shapings_bytes()
+-    }
+-
+-    /// The bytes of the shapings held layouts were broken from, each
+-    /// once: found by key, as the trim finds them (a layout's shape key
+-    /// may be another `Rc` equal to the map's).
+-    fn shown_shapings_bytes(&self) -> usize {
+-        let shown: rustc_hash::FxHashMap<_, usize> = (self.layouts.entries.values())
+-            .filter(|entry| entry.value.held())
+-            .filter_map(|entry| self.shapes.entries.get_key_value(&entry.value.shape))
+-            .map(|(key, entry)| (std::rc::Rc::as_ptr(key), entry.bytes))
+-            .collect();
+-        shown.values().sum()
+-    }
+-}
+diff --git a/crates/elements/src/layout/text_cache_harness.rs b/crates/elements/src/layout/text_cache_harness.rs
+index 28120796..8d9abb5c 100644
+--- a/crates/elements/src/layout/text_cache_harness.rs
++++ b/crates/elements/src/layout/text_cache_harness.rs
+@@ -1,11 +1,12 @@
+ //! Measurement harness only, never ported (E607 port validation): what
+-//! the bytes and microbench runs read from the text cache, D's arm.
++//! the bytes and microbench runs read from the text cache, main's arm,
++//! which estimates no bytes.
+ 
+ use super::TextCache;
+ 
+ impl TextCache {
+-    /// The layouts and shapings kept, and the estimated unheld bytes.
++    /// The layouts and shapings kept; no estimated unheld bytes.
+     pub(crate) fn harness_counts(&self) -> ((usize, usize), Option<usize>) {
+-        (self.kept_counts(), Some(self.unheld_bytes()))
++        ((self.layouts.entries.len(), self.shapes.entries.len()), None)
+     }
+ }
+diff --git a/crates/elements/src/layout/text_cache_painted_tests.rs b/crates/elements/src/layout/text_cache_painted_tests.rs
+deleted file mode 100644
+index c1013653..00000000
+--- a/crates/elements/src/layout/text_cache_painted_tests.rs
++++ /dev/null
+@@ -1,101 +0,0 @@
+-//! Told the paint that hid text, the cache trims the unheld text to a
+-//! quarter of the cap before any further update, and keeps every layout
+-//! the paint holds.
+-
+-use std::rc::Rc;
+-
+-use vapors_text::{Align, FontSystem, Layout};
+-
+-use super::super::inline::InlineRun;
+-use super::tests::run;
+-use super::{TEXT_CAP_BYTES, TextCache};
+-
+-fn named(group: usize, n: usize) -> InlineRun {
+-    run(&format!("{group} {n}"), Align::Start)
+-}
+-
+-fn show(
+-    cache: &mut TextCache,
+-    fonts: &mut FontSystem,
+-    group: usize,
+-    count: usize,
+-) -> Vec<Rc<Layout>> {
+-    (0..count)
+-        .map(|n| cache.layout(fonts, 1.0, &named(group, n), None))
+-        .collect()
+-}
+-
+-/// 30 runs and 2 more shown and held, then an update that asks for
+-/// none of them while the 30 are let go, with the cap set to the unheld
+-/// bytes that leaves: the 30 hidden runs are within the cap, and over a
+-/// quarter of it. The 2 kept were asked before this update, so only
+-/// their being held keeps them through a trim of what it did not ask.
+-fn hidden_within_the_cap() -> (FontSystem, TextCache, Vec<Rc<Layout>>, usize) {
+-    let (mut fonts, mut cache) = (
+-        FontSystem::bundle_only(),
+-        TextCache::with_cap(TEXT_CAP_BYTES),
+-    );
+-    cache.begin(0);
+-    let page = show(&mut cache, &mut fonts, 0, 30);
+-    let kept = show(&mut cache, &mut fonts, 1, 2);
+-    cache.begin(32);
+-    drop(page);
+-    let unheld = cache.unheld_bytes();
+-    cache.set_cap(unheld);
+-    (fonts, cache, kept, unheld)
+-}
+-
+-#[test]
+-fn the_paint_that_hides_text_trims_the_unheld_text_to_a_quarter_of_the_cap() {
+-    // Given
+-    let (_fonts, mut cache, _kept, unheld) = hidden_within_the_cap();
+-
+-    // When
+-    cache.painted(2);
+-
+-    // Then
+-    assert!(
+-        cache.unheld_bytes() <= unheld / 4,
+-        "{} of {unheld}",
+-        cache.unheld_bytes()
+-    );
+-}
+-
+-#[test]
+-fn the_paint_that_hides_text_keeps_every_layout_the_paint_holds() {
+-    // Given
+-    let (mut fonts, mut cache, kept, _unheld) = hidden_within_the_cap();
+-
+-    // When
+-    cache.painted(2);
+-
+-    // Then
+-    cache.begin(2);
+-    for (n, layout) in kept.iter().enumerate() {
+-        let again = cache.layout(&mut fonts, 1.0, &named(1, n), None);
+-        assert!(Rc::ptr_eq(layout, &again), "held layout {n} was rebuilt");
+-    }
+-    assert_eq!(cache.built(), 0);
+-}
+-
+-#[test]
+-fn a_paint_that_hides_nothing_trims_nothing() {
+-    // Given: 30 runs held and 5 let go in a first update, an update that
+-    // asks for none of them, and the cap at 0, so any trim takes the 5
+-    let (mut fonts, mut cache) = (
+-        FontSystem::bundle_only(),
+-        TextCache::with_cap(TEXT_CAP_BYTES),
+-    );
+-    cache.begin(0);
+-    let _page = show(&mut cache, &mut fonts, 0, 30);
+-    drop(show(&mut cache, &mut fonts, 1, 5));
+-    cache.begin(30);
+-    cache.set_cap(0);
+-    let before = cache.kept_counts();
+-
+-    // When
+-    cache.painted(30);
+-
+-    // Then
+-    assert_eq!(cache.kept_counts(), before);
+-}
+diff --git a/crates/elements/src/layout/text_estimate.rs b/crates/elements/src/layout/text_estimate.rs
+deleted file mode 100644
+index a74b1cf4..00000000
+--- a/crates/elements/src/layout/text_estimate.rs
++++ /dev/null
+@@ -1,22 +0,0 @@
+-//! The bytes a kept text shaping or layout is estimated to hold, from
+-//! its text alone: what the text cache's byte budget counts.
+-
+-/// An entry's estimated bytes, fixed and per byte of its text: a linear
+-/// fit of the heap bytes a counting allocator measured for 200 runs at
+-/// each of 4, 16, 64 and 256 bytes, each run one line of five-digit
+-/// words and spaces (`00042 00042 …`, cut to length, so `0004` at 4;
+-/// ASCII, left to right) in the bench's `DejaVu Sans` at 14 px and scale
+-/// 1 (`docs/perf/bounded-text-cache-2026-12-24.md`). Other scripts,
+-/// fonts and wrapped text were not measured.
+-const SHAPING_BYTES: (usize, usize) = (2_290, 49);
+-const LAYOUT_BYTES: (usize, usize) = (1_960, 49);
+-
+-/// The bytes a shaping of `text` is estimated to hold.
+-pub(super) fn shaping_estimate(text: &str) -> usize {
+-    SHAPING_BYTES.0 + SHAPING_BYTES.1 * text.len()
+-}
+-
+-/// The bytes a layout of `text` is estimated to hold.
+-pub(super) fn layout_estimate(text: &str) -> usize {
+-    LAYOUT_BYTES.0 + LAYOUT_BYTES.1 * text.len()
+-}
+diff --git a/crates/elements/src/layout/text_kept.rs b/crates/elements/src/layout/text_kept.rs
+index d17ec9ba..1d6857f9 100644
+--- a/crates/elements/src/layout/text_kept.rs
++++ b/crates/elements/src/layout/text_kept.rs
+@@ -1,16 +1,13 @@
+ //! A map of values kept between updates, each with the update that last
+-//! asked for it and its estimated bytes, and the trim of a pair of such
+-//! maps under one budget (`text_budget.rs` decides
+-//! when a trim runs and how far, `text_cache.rs` gives the bound). A
+-//! value something outside the map holds is never dropped.
++//! asked for it, swept by age (`text_cache.rs` gives the bound and its
++//! cost). A value something outside the map holds is never swept.
+ 
+-use std::collections::BTreeMap;
+ use std::hash::Hash;
+ use std::rc::Rc;
+ 
+ use rustc_hash::FxHashMap;
+ 
+-/// Whether something outside the map holds a value, so a trim keeps it.
++/// Whether something outside the map holds a value, so a sweep keeps it.
+ pub(crate) trait Held {
+     fn held(&self) -> bool;
+ }
+@@ -22,27 +19,22 @@ impl<T> Held for Rc<T> {
+     }
+ }
+ 
+-/// Values by key, each with the update that last asked for it and the
+-/// bytes it is estimated to hold.
++/// Values by key, each with the update that last asked for it.
+ #[derive(Clone)]
+ pub(crate) struct Kept<K, V> {
+     pub(super) entries: FxHashMap<K, Entry<V>>,
+     /// The update under way, counting from 1 (`begin`).
+     update: u64,
+-    /// The bytes the entries are estimated to hold, each fixed when
+-    /// inserted.
+-    bytes: usize,
++    /// How many entries the last sweep left.
++    pub(super) swept_to: usize,
++    /// How many entries this update asked for or inserted.
++    asked_now: usize,
+ }
+ 
+ #[derive(Clone)]
+ pub(crate) struct Entry<V> {
+     pub(super) value: V,
+     pub(super) asked: u64,
+-    /// The bytes the value is estimated to hold.
+-    pub(super) bytes: usize,
+-    /// The update whose trim last found the value kept for a held entry
+-    /// of the other map: it then counts as held, once.
+-    pub(super) kept_for: u64,
+ }
+ 
+ impl<K, V> Default for Kept<K, V> {
+@@ -50,41 +42,13 @@ impl<K, V> Default for Kept<K, V> {
+         Self {
+             entries: FxHashMap::default(),
+             update: 0,
+-            bytes: 0,
++            swept_to: 0,
++            asked_now: 0,
+         }
+     }
+ }
+ 
+-/// What a trim measured and left: the held bytes, and the unheld bytes
+-/// before and after it.
+-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+-pub(crate) struct Trimmed {
+-    pub(crate) held: usize,
+-    pub(crate) before: usize,
+-    pub(crate) after: usize,
+-}
+-
+ impl<K: Hash + Eq, V: Held> Kept<K, V> {
+-    /// Starts an update; returns its number.
+-    pub(crate) fn begin(&mut self) -> u64 {
+-        self.update += 1;
+-        self.update
+-    }
+-
+-    /// The bytes the entries are estimated to hold.
+-    pub(crate) fn bytes(&self) -> usize {
+-        self.bytes
+-    }
+-
+-    /// The bytes of the entries something outside the map holds: one
+-    /// pass, for tests (and the private measurement harness).
+-    pub(crate) fn held_bytes(&self) -> usize {
+-        (self.entries.values())
+-            .filter(|entry| entry.value.held())
+-            .map(|entry| entry.bytes)
+-            .sum()
+-    }
+-
+     /// The value kept by `key`, recorded as asked for this update.
+     ///
+     /// `key` may be the key's own type or one it borrows as: a text
+@@ -96,132 +60,41 @@ impl<K: Hash + Eq, V: Held> Kept<K, V> {
+         Q: Hash + Eq + ?Sized,
+     {
+         let entry = self.entries.get_mut(key)?;
+-        entry.asked = self.update;
+-        Some(&entry.value)
+-    }
+-
+-    /// Keeps `value`, estimated to hold `bytes`, by `key`.
+-    pub(crate) fn insert(&mut self, key: K, value: V, bytes: usize) {
+-        let asked = self.update;
+-        self.bytes += bytes;
+-        let entry = Entry {
+-            value,
+-            asked,
+-            bytes,
+-            kept_for: 0,
+-        };
+-        if let Some(old) = self.entries.insert(key, entry) {
+-            self.bytes -= old.bytes;
++        if entry.asked != self.update {
++            entry.asked = self.update;
++            self.asked_now += 1;
+         }
++        Some(&entry.value)
+     }
+ 
+-    /// The held bytes, and the droppable bytes (unheld, asked before
+-    /// `since`) by the update that last asked for them. A held entry, or
+-    /// one kept this update for a held entry of the other map, is
+-    /// stamped as asked now, and `link` is given its value: what the
+-    /// paint holds was in use until now, though kept parts never ask for
+-    /// it, so once unheld it is not taken for the oldest.
+-    fn measure(&mut self, since: u64, mut link: impl FnMut(&V)) -> (usize, BTreeMap<u64, usize>) {
+-        let (mut held, mut ages) = (0, BTreeMap::new());
+-        for entry in self.entries.values_mut() {
+-            if entry.value.held() || entry.kept_for == self.update {
+-                entry.asked = self.update;
+-                held += entry.bytes;
+-                link(&entry.value);
+-            } else if entry.asked < since {
+-                *ages.entry(entry.asked).or_insert(0) += entry.bytes;
+-            }
+-        }
+-        (held, ages)
+-    }
+-
+-    /// Marks the entry kept by `key` as kept for a held entry of the
+-    /// other map this update, if there is one.
+-    fn keep(&mut self, key: &K) {
+-        if let Some(entry) = self.entries.get_mut(key) {
+-            entry.kept_for = self.update;
++    /// Keeps `value` by `key`, sweeping first when the map has doubled
++    /// since the last sweep.
++    pub(crate) fn insert(&mut self, key: K, value: V) {
++        if self.entries.len() >= 2 * self.swept_to.max(1) {
++            self.sweep();
+         }
++        let asked = self.update;
++        self.entries.insert(key, Entry { value, asked });
++        self.asked_now += 1;
+     }
+ 
+-    /// Drops droppable entries asked before `cutoff`, and of those
+-    /// asked at `cutoff`, until `within` of their bytes are freed;
+-    /// returns what is left of `within`.
+-    fn drop_oldest(&mut self, since: u64, cutoff: u64, mut within: usize) -> usize {
+-        let mut freed = 0;
+-        self.entries.retain(|_, entry| {
+-            let held = entry.value.held() || entry.kept_for == self.update;
+-            let droppable = entry.asked < since && !held;
+-            let goes = droppable && (entry.asked < cutoff || (entry.asked == cutoff && within > 0));
+-            if goes {
+-                if entry.asked == cutoff {
+-                    within = within.saturating_sub(entry.bytes);
+-                }
+-                freed += entry.bytes;
+-            }
+-            !goes
+-        });
+-        self.bytes -= freed;
+-        within
++    /// Drops the entries asked for before the last update that nothing
++    /// outside the map holds.
++    fn sweep(&mut self) {
++        let since = self.update.saturating_sub(1);
++        self.entries
++            .retain(|_, entry| entry.asked >= since || entry.value.held());
++        self.swept_to = self.entries.len();
+     }
+-}
+ 
+-/// Trims `first` and `second` as one: measures both (the entry of
+-/// `second` that `link` names for a held entry of `first` counting as
+-/// held, once), then
+-/// drops the oldest droppable entries of either, those asked before
+-/// `since` and held by nothing, until at most `target` unheld bytes are
+-/// left or none is droppable.
+-pub(crate) fn trim_pair<K1, V1, K2, V2>(
+-    first: &mut Kept<K1, V1>,
+-    second: &mut Kept<K2, V2>,
+-    since: u64,
+-    target: usize,
+-    link: impl Fn(&V1) -> Option<&K2>,
+-) -> Trimmed
+-where
+-    K1: Hash + Eq,
+-    V1: Held,
+-    K2: Hash + Eq,
+-    V2: Held,
+-{
+-    let (held_first, mut ages) = first.measure(since, |value| {
+-        if let Some(key) = link(value) {
+-            second.keep(key);
+-        }
+-    });
+-    let (held_second, ages_second) = second.measure(since, |_| {});
+-    for (age, bytes) in ages_second {
+-        *ages.entry(age).or_insert(0) += bytes;
+-    }
+-    let held = held_first + held_second;
+-    let before = first.bytes + second.bytes - held;
+-    if before > target {
+-        let (cutoff, within) = cutoff(&ages, before - target).unwrap_or((since, 0));
+-        let within = first.drop_oldest(since, cutoff, within);
+-        second.drop_oldest(since, cutoff, within);
+-    }
+-    let after = first.bytes + second.bytes - held;
+-    Trimmed {
+-        held,
+-        before,
+-        after,
+-    }
+-}
+-
+-/// The update whose droppable bytes, added to every older update's,
+-/// first reach `excess`, and how many of its own that takes; None when
+-/// all of them together fall short.
+-fn cutoff(ages: &BTreeMap<u64, usize>, excess: usize) -> Option<(u64, usize)> {
+-    let mut need = excess;
+-    for (&age, &bytes) in ages {
+-        if bytes >= need {
+-            return Some((age, need));
++    /// Starts an update, the last one's paint showing `shown` values;
++    /// sweeps when the map holds more than 4 times the live set.
++    pub(crate) fn begin(&mut self, shown: usize) {
++        let live = self.asked_now.max(shown).max(1);
++        self.update += 1;
++        self.asked_now = 0;
++        if self.entries.len() > 4 * live {
++            self.sweep();
+         }
+-        need -= bytes;
+     }
+-    None
+ }
+-
+-#[cfg(test)]
+-#[path = "text_kept_tests.rs"]
+-mod tests;
+diff --git a/crates/elements/src/layout/text_kept_tests.rs b/crates/elements/src/layout/text_kept_tests.rs
+deleted file mode 100644
+index 098d9f5d..00000000
+--- a/crates/elements/src/layout/text_kept_tests.rs
++++ /dev/null
+@@ -1,172 +0,0 @@
+-//! The pair trim, on maps alone, with each
+-//! entry's bytes given.
+-
+-use std::rc::Rc;
+-
+-use super::{Kept, Trimmed, trim_pair};
+-
+-const SIZE: usize = 100;
+-
+-type Map = Kept<u32, Rc<()>>;
+-
+-/// Keys `from..to` inserted, `SIZE` bytes each.
+-fn insert(map: &mut Map, keys: std::ops::Range<u32>) {
+-    for key in keys {
+-        map.insert(key, Rc::new(()), SIZE);
+-    }
+-}
+-
+-/// Keys `from..to` inserted, each held by a clone the caller keeps.
+-fn insert_held(map: &mut Map, keys: std::ops::Range<u32>) -> Vec<Rc<()>> {
+-    keys.map(|key| {
+-        let value = Rc::new(());
+-        map.insert(key, Rc::clone(&value), SIZE);
+-        value
+-    })
+-    .collect()
+-}
+-
+-/// Both maps start an update.
+-fn begin(first: &mut Map, second: &mut Map) {
+-    first.begin();
+-    second.begin();
+-}
+-
+-/// A trim of the pair that links nothing.
+-fn trim(first: &mut Map, second: &mut Map, since: u64, target: usize) -> Trimmed {
+-    trim_pair(first, second, since, target, |_| None)
+-}
+-
+-fn present(map: &Map, keys: std::ops::Range<u32>) -> usize {
+-    keys.filter(|key| map.entries.contains_key(key)).count()
+-}
+-
+-#[test]
+-fn a_trim_drops_the_oldest_entries_of_either_map_first() {
+-    // Given: keys 0..10 in the first map at update 1, 10..20 in the second at update 2
+-    let (mut first, mut second) = (Map::default(), Map::default());
+-    begin(&mut first, &mut second);
+-    insert(&mut first, 0..10);
+-    begin(&mut first, &mut second);
+-    insert(&mut second, 10..20);
+-    begin(&mut first, &mut second);
+-
+-    // When: down to 500 bytes, from what update 3 did not ask for
+-    trim(&mut first, &mut second, 3, 500);
+-
+-    // Then: the older map's entries all went, then half the younger's
+-    assert_eq!((present(&first, 0..10), present(&second, 10..20)), (0, 5));
+-}
+-
+-#[test]
+-fn a_trim_frees_no_more_than_what_puts_the_pair_at_its_target() {
+-    // Given
+-    let (mut first, mut second) = (Map::default(), Map::default());
+-    begin(&mut first, &mut second);
+-    insert(&mut first, 0..30);
+-    insert(&mut second, 30..60);
+-    begin(&mut first, &mut second);
+-
+-    // When
+-    let trimmed = trim(&mut first, &mut second, 2, 4_000);
+-
+-    // Then
+-    let expected = Trimmed {
+-        held: 0,
+-        before: 6_000,
+-        after: 4_000,
+-    };
+-    assert_eq!(trimmed, expected);
+-    assert_eq!(first.bytes() + second.bytes(), 4_000);
+-}
+-
+-#[test]
+-fn held_entries_are_never_dropped_however_small_the_target() {
+-    // Given
+-    let (mut first, mut second) = (Map::default(), Map::default());
+-    begin(&mut first, &mut second);
+-    let _held = insert_held(&mut first, 0..10);
+-    begin(&mut first, &mut second);
+-
+-    // When
+-    let trimmed = trim(&mut first, &mut second, 2, 0);
+-
+-    // Then
+-    assert_eq!((first.entries.len(), trimmed.held), (10, 1_000));
+-}
+-
+-#[test]
+-fn entries_asked_at_or_after_since_stay_however_small_the_target() {
+-    // Given: keys asked at updates 1 and 2
+-    let (mut first, mut second) = (Map::default(), Map::default());
+-    begin(&mut first, &mut second);
+-    insert(&mut first, 0..10);
+-    begin(&mut first, &mut second);
+-    insert(&mut second, 10..20);
+-    begin(&mut first, &mut second);
+-
+-    // When: what update 2 and later asked for stays
+-    trim(&mut first, &mut second, 2, 0);
+-
+-    // Then
+-    assert_eq!((first.entries.len(), second.entries.len()), (0, 10));
+-}
+-
+-#[test]
+-fn a_held_entry_keeps_the_entry_it_links_in_the_other_map() {
+-    // Given: key 0 held in the first map, linked to key 7 in the second; key 8 unlinked
+-    let (mut first, mut second) = (Map::default(), Map::default());
+-    begin(&mut first, &mut second);
+-    let _held = insert_held(&mut first, 0..1);
+-    insert(&mut second, 7..9);
+-    begin(&mut first, &mut second);
+-    begin(&mut first, &mut second);
+-
+-    // When
+-    trim_pair(&mut first, &mut second, 3, 0, |_| Some(&7));
+-
+-    // Then
+-    assert_eq!((present(&second, 7..8), present(&second, 8..9)), (1, 0));
+-}
+-
+-#[test]
+-fn an_entry_kept_for_a_held_one_counts_as_held_once_and_not_against_the_target() {
+-    // Given: keys 0 and 1 held in the first map, both linked to key 7 in the second
+-    let (mut first, mut second) = (Map::default(), Map::default());
+-    begin(&mut first, &mut second);
+-    let _held = insert_held(&mut first, 0..2);
+-    insert(&mut second, 7..8);
+-    begin(&mut first, &mut second);
+-
+-    // When
+-    let trimmed = trim_pair(&mut first, &mut second, 2, 0, |_| Some(&7));
+-
+-    // Then
+-    let expected = Trimmed {
+-        held: 300,
+-        before: 0,
+-        after: 0,
+-    };
+-    assert_eq!(trimmed, expected);
+-}
+-
+-#[test]
+-fn a_held_entry_is_stamped_so_once_unheld_it_goes_after_older_entries() {
+-    // Given: key 0 held from update 1, keys 1..4 asked at update 2, a trim at update 3
+-    let (mut first, mut second) = (Map::default(), Map::default());
+-    begin(&mut first, &mut second);
+-    let held = insert_held(&mut first, 0..1);
+-    begin(&mut first, &mut second);
+-    insert(&mut first, 1..4);
+-    begin(&mut first, &mut second);
+-    trim(&mut first, &mut second, 2, 10_000);
+-
+-    // When: key 0 let go, then a trim at update 5 freeing 100 bytes
+-    drop(held);
+-    begin(&mut first, &mut second);
+-    begin(&mut first, &mut second);
+-    trim(&mut first, &mut second, 5, 300);
+-
+-    // Then: an entry asked at update 2 went, not key 0
+-    assert_eq!((present(&first, 0..1), present(&first, 1..4)), (1, 2));
+-}
+diff --git a/crates/elements/src/painted.rs b/crates/elements/src/painted.rs
+index e05e6c89..828f5715 100644
+--- a/crates/elements/src/painted.rs
++++ b/crates/elements/src/painted.rs
+@@ -107,12 +107,6 @@ pub struct Painted {
+ }
+ 
+ impl Painted {
+-    /// The texts it shows, painted or placed unpainted: the count the
+-    /// text cache judges a shrink by.
+-    pub(crate) fn shown_texts(&self) -> usize {
+-        self.slabs.texts.live() + self.unpainted.texts()
+-    }
+-
+     /// Each per-slot list it keeps: name, length, capacity (the growth
+     /// test, `slot_list_document_tests.rs`, reads these alone).
+     #[cfg(test)]
+diff --git a/crates/elements/src/update.rs b/crates/elements/src/update.rs
+index cf6bc74a..5703ac15 100644
+--- a/crates/elements/src/update.rs
++++ b/crates/elements/src/update.rs
+@@ -67,8 +67,9 @@ impl Document {
+         // was refused after layout (which tessellate before refusing), so
+         // a refused update's tessellations are not counted anywhere
+         self.shapes.borrow_mut().cache.take_tessellated();
+-        self.texts
+-            .begin(last.as_ref().map_or(0, Painted::shown_texts));
++        self.texts.begin(last.as_ref().map_or(0, |painted| {
++            painted.slabs.texts.live() + painted.unpainted.texts()
++        }));
+         let style = tracing::trace_span!("update phase", phase = "style").entered();
+         self.styled(viewport)?;
+         drop(style);
+@@ -115,9 +116,6 @@ impl Document {
+         self.changes.since_update = false;
+         self.settle.due = true;
+         self.rehover_in(&painted);
+-        // the last paint is dropped, so text it alone held is unheld now;
+-        // the trim runs before this update returns
+-        self.texts.painted(painted.shown_texts());
+         self.painted.insert(painted)
+     }
+ 
+@@ -193,7 +191,3 @@ impl Document {
+ }
+ 
+ pub(crate) use crate::viewport_signals::environment_of as environment;
+-
+-#[cfg(test)]
+-#[path = "update_text_trim_tests.rs"]
+-mod text_trim_tests;
+diff --git a/crates/elements/src/update_text_trim_tests.rs b/crates/elements/src/update_text_trim_tests.rs
+deleted file mode 100644
+index b251d495..00000000
+--- a/crates/elements/src/update_text_trim_tests.rs
++++ /dev/null
+@@ -1,87 +0,0 @@
+-//! The update whose paint hides text trims the text cache's unheld text
+-//! to a quarter of the cap before it returns, so nothing allocated after
+-//! it comes before the trim, and the text the paint still shows is kept.
+-//! A page of 60 rows, with a cap scaled down to its text.
+-
+-use vapors_dom::{Dom, NodeId};
+-use vapors_text::FontSystem;
+-
+-use crate::document::Document;
+-use crate::update::Viewport;
+-
+-const VIEWPORT: Viewport = Viewport {
+-    width: 400.0,
+-    height: 2_000.0,
+-    scale: 1.0,
+-};
+-
+-const ROWS: usize = 60;
+-/// Over the 60 rows' estimated unheld text once hidden (about 267 KB;
+-/// 40 rows hidden leave 177,840 bytes), and a quarter of it under 40
+-/// rows', so the trim to a quarter of the cap is one only this rule
+-/// makes: no cap trim runs, and each test fails without it.
+-const CAP: usize = 512 << 10;
+-
+-/// The page with its rows shown and the cap at `CAP`; the rows.
+-fn page() -> (Document, Vec<NodeId>) {
+-    let mut doc = Document::new(FontSystem::bundle_only());
+-    doc.add_stylesheet(
+-        "t.css",
+-        ".gone { display: none; } .row { font-size: 10px; }",
+-    )
+-    .expect("parses");
+-    let rows = (0..ROWS).map(|n| row(&mut doc, n)).collect();
+-    doc.update(VIEWPORT).expect("updates");
+-    doc.texts.set_cap(CAP);
+-    (doc, rows)
+-}
+-
+-/// A row whose text is 60 bytes, unlike every other row's.
+-fn row(doc: &mut Document, n: usize) -> NodeId {
+-    let row = doc.create_element("div");
+-    doc.set_attribute(row, "class", "row");
+-    let text = doc.create_text(&format!("{n:>60}"));
+-    doc.append(row, text);
+-    let body = doc.body();
+-    doc.append(body, row);
+-    row
+-}
+-
+-/// Hides `rows` and updates.
+-fn hide(doc: &mut Document, rows: &[NodeId]) {
+-    for &row in rows {
+-        doc.set_attribute(row, "class", "row gone");
+-    }
+-    doc.update(VIEWPORT).expect("updates");
+-}
+-
+-#[test]
+-fn the_update_that_hides_every_row_returns_with_the_hidden_text_trimmed_to_a_quarter_of_the_cap() {
+-    // Given
+-    let (mut doc, rows) = page();
+-
+-    // When
+-    hide(&mut doc, &rows);
+-
+-    // Then
+-    let unheld = doc.texts.unheld_bytes();
+-    assert!(unheld <= CAP / 4, "{unheld} unheld after the hiding update");
+-}
+-
+-#[test]
+-fn a_partial_shrink_trims_the_hidden_text_and_the_next_update_rebuilds_none_of_the_shown_rows() {
+-    // Given: 20 of the 60 rows left shown, under half
+-    let (mut doc, rows) = page();
+-    hide(&mut doc, &rows[20..]);
+-    let unheld = doc.texts.unheld_bytes();
+-    assert!(
+-        unheld <= CAP / 4,
+-        "{unheld} unheld: the partial shrink did not trim"
+-    );
+-
+-    // When
+-    doc.update(VIEWPORT).expect("updates");
+-
+-    // Then
+-    assert_eq!((doc.text_layouts_built(), doc.texts_shaped()), (0, 0));
+-}

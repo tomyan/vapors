@@ -1,0 +1,22 @@
+PRIMARY (live bytes; LIVE_TOL 1024 B, pin 518981 B)
+  P median - main mode at the clears (B): [518981, 518981, 518981, 518981, 518981, 518981, 518981, 518981, 518981, 518981, 518981, 518981]
+  teardown: P median - main mode 32 B; P unheld at clear 1 45830624 B
+  P1 pin: pass
+  P2 consistency: pass
+  main's modal live growth from clear 2 at clears 3 to 12 (B; shared by both arms where P3 passes): [10, 340, 350, 360, 370, 1020, 1030, 1040, 1050, 1060]
+  P3 growth: pass
+  P4 teardown: pass
+  P5 budget: pass
+SECONDARY (VmRSS, [heap], peak; flags only)
+  net VmRSS at the last clear: P - main -612 KiB, G 12044 KiB: deficit, printed
+  net VmRSS at the last clear: M2 - M -34 KiB, G 12044 KiB: deficit, printed
+  net VmRSS at the teardown: P - main -612 KiB, G 58240 KiB: deficit, printed
+  net VmRSS at the teardown: M2 - M -34 KiB, G 58240 KiB: deficit, printed
+  [heap] at the last clear: P - main -588 KiB, G 12188 KiB: deficit, printed
+  [heap] at the last clear: M2 - M +62 KiB, G 12188 KiB: within
+  [heap] at the teardown: P - main -588 KiB, G 58196 KiB: deficit, printed
+  [heap] at the teardown: M2 - M +62 KiB, G 58196 KiB: within
+  peak VmRSS: P - main -612 KiB, G 9928 KiB: deficit, printed
+  peak VmRSS: M2 - M -34 KiB, G 9928 KiB: deficit, printed
+  steps with faults over VmRSS growth by more than 8 KiB (printed): {'M': 130, 'M2': 128, 'P': 129}
+verdict: primary pass; secondary 0 flag(s); exit 0
