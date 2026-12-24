@@ -134,8 +134,7 @@ fn a_child_swapped_after_a_kept_narrowing_answers_as_fresh() {
 }
 
 #[test]
-fn a_descendant_rebuilt_to_the_same_answer_with_a_child_reading_the_width_ends_its_ancestors_reuse()
-{
+fn a_grandchild_swapped_for_one_reading_the_width_answers_as_fresh_after_a_narrowing() {
     // Given: two blocks, one in the other, stored width-free at 400 px
     let mut doc = page(NESTED, 400.0, &nested_page(2, "c"));
     // When: the inner one's child is swapped for one answering the same
