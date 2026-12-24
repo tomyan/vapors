@@ -142,12 +142,22 @@ fn room(input: &LayoutInput) -> Option<f32> {
     }
 }
 
-/// `input` with the parent size and the available width taken out.
+/// `input` with the parent size taken out and every definite available
+/// width made one, infinite: a max-content ask keeps its own key, as
+/// Taffy can answer it otherwise than any definite width (a flex
+/// container sizes itself from its items' bases under a definite width
+/// and from their content under max-content, flexbox.rs
+/// `determine_container_main_size`). An ask that is itself definite and
+/// infinite fits any answer, so it shares the key consistently.
 pub(super) fn key(input: &LayoutInput) -> LayoutInput {
+    let width = match input.available_space.width {
+        AvailableSpace::Definite(_) => AvailableSpace::Definite(f32::INFINITY),
+        kind => kind,
+    };
     LayoutInput {
         parent_size: Size::NONE,
         available_space: Size {
-            width: AvailableSpace::MaxContent,
+            width,
             height: input.available_space.height,
         },
         ..*input
