@@ -1,5 +1,6 @@
-//! Inputs at the edge of the width-free proof: a negative margin, and
-//! a flex box first measured for its max-content width.
+//! Inputs at the edge of the width-free proof: a negative margin, a
+//! child's percentage margin in a box sized by its content, and a flex
+//! box first measured for its max-content width.
 
 use vapors_dom::NodeId;
 
@@ -58,5 +59,38 @@ fn a_flex_box_measured_for_its_max_content_answers_as_fresh_at_each_width() {
         doc.update(at(width)).expect("updates");
         // Then
         assert_as_fresh(&doc, PACKED, width, &packed_page, &format!("at {width} px"));
+    }
+}
+
+/// An absolutely placed block sized by its content, holding a 50 px box
+/// with a 10% left margin, directly or inside an auto-width block:
+/// Taffy resolves that margin against the space it offers the block
+/// (taffy block.rs, the content-based container width).
+const PULLED_IN: &str = "body { margin: 0 } .row { position: relative; height: 40px } \
+    .b { position: absolute; left: 0; top: 0 } .mid { height: 20px } \
+    .c { width: 50px; height: 10px; margin-left: 10% }";
+
+fn pulled_in(nested: bool) -> impl Fn(&mut Document, NodeId) {
+    move |doc, body| {
+        let row = div(doc, body, "row", None);
+        let block = div(doc, row, "b", None);
+        let parent = if nested {
+            div(doc, block, "mid", None)
+        } else {
+            block
+        };
+        div(doc, parent, "c", None);
+    }
+}
+
+#[test]
+fn a_block_sized_by_content_with_a_percentage_margin_below_it_is_laid_out_again() {
+    for (what, nested) in [("a child", false), ("a grandchild", true)] {
+        // Given
+        let mut doc = page(PULLED_IN, 400.0, &pulled_in(nested));
+        // When
+        doc.update(at(200.0)).expect("updates");
+        // Then
+        assert_as_fresh(&doc, PULLED_IN, 200.0, &pulled_in(nested), what);
     }
 }
