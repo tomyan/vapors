@@ -5,7 +5,7 @@
 //! 1.2 MB of the 2.8 MB wasm in 60 s); compressed, it moves about a
 //! third of that.
 
-use std::io::Write as _;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 /// The extensions compressed: the page's own files and its wasm.
@@ -96,13 +96,16 @@ pub fn beside(file: &Path, extension: &str) -> PathBuf {
 }
 
 fn brotli_of(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
-    let mut out = Vec::new();
-    {
-        let mut writer =
-            brotli::CompressorWriter::new(&mut out, 1 << 16, BROTLI_QUALITY, BROTLI_WINDOW);
-        writer.write_all(bytes)?;
-    }
-    Ok(out)
+    brotli_into(bytes, Vec::new())
+}
+
+/// `bytes` brotli-compressed into `sink`, returned once the stream is
+/// finished. The finish writes the stream's last bytes; its error is
+/// returned, where dropping the writer would discard it.
+fn brotli_into<W: Write>(bytes: &[u8], sink: W) -> std::io::Result<W> {
+    let mut writer = brotli::CompressorWriter::new(sink, 1 << 16, BROTLI_QUALITY, BROTLI_WINDOW);
+    writer.write_all(bytes)?;
+    writer.finish()
 }
 
 fn gzip_of(bytes: &[u8]) -> std::io::Result<Vec<u8>> {

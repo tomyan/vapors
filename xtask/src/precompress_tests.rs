@@ -65,3 +65,68 @@ fn an_unreadable_directory_is_refused_naming_it() {
         "{refusal}"
     );
 }
+
+/// A sink that refuses every write. A few bytes of input give the
+/// compressor no output until the stream is finished, so its first write,
+/// and so its refusal, comes from the finish.
+struct RefusingSink;
+
+impl std::io::Write for RefusingSink {
+    fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+        Err(std::io::Error::other("sink refused the write"))
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+fn unbrotli(compressed: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    brotli::Decompressor::new(compressed, 4096)
+        .read_to_end(&mut out)
+        .expect("brotli");
+    out
+}
+
+#[test]
+fn a_sink_that_fails_when_the_stream_is_finished_fails_the_compression() {
+    // Given: the premise that the input alone writes nothing to the sink
+    let bytes = b"hello";
+    let mut unfinished =
+        brotli::CompressorWriter::new(RefusingSink, 1 << 16, BROTLI_QUALITY, BROTLI_WINDOW);
+    let before_finish = unfinished.write_all(bytes).map_err(|e| e.to_string());
+    assert_eq!(
+        before_finish,
+        Ok(()),
+        "the sink was written before the finish"
+    );
+
+    // When
+    let refused = brotli_into(bytes, RefusingSink).err();
+
+    // Then
+    let message = refused.map(|e| e.to_string());
+    assert_eq!(message.as_deref(), Some("sink refused the write"));
+}
+
+#[test]
+fn empty_input_compresses_to_a_stream_that_decodes_to_nothing() {
+    // When
+    let compressed = brotli_of(b"").expect("brotli");
+
+    // Then
+    assert!(!compressed.is_empty(), "a finished stream has a header");
+    assert_eq!(unbrotli(&compressed), b"");
+}
+
+#[test]
+fn input_compresses_to_a_stream_that_decodes_to_it() {
+    // Given
+    let bytes = "touché ".repeat(500).into_bytes();
+
+    // When
+    let compressed = brotli_of(&bytes).expect("brotli");
+
+    // Then
+    assert_eq!(unbrotli(&compressed), bytes);
+}
