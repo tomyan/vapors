@@ -153,3 +153,33 @@ pub(super) fn key(input: &LayoutInput) -> LayoutInput {
         ..*input
     }
 }
+
+#[cfg(test)]
+thread_local! {
+    /// Test builds only: whether width-free answers are switched off, so
+    /// a test's fresh page is laid out without them (`without`).
+    static SWITCHED_OFF: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether width-free answers are switched off: never outside tests.
+pub(super) fn switched_off() -> bool {
+    #[cfg(test)]
+    return SWITCHED_OFF.get();
+    #[cfg(not(test))]
+    false
+}
+
+/// Runs `run` with width-free answers switched off, on again after,
+/// even if it panics: the oracle the width-free tests compare with.
+#[cfg(test)]
+pub(super) fn without<T>(run: impl FnOnce() -> T) -> T {
+    struct On;
+    impl Drop for On {
+        fn drop(&mut self) {
+            SWITCHED_OFF.set(false);
+        }
+    }
+    SWITCHED_OFF.set(true);
+    let _on = On;
+    run()
+}

@@ -90,6 +90,9 @@ impl BoxTree<'_> {
     /// A subtree of more than `WALK_BUDGET` boxes is refused, so the
     /// walk costs a bounded amount per cache probe.
     fn width_free(&self, id: NodeId) -> Option<Free> {
+        if super::super::width_free::switched_off() {
+            return None;
+        }
         let root = &self.boxes[usize::from(id)];
         let mut budget = WALK_BUDGET - 1;
         self.subtree_width_free(root, &mut budget)

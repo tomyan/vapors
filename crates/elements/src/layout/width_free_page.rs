@@ -1,7 +1,7 @@
 //! The pages the width-free tests lay out, and what "as fresh" means
 //! for them: every item drawn with its clip and every element's border
 //! box and padding origin equal to a page built and laid out once at
-//! the final width.
+//! the final width with width-free answers switched off.
 
 use vapors_dom::NodeId;
 use vapors_scene::{Item, TextId};
@@ -47,7 +47,9 @@ pub(super) fn laid_out(doc: &Document, node: NodeId) -> bool {
 }
 
 /// Panics naming the first way `doc` differs from the same page built
-/// and laid out once at `width`.
+/// and laid out once at `width` without width-free answers
+/// (`width_free::without`), so a wrong answer the rule gives every time
+/// fails as well as a stale one.
 pub(super) fn assert_as_fresh(
     doc: &Document,
     css: &str,
@@ -55,7 +57,7 @@ pub(super) fn assert_as_fresh(
     build: &dyn Fn(&mut Document, NodeId),
     what: &str,
 ) {
-    let fresh = page(css, width, build);
+    let fresh = super::width_free::without(|| page(css, width, build));
     assert_eq!(
         positions(doc),
         positions(&fresh),

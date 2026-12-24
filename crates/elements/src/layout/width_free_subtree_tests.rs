@@ -183,3 +183,35 @@ fn a_box_is_width_free_only_while_its_subtree_is_within_the_walk_budget() {
         assert_as_fresh(&doc, PARTS, 500.0, &parts_page(parts), "parts");
     }
 }
+
+/// A flex box whose one item has a 10 px basis under its text: Taffy
+/// sizes it from the basis under a definite width and from the text's
+/// min-content under a max-content one (flexbox.rs,
+/// determine_container_main_size), inside a column that is asked both
+/// ways when its parent becomes a flex row.
+const BASIS: &str = "body { margin: 0 } .w.row { display: flex } \
+    .c { display: flex; flex-direction: column; align-items: flex-start } \
+    .f { width: 200px; height: 10px } .e { display: flex } .d { flex-basis: 10px }";
+
+fn basis_page(class: &'static str) -> impl Fn(&mut Document, NodeId) {
+    move |doc, body| {
+        let w = div(doc, body, class, None);
+        let column = div(doc, w, "c", None);
+        div(doc, column, "f", None);
+        let flex = div(doc, column, "e", None);
+        div(doc, flex, "d", Some("hello"));
+    }
+}
+
+#[test]
+fn a_flex_box_answers_a_max_content_ask_and_a_definite_one_apart() {
+    // Given: laid out in a block, its answer for a definite width stored
+    let mut doc = page(BASIS, 400.0, &basis_page("w"));
+    assert_as_fresh(&doc, BASIS, 400.0, &basis_page("w"), "in a block");
+    // When: the wrapper becomes a flex row, which asks for max-content
+    let w = doc.children(doc.body())[0];
+    doc.set_attribute(w, "class", "w row");
+    doc.update(at(400.0)).expect("updates");
+    // Then
+    assert_as_fresh(&doc, BASIS, 400.0, &basis_page("w row"), "in a flex row");
+}
