@@ -55,7 +55,7 @@ fn a_box_whose_answer_may_follow_its_parents_width_is_laid_out_again() {
     }
 }
 
-/// The fixed-left cell page of width_free_tests.rs.
+/// The fixed-left cell page of `width_free_tests.rs`.
 const CELL: &str = "body { margin: 0 } .row { position: relative; height: 40px } \
     .cell { position: absolute; left: 24px; top: 0; height: 40px; display: flex; align-items: center; font-size: 14px } \
     .big { font-size: 18px }";
@@ -69,16 +69,19 @@ fn the_cell(doc: &Document) -> NodeId {
     doc.children(doc.children(doc.body())[0])[0]
 }
 
+/// A change made to the page's cell.
+type Edit = dyn Fn(&mut Document, NodeId);
+
 #[test]
 fn a_kept_cell_whose_text_class_or_font_size_changes_is_laid_out_again() {
     // Given: a cell kept through one narrowing
-    let changes: [(&str, &dyn Fn(&mut Document, NodeId)); 2] = [
+    let changes: [(&str, &Edit); 2] = [
         ("text", &|doc, cell| {
             let text = doc.children(cell)[0];
             doc.set_text(text, "Ada Lovelace Byron");
         }),
         ("class and font size", &|doc, cell| {
-            doc.set_attribute(cell, "class", "cell big")
+            doc.set_attribute(cell, "class", "cell big");
         }),
     ];
     for (what, change) in changes {

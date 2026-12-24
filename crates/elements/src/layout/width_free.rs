@@ -105,35 +105,33 @@ impl Free {
     /// Whether `output`, laid out for `input`, left room in the space it
     /// was offered beyond the fit slack: then it did not fill it.
     pub(super) fn unconstrained(self, input: &LayoutInput, output: &LayoutOutput) -> bool {
-        self.room(input)
-            .is_some_and(|room| output.size.width + self.margins < room - self.slack)
+        room(input).is_some_and(|room| output.size.width + self.margins < room - self.slack)
     }
 
     /// Whether `output` fits the space `input` offers.
     fn fits(self, input: &LayoutInput, output: &LayoutOutput) -> bool {
-        self.room(input)
-            .is_some_and(|room| output.size.width + self.margins < room)
-    }
-
-    /// The width `input` offers; none for a min-content or hidden ask.
-    fn room(self, input: &LayoutInput) -> Option<f32> {
-        if input.run_mode == RunMode::PerformHiddenLayout {
-            return None;
-        }
-        match input.available_space.width {
-            AvailableSpace::Definite(width) => Some(width),
-            AvailableSpace::MaxContent => Some(f32::INFINITY),
-            AvailableSpace::MinContent => None,
-        }
+        room(input).is_some_and(|room| output.size.width + self.margins < room)
     }
 
     /// The answer `cache` holds for `input` under the width-free key, if
     /// it fits.
     pub(super) fn lookup(self, cache: &mut Cache, input: &LayoutInput) -> Option<LayoutOutput> {
-        self.room(input)?;
+        room(input)?;
         cache
             .get(&key(input))
             .filter(|output| self.fits(input, output))
+    }
+}
+
+/// The width `input` offers; none for a min-content or hidden ask.
+fn room(input: &LayoutInput) -> Option<f32> {
+    if input.run_mode == RunMode::PerformHiddenLayout {
+        return None;
+    }
+    match input.available_space.width {
+        AvailableSpace::Definite(width) => Some(width),
+        AvailableSpace::MaxContent => Some(f32::INFINITY),
+        AvailableSpace::MinContent => None,
     }
 }
 
