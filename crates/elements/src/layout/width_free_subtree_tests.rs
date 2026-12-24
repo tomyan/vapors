@@ -110,8 +110,13 @@ fn swap_inner(doc: &mut Document, levels: usize) {
     div(doc, parent, "d", None);
 }
 
+/// A child swapped under a box is settled as resized (owners (0, 1, 0)
+/// observed), which clears the ancestors' caches, so neither test below
+/// reaches the replay of a width-free hit (`tree.rs` records it in
+/// `asked`) or the lookup's re-check of the rule (`tree_cache.rs`):
+/// both guard against a change that settles such a swap in isolation.
 #[test]
-fn a_box_rebuilt_after_a_kept_narrowing_is_compared_at_the_width_it_was_kept_at() {
+fn a_child_swapped_after_a_kept_narrowing_answers_as_fresh() {
     // Given: a block kept through a narrowing
     let mut doc = page(NESTED, 400.0, &nested_page(1, "c"));
     doc.update(at(300.0)).expect("updates");
