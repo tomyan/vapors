@@ -171,6 +171,7 @@ impl BoxTree<'_> {
             let mut cached = *asked;
             cached.input =
                 super::fixed_text::cache_key(before.fixed_text, &before.style, &asked.input);
+            // the scale sets only the slack, which a store reads and a lookup does not
             let free = super::width_free::Free::of(&before.style, 1.0);
             if before.width_free && free.lookup(&mut before.cache, &asked.input).is_some() {
                 cached.input = super::width_free::key(&asked.input);

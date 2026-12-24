@@ -43,13 +43,17 @@ pub(super) fn eligible(style: &Style) -> bool {
         && style.overflow.y == Overflow::Visible
 }
 
-/// Whether any length of `style` is a percentage, a calc or an auto
-/// margin.
+/// Whether any length of `style` is a percentage, a calc, an auto
+/// margin or a negative one. Taffy offers a child the room left after
+/// its margins and `Free` takes them off again, which refuses more than
+/// needed for a positive margin but would admit an answer wider than
+/// its room for a negative one.
 fn reads_parent_lengths(style: &Style) -> bool {
     let dimension = |v: taffy::Dimension| v.into_raw().uses_percentage();
     let length = |v: taffy::LengthPercentage| v.into_raw().uses_percentage();
     let auto = |v: taffy::LengthPercentageAuto| v.into_raw().uses_percentage();
-    let margin = |v: taffy::LengthPercentageAuto| auto(v) || v.is_auto();
+    let margin =
+        |v: taffy::LengthPercentageAuto| auto(v) || v.is_auto() || v.into_raw().value() < 0.0;
     let rect = |r: taffy::Rect<taffy::LengthPercentage>| [r.left, r.right, r.top, r.bottom];
     let sides = |r: taffy::Rect<taffy::LengthPercentageAuto>| [r.left, r.right, r.top, r.bottom];
     let limits = [style.min_size, style.max_size]
@@ -58,19 +62,11 @@ fn reads_parent_lengths(style: &Style) -> bool {
     [style.size.width, style.size.height, style.flex_basis]
         .into_iter()
         .any(dimension)
-        || [
-            rect(style.padding),
-            rect(style.border),
-            [
-                style.gap.width,
-                style.gap.height,
-                style.gap.width,
-                style.gap.height,
-            ],
-        ]
-        .concat()
-        .into_iter()
-        .any(length)
+        || [rect(style.padding), rect(style.border)]
+            .concat()
+            .into_iter()
+            .chain([style.gap.width, style.gap.height])
+            .any(length)
         || limits.into_iter().any(auto)
         || sides(style.inset).into_iter().any(auto)
         || sides(style.margin).into_iter().any(margin)
@@ -94,7 +90,8 @@ fn placed_from_the_left(style: &Style) -> bool {
 }
 
 /// A box whose answers may be width-free: its horizontal margins, which
-/// its answer must leave room for.
+/// its answer must leave room for, and the text fit slack at its scale,
+/// which a stored answer must leave beyond that.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Free {
     pub(super) margins: f32,

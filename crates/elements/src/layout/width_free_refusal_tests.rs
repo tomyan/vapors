@@ -38,19 +38,31 @@ fn a_fitting_flex_item_that_does_not_grow_is_kept_on_a_narrowing() {
 
 #[test]
 fn a_box_whose_answer_may_follow_its_parents_width_is_laid_out_again() {
-    // Given / When / Then
+    // Given / When / Then: each is refused by `width_free::eligible`
     for rule in [
-        ".x { width: 50% }",
         ".x { padding-left: 5% }",
         ".x { margin-left: 2% }",
-        ".x { flex-grow: 1 }",
         ".x { display: flex; flex-wrap: wrap }",
-        ".x { position: absolute; right: 10px; top: 0 }",
         ".x { position: absolute; left: 10%; top: 0 }",
-        ".x { overflow: hidden; width: auto }",
         ".x { aspect-ratio: 2 }",
         ".x { position: absolute; left: 0; top: 0; min-width: 60% }",
         ".x { margin-left: auto }",
+        ".x { margin-left: -4px }",
+    ] {
+        assert!(narrowed(rule), "kept under {rule}; {FIX}");
+    }
+}
+
+#[test]
+fn a_box_its_parent_resizes_or_moves_on_a_narrowing_is_laid_out_again() {
+    // Given / When / Then: the parent gives each another size or place,
+    // so its key differs whether or not `eligible` refuses it (it does,
+    // as defence only)
+    for rule in [
+        ".x { width: 50% }",
+        ".x { flex-grow: 1 }",
+        ".x { position: absolute; right: 10px; top: 0 }",
+        ".x { overflow: hidden; width: auto }",
     ] {
         assert!(narrowed(rule), "kept under {rule}; {FIX}");
     }
