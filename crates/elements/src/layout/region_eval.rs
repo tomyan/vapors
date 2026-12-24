@@ -90,7 +90,10 @@ impl BoxTree<'_> {
             cache: &mut *self.cache,
             scale: self.scale,
             calcs: self.calcs,
-            lanes_enabled: self.lanes_enabled,
+            // a region holds a handful of members: a lane's bookkeeping
+            // costs more than the Taffy layout it would spare (E638 (i),
+            // region_lanes_off_tests.rs)
+            lanes_enabled: false,
         };
         let eval = self.regions.as_deref_mut().unwrap_or_else(|| {
             panic!(

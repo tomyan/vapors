@@ -48,6 +48,8 @@ pub(crate) struct NestedCounts {
     pub(crate) comparisons: usize,
     /// Subtrees looked up for alike answers within nested trees.
     pub(crate) nested_lookups: usize,
+    /// Lanes laid out in nested trees, summed over evaluations.
+    pub(crate) nested_lanes: usize,
     /// Guard builds dropped when their root's copy was noted.
     pub(crate) dropped_at_copy: usize,
     /// Builds and trees dropped at the end of the layout, never asked
@@ -216,6 +218,7 @@ impl RegionEval for NestedBoxes<'_> {
         parts.lanes = lanes;
         if last {
             self.counts.nested_lookups += parts.alike.lookups;
+            self.counts.nested_lanes += parts.lane_counts.lanes;
             boxes.clear();
             self.scratch.boxes = boxes;
         } else {

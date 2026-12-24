@@ -265,6 +265,9 @@ mod alike_tests;
 #[path = "region_gone_tests.rs"]
 mod gone_tests;
 #[cfg(test)]
+#[path = "region_lanes_off_tests.rs"]
+mod lanes_off_tests;
+#[cfg(test)]
 #[path = "region_reuse_tests.rs"]
 mod reuse_tests;
 
