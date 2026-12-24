@@ -1,0 +1,98 @@
+immediate (64M cap):
+  a-main live: largest 0.2 MiB at Update("clear"), at the end 0.2 MiB; most unheld (estimate) 44.3 MiB; trim peaks before 0.0 / after 0.0 MiB
+  c-main live: largest 0.1 MiB at Update("clear"), at the end 0.1 MiB; most unheld (estimate) 44.2 MiB; trim peaks before 44.2 / after 44.2 MiB
+    Update("z"): live main 180.9, a 0.0, c -0.1 MiB
+    Release("z"): live main 173.5, a 0.0, c -0.1 MiB
+    Update("clear"): live main 192.6, a 0.2, c 0.1 MiB
+    Release("clear"): live main 192.6, a 0.2, c 0.1 MiB
+late (64M cap):
+  a-main live: largest 47.1 MiB at Update("zq"), at the end 0.0 MiB; most unheld (estimate) 44.3 MiB; trim peaks before 0.0 / after 0.0 MiB
+  c-main live: largest 47.0 MiB at Update("zqx"), at the end 0.2 MiB; most unheld (estimate) 44.2 MiB; trim peaks before 44.2 / after 44.2 MiB
+    Update("z"): live main 180.9, a 0.0, c -0.1 MiB
+    Release("z"): live main 173.5, a 0.0, c -0.1 MiB
+    Update("zq"): live main 125.1, a 47.1, c 47.0 MiB
+    Release("zq"): live main 125.1, a 47.1, c 47.0 MiB
+    Update("zqx"): live main 125.0, a -0.0, c 47.0 MiB
+    Release("zqx"): live main 125.0, a -0.0, c 47.0 MiB
+    Update("clear"): live main 192.6, a 0.0, c 0.2 MiB
+    Release("clear"): live main 192.6, a 0.0, c 0.2 MiB
+unrelated (64M cap):
+  a-main live: largest 43.2 MiB at Update("felix"), at the end 0.0 MiB; most unheld (estimate) 44.2 MiB; trim peaks before 0.0 / after 0.0 MiB
+  c-main live: largest 43.1 MiB at Update("felix"), at the end 0.2 MiB; most unheld (estimate) 43.9 MiB; trim peaks before 42.3 / after 42.3 MiB
+    Update("olivia"): live main 183.9, a 0.0, c -0.1 MiB
+    Release("olivia"): live main 177.0, a 0.0, c -0.1 MiB
+    Update("felix"): live main 134.1, a 43.2, c 43.1 MiB
+    Release("felix"): live main 133.7, a 43.2, c 43.1 MiB
+    Update("olivia-again"): live main 136.1, a 0.0, c 41.1 MiB
+    Release("olivia-again"): live main 135.7, a 0.0, c 41.1 MiB
+    Update("clear"): live main 192.9, a 0.0, c 0.2 MiB
+    Release("clear"): live main 192.9, a 0.0, c 0.2 MiB
+churn (64M cap):
+  a-main live: largest 0.0 MiB at Update("rename"), at the end 0.0 MiB; most unheld (estimate) 33.5 MiB; trim peaks before 0.0 / after 0.0 MiB
+  c-main live: largest -0.1 MiB at Update("rename"), at the end -0.1 MiB; most unheld (estimate) 17.3 MiB; trim peaks before 0.0 / after 0.0 MiB
+    Update("rename"): live main 213.9, a 0.0, c -0.1 MiB
+    Release("rename"): live main 213.9, a 0.0, c -0.1 MiB
+    Update("rename-again"): live main 215.6, a 0.0, c -0.1 MiB
+    Release("rename-again"): live main 215.6, a 0.0, c -0.1 MiB
+cold-shrink (64M cap):
+  a-main live: largest 47.1 MiB at Update("idle-1"), at the end -0.0 MiB; most unheld (estimate) 44.3 MiB; trim peaks before 0.0 / after 0.0 MiB
+  c-main live: largest 47.0 MiB at Update("idle-3"), at the end 47.0 MiB; most unheld (estimate) 44.2 MiB; trim peaks before 44.2 / after 44.2 MiB
+    Update("z"): live main 180.9, a 0.0, c -0.1 MiB
+    Release("z"): live main 173.5, a 0.0, c -0.1 MiB
+    Update("idle-1"): live main 125.1, a 47.1, c 47.0 MiB
+    Release("idle-1"): live main 125.1, a 47.1, c 47.0 MiB
+    Update("idle-2"): live main 125.0, a -0.0, c 47.0 MiB
+    Release("idle-2"): live main 125.0, a -0.0, c 47.0 MiB
+    Update("idle-3"): live main 125.0, a -0.0, c 47.0 MiB
+    Release("idle-3"): live main 125.0, a -0.0, c 47.0 MiB
+permanent-shrink (64M cap):
+  a-main live: largest 47.1 MiB at Update("idle-1"), at the end -0.0 MiB; most unheld (estimate) 44.3 MiB; trim peaks before 0.0 / after 0.0 MiB
+  c-main live: largest 47.0 MiB at Update("idle-3"), at the end 0.0 MiB; most unheld (estimate) 44.2 MiB; trim peaks before 44.2 / after 44.2 MiB
+    Update("zqxjv"): live main 180.9, a 0.0, c -0.1 MiB
+    Release("zqxjv"): live main 173.5, a 0.0, c -0.1 MiB
+    Update("idle-1"): live main 125.1, a 47.1, c 47.0 MiB
+    Release("idle-1"): live main 125.1, a 47.1, c 47.0 MiB
+    Update("idle-2"): live main 125.0, a -0.0, c 47.0 MiB
+    Release("idle-2"): live main 125.0, a -0.0, c 47.0 MiB
+    Update("idle-3"): live main 125.0, a -0.0, c 47.0 MiB
+    Release("idle-3"): live main 125.0, a -0.0, c 47.0 MiB
+    Update("idle-4"): live main 125.0, a -0.0, c 47.0 MiB
+    Release("idle-4"): live main 125.0, a -0.0, c 47.0 MiB
+    Update("idle-5"): live main 125.0, a -0.0, c 0.0 MiB
+    Release("idle-5"): live main 125.0, a -0.0, c 0.0 MiB
+    Update("idle-6"): live main 125.0, a -0.0, c 0.0 MiB
+    Release("idle-6"): live main 125.0, a -0.0, c 0.0 MiB
+template (64M cap):
+  a-main live: largest 0.0 MiB at Update("messages"), at the end 0.0 MiB; most unheld (estimate) 47.2 MiB; trim peaks before 0.0 / after 0.0 MiB
+  c-main live: largest -0.1 MiB at Update("messages"), at the end -0.1 MiB; most unheld (estimate) 47.0 MiB; trim peaks before 0.0 / after 0.0 MiB
+    Update("messages"): live main 256.2, a 0.0, c -0.1 MiB
+    Release("messages"): live main 247.4, a 0.0, c -0.1 MiB
+    Update("orders"): live main 259.4, a 0.0, c -0.1 MiB
+    Release("orders"): live main 254.8, a 0.0, c -0.1 MiB
+    Update("messages-again"): live main 262.1, a 0.0, c -0.1 MiB
+    Release("messages-again"): live main 253.3, a 0.0, c -0.1 MiB
+    Update("orders-again"): live main 261.4, a 0.0, c -0.1 MiB
+    Release("orders-again"): live main 256.9, a 0.0, c -0.1 MiB
+scroll (64M cap):
+  a-main live: largest 0.0 MiB at Update("idle"), at the end 0.0 MiB; most unheld (estimate) 30.3 MiB; trim peaks before 0.0 / after 0.0 MiB
+  c-main live: largest -0.1 MiB at Update("idle"), at the end -0.1 MiB; most unheld (estimate) 14.1 MiB; trim peaks before 0.0 / after 0.0 MiB
+    Update("idle"): live main 211.0, a 0.0, c -0.1 MiB
+    Release("idle"): live main 211.0, a 0.0, c -0.1 MiB
+    Update("scroll-third"): live main 211.0, a 0.0, c -0.1 MiB
+    Release("scroll-third"): live main 211.0, a 0.0, c -0.1 MiB
+    Update("scroll-two-thirds"): live main 211.0, a 0.0, c -0.1 MiB
+    Release("scroll-two-thirds"): live main 211.0, a 0.0, c -0.1 MiB
+    Update("scroll-top"): live main 211.0, a 0.0, c -0.1 MiB
+    Release("scroll-top"): live main 211.0, a 0.0, c -0.1 MiB
+rewrap (64M cap):
+  a-main live: largest 0.0 MiB at Update("narrowed"), at the end 0.0 MiB; most unheld (estimate) 30.3 MiB; trim peaks before 0.0 / after 0.0 MiB
+  c-main live: largest -0.1 MiB at Update("narrowed"), at the end -0.1 MiB; most unheld (estimate) 14.1 MiB; trim peaks before 0.0 / after 0.0 MiB
+    Update("narrowed"): live main 216.6, a 0.0, c -0.1 MiB
+    Release("narrowed"): live main 216.6, a 0.0, c -0.1 MiB
+    Update("widened"): live main 216.6, a 0.0, c -0.1 MiB
+    Release("widened"): live main 216.6, a 0.0, c -0.1 MiB
+    Update("narrowed-again"): live main 216.9, a 0.0, c -0.1 MiB
+    Release("narrowed-again"): live main 216.9, a 0.0, c -0.1 MiB
+main: E566E rows=3000 estimated=46563483 estimated_paint_held_layouts=106134 estimated_indirect_shapings=0 expected_freed=46457349 freed=50850210
+a: E566E rows=3000 estimated=46563483 estimated_paint_held_layouts=106134 estimated_indirect_shapings=0 expected_freed=46457349 freed=50850210
+c: E566E rows=3000 estimated=46563483 estimated_paint_held_layouts=106134 estimated_indirect_shapings=0 expected_freed=46457349 freed=50784674

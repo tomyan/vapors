@@ -1,0 +1,12 @@
+seq sequence=late part=update:z instructions_median=271860105 built=1 shaped=1 kept_layouts=12782 kept_shapes=6392 indirect_shaping_bytes=33731407 unheld_bytes=63259934
+seq sequence=late part=release:z instructions_median=28147426 built=1 shaped=1 kept_layouts=12782 kept_shapes=6392 indirect_shaping_bytes=33731407 unheld_bytes=63259934
+seq sequence=late part=update:zq instructions_median=14504374 built=1 shaped=1 kept_layouts=12783 kept_shapes=6393 indirect_shaping_bytes=33733746 unheld_bytes=63264282
+seq sequence=late part=release:zq instructions_median=509 built=1 shaped=1 kept_layouts=12783 kept_shapes=6393 indirect_shaping_bytes=33733746 unheld_bytes=63264282
+seq sequence=late part=update:zqx instructions_median=5225419 built=1 shaped=1 kept_layouts=12784 kept_shapes=6394 indirect_shaping_bytes=33736134 unheld_bytes=63268728
+seq sequence=late part=release:zqx instructions_median=509 built=1 shaped=1 kept_layouts=12784 kept_shapes=6394 indirect_shaping_bytes=33736134 unheld_bytes=63268728
+seq sequence=late part=update:clear instructions_median=997714197 built=0 shaped=0 kept_layouts=12784 kept_shapes=6394 indirect_shaping_bytes=33523302 unheld_bytes=62869794
+seq sequence=late part=release:clear instructions_median=509 built=0 shaped=0 kept_layouts=12784 kept_shapes=6394 indirect_shaping_bytes=33523302 unheld_bytes=62869794
+seq sequence=late part=teardown instructions_median=141464993 built=0 shaped=0 kept_layouts=0 kept_shapes=0 indirect_shaping_bytes=0 unheld_bytes=0
+indirectshapings sequence=late max_estimated_bytes=33736134
+seqtotal sequence=late orders=3000 runs=9 total_median=1458943441 no_teardown_median=1317517413 worst_step_part=update:clear worst_step_median=997714197
+memory sequence=late vmhwm_kib=348872 vmrss_kib=178812

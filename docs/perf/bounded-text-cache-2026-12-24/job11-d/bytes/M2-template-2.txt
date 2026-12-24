@@ -1,0 +1,9 @@
+E605B sequence=template part=Update("messages") unheld=49502612 live=268200048 rss_kib=315316 minflt=67989 anon_huge_kib=47104 heap_kib=188364
+E605B sequence=template part=Release("messages") unheld=49502612 live=258982398 rss_kib=314728 minflt=67989 anon_huge_kib=47104 heap_kib=188364
+E605B sequence=template part=Update("orders") unheld=49455327 live=271542170 rss_kib=340012 minflt=80348 anon_huge_kib=61440 heap_kib=207568
+E605B sequence=template part=Release("orders") unheld=49455327 live=266791210 rss_kib=340012 minflt=80348 anon_huge_kib=61440 heap_kib=207568
+E605B sequence=template part=Update("messages-again") unheld=49502612 live=274351330 rss_kib=349156 minflt=100677 anon_huge_kib=61440 heap_kib=216712
+E605B sequence=template part=Release("messages-again") unheld=49502612 live=265126672 rss_kib=349156 minflt=100677 anon_huge_kib=61440 heap_kib=216712
+E605B sequence=template part=Update("orders-again") unheld=49455327 live=273704858 rss_kib=348112 minflt=110545 anon_huge_kib=61440 heap_kib=216712
+E605B sequence=template part=Release("orders-again") unheld=49455327 live=268953898 rss_kib=348112 minflt=110545 anon_huge_kib=61440 heap_kib=216712
+E605B sequence=template part=Teardown unheld=none live=10028523 rss_kib=180504 minflt=110545 anon_huge_kib=8192 heap_kib=163468

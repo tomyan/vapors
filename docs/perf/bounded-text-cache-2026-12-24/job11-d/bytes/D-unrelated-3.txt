@@ -1,0 +1,9 @@
+E605B sequence=unrelated part=Update("olivia") unheld=16775922 live=163381210 rss_kib=254248 minflt=56763 anon_huge_kib=38912 heap_kib=152292
+E605B sequence=unrelated part=Release("olivia") unheld=16775922 live=156089423 rss_kib=254248 minflt=56763 anon_huge_kib=38912 heap_kib=152292
+E605B sequence=unrelated part=Update("felix") unheld=20260266 live=158412975 rss_kib=254872 minflt=56919 anon_huge_kib=38912 heap_kib=152292
+E605B sequence=unrelated part=Release("felix") unheld=20260266 live=157925170 rss_kib=254872 minflt=56919 anon_huge_kib=38912 heap_kib=152292
+E605B sequence=unrelated part=Update("olivia-again") unheld=21153095 live=159393294 rss_kib=254872 minflt=56919 anon_huge_kib=38912 heap_kib=152292
+E605B sequence=unrelated part=Release("olivia-again") unheld=21153095 live=158908216 rss_kib=254872 minflt=56919 anon_huge_kib=38912 heap_kib=152292
+E605B sequence=unrelated part=Update("clear") unheld=45568379 live=203097526 rss_kib=254872 minflt=56919 anon_huge_kib=38912 heap_kib=152292
+E605B sequence=unrelated part=Release("clear") unheld=45568379 live=203097526 rss_kib=254872 minflt=56919 anon_huge_kib=38912 heap_kib=152292
+E605B sequence=unrelated part=Teardown unheld=none live=10421340 rss_kib=165752 minflt=56919 anon_huge_kib=4096 heap_kib=152292

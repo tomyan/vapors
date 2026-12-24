@@ -1,0 +1,5 @@
+E605B sequence=immediate part=Update("z") unheld=16774909 live=158155278 rss_kib=252488 minflt=62259 anon_huge_kib=40960 heap_kib=151136
+E605B sequence=immediate part=Release("z") unheld=16774909 live=150375702 rss_kib=252488 minflt=62259 anon_huge_kib=40960 heap_kib=151136
+E605B sequence=immediate part=Update("clear") unheld=45830232 live=202864253 rss_kib=252528 minflt=62269 anon_huge_kib=40960 heap_kib=151136
+E605B sequence=immediate part=Release("clear") unheld=45830232 live=202864253 rss_kib=252528 minflt=62269 anon_huge_kib=40960 heap_kib=151136
+E605B sequence=immediate part=Teardown unheld=none live=10421340 rss_kib=162672 minflt=62269 anon_huge_kib=4096 heap_kib=151136

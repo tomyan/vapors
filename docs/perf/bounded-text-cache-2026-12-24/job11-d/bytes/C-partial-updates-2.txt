@@ -1,0 +1,17 @@
+E605B sequence=partial-updates part=Update("olivia") unheld=44344547 live=192756411 rss_kib=252796 minflt=57560 anon_huge_kib=36864 heap_kib=151860
+E605B sequence=partial-updates part=Release("olivia") unheld=44344547 live=185464624 rss_kib=252796 minflt=57560 anon_huge_kib=36864 heap_kib=151860
+E605B sequence=partial-updates part=Update("idle-1") unheld=44344547 live=185343052 rss_kib=252796 minflt=57560 anon_huge_kib=36864 heap_kib=151860
+E605B sequence=partial-updates part=Release("idle-1") unheld=44344547 live=185343052 rss_kib=252796 minflt=57560 anon_huge_kib=36864 heap_kib=151860
+E605B sequence=partial-updates part=Update("idle-2") unheld=44344547 live=185343052 rss_kib=252796 minflt=57560 anon_huge_kib=36864 heap_kib=151860
+E605B sequence=partial-updates part=Release("idle-2") unheld=44344547 live=185343052 rss_kib=252796 minflt=57560 anon_huge_kib=36864 heap_kib=151860
+E605B sequence=partial-updates part=Update("idle-3") unheld=44344547 live=185343052 rss_kib=252796 minflt=57560 anon_huge_kib=36864 heap_kib=151860
+E605B sequence=partial-updates part=Release("idle-3") unheld=44344547 live=185343052 rss_kib=252796 minflt=57560 anon_huge_kib=36864 heap_kib=151860
+E605B sequence=partial-updates part=Update("idle-4") unheld=44344547 live=185343052 rss_kib=252796 minflt=57560 anon_huge_kib=36864 heap_kib=151860
+E605B sequence=partial-updates part=Release("idle-4") unheld=44344547 live=185343052 rss_kib=252796 minflt=57560 anon_huge_kib=36864 heap_kib=151860
+E605B sequence=partial-updates part=Update("idle-5") unheld=0 live=138177949 rss_kib=252796 minflt=57560 anon_huge_kib=36864 heap_kib=151860
+E605B sequence=partial-updates part=Release("idle-5") unheld=0 live=138177949 rss_kib=252796 minflt=57560 anon_huge_kib=36864 heap_kib=151860
+E605B sequence=partial-updates part=Update("idle-6") unheld=0 live=138177949 rss_kib=252796 minflt=57560 anon_huge_kib=36864 heap_kib=151860
+E605B sequence=partial-updates part=Release("idle-6") unheld=0 live=138177949 rss_kib=252796 minflt=57560 anon_huge_kib=36864 heap_kib=151860
+E605B sequence=partial-updates part=Update("clear") unheld=42956137 live=203087055 rss_kib=254980 minflt=58106 anon_huge_kib=36864 heap_kib=151860
+E605B sequence=partial-updates part=Release("clear") unheld=42956137 live=203087055 rss_kib=254980 minflt=58106 anon_huge_kib=36864 heap_kib=151860
+E605B sequence=partial-updates part=Teardown unheld=none live=10421346 rss_kib=165532 minflt=58106 anon_huge_kib=0 heap_kib=151860

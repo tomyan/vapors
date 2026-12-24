@@ -1,0 +1,8 @@
+seq sequence=churn part=update:rename instructions_median=374531207 built=416 shaped=208 kept_layouts=13197 kept_shapes=6599 indirect_shaping_bytes=18119873 unheld_bytes=33993766
+seq sequence=churn part=release:rename instructions_median=509 built=416 shaped=208 kept_layouts=13197 kept_shapes=6599 indirect_shaping_bytes=18119873 unheld_bytes=33993766
+seq sequence=churn part=update:rename-again instructions_median=376186593 built=416 shaped=208 kept_layouts=13613 kept_shapes=6807 indirect_shaping_bytes=19336231 unheld_bytes=36289202
+seq sequence=churn part=release:rename-again instructions_median=509 built=416 shaped=208 kept_layouts=13613 kept_shapes=6807 indirect_shaping_bytes=19336231 unheld_bytes=36289202
+seq sequence=churn part=teardown instructions_median=157246501 built=0 shaped=0 kept_layouts=0 kept_shapes=0 indirect_shaping_bytes=0 unheld_bytes=0
+indirectshapings sequence=churn max_estimated_bytes=19336231
+seqtotal sequence=churn orders=3000 runs=9 total_median=907920052 no_teardown_median=750710392 worst_step_part=update:rename-again worst_step_median=376186593
+memory sequence=churn vmhwm_kib=263480 vmrss_kib=223800

@@ -1,0 +1,5277 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index d9d1e7e4..c7dd5b78 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -3159,6 +3159,7 @@ dependencies = [
+ name = "vapors-gui-bench-app"
+ version = "0.0.0"
+ dependencies = [
++ "stats_alloc",
+  "vapors-app",
+  "vapors-compiler",
+  "vapors-components",
+diff --git a/crates/app/src/elements_app.rs b/crates/app/src/elements_app.rs
+index 5e118962..a1e5eece 100644
+--- a/crates/app/src/elements_app.rs
++++ b/crates/app/src/elements_app.rs
+@@ -59,6 +59,10 @@ pub struct ElementsApp {
+     tasks_spent: Duration,
+     /// Why the last frame asked for the next (`elements_app_decision.rs`).
+     decision: FrameDecision,
++    /// E592: the deadline for releasing hidden text (`text_settle`).
++    text_settle: text_settle::TextSettle,
++    /// E592: typing events delivered so far (`text_settle::is_typing`).
++    typed: u64,
+     /// The first frame's time: the frame clock's epoch.
+     clock_epoch: Option<vapors_platform::Instant>,
+     /// Whether events came through `App::event` or `give`; `None` before the first.
+@@ -127,6 +131,8 @@ impl ElementsApp {
+             input_spent: Duration::ZERO,
+             tasks_spent: Duration::ZERO,
+             decision: FrameDecision::default(),
++            text_settle: text_settle::TextSettle::default(),
++            typed: 0,
+             clock_epoch: None,
+             hosting: None,
+             render_passes: 0,
+@@ -192,7 +198,10 @@ impl App for ElementsApp {
+             .not_preparing("frame")
+             .and_then(|()| self.run_phases(frame));
+         match ran.and_then(|()| self.sync_animating()) {
+-            Ok(()) => self.next_after_frame(),
++            Ok(()) => {
++                let at = self.settle_text(frame.now);
++                text_settle::with_deadline(self.next_after_frame(), at)
++            }
+             Err(message) => {
+                 report_error(&message);
+                 self.failure.set(&message);
+@@ -281,6 +290,8 @@ mod tasks;
+ mod tests;
+ #[path = "elements_app_text.rs"]
+ mod text;
++#[path = "elements_app_text_settle.rs"]
++mod text_settle;
+ #[path = "elements_app_timing.rs"]
+ mod timing;
+ use timing::AppTimer;
+diff --git a/crates/app/src/elements_app_give.rs b/crates/app/src/elements_app_give.rs
+index 10616c7d..2c72f3dc 100644
+--- a/crates/app/src/elements_app_give.rs
++++ b/crates/app/src/elements_app_give.rs
+@@ -96,6 +96,7 @@ impl ElementsApp {
+         hosting: Hosting,
+     ) -> Result<Route, GiveError> {
+         let started = Instant::now();
++        self.typed += u64::from(super::text_settle::is_typing(event));
+         self.one_hosting(hosting);
+         super::tasks::keep_waker(platform);
+         self.surfaces.keep_waker(platform);
+diff --git a/crates/app/src/elements_app_text_settle.rs b/crates/app/src/elements_app_text_settle.rs
+new file mode 100644
+index 00000000..b8967c56
+--- /dev/null
++++ b/crates/app/src/elements_app_text_settle.rs
+@@ -0,0 +1,127 @@
++//! E592 (private experiment): text a shrink hid is released once input
++//! settles. After each frame the app tells [`TextSettle`] the frame's
++//! time, its activity (updates so far that built or shaped text, and
++//! typing events), and whether the text cache keeps hidden text. While
++//! it does, one deadline stands, `SETTLE` after the last frame with new
++//! activity; each moves it (a hover or the deadline's own frame does not), so
++//! a burst of edits leaves one. The frame at or after the deadline
++//! releases the text; the deadline is an ordinary `Next::WaitUntil`, so
++//! the platform draws that frame (E592 option 1). The shown count coming
++//! back, or a release, ends it, and no deadline stands again until an
++//! update leaves hidden text. The deadline is not in `FrameDecision`:
++//! `last_decision` explains the frame's `Next` without it.
++
++use std::time::Duration;
++
++use vapors_platform::{Event, Instant, Next};
++
++use super::ElementsApp;
++
++/// How long after the last update a frame releases hidden text. Above
++/// the slowest typists' gaps between keys and under the pause a typing
++/// study counts as a break: Dhakal et al., "Observations on Typing from
++/// 136 Million Keystrokes" (CHI 2018), measured a mean inter-key
++/// interval of 238.656 ms (SD 111.6) over 168,000 typists, slow typists
++/// "over 480 ms, sometimes as high as 900 ms, with a large standard
++/// deviation: over 120 ms", and removed keystrokes "typed more than 5000
++/// ms after the previous keystroke" as not typing.
++pub(super) const SETTLE: Duration = Duration::from_secs(2);
++
++/// What the app does after a frame about hidden text.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(super) enum Settle {
++    /// No hidden text kept: no deadline.
++    Nothing,
++    /// Release it now, in this frame.
++    Release,
++    /// Ask for a frame at this time if none comes before.
++    At(Instant),
++}
++
++/// The deadline's state between frames.
++#[derive(Clone, Copy, Debug, Default)]
++pub(super) struct TextSettle {
++    /// The activity count at the last frame told.
++    activity: u64,
++    /// When the last activity that left hidden text was framed; `None`
++    /// with no deadline standing.
++    since: Option<Instant>,
++}
++
++impl TextSettle {
++    /// After a frame at `now`, `activity` counting the updates that did
++    /// text work and the typing events so far, and the cache keeping
++    /// hidden text when `hidden`.
++    pub(super) fn after_frame(&mut self, now: Instant, activity: u64, hidden: bool) -> Settle {
++        let active = std::mem::replace(&mut self.activity, activity) != activity;
++        if !hidden {
++            self.since = None;
++            return Settle::Nothing;
++        }
++        let since = if active {
++            now
++        } else {
++            *self.since.get_or_insert(now)
++        };
++        self.since = Some(since);
++        if now < since + SETTLE {
++            return Settle::At(since + SETTLE);
++        }
++        self.since = None;
++        Settle::Release
++    }
++}
++
++impl ElementsApp {
++    /// After a frame's phases at `now`: releases hidden text when its
++    /// deadline has come, and returns the deadline still standing.
++    pub(super) fn settle_text(&mut self, now: Instant) -> Option<Instant> {
++        let mut document = self.document.borrow_mut();
++        let activity = document.text_work_updates() + self.typed;
++        match self
++            .text_settle
++            .after_frame(now, activity, document.hidden_text_kept())
++        {
++            Settle::Nothing => None,
++            Settle::Release => {
++                document.release_hidden_text();
++                // a release that left hidden text would set a deadline
++                // again at the next frame: a wake every SETTLE while idle
++                assert!(
++                    !document.hidden_text_kept(),
++                    "E592: the release left hidden text kept"
++                );
++                None
++            }
++            Settle::At(at) => Some(at),
++        }
++    }
++}
++
++/// Whether `event` is typing: a key pressed, text, a paste or an edit of
++/// the page's text input. Each moves the deadline even when it changes
++/// no text (a backspace to a value the cache keeps does none).
++pub(super) fn is_typing(event: &Event) -> bool {
++    matches!(
++        event,
++        Event::Key { pressed: true, .. }
++            | Event::Character(_)
++            | Event::Paste
++            | Event::TextEdited { .. }
++            | Event::PastedText(_)
++    )
++}
++
++/// `next` with `at` too: a frame wanted at once, or an exit, stays; an
++/// earlier deadline stays; otherwise the frame waits until `at`.
++pub(super) fn with_deadline(next: Next, at: Option<Instant>) -> Next {
++    match (next, at) {
++        (Next::Wait, Some(at)) => Next::WaitUntil(at),
++        (Next::WaitUntil(earlier), Some(at)) => Next::WaitUntil(earlier.min(at)),
++        (next, _) => next,
++    }
++}
++
++#[cfg(test)]
++#[path = "elements_app_text_settle_tests.rs"]
++mod tests;
+diff --git a/crates/app/src/elements_app_text_settle_tests.rs b/crates/app/src/elements_app_text_settle_tests.rs
+new file mode 100644
+index 00000000..e9bebcfd
+--- /dev/null
++++ b/crates/app/src/elements_app_text_settle_tests.rs
+@@ -0,0 +1,174 @@
++//! E592: one deadline per settled burst that leaves hidden text, the
++//! release at it, none after, and earlier deadlines and redraws first.
++
++use std::time::Duration;
++
++use vapors_platform::{Event, Instant, Next};
++
++use super::{SETTLE, Settle, TextSettle, is_typing, with_deadline};
++
++fn ms(start: Instant, millis: u64) -> Instant {
++    start + Duration::from_millis(millis)
++}
++
++#[test]
++fn a_frame_with_no_hidden_text_schedules_no_deadline() {
++    // Given
++    let (mut settle, start) = (TextSettle::default(), Instant::now());
++
++    // When
++    let after = settle.after_frame(start, 1, false);
++
++    // Then
++    assert_eq!(after, Settle::Nothing);
++}
++
++#[test]
++fn rapid_edits_leave_one_deadline_settle_after_the_last() {
++    // Given
++    let (mut settle, start) = (TextSettle::default(), Instant::now());
++
++    // When: three keys 100 ms apart, each an update, then a frame with
++    // no update (a hover) before the deadline
++    let keys: Vec<_> = (0..3)
++        .map(|key| settle.after_frame(ms(start, 100 * key), 1 + key, true))
++        .collect();
++    let hover = settle.after_frame(ms(start, 900), 3, true);
++
++    // Then
++    let last = ms(start, 200) + SETTLE;
++    assert_eq!(keys[2], Settle::At(last));
++    assert_eq!(hover, Settle::At(last));
++}
++
++#[test]
++fn the_frame_at_the_deadline_releases() {
++    // Given
++    let (mut settle, start) = (TextSettle::default(), Instant::now());
++    settle.after_frame(start, 1, true);
++
++    // When
++    let after = settle.after_frame(start + SETTLE, 1, true);
++
++    // Then
++    assert_eq!(after, Settle::Release);
++}
++
++#[test]
++fn a_dropped_deadline_frame_releases_at_the_next_frame_whatever_its_cause() {
++    // Given: the frame at the deadline never ran
++    let (mut settle, start) = (TextSettle::default(), Instant::now());
++    settle.after_frame(start, 1, true);
++
++    // When: a frame long after, with no update
++    let after = settle.after_frame(start + SETTLE * 30, 1, true);
++
++    // Then
++    assert_eq!(after, Settle::Release);
++}
++
++#[test]
++fn after_a_release_no_deadline_stands_until_activity_leaves_hidden_text() {
++    // Given
++    let (mut settle, start) = (TextSettle::default(), Instant::now());
++    settle.after_frame(start, 1, true);
++    settle.after_frame(start + SETTLE, 1, true);
++
++    // When: a frame after (the release leaves no hidden text), then
++    // activity that hides text again
++    let quiet = settle.after_frame(start + SETTLE * 2, 1, false);
++    let hid = settle.after_frame(start + SETTLE * 4, 2, true);
++
++    // Then
++    assert_eq!(quiet, Settle::Nothing);
++    assert_eq!(hid, Settle::At(start + SETTLE * 5));
++}
++
++#[test]
++fn the_shown_count_coming_back_cancels_the_deadline() {
++    // Given
++    let (mut settle, start) = (TextSettle::default(), Instant::now());
++    settle.after_frame(start, 1, true);
++
++    // When: the clear shows the page again, then a later search hides it
++    let back = settle.after_frame(ms(start, 300), 2, false);
++    let hid = settle.after_frame(start + SETTLE * 4, 3, true);
++
++    // Then
++    assert_eq!(back, Settle::Nothing);
++    assert_eq!(hid, Settle::At(start + SETTLE * 5));
++}
++
++#[test]
++fn a_frame_wanted_at_once_or_an_exit_beats_the_deadline() {
++    // Given
++    let at = Instant::now() + SETTLE;
++
++    // When, Then
++    assert_eq!(with_deadline(Next::Continue, Some(at)), Next::Continue);
++    assert_eq!(with_deadline(Next::Exit, Some(at)), Next::Exit);
++}
++
++#[test]
++fn the_earlier_of_an_app_deadline_and_the_settle_deadline_stands() {
++    // Given: a tooltip's show time before and after the settle deadline
++    let start = Instant::now();
++    let at = start + SETTLE;
++    let (tooltip_soon, tooltip_late) = (ms(start, 500), at + SETTLE);
++
++    // When, Then
++    assert_eq!(
++        with_deadline(Next::WaitUntil(tooltip_soon), Some(at)),
++        Next::WaitUntil(tooltip_soon)
++    );
++    assert_eq!(
++        with_deadline(Next::WaitUntil(tooltip_late), Some(at)),
++        Next::WaitUntil(at)
++    );
++}
++
++#[test]
++fn waiting_for_events_waits_until_the_deadline_and_no_deadline_changes_nothing() {
++    // Given
++    let at = Instant::now() + SETTLE;
++
++    // When, Then
++    assert_eq!(with_deadline(Next::Wait, Some(at)), Next::WaitUntil(at));
++    assert_eq!(with_deadline(Next::Wait, None), Next::Wait);
++}
++
++#[test]
++fn typing_moves_the_deadline_and_pointer_or_window_events_do_not() {
++    // Given
++    let typing = [
++        Event::Character("a".into()),
++        Event::Paste,
++        Event::PastedText("a".into()),
++        Event::TextEdited {
++            before: String::new(),
++            text: "a".into(),
++            selection: (1, 1),
++            composing: None,
++        },
++        key(true),
++    ];
++    let other = [
++        key(false),
++        Event::PointerLeft,
++        Event::WindowFocus { focused: true },
++    ];
++
++    // When, Then
++    assert!(typing.iter().all(is_typing), "a typing event not counted");
++    assert!(!other.iter().any(is_typing), "a non-typing event counted");
++}
++
++fn key(pressed: bool) -> Event {
++    Event::Key {
++        key: "a".into(),
++        code: "KeyA".into(),
++        pressed,
++        repeat: false,
++        modifiers: vapors_platform::Modifiers::default(),
++    }
++}
+diff --git a/crates/app/src/gpu_text_settle_tests.rs b/crates/app/src/gpu_text_settle_tests.rs
+new file mode 100644
+index 00000000..d91c5767
+--- /dev/null
++++ b/crates/app/src/gpu_text_settle_tests.rs
+@@ -0,0 +1,162 @@
++//! E592 (private experiment): through real `ElementsApp` frames at set
++//! times, rows hidden leave one deadline `SETTLE` after the update that
++//! hid them; a frame with no text work keeps it; the frame at it
++//! releases the hidden text and asks for no further frame.
++use std::cell::RefCell;
++use std::rc::Rc;
++use std::time::Duration;
++
++use vapors_dom::{Dom, NodeId, StyleKey, Winners};
++use vapors_elements::Document;
++use vapors_gpu_harness::{Gpu, gpu};
++use vapors_platform::{App, Frame, Instant, Next};
++use vapors_text::FontSystem;
++
++use crate::ElementsApp;
++
++const SETTLE: Duration = Duration::from_secs(2);
++
++static ROW: StyleKey = StyleKey {
++    site: "text-settle-test:1",
++    scope: None,
++    tag: "div",
++    classes: &[],
++    toggles: &[],
++    attributes: &[],
++    style: None,
++    bound: &[],
++    winners: Winners::Unanalysed,
++};
++
++/// 40 rows of distinct text; removals freed at once (no holding), so
++/// only the text cache keeps what the hidden rows laid out.
++fn rows() -> (Rc<RefCell<Document>>, ElementsApp, Vec<NodeId>) {
++    let mut doc = Document::new(FontSystem::bundle_only());
++    let body = doc.body();
++    let rows = (0..40)
++        .map(|n| {
++            let row = doc.create_keyed_element(&ROW);
++            let text = doc.create_text(&format!("row number {n}"));
++            doc.append(row, text);
++            doc.append(body, row);
++            row
++        })
++        .collect();
++    let doc = Rc::new(RefCell::new(doc));
++    let app = ElementsApp::new(doc.clone());
++    doc.borrow_mut().hold_freed(false);
++    (doc, app, rows)
++}
++
++fn frame_at(app: &mut ElementsApp, gpu: &Gpu, now: Instant) -> Next {
++    let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
++        label: Some("text settle test surface"),
++        size: wgpu::Extent3d {
++            width: 200,
++            height: 200,
++            depth_or_array_layers: 1,
++        },
++        mip_level_count: 1,
++        sample_count: 1,
++        dimension: wgpu::TextureDimension::D2,
++        format: wgpu::TextureFormat::Rgba8Unorm,
++        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
++        view_formats: &[],
++    });
++    let next = app.frame(&Frame {
++        adapter: &gpu.adapter,
++        device: &gpu.device,
++        queue: &gpu.queue,
++        texture: &texture,
++        index: 0,
++        scale_factor: 1.,
++        now,
++        resumed: false,
++    });
++    assert_eq!(app.failure().get(), None);
++    next
++}
++
++/// Frames at `now` until one asks for no frame at once, as the loop
++/// draws a `Continue` frame straight away; at most four.
++fn settled_at(app: &mut ElementsApp, gpu: &Gpu, now: Instant) -> Next {
++    (0..4)
++        .map(|_| frame_at(app, gpu, now))
++        .find(|next| *next != Next::Continue)
++        .expect("four frames in a row asked for another at once")
++}
++
++#[test]
++fn gpu_hidden_rows_leave_one_deadline_whose_frame_releases_them_and_asks_for_no_more() {
++    // Given: every row shown
++    let gpu = gpu();
++    let (doc, mut app, rows) = rows();
++    let start = Instant::now();
++    let shown = settled_at(&mut app, &gpu, start);
++    let laid = doc.borrow().texts_kept().0;
++
++    // When: all but two rows removed, a frame with no change before the
++    // deadline, the frame at it, and one long after
++    for &row in &rows[2..] {
++        doc.borrow_mut().remove(row);
++    }
++    let hid_at = start + Duration::from_millis(16);
++    let hid = settled_at(&mut app, &gpu, hid_at);
++    let kept_hidden = doc.borrow().texts_kept().0;
++    let quiet = settled_at(&mut app, &gpu, hid_at + SETTLE / 2);
++    let expiry = settled_at(&mut app, &gpu, hid_at + SETTLE);
++    let released = doc.borrow().texts_kept().0;
++    let later = settled_at(&mut app, &gpu, hid_at + SETTLE * 10);
++
++    // Then
++    assert_eq!(shown, Next::Wait, "no hidden text, no deadline");
++    assert!(
++        laid >= 40 && kept_hidden >= 40,
++        "laid {laid}, kept after hiding {kept_hidden}"
++    );
++    assert_eq!(hid, Next::WaitUntil(hid_at + SETTLE));
++    assert_eq!(
++        quiet,
++        Next::WaitUntil(hid_at + SETTLE),
++        "a frame with no text work moved it"
++    );
++    assert_eq!(
++        (expiry, later),
++        (Next::Wait, Next::Wait),
++        "a wake after the release"
++    );
++    assert!(released <= 2, "kept after the release: {released}");
++}
++
++#[test]
++fn gpu_a_key_that_does_no_text_work_still_moves_the_deadline() {
++    // Given: rows hidden, their deadline standing
++    let gpu = gpu();
++    let (doc, mut app, rows) = rows();
++    let start = Instant::now();
++    settled_at(&mut app, &gpu, start);
++    for &row in &rows[2..] {
++        doc.borrow_mut().remove(row);
++    }
++    settled_at(&mut app, &gpu, start);
++
++    // When: a key 1.5 s later that changes no text (a backspace to a
++    // value the cache keeps does none), then its frame
++    let key_at = start + Duration::from_millis(1500);
++    let platform = vapors_platform::Platform::detached();
++    app.event(backspace(), &platform);
++    let after_key = settled_at(&mut app, &gpu, key_at);
++
++    // Then
++    assert_eq!(after_key, Next::WaitUntil(key_at + SETTLE));
++}
++
++fn backspace() -> vapors_platform::Event {
++    vapors_platform::Event::Key {
++        key: "Backspace".into(),
++        code: "Backspace".into(),
++        pressed: true,
++        repeat: false,
++        modifiers: vapors_platform::Modifiers::default(),
++    }
++}
+diff --git a/crates/app/src/lib.rs b/crates/app/src/lib.rs
+index d993e4ff..6c39c0e2 100644
+--- a/crates/app/src/lib.rs
++++ b/crates/app/src/lib.rs
+@@ -44,6 +44,8 @@ mod gpu_splice_layers_tests;
+ mod gpu_start_tests;
+ #[cfg(test)]
+ mod gpu_surface_backing_tests;
++#[cfg(test)]
++mod gpu_text_settle_tests;
+ mod painter;
+ mod pointer;
+ #[cfg(test)]
+diff --git a/crates/elements/src/layout/text_budget.rs b/crates/elements/src/layout/text_budget.rs
+new file mode 100644
+index 00000000..35f056b5
+--- /dev/null
++++ b/crates/elements/src/layout/text_budget.rs
+@@ -0,0 +1,210 @@
++//! When the text cache trims, and how far (E578, private trial): over
++//! the cap, at an update's start or once per update on an insert; and
++//! GRACE updates after a shrink is first seen, whether or not anything
++//! trimmed before. No maps here: `text_kept.rs` trims, `text_cache.rs`
++//! wires the two.
++//!
++//! Bound after any trim: the held bytes it measured, the cap, and what
++//! the last two updates asked for. Limits:
++//! - held bytes are measured only at a trim. After a partial shrink
++//!   (the shown count at or above half the peak) or a rewrap, text the
++//!   paint stopped holding still counts as held until the next trim, so
++//!   unheld bytes may exceed the cap by that text until an insert or an
++//!   update start takes the maps over that bound (as under E566 B).
++//! - held entries are stamped as asked only by a trim. A page shown for
++//!   many updates with no trim keeps the update it was built at, so once
++//!   hidden, a cap trim may take it before unheld text asked since.
++//! - nothing runs between updates: an idle app, which makes none, keeps
++//!   what the cache held at its last update.
++
++use crate::layout::text_kept::Trimmed;
++
++/// A shrink seen at update s is freed at the start of s + GRACE. A
++/// search of up to four keys, then cleared, finds the page's text: the
++/// shrink is seen at the second key's update (s), and the clear after
++/// the fourth key is s + 3; with GRACE 3 the clear itself would free it.
++pub(crate) const GRACE: u64 = 4;
++
++/// A trim to run: entries asked before `since` may go, down to
++/// `target` unheld bytes; then, when `then_cap`, the cap trim if the
++/// maps are still over (the shrink trim keeps the asks of every update
++/// since the shrink was seen, which may be more than the last two).
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(crate) struct Trim {
++    pub(crate) since: u64,
++    pub(crate) target: usize,
++    pub(crate) then_cap: bool,
++}
++
++/// The cap, the update under way, and what the last trim and the shown
++/// counts since tell the next decision.
++#[derive(Clone, Debug)]
++pub(crate) struct Budget {
++    cap: usize,
++    update: u64,
++    /// The held bytes the last trim measured.
++    held_at_trim: usize,
++    /// The update whose insert last trimmed: one insert trim per update.
++    insert_trimmed: u64,
++    /// The most a paint has shown since the last shrink trim.
++    peak_shown: usize,
++    /// The update that first saw the last paint show under half of
++    /// `peak_shown`, while the shrink stands.
++    shrink_seen: Option<u64>,
++    /// E566 (measurement): the most unheld bytes just before a trim, and
++    /// the most left just after one, since last taken.
++    pub(super) trim_peaks: (usize, usize),
++}
++
++impl Budget {
++    /// A budget allowing `cap` unheld bytes.
++    pub(crate) fn new(cap: usize) -> Self {
++        Self {
++            cap,
++            update: 0,
++            held_at_trim: 0,
++            insert_trimmed: 0,
++            peak_shown: 0,
++            shrink_seen: None,
++            trim_peaks: (0, 0),
++        }
++    }
++
++    /// Allows `cap` unheld bytes from now on.
++    pub(crate) fn set_cap(&mut self, cap: usize) {
++        self.cap = cap;
++    }
++
++    /// Starts update `update` (each map's own count, which a trim's
++    /// `since` is read against), the last paint having shown `shown`
++    /// values and the maps holding `bytes`: the trim to run first, if any.
++    pub(crate) fn begin(&mut self, update: u64, shown: usize, bytes: usize) -> Option<Trim> {
++        self.update += 1;
++        assert_eq!(
++            update, self.update,
++            "the maps' update count and the budget's disagree"
++        );
++        self.shrink(shown)
++            .or_else(|| self.over(bytes).then(|| self.cap_trim()))
++    }
++
++    /// After an insert left the maps holding `bytes`: the trim to run, at
++    /// most one an update.
++    pub(crate) fn inserted(&mut self, bytes: usize) -> Option<Trim> {
++        if !self.over(bytes) || self.insert_trimmed == self.update {
++            return None;
++        }
++        self.insert_trimmed = self.update;
++        Some(self.cap_trim())
++    }
++
++    /// Records what a trim measured and left.
++    pub(crate) fn trimmed(&mut self, trimmed: Trimmed) {
++        self.held_at_trim = trimmed.held;
++        let peaks = &mut self.trim_peaks;
++        *peaks = (peaks.0.max(trimmed.before), peaks.1.max(trimmed.after));
++    }
++
++    /// A shrink is a paint showing under half of the most shown since
++    /// the last shrink trim; the shown count coming back to half of that
++    /// ends it. The update that first sees one trims to the cap, so the
++    /// held bytes are measured with the hidden text unheld and what it
++    /// hid is kept only within the cap; GRACE updates later, if it
++    /// stands, the shrink trim frees what the updates before it asked
++    /// for and nothing holds.
++    fn shrink(&mut self, shown: usize) -> Option<Trim> {
++        self.peak_shown = self.peak_shown.max(shown);
++        let shrunk = shown < self.peak_shown / 2;
++        match self.shrink_seen {
++            None if shrunk => {
++                self.shrink_seen = Some(self.update);
++                return Some(self.cap_trim());
++            }
++            Some(_) if !shrunk => self.shrink_seen = None,
++            Some(seen) if self.update - seen >= GRACE => {
++                self.shrink_seen = None;
++                self.peak_shown = shown;
++                return Some(Trim {
++                    since: seen,
++                    target: 0,
++                    then_cap: true,
++                });
++            }
++            _ => {}
++        }
++        None
++    }
++
++    /// E605 (private trial): the trim to run once this update's paint,
++    /// showing `shown`, is kept. A paint that hides text by the shrink
++    /// rule (see [`Self::hidden`]) before any update has seen the shrink
++    /// trims unheld text to a quarter of the cap at once (16 MiB at the
++    /// 64 MiB cap), so nothing the app allocates after this update comes
++    /// before it; held text is never taken. The next update still sees
++    /// the shrink, and its shrink trim still comes GRACE updates later.
++    pub(crate) fn painted(&self, shown: usize) -> Option<Trim> {
++        (self.shrink_seen.is_none() && self.hidden(shown)).then_some(Trim {
++            since: self.update,
++            target: self.cap / 4,
++            then_cap: false,
++        })
++    }
++
++    /// E592 (private experiment): whether text a shrink hid is kept,
++    /// the last paint having shown `shown`: under half of the most shown
++    /// since the last shrink trim, the rule the next update judges a
++    /// shrink by, so a paint that shows the page again hides nothing.
++    pub(crate) fn hidden(&self, shown: usize) -> bool {
++        shown < self.peak_shown.max(shown) / 2
++    }
++
++    /// E592: the release an idle app makes once input settles, the last
++    /// paint having shown `shown`: unheld text the last update did not
++    /// ask for goes, and the shrink ends. `None` with no hidden text.
++    pub(crate) fn release(&mut self, shown: usize) -> Option<Trim> {
++        if !self.hidden(shown) {
++            return None;
++        }
++        self.shrink_seen = None;
++        self.peak_shown = shown;
++        Some(Trim {
++            since: self.update,
++            target: 0,
++            then_cap: false,
++        })
++    }
++
++    /// The cap trim, when the maps holding `bytes` are over the cap.
++    pub(crate) fn over_cap(&self, bytes: usize) -> Option<Trim> {
++        self.over(bytes).then(|| self.cap_trim())
++    }
++
++    /// Whether the maps hold more than the held bytes the last trim
++    /// measured and the cap.
++    fn over(&self, bytes: usize) -> bool {
++        bytes > self.held_at_trim.saturating_add(self.cap)
++    }
++
++    /// Down to three quarters of the cap, from what the last update and
++    /// this one did not ask for: the quarter left keeps the next trim at
++    /// least a quarter of the cap of inserts away.
++    fn cap_trim(&self) -> Trim {
++        Trim {
++            since: self.update.saturating_sub(1),
++            target: self.cap / 4 * 3,
++            then_cap: false,
++        }
++    }
++}
++
++#[cfg(test)]
++#[path = "text_budget_tests.rs"]
++mod tests;
++
++#[cfg(test)]
++#[path = "text_budget_release_tests.rs"]
++mod release_tests;
++
++#[cfg(test)]
++#[path = "text_budget_painted_tests.rs"]
++mod painted_tests;
+diff --git a/crates/elements/src/layout/text_budget_painted_tests.rs b/crates/elements/src/layout/text_budget_painted_tests.rs
+new file mode 100644
+index 00000000..8b982e33
+--- /dev/null
++++ b/crates/elements/src/layout/text_budget_painted_tests.rs
+@@ -0,0 +1,106 @@
++//! E605 (private trial): the paint that hides text trims it to a quarter
++//! of the cap at once, before the update that would first see the shrink.
++
++use super::{Budget, GRACE, Trim};
++
++const CAP: usize = 1_000;
++
++/// The next update's start, the last paint having shown `shown`.
++fn begin(budget: &mut Budget, shown: usize) -> Option<Trim> {
++    let update = budget.update + 1;
++    budget.begin(update, shown, 0)
++}
++
++/// A budget whose updates have shown 100 texts.
++fn showing_100() -> Budget {
++    let mut budget = Budget::new(CAP);
++    begin(&mut budget, 100);
++    begin(&mut budget, 100);
++    budget
++}
++
++#[test]
++fn a_paint_showing_under_half_the_peak_trims_unheld_text_to_a_quarter_of_the_cap_at_once() {
++    // Given
++    let budget = showing_100();
++
++    // When
++    let trim = budget.painted(49);
++
++    // Then
++    assert_eq!(
++        trim,
++        Some(Trim {
++            since: budget.update,
++            target: CAP / 4,
++            then_cap: false,
++        })
++    );
++}
++
++#[test]
++fn a_paint_showing_half_the_peak_or_more_trims_nothing() {
++    // Given
++    let budget = showing_100();
++
++    // When, Then
++    assert_eq!(budget.painted(50), None);
++    assert_eq!(budget.painted(100), None);
++}
++
++#[test]
++fn the_first_paint_trims_nothing() {
++    // Given
++    let mut budget = Budget::new(CAP);
++    begin(&mut budget, 0);
++
++    // When, Then
++    assert_eq!(budget.painted(10), None);
++}
++
++#[test]
++fn a_paint_after_the_update_that_saw_the_shrink_trims_nothing_more() {
++    // Given
++    let mut budget = showing_100();
++    budget.painted(10);
++    begin(&mut budget, 10);
++
++    // When, Then
++    assert_eq!(budget.painted(10), None);
++}
++
++#[test]
++fn the_shrink_trim_still_comes_grace_updates_after_the_update_that_sees_the_shrink() {
++    // Given
++    let mut budget = showing_100();
++    budget.painted(10);
++    let seen = budget.update + 1;
++
++    // When
++    let trims: Vec<Option<Trim>> = (0..=GRACE).map(|_| begin(&mut budget, 10)).collect();
++
++    // Then
++    let last = trims.last().copied().flatten();
++    assert_eq!(
++        last,
++        Some(Trim {
++            since: seen,
++            target: 0,
++            then_cap: true,
++        })
++    );
++    assert!(trims[1..trims.len() - 1].iter().all(Option::is_none));
++}
++
++#[test]
++fn a_paint_after_the_shrink_trim_trims_nothing() {
++    // Given
++    let mut budget = showing_100();
++    budget.painted(10);
++    for _ in 0..=GRACE {
++        begin(&mut budget, 10);
++    }
++
++    // When, Then
++    assert_eq!(budget.painted(10), None);
++}
+diff --git a/crates/elements/src/layout/text_budget_release_tests.rs b/crates/elements/src/layout/text_budget_release_tests.rs
+new file mode 100644
+index 00000000..701254ea
+--- /dev/null
++++ b/crates/elements/src/layout/text_budget_release_tests.rs
+@@ -0,0 +1,82 @@
++//! E592 (private experiment): the release an idle app makes once input
++//! settles: when the budget sees hidden text, and what the release frees.
++
++use super::{Budget, Trim};
++
++const CAP: usize = 1_000;
++
++/// Update starts, each after a paint showing the next of `shown`.
++fn budget_after(shown: &[usize]) -> Budget {
++    let mut budget = Budget::new(CAP);
++    for (update, &count) in (1..).zip(shown) {
++        budget.begin(update, count, 0);
++    }
++    budget
++}
++
++#[test]
++fn a_paint_that_never_shrank_leaves_no_hidden_text_and_nothing_to_release() {
++    // Given
++    let mut budget = budget_after(&[100, 100]);
++
++    // When, Then
++    assert!(!budget.hidden(100));
++    assert_eq!(budget.release(100), None);
++}
++
++#[test]
++fn a_paint_under_half_the_peak_is_hidden_text_before_any_update_sees_it() {
++    // Given: the last update's paint shows 10 of a peak of 100
++    let budget = budget_after(&[100, 100]);
++
++    // When, Then
++    assert!(budget.hidden(10));
++}
++
++#[test]
++fn a_shrink_an_update_saw_is_hidden_text_until_the_shown_count_comes_back() {
++    // Given
++    let seen = budget_after(&[100, 10]);
++    let back = budget_after(&[100, 10, 100]);
++
++    // When, Then: the paint after the update that saw it showing 60 of
++    // 100 shows the page again before any update ends the shrink
++    assert!(seen.hidden(10));
++    assert!(!seen.hidden(60));
++    assert!(!back.hidden(100));
++}
++
++#[test]
++fn the_release_frees_unheld_text_the_last_update_did_not_ask_for() {
++    // Given
++    let mut budget = budget_after(&[100, 100]);
++
++    // When
++    let trim = budget.release(10);
++
++    // Then
++    assert_eq!(
++        trim,
++        Some(Trim {
++            since: 2,
++            target: 0,
++            then_cap: false,
++        })
++    );
++}
++
++#[test]
++fn the_release_ends_the_shrink_so_no_later_update_or_release_frees_it_again() {
++    // Given
++    let mut budget = budget_after(&[100, 10]);
++
++    // When
++    let released = budget.release(10);
++
++    // Then
++    assert!(released.is_some());
++    assert!(!budget.hidden(10));
++    assert_eq!(budget.release(10), None);
++    let starts: Vec<_> = (3..10).map(|update| budget.begin(update, 10, 0)).collect();
++    assert!(starts.iter().all(Option::is_none), "{starts:?}");
++}
+diff --git a/crates/elements/src/layout/text_budget_tests.rs b/crates/elements/src/layout/text_budget_tests.rs
+new file mode 100644
+index 00000000..14db4a1a
+--- /dev/null
++++ b/crates/elements/src/layout/text_budget_tests.rs
+@@ -0,0 +1,166 @@
++//! E578 (private trial): when the budget calls for a trim, and how far.
++
++use super::{Budget, GRACE, Trim};
++use crate::layout::text_kept::Trimmed;
++
++const CAP: usize = 1_000;
++
++/// A trim's record: `held` held bytes, the rest unheld.
++fn trimmed(held: usize) -> Trimmed {
++    Trimmed {
++        held,
++        before: 0,
++        after: 0,
++    }
++}
++
++/// The next update's start, showing `shown` with `bytes` kept.
++fn begin(budget: &mut Budget, shown: usize, bytes: usize) -> Option<Trim> {
++    let update = budget.update + 1;
++    budget.begin(update, shown, bytes)
++}
++
++/// `count` update starts, each showing `shown` with `bytes` kept; the
++/// trims called for.
++fn starts(budget: &mut Budget, count: usize, shown: usize, bytes: usize) -> Vec<Option<Trim>> {
++    (0..count).map(|_| begin(budget, shown, bytes)).collect()
++}
++
++#[test]
++fn an_update_start_under_the_cap_with_no_shrink_calls_for_no_trim() {
++    // Given, When
++    let mut budget = Budget::new(CAP);
++    let trims = starts(&mut budget, 10, 100, CAP);
++
++    // Then
++    assert!(trims.iter().all(Option::is_none));
++}
++
++#[test]
++fn an_update_start_over_the_cap_trims_to_three_quarters_from_what_the_last_update_did_not_ask() {
++    // Given
++    let mut budget = Budget::new(CAP);
++    begin(&mut budget, 100, 0);
++
++    // When
++    let trim = begin(&mut budget, 100, CAP + 1);
++
++    // Then
++    assert_eq!(
++        trim,
++        Some(Trim {
++            since: 1,
++            target: 750,
++            then_cap: false,
++        })
++    );
++}
++
++#[test]
++fn the_cap_counts_from_the_held_bytes_the_last_trim_measured() {
++    // Given: a trim that found 5,000 bytes held
++    let mut budget = Budget::new(CAP);
++    begin(&mut budget, 100, 0);
++    budget.trimmed(trimmed(5_000));
++
++    // When, Then
++    assert_eq!(begin(&mut budget, 100, 5_000 + CAP), None);
++    assert!(begin(&mut budget, 100, 5_000 + CAP + 1).is_some());
++}
++
++#[test]
++fn at_most_one_insert_trim_runs_in_an_update() {
++    // Given
++    let mut budget = Budget::new(CAP);
++    begin(&mut budget, 100, 0);
++
++    // When
++    let first = budget.inserted(CAP + 1);
++    let second = budget.inserted(CAP + 2);
++    begin(&mut budget, 100, 0);
++    let next_update = budget.inserted(CAP + 1);
++
++    // Then
++    assert_eq!(
++        (first.is_some(), second, next_update.is_some()),
++        (true, None, true)
++    );
++}
++
++#[test]
++fn a_shrink_with_no_trim_before_trims_to_the_cap_when_seen_and_frees_what_came_before_it_grace_updates_later()
++ {
++    // Given: 100 shown, then 10, under the cap throughout
++    let mut budget = Budget::new(CAP);
++    begin(&mut budget, 100, 0);
++    let seen_and_after = starts(
++        &mut budget,
++        1 + usize::try_from(GRACE).expect("small"),
++        10,
++        0,
++    );
++
++    // Then: the update that saw it (update 2) trims to the cap; nothing until GRACE updates after
++    let cap_trim = Some(Trim {
++        since: 1,
++        target: 750,
++        then_cap: false,
++    });
++    let freed = Some(Trim {
++        since: 2,
++        target: 0,
++        then_cap: true,
++    });
++    let (last, wait) = seen_and_after[1..].split_last().expect("GRACE > 0");
++    assert_eq!((seen_and_after[0], *last), (cap_trim, freed));
++    assert!(wait.iter().all(Option::is_none));
++}
++
++#[test]
++fn a_shrink_the_shown_count_comes_back_from_calls_for_no_trim() {
++    // Given: a shrink seen, then the page back at half
++    let mut budget = Budget::new(CAP);
++    begin(&mut budget, 100, 0);
++    begin(&mut budget, 10, 0);
++
++    // When
++    let trims = starts(&mut budget, 10, 50, 0);
++
++    // Then: no shrink trim follows the cap trim the shrink's first update ran
++    assert!(trims.iter().all(Option::is_none));
++}
++
++#[test]
++fn after_a_shrink_trim_the_shrunk_count_is_the_new_peak() {
++    // Given: a shrink freed
++    let mut budget = Budget::new(CAP);
++    begin(&mut budget, 100, 0);
++    starts(&mut budget, 5, 10, 0);
++
++    // When: the count stays where the shrink left it
++    let trims = starts(&mut budget, 10, 10, 0);
++
++    // Then
++    assert!(trims.iter().all(Option::is_none));
++}
++
++#[test]
++#[should_panic(expected = "the maps' update count and the budget's disagree")]
++fn an_update_start_the_maps_count_differently_is_refused() {
++    // Given
++    let mut budget = Budget::new(CAP);
++
++    // When: the maps say update 2 where the budget's first is 1
++    budget.begin(2, 100, 0);
++}
++
++#[test]
++fn a_fall_to_half_the_peak_is_no_shrink() {
++    // Given, When
++    let mut budget = Budget::new(CAP);
++    begin(&mut budget, 100, 0);
++    let trims = starts(&mut budget, 10, 50, 0);
++
++    // Then
++    assert!(trims.iter().all(Option::is_none));
++}
+diff --git a/crates/elements/src/layout/text_cache.rs b/crates/elements/src/layout/text_cache.rs
+index 6bf4e601..c7e16a84 100644
+--- a/crates/elements/src/layout/text_cache.rs
++++ b/crates/elements/src/layout/text_cache.rs
+@@ -16,31 +16,36 @@
+ //! Reuse compares widths in device pixels, so at a fractional scale
+ //! rounding may stop it firing: a performance limit, not a correctness
+ //! one.
+-//! An entry records the update that last asked for it. A sweep drops
+-//! those older than the last update that nothing else holds (a kept
+-//! paint holds the layouts it shows; nothing outside holds a shaping,
+-//! a layout holds its own copy). Both maps follow the rules below
+-//! (`text_kept.rs`), each counting its own entries, so the shapings
+-//! kept are bounded as the layouts are. A layout asked for marks its
+-//! shaping asked too, so a shaping lives as long as a layout of it is
+-//! asked for, and a later width breaks it without shaping again.
++//! An entry records the update that last asked for it. A layout asked
++//! for marks its shaping asked too, so a later width breaks it without
++//! shaping again.
+ //!
+-//! A sweep runs on an insert that finds the map doubled since the last
+-//! sweep, and at the start of an update when the map holds more than 4
+-//! times the live set: the entries the last update asked for or the
+-//! texts its paint showed, whichever is more (kept parts hold layouts
+-//! without asking, so asks alone undercount it). Bound: the map holds
+-//! at most twice what the last sweep left, and a document that shrinks
+-//! from 3000 runs to 10 drops the 3000 it no longer shows at the next
+-//! update's start.
++//! E578 (private trial, byte-bounded): each entry carries an estimate of
++//! its own bytes, fixed when inserted; a kept layout holds no shaping,
++//! so each byte is counted once. One budget, `TEXT_CAP_BYTES`, bounds the
++//! unheld bytes of both maps together (`text_budget.rs` decides when a
++//! trim runs). A trim measures what the paint holds, stamps each held
++//! layout and its shaping as asked now (kept parts never ask for what
++//! the paint shows, so once unheld it is not taken for the oldest, and
++//! a later width finds the shaping), and drops the oldest unheld
++//! entries of either map asked before its start (`text_kept.rs`).
+ //!
+-//! Cost: an insert sweep leaves `swept_to` entries and the next needs
+-//! `swept_to` more inserts, so O(1) amortised per insert. In the steady
+-//! state the map holds about the live set, under 4 times it, so no
+-//! update-start sweep runs and the check is O(1) per update. One that
+-//! runs keeps the last update's entries and what is held, which the
+-//! last paint shows, at most twice the live set; the next needs at
+-//! least twice the live set in new inserts first.
++//! An over-cap trim, at an update's start or once an update on an
++//! insert, leaves at most three quarters of the cap of entries the last
++//! update and this one did not ask for. A shrink, a paint showing under
++//! half of the most shown since the last shrink trim, trims to the cap
++//! at the update s that first sees it (the held bytes measured with the
++//! hidden text unheld), and is freed at the start of s + `GRACE`, unless
++//! the shown count comes back: everything the updates before s asked
++//! for that nothing holds goes, whether or not anything trimmed before,
++//! and then the cap trim if the maps are still over.
++//!
++//! Bound after any trim, and its limits: `text_budget.rs`.
++//!
++//! Cost: a trim is one pass over both maps plus the entries it drops.
++//! An update's start is O(1) unless a trim runs; in the steady state
++//! (under the cap, no shrink) none does. While the entries asked by the
++//! last two updates alone exceed the cap, every update trims.
+ 
+ use std::rc::Rc;
+ 
+@@ -50,7 +55,7 @@ use super::inline::InlineRun;
+ #[cfg(test)]
+ use super::measure::text_layout;
+ use super::measure::text_shaped;
+-use super::text_kept::{Held, Kept};
++use super::text_kept::{Held, Kept, trim_pair};
+ pub(crate) use super::text_key::Key;
+ use super::text_key::{KeyLike, KeyRef, ShapeKey, ShapeRef};
+ 
+@@ -69,16 +74,93 @@ impl Held for Laid {
+     }
+ }
+ 
++/// E578 (private trial): the estimated unheld bytes both maps may keep
++/// together, each entry counted once.
++pub(crate) const TEXT_CAP_BYTES: usize = 64 << 20;
++
++/// E566: an entry's estimated bytes, fixed and per byte of its text: a
++/// linear fit of the heap bytes the E566C test counted for 200 runs at
++/// each of 4, 16, 64 and 256 bytes, each run one line of five-digit
++/// words and spaces (`00042 00042 …`, cut to length, so `0004` at 4;
++/// ASCII, left to right) in the bench's `DejaVu Sans` at 14 px and scale
++/// 1 (job 2). Other scripts, fonts and wrapped
++/// text were not measured.
++const SHAPING_BYTES: (usize, usize) = (2_290, 49);
++const LAYOUT_BYTES: (usize, usize) = (1_960, 49);
++
++/// E566: the bytes a shaping of `text` is estimated to hold.
++fn shaping_estimate(text: &str) -> usize {
++    SHAPING_BYTES.0 + SHAPING_BYTES.1 * text.len()
++}
++
++/// E566: the bytes a layout of `text` is estimated to hold.
++fn layout_estimate(text: &str) -> usize {
++    LAYOUT_BYTES.0 + LAYOUT_BYTES.1 * text.len()
++}
++
+ /// The layouts kept, and the shaped runs they were broken from.
+-#[derive(Clone, Default)]
++#[derive(Clone)]
+ pub(crate) struct TextCache {
+     layouts: Kept<Key, Laid>,
+     shapes: Kept<Rc<ShapeKey>, Rc<Shaped>>,
++    budget: Budget,
+     built: usize,
+     shaped: usize,
++    worked: u64,
++}
++
++impl Default for TextCache {
++    fn default() -> Self {
++        Self::with_cap(TEXT_CAP_BYTES)
++    }
+ }
+ 
+ impl TextCache {
++    /// E578: an empty cache whose maps keep `cap` unheld bytes together.
++    pub(crate) fn with_cap(cap: usize) -> Self {
++        Self {
++            layouts: Kept::default(),
++            shapes: Kept::default(),
++            budget: Budget::new(cap),
++            built: 0,
++            shaped: 0,
++            worked: 0,
++        }
++    }
++
++    /// E578: the unheld bytes capped at `cap` from now on.
++    pub(crate) fn set_cap(&mut self, cap: usize) {
++        self.budget.set_cap(cap);
++    }
++
++    /// Both maps' estimated bytes.
++    fn bytes(&self) -> usize {
++        self.layouts.bytes() + self.shapes.bytes()
++    }
++
++    /// Runs `trim` over both maps, each held layout keeping its shaping.
++    fn trim(&mut self, trim: Option<Trim>) {
++        let Some(trim) = trim else { return };
++        let trimmed = trim_pair(
++            &mut self.layouts,
++            &mut self.shapes,
++            trim.since,
++            trim.target,
++            |laid| Some(&laid.shape),
++        );
++        self.budget.trimmed(trimmed);
++        if trim.then_cap {
++            let cap_trim = self.budget.over_cap(self.bytes());
++            self.trim(cap_trim);
++        }
++    }
++
++    /// After an insert: the budget's trim, if it calls for one.
++    fn inserted(&mut self) {
++        let trim = self.budget.inserted(self.bytes());
++        self.trim(trim);
++    }
++
+     /// `run` laid out at `width` CSS pixels at `scale`: kept, or broken
+     /// now from its shaping, kept or done now.
+     pub(crate) fn layout(
+@@ -111,7 +193,8 @@ impl TextCache {
+             layout: Rc::clone(&layout),
+             shape,
+         };
+-        self.layouts.insert(key, laid);
++        self.layouts.insert(key, laid, layout_estimate(&run.text));
++        self.inserted();
+         layout
+     }
+ 
+@@ -128,7 +211,12 @@ impl TextCache {
+         }
+         self.shaped += 1;
+         let shaped = Rc::new(text_shaped(fonts, scale, run));
+-        self.shapes.insert(Rc::clone(key), Rc::clone(&shaped));
++        self.shapes.insert(
++            Rc::clone(key),
++            Rc::clone(&shaped),
++            shaping_estimate(&run.text),
++        );
++        self.inserted();
+         shaped
+     }
+ 
+@@ -169,10 +257,17 @@ impl TextCache {
+ 
+     /// Starts an update, the last one's paint showing `shown` texts.
+     pub(crate) fn begin(&mut self, shown: usize) {
++        self.worked = self.work_updates();
+         self.built = 0;
+         self.shaped = 0;
+-        self.layouts.begin(shown);
+-        self.shapes.begin(shown);
++        let update = self.layouts.begin();
++        assert_eq!(
++            update,
++            self.shapes.begin(),
++            "the maps' update counts disagree"
++        );
++        let trim = self.budget.begin(update, shown, self.bytes());
++        self.trim(trim);
+     }
+ 
+     /// How many layouts this update built rather than kept.
+@@ -195,6 +290,15 @@ fn reusable(run: &InlineRun) -> bool {
+     matches!(run.style.align, Align::Start) && run.advances_forward()
+ }
+ 
++#[path = "text_cache_bytes.rs"]
++mod bytes;
++#[path = "text_cache_release.rs"]
++mod release;
++
++#[path = "text_budget.rs"]
++mod budget;
++use budget::{Budget, Trim};
++
+ #[cfg(test)]
+ #[path = "text_cache_tests.rs"]
+ mod tests;
+@@ -203,6 +307,14 @@ mod tests;
+ #[path = "text_cache_age_tests.rs"]
+ mod age_tests;
+ 
++#[cfg(test)]
++#[path = "text_cache_bounded_tests.rs"]
++mod bounded_tests;
++
++#[cfg(test)]
++#[path = "text_cache_accounting_tests.rs"]
++mod accounting_tests;
++
+ #[cfg(test)]
+ #[path = "text_cache_shape_tests.rs"]
+ mod shape_tests;
+diff --git a/crates/elements/src/layout/text_cache_accounting_tests.rs b/crates/elements/src/layout/text_cache_accounting_tests.rs
+new file mode 100644
+index 00000000..e151bf4f
+--- /dev/null
++++ b/crates/elements/src/layout/text_cache_accounting_tests.rs
+@@ -0,0 +1,99 @@
++//! E578 (private trial): each entry counted once, by its own estimate;
++//! the shapings of layouts the paint holds kept by the trim and counted
++//! as held, by the trim and by the measurement alike.
++
++use std::rc::Rc;
++
++use vapors_text::{Align, FontSystem, Layout};
++
++use super::super::inline::InlineRun;
++use super::tests::run;
++use super::{TEXT_CAP_BYTES, TextCache, layout_estimate, shaping_estimate};
++
++/// A run no other call names: `group`'s `n`th.
++fn named(group: usize, n: usize) -> InlineRun {
++    run(&format!("{group} {n}"), Align::Start)
++}
++
++fn show(
++    cache: &mut TextCache,
++    fonts: &mut FontSystem,
++    group: usize,
++    width: Option<f32>,
++) -> Vec<Rc<Layout>> {
++    (0..10)
++        .map(|n| cache.layout(fonts, 1.0, &named(group, n), width))
++        .collect()
++}
++
++/// Three update starts, each showing ten.
++fn three_updates(cache: &mut TextCache) {
++    for _ in 0..3 {
++        cache.begin(10);
++    }
++}
++
++#[test]
++fn a_kept_layout_holds_no_shaping_and_each_entry_is_counted_once_by_its_own_estimate() {
++    // Given
++    let (mut fonts, mut cache) = (
++        FontSystem::bundle_only(),
++        TextCache::with_cap(TEXT_CAP_BYTES),
++    );
++    cache.begin(0);
++    let _shown = show(&mut cache, &mut fonts, 0, None);
++
++    // When
++    cache.begin(10);
++
++    // Then: only the map holds each shaping; the kept bytes are a layout's and a shaping's estimate per run
++    assert!(
++        cache
++            .shapes
++            .entries
++            .values()
++            .all(|e| Rc::strong_count(&e.value) == 1)
++    );
++    let expected: usize = (0..10)
++        .map(|n| named(0, n).text)
++        .map(|text| layout_estimate(&text) + shaping_estimate(&text))
++        .sum();
++    assert_eq!(cache.kept_bytes(), expected);
++}
++
++#[test]
++fn a_trim_keeps_held_layouts_shapings_and_drops_an_old_unheld_ones() {
++    // Given: ten runs held, ten not, with no unheld bytes allowed
++    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::with_cap(0));
++    cache.begin(0);
++    let _held = show(&mut cache, &mut fonts, 0, None);
++    drop(show(&mut cache, &mut fonts, 1, None));
++
++    // When: two updates later, each trimming
++    three_updates(&mut cache);
++
++    // Then
++    assert_eq!(
++        (cache.layouts.entries.len(), cache.shapes.entries.len()),
++        (10, 10)
++    );
++}
++
++#[test]
++fn a_shaping_held_through_a_second_widths_layout_counts_as_held_in_the_measurement() {
++    // Given: ten runs laid out unbroken and let go, then held at a width that breaks them; no unheld bytes allowed
++    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::with_cap(0));
++    cache.begin(0);
++    drop(show(&mut cache, &mut fonts, 0, None));
++    let _held = show(&mut cache, &mut fonts, 0, Some(1.0));
++
++    // When: the unbroken layouts trimmed away
++    three_updates(&mut cache);
++
++    // Then: what is left is held, the shapings through the held layouts
++    assert_eq!(
++        (cache.layouts.entries.len(), cache.shapes.entries.len()),
++        (10, 10)
++    );
++    assert_eq!(cache.unheld_bytes(), 0);
++}
+diff --git a/crates/elements/src/layout/text_cache_age_tests.rs b/crates/elements/src/layout/text_cache_age_tests.rs
+index 29f4deb0..6ddee62b 100644
+--- a/crates/elements/src/layout/text_cache_age_tests.rs
++++ b/crates/elements/src/layout/text_cache_age_tests.rs
+@@ -25,9 +25,10 @@ fn later_updates(cache: &mut TextCache, fonts: &mut FontSystem, check: &dyn Fn(&
+ 
+ /// `text` laid out in a first update, then the layout `held` keeps
+ /// after `later_updates`, and the layout asked for again and how many
+-/// layouts that built.
++/// layouts that built; no unheld bytes allowed (E566), so what nothing
++/// holds goes at the first trim.
+ fn asked_again(text: &str, held: bool) -> (Option<Rc<Layout>>, Rc<Layout>, usize) {
+-    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::default());
++    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::with_cap(0));
+     cache.begin(0);
+     let first = cache.layout(&mut fonts, 1.0, &run(text, Align::Start), None);
+     let first = held.then_some(first);
+@@ -48,7 +49,7 @@ fn a_layout_a_kept_part_holds_survives_updates_that_do_not_ask_for_it() {
+ }
+ 
+ #[test]
+-fn a_layout_nothing_holds_is_gone_after_the_next_sweep() {
++fn a_layout_nothing_holds_is_gone_after_a_trim_with_a_zero_cap() {
+     // Given, When
+     let (_, _, built) = asked_again("dropped", false);
+ 
+@@ -56,30 +57,12 @@ fn a_layout_nothing_holds_is_gone_after_the_next_sweep() {
+     assert_eq!(built, 1);
+ }
+ 
+-#[test]
+-fn neither_map_holds_more_than_twice_what_its_last_sweep_left() {
+-    // Given
+-    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::default());
+-    cache.begin(0);
+-    let _held: Vec<_> = (0..5)
+-        .map(|n| cache.layout(&mut fonts, 1.0, &other(0, n), None))
+-        .collect();
+-
+-    // When, Then
+-    later_updates(&mut cache, &mut fonts, &|cache| {
+-        let bound = 2 * cache.layouts.swept_to.max(1);
+-        let layouts = cache.layouts.entries.len();
+-        assert!(layouts <= bound, "layouts: {layouts} > {bound}");
+-        let bound = 2 * cache.shapes.swept_to.max(1);
+-        let shapes = cache.shapes.entries.len();
+-        assert!(shapes <= bound, "shapings: {shapes} > {bound}");
+-    });
+-}
++// E566: the bound on each map's bytes is tested on the map alone (text_kept_tests.rs).
+ 
+ #[test]
+-fn a_layout_reused_at_a_width_is_dropped_once_nothing_holds_it() {
++fn a_layout_reused_at_a_width_is_dropped_once_nothing_holds_it_with_a_zero_cap() {
+     // Given
+-    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::default());
++    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::with_cap(0));
+     let label = run("label", Align::Start);
+     cache.begin(0);
+     cache.layout(&mut fonts, 1.0, &label, None);
+@@ -104,9 +87,9 @@ fn a_layout_reused_at_a_width_is_dropped_once_nothing_holds_it() {
+ }
+ 
+ /// A first update showing `before` runs, then one showing `after`, the
+-/// first's layouts no longer held.
+-fn shown_then(before: usize, after: usize) -> (FontSystem, TextCache) {
+-    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::default());
++/// first's layouts no longer held; `cap` unheld bytes allowed.
++fn shown_then(before: usize, after: usize, cap: usize) -> (FontSystem, TextCache) {
++    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::with_cap(cap));
+     let mut show = |cache: &mut TextCache, update: usize, count: usize| -> Vec<_> {
+         (0..count)
+             .map(|n| cache.layout(&mut fonts, 1.0, &other(update, n), None))
+@@ -121,63 +104,82 @@ fn shown_then(before: usize, after: usize) -> (FontSystem, TextCache) {
+ }
+ 
+ #[test]
+-fn layouts_a_shrunk_document_no_longer_shows_are_dropped_at_the_next_update() {
+-    // Given
+-    let (_fonts, mut cache) = shown_then(30, 2);
++fn a_shaping_whose_layouts_are_still_asked_for_is_kept() {
++    // Given: 30 runs shaped, then asked for again from their layouts, no cap
++    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::with_cap(0));
++    let runs: Vec<_> = (0..30).map(|n| other(0, n)).collect();
++    let mut ask = |cache: &mut TextCache| {
++        for run in &runs {
++            cache.layout(&mut fonts, 1.0, run, None);
++        }
++    };
++    cache.begin(0);
++    ask(&mut cache);
++    cache.begin(30);
++    ask(&mut cache);
+ 
+-    // When
+-    cache.begin(2);
++    // When: the next update, the last paint having shown one of them
++    cache.begin(1);
+ 
+     // Then
+-    assert_eq!(cache.layouts.entries.len(), 2);
++    assert_eq!(cache.shapes.entries.len(), 30);
+ }
+ 
+-#[test]
+-fn an_update_that_shows_what_the_map_holds_does_not_sweep_it() {
+-    // Given
+-    let (_fonts, mut cache) = shown_then(30, 1);
+-    let swept_to = cache.layouts.swept_to;
++/// E562 (private experiment): runs shown in a first update, hidden for
++/// one (`shown_then`), then asked for again; how many layouts and
++/// shapings that built.
++fn hidden_for_one_update(hidden: usize) -> (usize, usize) {
++    let (mut fonts, mut cache) = shown_then(30, hidden, super::TEXT_CAP_BYTES);
++    cache.begin(hidden);
++    for n in 0..30 {
++        cache.layout(&mut fonts, 1.0, &other(0, n), None);
++    }
++    (cache.built(), cache.shaped())
++}
+ 
+-    // When
+-    cache.begin(31);
++#[test]
++fn runs_hidden_for_one_update_are_found_when_shown_again() {
++    // Given, When: 30 shown, 2 shown, the 30 again
++    let (built, shaped) = hidden_for_one_update(2);
+ 
+     // Then
+-    assert_eq!(
+-        cache.layouts.swept_to, swept_to,
+-        "a sweep ran at the start of the update"
+-    );
++    assert_eq!((built, shaped), (0, 0));
+ }
+ 
+ #[test]
+-fn shapings_a_shrunk_document_no_longer_shows_are_dropped_at_the_next_update() {
+-    // Given
+-    let (_fonts, mut cache) = shown_then(30, 2);
++fn a_shrunk_documents_layouts_go_by_the_second_update_after_at_a_zero_cap() {
++    // Given: 30 shown, then 2, then the same 2
++    let (mut fonts, mut cache) = shown_then(30, 2, 0);
++    cache.begin(2);
++    for n in 0..2 {
++        cache.layout(&mut fonts, 1.0, &other(1, n), None);
++    }
+ 
+     // When
+     cache.begin(2);
+ 
+     // Then
++    assert_eq!(cache.layouts.entries.len(), 2);
+     assert_eq!(cache.shapes.entries.len(), 2);
+ }
+ 
+ #[test]
+-fn a_shaping_whose_layouts_are_still_asked_for_is_kept() {
+-    // Given: 30 runs shaped, then asked for again from their layouts
+-    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::default());
++fn a_shown_pages_shapings_survive_a_trim_so_a_new_width_shapes_nothing() {
++    // Given: 30 runs laid out and held, as a paint holds them, with a zero cap
++    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::with_cap(0));
+     let runs: Vec<_> = (0..30).map(|n| other(0, n)).collect();
+-    let mut ask = |cache: &mut TextCache| {
+-        for run in &runs {
+-            cache.layout(&mut fonts, 1.0, run, None);
+-        }
+-    };
+     cache.begin(0);
+-    ask(&mut cache);
+-    cache.begin(30);
+-    ask(&mut cache);
++    let _shown: Vec<_> = (runs.iter())
++        .map(|run| cache.layout(&mut fonts, 1.0, run, None))
++        .collect();
+ 
+-    // When: the next update, the last paint having shown one of them
+-    cache.begin(1);
++    // When: later updates that do not ask for them trim, then a narrow width
++    later_updates(&mut cache, &mut fonts, &|_| {});
++    cache.begin(30);
++    for run in &runs {
++        cache.layout(&mut fonts, 1.0, run, Some(10.0));
++    }
+ 
+     // Then
+-    assert_eq!(cache.shapes.entries.len(), 30);
++    assert_eq!(cache.shaped(), 0);
+ }
+diff --git a/crates/elements/src/layout/text_cache_bounded_tests.rs b/crates/elements/src/layout/text_cache_bounded_tests.rs
+new file mode 100644
+index 00000000..eaa96da1
+--- /dev/null
++++ b/crates/elements/src/layout/text_cache_bounded_tests.rs
+@@ -0,0 +1,130 @@
++//! E578 (private trial): a shrink seen at update s is freed at the start
++//! of s + GRACE, whether or not anything trimmed before, unless the shown
++//! count comes back; the bound holds at the update that frees it.
++
++use std::rc::Rc;
++
++use vapors_text::{Align, FontSystem, Layout};
++
++use super::super::inline::InlineRun;
++use super::tests::run;
++use super::{TEXT_CAP_BYTES, TextCache};
++
++/// A run no other call names: `group`'s `n`th.
++fn named(group: usize, n: usize) -> InlineRun {
++    run(&format!("{group} {n}"), Align::Start)
++}
++
++fn show(
++    cache: &mut TextCache,
++    fonts: &mut FontSystem,
++    group: usize,
++    count: usize,
++) -> Vec<Rc<Layout>> {
++    (0..count)
++        .map(|n| cache.layout(fonts, 1.0, &named(group, n), None))
++        .collect()
++}
++
++/// 30 runs shown and held, then 2 shown and held in their place: the
++/// update after that is the first to see the shrink. The full cap, so
++/// nothing is over it and nothing trims before the shrink.
++fn shrunk() -> (FontSystem, TextCache, Vec<Rc<Layout>>) {
++    let (mut fonts, mut cache) = (
++        FontSystem::bundle_only(),
++        TextCache::with_cap(TEXT_CAP_BYTES),
++    );
++    cache.begin(0);
++    let page = show(&mut cache, &mut fonts, 0, 30);
++    cache.begin(30);
++    drop(page);
++    let kept = show(&mut cache, &mut fonts, 1, 2);
++    (fonts, cache, kept)
++}
++
++/// `updates` update starts, the last paint having shown `shown`.
++fn updates(cache: &mut TextCache, shown: usize, updates: usize) {
++    for _ in 0..updates {
++        cache.begin(shown);
++    }
++}
++
++#[test]
++fn a_shrink_with_no_trim_before_keeps_the_hidden_text_through_the_update_that_sees_it_and_three_more()
++ {
++    // Given
++    let (_fonts, mut cache, _kept) = shrunk();
++
++    // When: the update that sees the shrink, and three more; an idle app
++    // starts no update, so this is also all an idle app ever frees
++    updates(&mut cache, 2, 4);
++
++    // Then
++    assert_eq!(cache.layouts.entries.len(), 32);
++}
++
++#[test]
++fn a_shrink_with_no_trim_before_frees_the_hidden_text_at_the_fourth_update_after_the_one_that_sees_it()
++ {
++    // Given
++    let (_fonts, mut cache, _kept) = shrunk();
++
++    // When
++    updates(&mut cache, 2, 5);
++
++    // Then
++    assert_eq!(
++        (cache.layouts.entries.len(), cache.shapes.entries.len()),
++        (2, 2)
++    );
++}
++
++#[test]
++fn a_permanent_shrink_keeps_only_held_text_and_text_asked_since() {
++    // Given: three runs asked, not held, at the update that sees the shrink
++    let (mut fonts, mut cache, _kept) = shrunk();
++    cache.begin(2);
++    drop(show(&mut cache, &mut fonts, 2, 3));
++
++    // When
++    updates(&mut cache, 2, 4);
++
++    // Then
++    assert_eq!(
++        (cache.layouts.entries.len(), cache.shapes.entries.len()),
++        (5, 5)
++    );
++}
++
++#[test]
++fn a_shrink_the_shown_count_comes_back_from_frees_nothing() {
++    // Given: the shrink seen, then the shown count back at the peak, the hidden runs never asked again
++    let (_fonts, mut cache, _kept) = shrunk();
++    cache.begin(2);
++
++    // When: past the update a standing shrink would be freed at
++    updates(&mut cache, 30, 6);
++
++    // Then
++    assert_eq!(cache.layouts.entries.len(), 32);
++}
++
++#[test]
++fn the_update_that_frees_a_shrink_also_trims_what_two_updates_before_left_over_the_cap() {
++    // Given: a cap of 20,000 bytes; a shrink seen at update s; at s + 2, forty runs asked and let go
++    let (mut fonts, mut cache) = (FontSystem::bundle_only(), TextCache::with_cap(20_000));
++    cache.begin(0);
++    let page = show(&mut cache, &mut fonts, 0, 30);
++    cache.begin(30);
++    drop(page);
++    let _kept = show(&mut cache, &mut fonts, 1, 2);
++    updates(&mut cache, 2, 3);
++    drop(show(&mut cache, &mut fonts, 2, 40));
++
++    // When: s + 3 asks nothing, then s + 4 frees the shrink
++    updates(&mut cache, 2, 2);
++
++    // Then: no more than the cap unheld, the last two updates having asked for nothing
++    let unheld = cache.unheld_bytes();
++    assert!(unheld <= 20_000, "{unheld} unheld bytes");
++}
+diff --git a/crates/elements/src/layout/text_cache_bytes.rs b/crates/elements/src/layout/text_cache_bytes.rs
+new file mode 100644
+index 00000000..57fa2029
+--- /dev/null
++++ b/crates/elements/src/layout/text_cache_bytes.rs
+@@ -0,0 +1,50 @@
++//! E566 (measurement only, never proposed): the text cache's estimated
++//! bytes, each read in one pass over its maps.
++
++use super::TextCache;
++use crate::layout::text_kept::Held;
++
++impl TextCache {
++    /// The layouts and shapings kept.
++    pub(crate) fn kept_counts(&self) -> (usize, usize) {
++        (self.layouts.entries.len(), self.shapes.entries.len())
++    }
++
++    /// The bytes both maps are estimated to hold, each entry once.
++    pub(crate) fn kept_bytes(&self) -> usize {
++        self.layouts.bytes() + self.shapes.bytes()
++    }
++
++    /// The estimated bytes the paint does not hold, which the cap bounds:
++    /// a shaping a held layout was broken from counts as held, once.
++    pub(crate) fn unheld_bytes(&self) -> usize {
++        self.kept_bytes() - self.layouts.held_bytes() - self.shown_shapings_bytes()
++    }
++
++    /// The bytes of the shapings held layouts were broken from, each
++    /// once: found by key, as the trim finds them (a layout's shape key
++    /// may be another `Rc` equal to the map's).
++    fn shown_shapings_bytes(&self) -> usize {
++        let shown: rustc_hash::FxHashMap<_, usize> = (self.layouts.entries.values())
++            .filter(|entry| entry.value.held())
++            .filter_map(|entry| self.shapes.entries.get_key_value(&entry.value.shape))
++            .map(|(key, entry)| (std::rc::Rc::as_ptr(key), entry.bytes))
++            .collect();
++        shown.values().sum()
++    }
++
++    /// The estimated bytes of shapings held only through layouts the
++    /// paint does not hold (none: a kept layout holds no shaping), and
++    /// of the layouts the paint holds.
++    pub(crate) fn held_bytes(&self) -> (usize, usize) {
++        (0, self.layouts.held_bytes())
++    }
++
++    /// The most unheld bytes just before a trim and most left just after
++    /// one, both maps together, since last taken, then zeros (one budget
++    /// trims both maps: there are no per-map peaks); zeros where no trim
++    /// ran.
++    pub(crate) fn take_trim_peaks(&mut self) -> [(usize, usize); 2] {
++        [std::mem::take(&mut self.budget.trim_peaks), (0, 0)]
++    }
++}
+diff --git a/crates/elements/src/layout/text_cache_painted_tests.rs b/crates/elements/src/layout/text_cache_painted_tests.rs
+new file mode 100644
+index 00000000..0daeb89b
+--- /dev/null
++++ b/crates/elements/src/layout/text_cache_painted_tests.rs
+@@ -0,0 +1,95 @@
++//! E605 (private trial): told the paint that hid text, the cache trims
++//! the unheld text to a quarter of the cap before any further update,
++//! and keeps every layout the paint holds.
++
++use std::rc::Rc;
++
++use vapors_text::{Align, FontSystem, Layout};
++
++use super::super::super::inline::InlineRun;
++use super::super::tests::run;
++use super::super::{TEXT_CAP_BYTES, TextCache};
++
++fn named(group: usize, n: usize) -> InlineRun {
++    run(&format!("{group} {n}"), Align::Start)
++}
++
++fn show(
++    cache: &mut TextCache,
++    fonts: &mut FontSystem,
++    group: usize,
++    count: usize,
++) -> Vec<Rc<Layout>> {
++    (0..count)
++        .map(|n| cache.layout(fonts, 1.0, &named(group, n), None))
++        .collect()
++}
++
++/// 30 runs shown and held, then 2 shown and held in their place, with
++/// the cap set to the unheld bytes that leaves: the 28 hidden runs are
++/// within the cap, and over a quarter of it.
++fn hidden_within_the_cap() -> (FontSystem, TextCache, Vec<Rc<Layout>>, usize) {
++    let (mut fonts, mut cache) = (
++        FontSystem::bundle_only(),
++        TextCache::with_cap(TEXT_CAP_BYTES),
++    );
++    cache.begin(0);
++    let page = show(&mut cache, &mut fonts, 0, 30);
++    cache.begin(30);
++    drop(page);
++    let kept = show(&mut cache, &mut fonts, 1, 2);
++    let unheld = cache.unheld_bytes();
++    cache.set_cap(unheld);
++    (fonts, cache, kept, unheld)
++}
++
++#[test]
++fn the_paint_that_hides_text_trims_the_unheld_text_to_a_quarter_of_the_cap() {
++    // Given
++    let (_fonts, mut cache, _kept, unheld) = hidden_within_the_cap();
++
++    // When
++    cache.painted(2);
++
++    // Then
++    assert!(
++        cache.unheld_bytes() <= unheld / 4,
++        "{} of {unheld}",
++        cache.unheld_bytes()
++    );
++}
++
++#[test]
++fn the_paint_that_hides_text_keeps_every_layout_the_paint_holds() {
++    // Given
++    let (mut fonts, mut cache, kept, _unheld) = hidden_within_the_cap();
++
++    // When
++    cache.painted(2);
++
++    // Then
++    cache.begin(2);
++    for (n, layout) in kept.iter().enumerate() {
++        let again = cache.layout(&mut fonts, 1.0, &named(1, n), None);
++        assert!(Rc::ptr_eq(layout, &again), "held layout {n} was rebuilt");
++    }
++    assert_eq!(cache.built(), 0);
++}
++
++#[test]
++fn a_paint_that_hides_nothing_trims_nothing() {
++    // Given
++    let (mut fonts, mut cache) = (
++        FontSystem::bundle_only(),
++        TextCache::with_cap(TEXT_CAP_BYTES),
++    );
++    cache.begin(0);
++    let _page = show(&mut cache, &mut fonts, 0, 30);
++    let before = cache.kept_counts();
++
++    // When
++    cache.painted(30);
++
++    // Then
++    assert_eq!(cache.kept_counts(), before);
++}
+diff --git a/crates/elements/src/layout/text_cache_release.rs b/crates/elements/src/layout/text_cache_release.rs
+new file mode 100644
+index 00000000..6574e0ee
+--- /dev/null
++++ b/crates/elements/src/layout/text_cache_release.rs
+@@ -0,0 +1,43 @@
++//! E592 (private experiment): what an idle app's release reads and
++//! runs on the text cache: hidden text kept, the release, and the
++//! updates that did text work (`worked`: those before this one). E605
++//! (private trial): the trim of hidden text when the paint that hid it
++//! is kept.
++
++use super::TextCache;
++
++impl TextCache {
++    /// E592: whether text a shrink hid is kept, the last paint having
++    /// shown `shown`.
++    pub(crate) fn hidden_kept(&self, shown: usize) -> bool {
++        self.budget.hidden(shown)
++    }
++
++    /// E592: the idle release, the last paint having shown `shown`.
++    pub(crate) fn release_hidden(&mut self, shown: usize) {
++        let trim = self.budget.release(shown);
++        self.trim(trim);
++    }
++
++    /// E605: this update's paint, showing `shown` texts, is kept: the
++    /// budget's trim for a paint that hides text, if it calls for one.
++    pub(crate) fn painted(&mut self, shown: usize) {
++        let trim = self.budget.painted(shown);
++        self.trim(trim);
++    }
++
++    /// E592: the updates so far, this one included, that built or
++    /// shaped text: an edit that changes text does; a frame whose update
++    /// finds all its text kept (a hover, the frame at a deadline) does not.
++    pub(crate) fn work_updates(&self) -> u64 {
++        self.worked + u64::from(self.built + self.shaped > 0)
++    }
++}
++
++#[cfg(test)]
++#[path = "text_cache_release_tests.rs"]
++mod tests;
++
++#[cfg(test)]
++#[path = "text_cache_painted_tests.rs"]
++mod painted_tests;
+diff --git a/crates/elements/src/layout/text_cache_release_tests.rs b/crates/elements/src/layout/text_cache_release_tests.rs
+new file mode 100644
+index 00000000..dca2fc38
+--- /dev/null
++++ b/crates/elements/src/layout/text_cache_release_tests.rs
+@@ -0,0 +1,120 @@
++//! E592 (private experiment): the idle release frees the text a shrink
++//! hid, keeps what the paint holds and what the last update asked for,
++//! and frees nothing when nothing is hidden.
++
++use std::rc::Rc;
++
++use vapors_text::{Align, FontSystem, Layout};
++
++use super::super::super::inline::InlineRun;
++use super::super::tests::run;
++use super::super::{TEXT_CAP_BYTES, TextCache};
++
++fn named(group: usize, n: usize) -> InlineRun {
++    run(&format!("{group} {n}"), Align::Start)
++}
++
++fn show(
++    cache: &mut TextCache,
++    fonts: &mut FontSystem,
++    group: usize,
++    count: usize,
++) -> Vec<Rc<Layout>> {
++    (0..count)
++        .map(|n| cache.layout(fonts, 1.0, &named(group, n), None))
++        .collect()
++}
++
++/// 30 runs shown, then an update showing 2 in their place: the state an
++/// app idles in right after a hiding search, before any update sees it.
++fn hid() -> (FontSystem, TextCache, Vec<Rc<Layout>>) {
++    let (mut fonts, mut cache) = (
++        FontSystem::bundle_only(),
++        TextCache::with_cap(TEXT_CAP_BYTES),
++    );
++    cache.begin(0);
++    let page = show(&mut cache, &mut fonts, 0, 30);
++    cache.begin(30);
++    drop(page);
++    let kept = show(&mut cache, &mut fonts, 1, 2);
++    (fonts, cache, kept)
++}
++
++fn entries(cache: &TextCache) -> (usize, usize) {
++    (cache.layouts.entries.len(), cache.shapes.entries.len())
++}
++
++#[test]
++fn the_release_frees_the_hidden_page_and_keeps_the_shown_text() {
++    // Given
++    let (_fonts, mut cache, _kept) = hid();
++    assert!(cache.hidden_kept(2));
++
++    // When
++    cache.release_hidden(2);
++
++    // Then
++    assert_eq!(entries(&cache), (2, 2));
++    assert!(!cache.hidden_kept(2));
++}
++
++#[test]
++fn the_release_keeps_unheld_text_the_last_update_asked_for() {
++    // Given
++    let (_fonts, mut cache, kept) = hid();
++    drop(kept);
++
++    // When
++    cache.release_hidden(2);
++
++    // Then
++    assert_eq!(entries(&cache), (2, 2));
++}
++
++#[test]
++fn with_nothing_hidden_the_release_frees_nothing() {
++    // Given: 30 shown at every update, 30 more unheld from an earlier one
++    let (mut fonts, mut cache) = (
++        FontSystem::bundle_only(),
++        TextCache::with_cap(TEXT_CAP_BYTES),
++    );
++    cache.begin(0);
++    drop(show(&mut cache, &mut fonts, 9, 30));
++    let page = show(&mut cache, &mut fonts, 0, 30);
++    cache.begin(30);
++    let page = (page, show(&mut cache, &mut fonts, 0, 30));
++
++    // When
++    cache.release_hidden(30);
++
++    // Then
++    assert!(!cache.hidden_kept(30));
++    assert_eq!(entries(&cache), (60, 60));
++    drop(page);
++}
++
++#[test]
++fn only_updates_that_build_or_shape_text_count_as_text_work() {
++    // Given: an update that lays out new text
++    let (mut fonts, mut cache) = (
++        FontSystem::bundle_only(),
++        TextCache::with_cap(TEXT_CAP_BYTES),
++    );
++    cache.begin(0);
++    let page = show(&mut cache, &mut fonts, 0, 3);
++    let after_new = cache.work_updates();
++
++    // When: updates that find all their text kept (a hover, the frame at
++    // a deadline), then one that lays out a new run
++    for _ in 0..3 {
++        cache.begin(3);
++        drop(show(&mut cache, &mut fonts, 0, 3));
++    }
++    let after_kept = cache.work_updates();
++    cache.begin(3);
++    drop(show(&mut cache, &mut fonts, 1, 1));
++
++    // Then
++    assert_eq!((after_new, after_kept, cache.work_updates()), (1, 1, 2));
++    drop(page);
++}
+diff --git a/crates/elements/src/layout/text_kept.rs b/crates/elements/src/layout/text_kept.rs
+index 1d6857f9..a8a67b09 100644
+--- a/crates/elements/src/layout/text_kept.rs
++++ b/crates/elements/src/layout/text_kept.rs
+@@ -1,13 +1,16 @@
+ //! A map of values kept between updates, each with the update that last
+-//! asked for it, swept by age (`text_cache.rs` gives the bound and its
+-//! cost). A value something outside the map holds is never swept.
++//! asked for it and its estimated bytes, and the trim of a pair of such
++//! maps under one budget (E578, private trial; `text_budget.rs` decides
++//! when a trim runs and how far, `text_cache.rs` gives the bound). A
++//! value something outside the map holds is never dropped.
+ 
++use std::collections::BTreeMap;
+ use std::hash::Hash;
+ use std::rc::Rc;
+ 
+ use rustc_hash::FxHashMap;
+ 
+-/// Whether something outside the map holds a value, so a sweep keeps it.
++/// Whether something outside the map holds a value, so a trim keeps it.
+ pub(crate) trait Held {
+     fn held(&self) -> bool;
+ }
+@@ -19,22 +22,27 @@ impl<T> Held for Rc<T> {
+     }
+ }
+ 
+-/// Values by key, each with the update that last asked for it.
++/// Values by key, each with the update that last asked for it and the
++/// bytes it is estimated to hold.
+ #[derive(Clone)]
+ pub(crate) struct Kept<K, V> {
+     pub(super) entries: FxHashMap<K, Entry<V>>,
+     /// The update under way, counting from 1 (`begin`).
+     update: u64,
+-    /// How many entries the last sweep left.
+-    pub(super) swept_to: usize,
+-    /// How many entries this update asked for or inserted.
+-    asked_now: usize,
++    /// The bytes the entries are estimated to hold, each fixed when
++    /// inserted.
++    bytes: usize,
+ }
+ 
+ #[derive(Clone)]
+ pub(crate) struct Entry<V> {
+     pub(super) value: V,
+     pub(super) asked: u64,
++    /// The bytes the value is estimated to hold.
++    pub(super) bytes: usize,
++    /// The update whose trim last found the value kept for a held entry
++    /// of the other map: it then counts as held, once.
++    pub(super) kept_for: u64,
+ }
+ 
+ impl<K, V> Default for Kept<K, V> {
+@@ -42,13 +50,41 @@ impl<K, V> Default for Kept<K, V> {
+         Self {
+             entries: FxHashMap::default(),
+             update: 0,
+-            swept_to: 0,
+-            asked_now: 0,
++            bytes: 0,
+         }
+     }
+ }
+ 
++/// What a trim measured and left: the held bytes, and the unheld bytes
++/// before and after it.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(crate) struct Trimmed {
++    pub(crate) held: usize,
++    pub(crate) before: usize,
++    pub(crate) after: usize,
++}
++
+ impl<K: Hash + Eq, V: Held> Kept<K, V> {
++    /// Starts an update; returns its number.
++    pub(crate) fn begin(&mut self) -> u64 {
++        self.update += 1;
++        self.update
++    }
++
++    /// The bytes the entries are estimated to hold.
++    pub(crate) fn bytes(&self) -> usize {
++        self.bytes
++    }
++
++    /// The bytes of the entries something outside the map holds: one
++    /// pass, for measurement.
++    pub(crate) fn held_bytes(&self) -> usize {
++        (self.entries.values())
++            .filter(|entry| entry.value.held())
++            .map(|entry| entry.bytes)
++            .sum()
++    }
++
+     /// The value kept by `key`, recorded as asked for this update.
+     ///
+     /// `key` may be the key's own type or one it borrows as: a text
+@@ -60,41 +96,132 @@ impl<K: Hash + Eq, V: Held> Kept<K, V> {
+         Q: Hash + Eq + ?Sized,
+     {
+         let entry = self.entries.get_mut(key)?;
+-        if entry.asked != self.update {
+-            entry.asked = self.update;
+-            self.asked_now += 1;
+-        }
++        entry.asked = self.update;
+         Some(&entry.value)
+     }
+ 
+-    /// Keeps `value` by `key`, sweeping first when the map has doubled
+-    /// since the last sweep.
+-    pub(crate) fn insert(&mut self, key: K, value: V) {
+-        if self.entries.len() >= 2 * self.swept_to.max(1) {
+-            self.sweep();
+-        }
++    /// Keeps `value`, estimated to hold `bytes`, by `key`.
++    pub(crate) fn insert(&mut self, key: K, value: V, bytes: usize) {
+         let asked = self.update;
+-        self.entries.insert(key, Entry { value, asked });
+-        self.asked_now += 1;
++        self.bytes += bytes;
++        let entry = Entry {
++            value,
++            asked,
++            bytes,
++            kept_for: 0,
++        };
++        if let Some(old) = self.entries.insert(key, entry) {
++            self.bytes -= old.bytes;
++        }
+     }
+ 
+-    /// Drops the entries asked for before the last update that nothing
+-    /// outside the map holds.
+-    fn sweep(&mut self) {
+-        let since = self.update.saturating_sub(1);
+-        self.entries
+-            .retain(|_, entry| entry.asked >= since || entry.value.held());
+-        self.swept_to = self.entries.len();
++    /// The held bytes, and the droppable bytes (unheld, asked before
++    /// `since`) by the update that last asked for them. A held entry, or
++    /// one kept this update for a held entry of the other map, is
++    /// stamped as asked now, and `link` is given its value: what the
++    /// paint holds was in use until now, though kept parts never ask for
++    /// it, so once unheld it is not taken for the oldest.
++    fn measure(&mut self, since: u64, mut link: impl FnMut(&V)) -> (usize, BTreeMap<u64, usize>) {
++        let (mut held, mut ages) = (0, BTreeMap::new());
++        for entry in self.entries.values_mut() {
++            if entry.value.held() || entry.kept_for == self.update {
++                entry.asked = self.update;
++                held += entry.bytes;
++                link(&entry.value);
++            } else if entry.asked < since {
++                *ages.entry(entry.asked).or_insert(0) += entry.bytes;
++            }
++        }
++        (held, ages)
+     }
+ 
+-    /// Starts an update, the last one's paint showing `shown` values;
+-    /// sweeps when the map holds more than 4 times the live set.
+-    pub(crate) fn begin(&mut self, shown: usize) {
+-        let live = self.asked_now.max(shown).max(1);
+-        self.update += 1;
+-        self.asked_now = 0;
+-        if self.entries.len() > 4 * live {
+-            self.sweep();
++    /// Marks the entry kept by `key` as kept for a held entry of the
++    /// other map this update, if there is one.
++    fn keep(&mut self, key: &K) {
++        if let Some(entry) = self.entries.get_mut(key) {
++            entry.kept_for = self.update;
+         }
+     }
++
++    /// Drops droppable entries asked before `cutoff`, and of those
++    /// asked at `cutoff`, until `within` of their bytes are freed;
++    /// returns what is left of `within`.
++    fn drop_oldest(&mut self, since: u64, cutoff: u64, mut within: usize) -> usize {
++        let mut freed = 0;
++        self.entries.retain(|_, entry| {
++            let held = entry.value.held() || entry.kept_for == self.update;
++            let droppable = entry.asked < since && !held;
++            let goes = droppable && (entry.asked < cutoff || (entry.asked == cutoff && within > 0));
++            if goes {
++                if entry.asked == cutoff {
++                    within = within.saturating_sub(entry.bytes);
++                }
++                freed += entry.bytes;
++            }
++            !goes
++        });
++        self.bytes -= freed;
++        within
++    }
+ }
++
++/// Trims `first` and `second` as one: measures both (the entry of
++/// `second` that `link` names for a held entry of `first` counting as
++/// held, once), then
++/// drops the oldest droppable entries of either, those asked before
++/// `since` and held by nothing, until at most `target` unheld bytes are
++/// left or none is droppable.
++pub(crate) fn trim_pair<K1, V1, K2, V2>(
++    first: &mut Kept<K1, V1>,
++    second: &mut Kept<K2, V2>,
++    since: u64,
++    target: usize,
++    link: impl Fn(&V1) -> Option<&K2>,
++) -> Trimmed
++where
++    K1: Hash + Eq,
++    V1: Held,
++    K2: Hash + Eq,
++    V2: Held,
++{
++    let (held_first, mut ages) = first.measure(since, |value| {
++        if let Some(key) = link(value) {
++            second.keep(key);
++        }
++    });
++    let (held_second, ages_second) = second.measure(since, |_| {});
++    for (age, bytes) in ages_second {
++        *ages.entry(age).or_insert(0) += bytes;
++    }
++    let held = held_first + held_second;
++    let before = first.bytes + second.bytes - held;
++    if before > target {
++        let (cutoff, within) = cutoff(&ages, before - target).unwrap_or((since, 0));
++        let within = first.drop_oldest(since, cutoff, within);
++        second.drop_oldest(since, cutoff, within);
++    }
++    let after = first.bytes + second.bytes - held;
++    Trimmed {
++        held,
++        before,
++        after,
++    }
++}
++
++/// The update whose droppable bytes, added to every older update's,
++/// first reach `excess`, and how many of its own that takes; None when
++/// all of them together fall short.
++fn cutoff(ages: &BTreeMap<u64, usize>, excess: usize) -> Option<(u64, usize)> {
++    let mut need = excess;
++    for (&age, &bytes) in ages {
++        if bytes >= need {
++            return Some((age, need));
++        }
++        need -= bytes;
++    }
++    None
++}
++
++#[cfg(test)]
++#[path = "text_kept_tests.rs"]
++mod tests;
+diff --git a/crates/elements/src/layout/text_kept_tests.rs b/crates/elements/src/layout/text_kept_tests.rs
+new file mode 100644
+index 00000000..57d83f2c
+--- /dev/null
++++ b/crates/elements/src/layout/text_kept_tests.rs
+@@ -0,0 +1,172 @@
++//! E578 (private trial): the pair trim, on maps alone, with each
++//! entry's bytes given.
++
++use std::rc::Rc;
++
++use super::{Kept, Trimmed, trim_pair};
++
++const SIZE: usize = 100;
++
++type Map = Kept<u32, Rc<()>>;
++
++/// Keys `from..to` inserted, `SIZE` bytes each.
++fn insert(map: &mut Map, keys: std::ops::Range<u32>) {
++    for key in keys {
++        map.insert(key, Rc::new(()), SIZE);
++    }
++}
++
++/// Keys `from..to` inserted, each held by a clone the caller keeps.
++fn insert_held(map: &mut Map, keys: std::ops::Range<u32>) -> Vec<Rc<()>> {
++    keys.map(|key| {
++        let value = Rc::new(());
++        map.insert(key, Rc::clone(&value), SIZE);
++        value
++    })
++    .collect()
++}
++
++/// Both maps start an update.
++fn begin(first: &mut Map, second: &mut Map) {
++    first.begin();
++    second.begin();
++}
++
++/// A trim of the pair that links nothing.
++fn trim(first: &mut Map, second: &mut Map, since: u64, target: usize) -> Trimmed {
++    trim_pair(first, second, since, target, |_| None)
++}
++
++fn present(map: &Map, keys: std::ops::Range<u32>) -> usize {
++    keys.filter(|key| map.entries.contains_key(key)).count()
++}
++
++#[test]
++fn a_trim_drops_the_oldest_entries_of_either_map_first() {
++    // Given: keys 0..10 in the first map at update 1, 10..20 in the second at update 2
++    let (mut first, mut second) = (Map::default(), Map::default());
++    begin(&mut first, &mut second);
++    insert(&mut first, 0..10);
++    begin(&mut first, &mut second);
++    insert(&mut second, 10..20);
++    begin(&mut first, &mut second);
++
++    // When: down to 500 bytes, from what update 3 did not ask for
++    trim(&mut first, &mut second, 3, 500);
++
++    // Then: the older map's entries all went, then half the younger's
++    assert_eq!((present(&first, 0..10), present(&second, 10..20)), (0, 5));
++}
++
++#[test]
++fn a_trim_frees_no_more_than_what_puts_the_pair_at_its_target() {
++    // Given
++    let (mut first, mut second) = (Map::default(), Map::default());
++    begin(&mut first, &mut second);
++    insert(&mut first, 0..30);
++    insert(&mut second, 30..60);
++    begin(&mut first, &mut second);
++
++    // When
++    let trimmed = trim(&mut first, &mut second, 2, 4_000);
++
++    // Then
++    let expected = Trimmed {
++        held: 0,
++        before: 6_000,
++        after: 4_000,
++    };
++    assert_eq!(trimmed, expected);
++    assert_eq!(first.bytes() + second.bytes(), 4_000);
++}
++
++#[test]
++fn held_entries_are_never_dropped_however_small_the_target() {
++    // Given
++    let (mut first, mut second) = (Map::default(), Map::default());
++    begin(&mut first, &mut second);
++    let _held = insert_held(&mut first, 0..10);
++    begin(&mut first, &mut second);
++
++    // When
++    let trimmed = trim(&mut first, &mut second, 2, 0);
++
++    // Then
++    assert_eq!((first.entries.len(), trimmed.held), (10, 1_000));
++}
++
++#[test]
++fn entries_asked_at_or_after_since_stay_however_small_the_target() {
++    // Given: keys asked at updates 1 and 2
++    let (mut first, mut second) = (Map::default(), Map::default());
++    begin(&mut first, &mut second);
++    insert(&mut first, 0..10);
++    begin(&mut first, &mut second);
++    insert(&mut second, 10..20);
++    begin(&mut first, &mut second);
++
++    // When: what update 2 and later asked for stays
++    trim(&mut first, &mut second, 2, 0);
++
++    // Then
++    assert_eq!((first.entries.len(), second.entries.len()), (0, 10));
++}
++
++#[test]
++fn a_held_entry_keeps_the_entry_it_links_in_the_other_map() {
++    // Given: key 0 held in the first map, linked to key 7 in the second; key 8 unlinked
++    let (mut first, mut second) = (Map::default(), Map::default());
++    begin(&mut first, &mut second);
++    let _held = insert_held(&mut first, 0..1);
++    insert(&mut second, 7..9);
++    begin(&mut first, &mut second);
++    begin(&mut first, &mut second);
++
++    // When
++    trim_pair(&mut first, &mut second, 3, 0, |_| Some(&7));
++
++    // Then
++    assert_eq!((present(&second, 7..8), present(&second, 8..9)), (1, 0));
++}
++
++#[test]
++fn an_entry_kept_for_a_held_one_counts_as_held_once_and_not_against_the_target() {
++    // Given: keys 0 and 1 held in the first map, both linked to key 7 in the second
++    let (mut first, mut second) = (Map::default(), Map::default());
++    begin(&mut first, &mut second);
++    let _held = insert_held(&mut first, 0..2);
++    insert(&mut second, 7..8);
++    begin(&mut first, &mut second);
++
++    // When
++    let trimmed = trim_pair(&mut first, &mut second, 2, 0, |_| Some(&7));
++
++    // Then
++    let expected = Trimmed {
++        held: 300,
++        before: 0,
++        after: 0,
++    };
++    assert_eq!(trimmed, expected);
++}
++
++#[test]
++fn a_held_entry_is_stamped_so_once_unheld_it_goes_after_older_entries() {
++    // Given: key 0 held from update 1, keys 1..4 asked at update 2, a trim at update 3
++    let (mut first, mut second) = (Map::default(), Map::default());
++    begin(&mut first, &mut second);
++    let held = insert_held(&mut first, 0..1);
++    begin(&mut first, &mut second);
++    insert(&mut first, 1..4);
++    begin(&mut first, &mut second);
++    trim(&mut first, &mut second, 2, 10_000);
++
++    // When: key 0 let go, then a trim at update 5 freeing 100 bytes
++    drop(held);
++    begin(&mut first, &mut second);
++    begin(&mut first, &mut second);
++    trim(&mut first, &mut second, 5, 300);
++
++    // Then: an entry asked at update 2 went, not key 0
++    assert_eq!((present(&first, 0..1), present(&first, 1..4)), (1, 2));
++}
+diff --git a/crates/elements/src/lib.rs b/crates/elements/src/lib.rs
+index f228504f..5264dfde 100644
+--- a/crates/elements/src/lib.rs
++++ b/crates/elements/src/lib.rs
+@@ -252,6 +252,7 @@ mod text_marks;
+ mod text_paint;
+ mod text_paste;
+ mod text_pointer;
++mod text_release;
+ mod text_selectionchange;
+ mod text_undo;
+ mod text_word;
+diff --git a/crates/elements/src/text_counts.rs b/crates/elements/src/text_counts.rs
+index aee7f93a..40e69aa6 100644
+--- a/crates/elements/src/text_counts.rs
++++ b/crates/elements/src/text_counts.rs
+@@ -19,4 +19,56 @@ impl Document {
+     pub fn texts_shaped(&self) -> usize {
+         self.texts.shaped()
+     }
++
++    /// E566 (measurement only, never proposed): the layouts and shapings
++    /// the text cache keeps now.
++    #[must_use]
++    pub fn texts_kept(&self) -> (usize, usize) {
++        self.texts.kept_counts()
++    }
++
++    /// E566 (measurement only, never proposed): the bytes the text cache
++    /// is estimated to hold.
++    #[must_use]
++    pub fn texts_kept_bytes(&self) -> usize {
++        self.texts.kept_bytes()
++    }
++
++    /// E566 (private trial only): the text cache's unheld bytes capped at
++    /// `cap` from now on, its entries kept, for tests at a small scale.
++    #[doc(hidden)]
++    pub fn cap_texts(&mut self, cap: usize) {
++        self.texts.set_cap(cap);
++    }
++
++    /// E566 (measurement only, one pass): the estimated bytes the paint
++    /// does not hold, which the cap bounds.
++    #[must_use]
++    pub fn texts_unheld_bytes(&self) -> usize {
++        self.texts.unheld_bytes()
++    }
++
++    /// E566 (measurement only): the text cache's maps' most unheld bytes
++    /// just before a trim and most left just after one, layouts then
++    /// shapings, since last taken (under E578 C, which trims both maps
++    /// under one budget: both maps together, then zeros).
++    #[doc(hidden)]
++    pub fn take_texts_trim_peaks(&mut self) -> [(usize, usize); 2] {
++        self.texts.take_trim_peaks()
++    }
++
++    /// E566 (measurement only, one pass): the estimated bytes of shapings
++    /// held only through layouts the paint does not hold, and of the
++    /// layouts the paint holds, their shapings left out.
++    #[must_use]
++    pub fn texts_held_bytes(&self) -> (usize, usize) {
++        self.texts.held_bytes()
++    }
++
++    /// E566 (measurement only): the text cache emptied, nothing else kept
++    /// between updates touched; what the paint holds stays alive.
++    #[doc(hidden)]
++    pub fn forget_texts(&mut self) {
++        self.texts = crate::layout::TextCache::default();
++    }
+ }
+diff --git a/crates/elements/src/text_release.rs b/crates/elements/src/text_release.rs
+new file mode 100644
+index 00000000..acead833
+--- /dev/null
++++ b/crates/elements/src/text_release.rs
+@@ -0,0 +1,41 @@
++//! E592 (private experiment): what an idle app needs to release text a
++//! shrink hid once input settles (`vapors-app`'s `text_settle`).
++
++use crate::document::Document;
++use crate::painted::Painted;
++
++impl Document {
++    /// E592: whether the text cache keeps text a shrink hid, the last
++    /// paint having shown what it shows.
++    #[doc(hidden)]
++    #[must_use]
++    pub fn hidden_text_kept(&self) -> bool {
++        self.texts.hidden_kept(shown_texts(self.painted.as_ref()))
++    }
++
++    /// E592: frees the text cache's unheld text the last update did not
++    /// ask for, when it keeps text a shrink hid; nothing otherwise. Marks
++    /// nothing changed: the paint holds what it shows.
++    #[doc(hidden)]
++    pub fn release_hidden_text(&mut self) {
++        let shown = shown_texts(self.painted.as_ref());
++        self.texts.release_hidden(shown);
++    }
++
++    /// E592: the updates so far that built or shaped text, so a caller
++    /// can tell whether text changed since it last looked. Every frame
++    /// runs an update; one that finds all its text kept is not counted.
++    #[doc(hidden)]
++    #[must_use]
++    pub fn text_work_updates(&self) -> u64 {
++        self.texts.work_updates()
++    }
++}
++
++/// The texts `painted` shows, painted or placed unpainted: the count the
++/// text cache's shrink is judged on.
++pub(crate) fn shown_texts(painted: Option<&Painted>) -> usize {
++    painted.map_or(0, |painted| {
++        painted.slabs.texts.live() + painted.unpainted.texts()
++    })
++}
+diff --git a/crates/elements/src/update.rs b/crates/elements/src/update.rs
+index 5703ac15..3ce7a9c2 100644
+--- a/crates/elements/src/update.rs
++++ b/crates/elements/src/update.rs
+@@ -67,9 +67,8 @@ impl Document {
+         // was refused after layout (which tessellate before refusing), so
+         // a refused update's tessellations are not counted anywhere
+         self.shapes.borrow_mut().cache.take_tessellated();
+-        self.texts.begin(last.as_ref().map_or(0, |painted| {
+-            painted.slabs.texts.live() + painted.unpainted.texts()
+-        }));
++        self.texts
++            .begin(crate::text_release::shown_texts(last.as_ref()));
+         let style = tracing::trace_span!("update phase", phase = "style").entered();
+         self.styled(viewport)?;
+         drop(style);
+@@ -116,6 +115,10 @@ impl Document {
+         self.changes.since_update = false;
+         self.settle.due = true;
+         self.rehover_in(&painted);
++        // E605: the last paint is dropped, so text it alone held is
++        // unheld now; the trim runs before this update returns
++        self.texts
++            .painted(crate::text_release::shown_texts(Some(&painted)));
+         self.painted.insert(painted)
+     }
+ 
+diff --git a/crates/gui-bench-app/Cargo.toml b/crates/gui-bench-app/Cargo.toml
+index b925a776..21853570 100644
+--- a/crates/gui-bench-app/Cargo.toml
++++ b/crates/gui-bench-app/Cargo.toml
+@@ -33,6 +33,17 @@ vapors-renderer.workspace = true
+ vapors-signals.workspace = true
+ # without `geist`: the bench binds the generics to DejaVu (src/fonts.rs)
+ vapors-text = { workspace = true, features = ["complex-script-breaks"] }
++# E562 (private experiment, never proposed): live heap bytes per step,
++# counted in the test binary.
++stats_alloc = { workspace = true, optional = true }
++
++[features]
++e562-bytes = ["dep:stats_alloc"]
++
++# E605 (measurement only, never proposed): the bytes lines on the main thread
++[[example]]
++name = "e605_bytes"
++required-features = ["e562-bytes"]
+ 
+ [dev-dependencies]
+ vapors-dom = { workspace = true, features = ["test-support"] }
+diff --git a/crates/gui-bench-app/examples/e605_bytes.rs b/crates/gui-bench-app/examples/e605_bytes.rs
+new file mode 100644
+index 00000000..7e794dad
+--- /dev/null
++++ b/crates/gui-bench-app/examples/e605_bytes.rs
+@@ -0,0 +1,118 @@
++//! E605 (measurement only, never proposed): one seqbench sequence on
++//! this process's main thread, as the app runs its updates, so its
++//! allocations come from glibc's main arena (`[heap]`), not the thread
++//! arena a libtest thread gets (E602). After each part and after the
++//! teardown, one `E605B` line: the estimated unheld text bytes, the live
++//! heap bytes this binary's counting allocator counts, and the process's
++//! `VmRSS`, minor faults, `AnonHugePages` and `[heap]` size.
++//!
++//! `E605_SEQ=<sequence> E562_ROWS=<rows> cargo run --release -p
++//! vapors-gui-bench-app --features e562-bytes --example e605_bytes`
++#![allow(clippy::print_stdout)] // the lines are the evidence
++
++use std::alloc::System;
++
++use stats_alloc::{INSTRUMENTED_SYSTEM, StatsAlloc};
++use vapors_gui_bench_app::seqbench::{Part, Probe, SEQUENCES};
++
++#[global_allocator]
++static GLOBAL: &StatsAlloc<System> = &INSTRUMENTED_SYSTEM;
++
++fn main() {
++    assert_main_thread();
++    let name = std::env::var("E605_SEQ").expect("E605_SEQ names one seqbench sequence");
++    let rows: usize = std::env::var("E562_ROWS")
++        .expect("E562_ROWS is the row count")
++        .parse()
++        .expect("E562_ROWS is a count");
++    let sequence = SEQUENCES
++        .into_iter()
++        .find(|s| s.name() == name)
++        .unwrap_or_else(|| panic!("E605: no seqbench sequence named {name}"));
++    sequence.run(rows, &mut |part, probe| line(&name, part, probe.as_ref()));
++}
++
++/// Refuses to run anywhere but the process's main thread, whose id is
++/// the process id.
++fn assert_main_thread() {
++    let link = std::fs::read_link("/proc/thread-self").expect("/proc/thread-self");
++    let tid = link
++        .file_name()
++        .and_then(|t| t.to_str())
++        .expect("a thread id");
++    assert_eq!(
++        tid,
++        std::process::id().to_string(),
++        "E605: not on the main thread ({})",
++        link.display()
++    );
++}
++
++fn line(sequence: &str, part: Option<Part>, probe: Option<&Probe>) {
++    let Some(part) = part else { return };
++    let unheld = probe.map_or_else(|| "none".to_owned(), |p| p.texts().unheld_bytes.to_string());
++    let status = proc_text("/proc/self/status");
++    // one thread, so every allocation is the main thread's, from glibc's main arena
++    assert_eq!(
++        number_field(&status, "Threads:", "/proc/self/status"),
++        1,
++        "E605: more than one thread at {part:?}"
++    );
++    println!(
++        "E605B sequence={sequence} part={part:?} unheld={unheld} live={} rss_kib={} minflt={} anon_huge_kib={} heap_kib={}",
++        live(),
++        number_field(&status, "VmRSS:", "/proc/self/status"),
++        minor_faults(),
++        number_field(
++            &proc_text("/proc/self/smaps_rollup"),
++            "AnonHugePages:",
++            "/proc/self/smaps_rollup"
++        ),
++        heap_kib()
++    );
++}
++
++fn live() -> i64 {
++    let stats = GLOBAL.stats();
++    let allocated = i64::try_from(stats.bytes_allocated).expect("fits");
++    allocated - i64::try_from(stats.bytes_deallocated).expect("fits")
++}
++
++fn proc_text(path: &str) -> String {
++    std::fs::read_to_string(path).unwrap_or_else(|e| panic!("E605: {path}: {e}"))
++}
++
++fn number_field(text: &str, name: &str, source: &str) -> u64 {
++    text.lines()
++        .find(|line| line.starts_with(name))
++        .and_then(|line| line.split_whitespace().nth(1))
++        .and_then(|kib| kib.parse().ok())
++        .unwrap_or_else(|| panic!("E605: no {name} line in kB in {source}"))
++}
++
++/// Minor faults so far: the eighth field after the command name.
++fn minor_faults() -> u64 {
++    let stat = proc_text("/proc/self/stat");
++    let (_, fields) = stat.rsplit_once(')').expect("a ')' in /proc/self/stat");
++    fields
++        .split_whitespace()
++        .nth(7)
++        .and_then(|faults| faults.parse().ok())
++        .unwrap_or_else(|| panic!("E605: no minflt field in /proc/self/stat: {stat}"))
++}
++
++/// The size of the main arena's heap: the one `[heap]` mapping.
++fn heap_kib() -> u64 {
++    let maps = proc_text("/proc/self/maps");
++    let heaps: Vec<&str> = maps.lines().filter(|l| l.ends_with("[heap]")).collect();
++    let [heap] = heaps[..] else {
++        panic!(
++            "E605: {} [heap] mappings in /proc/self/maps, not one",
++            heaps.len()
++        )
++    };
++    let range = heap.split_whitespace().next().expect("an address range");
++    let (start, end) = range.split_once('-').expect("start-end");
++    let address = |hex: &str| u64::from_str_radix(hex, 16).expect("a hex address");
++    (address(end) - address(start)) / 1024
++}
+diff --git a/crates/gui-bench-app/src/lib.rs b/crates/gui-bench-app/src/lib.rs
+index 083e8cd3..275405f4 100644
+--- a/crates/gui-bench-app/src/lib.rs
++++ b/crates/gui-bench-app/src/lib.rs
+@@ -26,8 +26,10 @@ mod headless;
+ mod list;
+ mod live;
+ pub mod microbench;
++mod microbench_e562;
+ mod microbench_work;
+ mod order_parts;
++pub mod seqbench;
+ include!(concat!(env!("OUT_DIR"), "/wisp.rs"));
+ #[cfg(test)]
+ mod spec_tests;
+diff --git a/crates/gui-bench-app/src/microbench.rs b/crates/gui-bench-app/src/microbench.rs
+index b5ceb4a3..2dbec8c6 100644
+--- a/crates/gui-bench-app/src/microbench.rs
++++ b/crates/gui-bench-app/src/microbench.rs
+@@ -7,6 +7,7 @@ use crate::app::Mounted;
+ use crate::headless::{by_class, centre_of, click, refresh, refresh_at, with_rows};
+ pub use crate::microbench_work::Work;
+ use vapors_dom::Dom;
++use vapors_elements::{Document, TextEdit};
+ 
+ /// The refunded status's checkbox, as the benchmark clicks it.
+ pub(crate) const REFUNDED: usize = 3;
+@@ -33,16 +34,47 @@ pub enum Scenario {
+     Renamed,
+     /// The window narrowed from the spec's 1280 px to [`NARROW`].
+     Narrowed,
++    /// E531 (measurement only, never proposed): [`TYPED`] typed into the
++    /// focused search, which matches no customer and hides every row.
++    Type,
++    /// E531 (measurement only): the search cleared after a type and the
++    /// release of what it held, which shows every row again.
++    Clear,
++    /// E562 (measurement only, never proposed): the dashboard mounted and
++    /// laid out from nothing.
++    Mount,
++    /// E562: a second key after a type, still matching nothing.
++    TypedOn,
++    /// E562: a third key after a type, still matching nothing.
++    TypedOn2,
++    /// E562: the search cleared after two keys.
++    ClearLate,
++    /// E562: a search for one customer's rows after another's: disjoint
++    /// sets of rows, the first shown two updates before.
++    Disjoint,
++    /// E562: every customer name changed.
++    Churn,
+ }
+ 
++/// E531: the text typed; it matches no customer (the E512/E527 harness's `z`).
++const TYPED: &str = "z";
++
+ impl Scenario {
+     /// Every scenario, in the order the microbench reports them.
+-    pub const ALL: [Self; 5] = [
++    pub const ALL: [Self; 13] = [
+         Self::Hide,
+         Self::Show,
+         Self::Unchanged,
+         Self::Renamed,
+         Self::Narrowed,
++        Self::Type,
++        Self::Clear,
++        Self::Mount,
++        Self::TypedOn,
++        Self::TypedOn2,
++        Self::ClearLate,
++        Self::Disjoint,
++        Self::Churn,
+     ];
+ 
+     /// The scenario's name, as reports and failure lines print it.
+@@ -54,6 +86,14 @@ impl Scenario {
+             Self::Unchanged => "unchanged",
+             Self::Renamed => "renamed",
+             Self::Narrowed => "narrowed",
++            Self::Type => "type",
++            Self::Clear => "clear",
++            Self::Mount => "mount",
++            Self::TypedOn => "typed-on",
++            Self::TypedOn2 => "typed-on-2",
++            Self::ClearLate => "clear-late",
++            Self::Disjoint => "disjoint",
++            Self::Churn => "churn",
+         }
+     }
+ 
+@@ -61,13 +101,41 @@ impl Scenario {
+     /// the state just before the scenario's update (for a show, hidden).
+     #[must_use]
+     pub fn prepare(self, orders: usize) -> Prepared {
++        if self == Self::Mount {
++            return Prepared {
++                scenario: self,
++                mounted: None,
++                orders,
++            };
++        }
++        let searched = self.searched();
++        if searched {
++            // an earlier run's held values are this thread's: dropped before the count, never inside it
++            release_signals();
++        }
+         let mounted = with_rows(orders);
++        if searched {
++            // E531 review: as `ElementsApp` does after mounting (elements_app_reclaim.rs), removed rows are held
++            // and dropped by a later reclaim, never inside the update that removed them
++            mounted.document.borrow_mut().hold_freed(true);
++            vapors_signals::hold_disposed(true);
++        }
+         if self == Self::Show {
+             click_refunded(&mounted);
+         }
++        if searched {
++            click(&mounted, centre_of(&mounted, "search-input", 0));
++            refresh(&mounted);
++        }
++        if self == Self::Clear {
++            edit(&mounted, "", TYPED);
++            release(&mounted);
++        }
++        crate::microbench_e562::prepare(self, &mounted);
+         Prepared {
+             scenario: self,
+-            mounted,
++            mounted: Some(mounted),
++            orders,
+         }
+     }
+ }
+@@ -75,7 +143,9 @@ impl Scenario {
+ /// A dashboard just before its scenario's update.
+ pub struct Prepared {
+     scenario: Scenario,
+-    mounted: Mounted,
++    /// None for a mount, which makes its own.
++    mounted: Option<Mounted>,
++    orders: usize,
+ }
+ 
+ impl Prepared {
+@@ -83,7 +153,11 @@ impl Prepared {
+     /// count or time this call alone; [`Done::work`] reads its work after.
+     #[must_use]
+     pub fn act(self) -> Done {
+-        let mounted = self.mounted;
++        let Some(mounted) = self.mounted else {
++            return Done {
++                mounted: with_rows(self.orders),
++            };
++        };
+         match self.scenario {
+             Scenario::Hide | Scenario::Show => click_refunded(&mounted),
+             Scenario::Unchanged => refresh(&mounted),
+@@ -92,6 +166,9 @@ impl Prepared {
+                 refresh(&mounted);
+             }
+             Scenario::Narrowed => refresh_at(&mounted, NARROW),
++            Scenario::Type => edit(&mounted, "", TYPED),
++            Scenario::Clear => edit(&mounted, TYPED, ""),
++            other => crate::microbench_e562::act(other, &mounted),
+         }
+         Done { mounted }
+     }
+@@ -116,6 +193,49 @@ impl Done {
+     pub fn work(&self) -> Work {
+         Work::last(&self.mounted)
+     }
++
++    /// E562 (measurement only, never proposed): the text layouts built and
++    /// runs shaped by the update, kept out of [`Work`] so its pins stay.
++    #[must_use]
++    pub fn texts(&self) -> (usize, usize) {
++        let doc = self.mounted.document.borrow();
++        (doc.text_layouts_built(), doc.texts_shaped())
++    }
++}
++
++/// E531: the search's text changed from `before` to `text`, then laid out.
++pub(crate) fn edit(mounted: &Mounted, before: &str, text: &str) {
++    let edit = TextEdit {
++        before: before.into(),
++        text: text.into(),
++        selection: (text.len(), text.len()),
++        composing: None,
++    };
++    Document::text_edited(&mounted.document, &edit).expect("the search takes the edit");
++    refresh(mounted);
++}
++
++/// E531: everything the hidden rows held given back, as the E527 harness's
++/// drained sequence does before its clear.
++pub(crate) fn release(mounted: &Mounted) {
++    for _ in 0..16 {
++        let signals = vapors_signals::reclaim(usize::MAX);
++        let document = mounted.document.borrow_mut().reclaim(usize::MAX);
++        if !signals && !document && vapors_signals::held_count() == 0 {
++            return;
++        }
++    }
++    panic!("E531: release did not finish in 16 passes");
++}
++
++/// E531: this thread's held signal values dropped, before a search run's dashboard is mounted.
++pub(crate) fn release_signals() {
++    for _ in 0..16 {
++        if !vapors_signals::reclaim(usize::MAX) && vapors_signals::held_count() == 0 {
++            return;
++        }
++    }
++    panic!("E531: the signals' release did not finish in 16 passes");
+ }
+ 
+ fn click_refunded(mounted: &Mounted) {
+diff --git a/crates/gui-bench-app/src/microbench_e562.rs b/crates/gui-bench-app/src/microbench_e562.rs
+new file mode 100644
+index 00000000..66be7239
+--- /dev/null
++++ b/crates/gui-bench-app/src/microbench_e562.rs
+@@ -0,0 +1,71 @@
++//! E562 (measurement only, never proposed): the text-retention scenarios'
++//! preparation and update. Each searched scenario starts from the focused
++//! search, removed rows held as `ElementsApp` holds them, and releases
++//! what each earlier key removed before the next, as its idle reclaim does.
++
++use crate::app::Mounted;
++use crate::headless::{by_class, refresh};
++use crate::microbench::{Scenario, edit, release};
++use vapors_dom::Dom;
++
++/// Two customers' first names: the rows each search shows are disjoint.
++const FIRST: &str = "olivia";
++const SECOND: &str = "felix";
++
++impl Scenario {
++    /// Whether the scenario starts from the focused search.
++    pub(crate) fn searched(self) -> bool {
++        matches!(
++            self,
++            Self::Type
++                | Self::Clear
++                | Self::TypedOn
++                | Self::TypedOn2
++                | Self::ClearLate
++                | Self::Disjoint
++        )
++    }
++}
++
++/// The searches typed before the scenario's update, each released.
++pub(crate) fn prepare(scenario: Scenario, mounted: &Mounted) {
++    let steps: &[(&str, &str)] = match scenario {
++        Scenario::TypedOn => &[("", "z")],
++        Scenario::TypedOn2 | Scenario::ClearLate => &[("", "z"), ("z", "zq")],
++        Scenario::Disjoint => &[("", FIRST), (FIRST, SECOND)],
++        _ => &[],
++    };
++    for &(before, text) in steps {
++        edit(mounted, before, text);
++        release(mounted);
++    }
++}
++
++/// The scenario's update.
++pub(crate) fn act(scenario: Scenario, mounted: &Mounted) {
++    match scenario {
++        Scenario::TypedOn => edit(mounted, "z", "zq"),
++        Scenario::TypedOn2 => edit(mounted, "zq", "zqx"),
++        Scenario::ClearLate => edit(mounted, "zq", ""),
++        Scenario::Disjoint => edit(mounted, SECOND, FIRST),
++        Scenario::Churn => {
++            rename_every_row(mounted);
++            refresh(mounted);
++        }
++        other => unreachable!("E562: {} is not an E562 scenario", other.name()),
++    }
++}
++
++/// Every order row's customer name with a mark added.
++pub(crate) fn rename_every_row(mounted: &Mounted) {
++    let mut doc = mounted.document.borrow_mut();
++    for name in by_class(&doc, "order-name") {
++        let text = doc
++            .children(name)
++            .into_iter()
++            .next()
++            .expect("the name's text");
++        let old = doc.text(text).expect("a text node").to_owned();
++        doc.set_text(text, &format!("{old}!"));
++    }
++}
+diff --git a/crates/gui-bench-app/src/seqbench.rs b/crates/gui-bench-app/src/seqbench.rs
+new file mode 100644
+index 00000000..52042a9d
+--- /dev/null
++++ b/crates/gui-bench-app/src/seqbench.rs
+@@ -0,0 +1,246 @@
++//! E566 (measurement only, never proposed): whole sequences of search,
++//! edit and page steps on the dashboard, each step an update followed
++//! by the release `ElementsApp`'s idle reclaim makes (a quiet step,
++//! E585, makes no update: its update part is a sleep alone), and each sequence
++//! ending in a teardown (the document dropped, this thread's held
++//! values released), so two text-cache policies end in the same state
++//! and every byte either kept is freed inside the count. A caller reads
++//! its counter at each [`Part`] boundary.
++
++use crate::app::Mounted;
++use crate::headless::{by_class, centre_of, click, refresh, refresh_at, with_rows};
++use crate::microbench::{NARROW, edit, release, release_signals};
++use crate::microbench_e562::rename_every_row;
++
++/// An order row's height in CSS pixels (`.order-row` in `ui/order_row.wisp`).
++const ROW_HEIGHT: f32 = 52.0;
++/// The wall time a quiet step waits before its release (E585): time
++/// passes with no update; nothing in the text cache reads the clock.
++const QUIET_TICK: std::time::Duration = std::time::Duration::from_millis(100);
++
++#[path = "seqbench_load_e602.rs"]
++mod load;
++#[path = "seqbench_sequences.rs"]
++mod sequences;
++use load::{HISTORY_BYTES, OrderHistory};
++use sequences::Step;
++pub use sequences::{SEQUENCES, Sequence};
++
++/// What a counted part of a sequence was.
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub enum Part {
++    /// A step's update, by the step's name (a quiet step's: a sleep, no
++    /// update).
++    Update(&'static str),
++    /// The release after a step, by the step's name.
++    Release(&'static str),
++    /// The document dropped and held values released.
++    Teardown,
++}
++
++/// The dashboard between parts, read by the caller after its count.
++pub struct Probe<'a>(&'a Mounted);
++
++impl Probe<'_> {
++    /// The text work of the last update and the entries kept now.
++    #[must_use]
++    pub fn texts(&self) -> Texts {
++        let doc = self.0.document.borrow();
++        Texts {
++            built_shaped: (doc.text_layouts_built(), doc.texts_shaped()),
++            kept: doc.texts_kept(),
++            indirect_shaping_bytes: doc.texts_held_bytes().0,
++            unheld_bytes: doc.texts_unheld_bytes(),
++        }
++    }
++
++    /// E566: the text cache's maps' most unheld bytes just before a trim
++    /// and most left just after one, layouts then shapings, since last
++    /// taken (zeros where no trim ran).
++    #[must_use]
++    pub fn take_trim_peaks(&self) -> [(usize, usize); 2] {
++        self.0.document.borrow_mut().take_texts_trim_peaks()
++    }
++
++    /// How many order rows the page shows.
++    #[must_use]
++    pub fn rows(&self) -> usize {
++        by_class(&self.0.document.borrow(), "order-row").len()
++    }
++
++    #[cfg(test)]
++    pub(crate) fn mounted(&self) -> &Mounted {
++        self.0
++    }
++}
++
++/// The text work and kept entries read after a part.
++#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
++pub struct Texts {
++    /// Layouts built and runs shaped by the last update.
++    pub built_shaped: (usize, usize),
++    /// Layouts and shapings the cache keeps.
++    pub kept: (usize, usize),
++    /// The estimated bytes of shapings held only through layouts the
++    /// paint does not hold (E566 B; 0 where layouts hold no shaping).
++    pub indirect_shaping_bytes: usize,
++    /// The estimated bytes the paint does not hold, which B's cap bounds
++    /// (each unheld layout charged with the shaping it holds).
++    pub unheld_bytes: usize,
++}
++
++impl Sequence {
++    /// The sequence's name.
++    #[must_use]
++    pub fn name(self) -> &'static str {
++        self.name
++    }
++
++    /// Runs the sequence on a fresh dashboard of `orders` orders, the
++    /// mount and focus first; `mark` is called once before the first
++    /// part and after each part, with the part ended (None first) and
++    /// the dashboard (None after the teardown), so the caller counts
++    /// what lies between calls and reads the dashboard after its count.
++    ///
++    /// # Panics
++    ///
++    /// If anything still holds the document, or a held value is left,
++    /// after the teardown: the arms would not end in the same state.
++    pub fn run(self, orders: usize, mark: &mut dyn FnMut(Option<Part>, Option<Probe>)) {
++        let mounted = focused(orders);
++        // found before any count: the scroll container does not move, and
++        // every order row is on the page until a step filters it
++        let place = Place {
++            content: centre_of(&mounted, "content", 0),
++            rows: orders,
++        };
++        let mut history = None;
++        mark(None, Some(Probe(&mounted)));
++        for &(name, step) in self.steps {
++            apply(&mounted, step, place, &mut history);
++            mark(Some(Part::Update(name)), Some(Probe(&mounted)));
++            idle_reclaim(&mounted, name);
++            mark(Some(Part::Release(name)), Some(Probe(&mounted)));
++        }
++        assert!(
++            history.is_none(),
++            "E602: the sequence ended holding the order history; drop it in a step"
++        );
++        let document = std::rc::Rc::downgrade(&mounted.document);
++        drop(mounted);
++        release_signals();
++        mark(Some(Part::Teardown), None);
++        assert!(
++            document.upgrade().is_none(),
++            "E566: the teardown left the document held"
++        );
++        assert_eq!(
++            vapors_signals::held_count(),
++            0,
++            "E566: the teardown left held values"
++        );
++    }
++}
++
++/// E592: the app's frame at the settle deadline, which it sets only
++/// while hidden text is kept: an update with nothing changed, then the
++/// release. With none kept (main's and C's arms) the app sets no
++/// deadline and draws nothing, so the step is a quiet tick.
++fn expire(mounted: &Mounted) {
++    if !mounted.document.borrow().hidden_text_kept() {
++        std::thread::sleep(QUIET_TICK);
++        return;
++    }
++    refresh(mounted);
++    mounted.document.borrow_mut().release_hidden_text();
++}
++
++/// The release `ElementsApp`'s idle reclaim makes, refused when it marks
++/// the document changed: the app would then ask for a frame, an update
++/// the harness does not make (`elements_app_reclaim.rs`, E585 review).
++/// Not judged while a scroll or resize is owed (after a scroll step):
++/// `take_changed` stays true then, and the app draws that frame anyway.
++fn idle_reclaim(mounted: &Mounted, step: &str) {
++    let owed = mounted.document.borrow_mut().take_changed();
++    release(mounted);
++    let changed = mounted.document.borrow_mut().take_changed();
++    assert!(
++        owed || !changed,
++        "E585: the release after {step} marked the document changed; the app would make an update here"
++    );
++}
++
++/// The dashboard mounted with removed rows held, as `ElementsApp` holds
++/// them, and the search focused.
++fn focused(orders: usize) -> Mounted {
++    release_signals();
++    let mounted = with_rows(orders);
++    mounted.document.borrow_mut().hold_freed(true);
++    vapors_signals::hold_disposed(true);
++    click(&mounted, centre_of(&mounted, "search-input", 0));
++    refresh(&mounted);
++    release(&mounted);
++    mounted
++}
++
++/// A wheel over the content by `thirds` of the rows' height, refused
++/// loudly if nothing moved, then an update.
++fn scroll(mounted: &Mounted, thirds: f32, place: Place) {
++    #[allow(clippy::cast_precision_loss)] // a row count, far under 2^24
++    let dy = thirds * place.rows as f32 * ROW_HEIGHT / 3.0;
++    let point = place.content;
++    let moved = mounted.document.borrow_mut().scroll_by(point, [0.0, dy]);
++    assert!(moved, "E566: the scroll of {dy} px moved nothing");
++    refresh(mounted);
++}
++
++/// Where a scroll step wheels, and how far a third of the rows is.
++#[derive(Clone, Copy)]
++struct Place {
++    content: [f32; 2],
++    rows: usize,
++}
++
++fn apply(mounted: &Mounted, step: Step, place: Place, history: &mut Option<OrderHistory>) {
++    match step {
++        Step::Search(before, text) => edit(mounted, before, text),
++        Step::FocusSearch => {
++            click(mounted, centre_of(mounted, "search-input", 0));
++            refresh(mounted);
++        }
++        Step::RenameAll => {
++            rename_every_row(mounted);
++            refresh(mounted);
++        }
++        // an idle update and a widening are both an update at the window's own width
++        Step::Idle | Step::Widen => refresh(mounted),
++        Step::Page(item) => click(mounted, centre_of(mounted, "item", item)),
++        Step::Narrow => refresh_at(mounted, NARROW),
++        Step::Scroll(thirds) => scroll(mounted, thirds, place),
++        // no update: the release that follows is the reclaim an idle
++        // app's task wakes make; nothing else runs while it is idle
++        Step::Quiet => std::thread::sleep(QUIET_TICK),
++        Step::Expiry => expire(mounted),
++        Step::LoadHistory => {
++            assert!(history.is_none(), "E602: the order history is already held");
++            *history = Some(OrderHistory::load(HISTORY_BYTES));
++            refresh(mounted);
++        }
++        Step::DropHistory => {
++            assert!(history.take().is_some(), "E602: no order history to drop");
++            refresh(mounted);
++        }
++    }
++}
++
++#[cfg(test)]
++#[path = "seqbench_tests.rs"]
++mod tests;
++
++#[cfg(test)]
++#[path = "seqbench_e599_tests.rs"]
++mod e599_tests;
++
++#[cfg(test)]
++#[path = "seqbench_e602_tests.rs"]
++mod e602_tests;
+diff --git a/crates/gui-bench-app/src/seqbench_e599_tests.rs b/crates/gui-bench-app/src/seqbench_e599_tests.rs
+new file mode 100644
+index 00000000..df5413c2
+--- /dev/null
++++ b/crates/gui-bench-app/src/seqbench_e599_tests.rs
+@@ -0,0 +1,83 @@
++use super::Part;
++use super::tests::{ROWS, named, rows_after, trace};
++use crate::headless::by_class;
++
++/// The order names shown after each step's update, in order.
++fn names_after_updates(name: &str) -> Vec<(&'static str, Vec<String>)> {
++    let mut seen = Vec::new();
++    named(name).run(ROWS, &mut |part, probe| {
++        if let (Some(Part::Update(step)), Some(probe)) = (part, probe) {
++            let doc = probe.mounted().document.borrow();
++            let names = by_class(&doc, "order-name")
++                .into_iter()
++                .map(|node| {
++                    let text = doc
++                        .children(node)
++                        .into_iter()
++                        .next()
++                        .expect("the name's text");
++                    doc.text(text).expect("a text node").to_owned()
++                })
++                .collect();
++            seen.push((step, names));
++        }
++    });
++    seen
++}
++
++#[test]
++fn alternating_shows_each_search_s_rows_every_time_and_all_rows_after_the_clear() {
++    // When
++    let seen = trace(named("alternating"));
++
++    // Then
++    let (olivia, felix) = (rows_after(&seen, "olivia-1"), rows_after(&seen, "felix-1"));
++    assert!(olivia > 0 && olivia < ROWS / 2, "{olivia}");
++    assert!(felix > 0 && felix < ROWS / 2, "{felix}");
++    for round in 2..=10 {
++        assert_eq!(rows_after(&seen, format!("olivia-{round}").leak()), olivia);
++        assert_eq!(rows_after(&seen, format!("felix-{round}").leak()), felix);
++    }
++    assert_eq!(rows_after(&seen, "clear"), ROWS);
++}
++
++#[test]
++fn alternating_shows_olivia_s_names_then_felix_s_names_and_they_are_disjoint() {
++    // When
++    let seen = names_after_updates("alternating");
++
++    // Then
++    let olivia = &seen[0].1;
++    let felix = &seen[1].1;
++    assert!(
++        olivia.iter().all(|n| !felix.contains(n)),
++        "{olivia:?} {felix:?}"
++    );
++    for (i, (step, names)) in seen.iter().take(20).enumerate() {
++        assert_eq!(names, if i % 2 == 0 { olivia } else { felix }, "{step}");
++    }
++}
++
++#[test]
++fn partial_updates_keeps_the_partial_rows_through_its_updates() {
++    // When
++    let seen = trace(named("partial-updates"));
++
++    // Then
++    let olivia = rows_after(&seen, "olivia");
++    assert!(olivia > 0 && olivia < ROWS / 2, "{olivia}");
++    assert_eq!(rows_after(&seen, "idle-6"), olivia);
++    assert_eq!(rows_after(&seen, "clear"), ROWS);
++}
++
++#[test]
++fn competing_hides_every_row_leaves_for_the_messages_page_and_comes_back_to_all_rows() {
++    // When
++    let seen = trace(named("competing"));
++
++    // Then
++    assert_eq!(rows_after(&seen, "update"), 0);
++    assert_eq!(rows_after(&seen, "messages"), 0);
++    assert_eq!(rows_after(&seen, "orders"), 0);
++    assert_eq!(rows_after(&seen, "clear"), ROWS);
++}
+diff --git a/crates/gui-bench-app/src/seqbench_e602_tests.rs b/crates/gui-bench-app/src/seqbench_e602_tests.rs
+new file mode 100644
+index 00000000..d69f5872
+--- /dev/null
++++ b/crates/gui-bench-app/src/seqbench_e602_tests.rs
+@@ -0,0 +1,63 @@
++use super::Part;
++use super::load::{HISTORY_BYTES, OrderHistory, PAGE};
++use super::tests::{ROWS, named, rows_after, trace};
++use crate::dashboard::order;
++
++#[test]
++fn the_order_history_asks_for_at_least_its_bytes_and_at_most_one_page_more() {
++    // When
++    let history = OrderHistory::load(HISTORY_BYTES);
++
++    // Then
++    let one_page = PAGE * (size_of_val(&order(0)) + 64);
++    assert!(history.bytes() >= HISTORY_BYTES, "{}", history.bytes());
++    assert!(
++        history.bytes() < HISTORY_BYTES + one_page + (1 << 20),
++        "{}",
++        history.bytes()
++    );
++    assert_eq!(history.orders() % PAGE, 0);
++}
++
++#[test]
++fn the_order_history_holds_the_dashboard_s_orders_in_order() {
++    // When
++    let history = OrderHistory::load(3 * PAGE * size_of_val(&order(0)));
++
++    // Then
++    let orders = history.orders();
++    assert!(orders >= 3 * PAGE, "{orders}");
++    assert_eq!(history.order_at(0), &order(0));
++    assert_eq!(history.order_at(orders - 1), &order(orders - 1));
++}
++
++/// The estimated unheld bytes after the named step's update.
++fn unheld_after(seen: &[(Option<Part>, usize, super::Texts)], step: &'static str) -> usize {
++    seen.iter()
++        .find(|s| s.0 == Some(Part::Update(step)))
++        .expect("the step")
++        .2
++        .unheld_bytes
++}
++
++#[test]
++fn competing_large_loads_while_hidden_text_is_kept_and_the_trim_frees_it_while_the_load_is_held() {
++    // When
++    let seen = trace(named("competing-large"));
++
++    // Then
++    for step in ["update", "load", "load-update", "hold", "trim", "drop"] {
++        assert_eq!(rows_after(&seen, step), 0, "{step}");
++    }
++    assert_eq!(rows_after(&seen, "clear"), ROWS);
++    let kept = unheld_after(&seen, "update");
++    assert!(kept > 0, "C keeps the hidden page's text after the update");
++    for step in ["load", "load-update", "hold"] {
++        assert_eq!(unheld_after(&seen, step), kept, "{step}");
++    }
++    assert!(
++        unheld_after(&seen, "trim") < kept / 10,
++        "{}",
++        unheld_after(&seen, "trim")
++    );
++}
+diff --git a/crates/gui-bench-app/src/seqbench_load_e602.rs b/crates/gui-bench-app/src/seqbench_load_e602.rs
+new file mode 100644
+index 00000000..2bbd49c1
+--- /dev/null
++++ b/crates/gui-bench-app/src/seqbench_load_e602.rs
+@@ -0,0 +1,67 @@
++//! E602 (measurement only, never proposed): an allocation the app makes
++//! while the text cache keeps hidden text: the order history loaded
++//! into the app's state, orders of the dashboard's own shape
++//! (`dashboard::order`), in pages of [`PAGE`] orders as a paged fetch
++//! returns them. Each page (16 KiB or so) and each order's two strings
++//! come from the heap the text cache's entries come from; one buffer of
++//! the whole history would be served by its own mapping (glibc's mmap
++//! threshold is at most 32 MiB) and could never reuse that heap.
++
++use crate::dashboard::{Order, order};
++
++/// Orders in one page of the history.
++pub(super) const PAGE: usize = 256;
++/// The bytes the history in the sequence asks for: over the text
++/// cache's 64 MiB cap (E602).
++pub(super) const HISTORY_BYTES: usize = 80 << 20;
++
++/// The loaded order history, held until the sequence drops it.
++pub(super) struct OrderHistory {
++    // held for the memory it occupies; only tests read it
++    #[cfg_attr(not(test), expect(dead_code))]
++    pages: Vec<Vec<Order>>,
++}
++
++impl OrderHistory {
++    /// Builds pages of orders, every byte written, until the bytes asked
++    /// for reach `bytes`.
++    pub(super) fn load(bytes: usize) -> Self {
++        let mut pages = Vec::new();
++        let mut asked = 0;
++        while asked < bytes {
++            let first = pages.len() * PAGE;
++            let page: Vec<Order> = (first..first + PAGE).map(order).collect();
++            asked += page_bytes(&page);
++            pages.push(page);
++        }
++        Self { pages }
++    }
++
++    /// The bytes the history asked the allocator for: its pages' and
++    /// strings' capacities and the page list's.
++    #[cfg(test)]
++    pub(super) fn bytes(&self) -> usize {
++        let list = self.pages.capacity() * size_of::<Vec<Order>>();
++        list + self.pages.iter().map(|p| page_bytes(p)).sum::<usize>()
++    }
++
++    /// The orders held.
++    #[cfg(test)]
++    pub(super) fn orders(&self) -> usize {
++        self.pages.iter().map(Vec::len).sum()
++    }
++
++    /// Order `i` of the history.
++    #[cfg(test)]
++    pub(super) fn order_at(&self, i: usize) -> &Order {
++        &self.pages[i / PAGE][i % PAGE]
++    }
++}
++
++fn page_bytes(page: &[Order]) -> usize {
++    let strings: usize = page
++        .iter()
++        .map(|o| o.customer.capacity() + o.initials.capacity())
++        .sum();
++    size_of_val(page) + strings
++}
+diff --git a/crates/gui-bench-app/src/seqbench_sequences.rs b/crates/gui-bench-app/src/seqbench_sequences.rs
+new file mode 100644
+index 00000000..abd628a6
+--- /dev/null
++++ b/crates/gui-bench-app/src/seqbench_sequences.rs
+@@ -0,0 +1,221 @@
++//! E566/E585/E592 (measurement only, never proposed): the sequences
++//! `seqbench.rs` runs, each a named list of steps.
++
++use crate::dashboard::MESSAGES_ITEM;
++
++#[path = "seqbench_steps_e599.rs"]
++mod e599;
++#[path = "seqbench_steps_e602.rs"]
++mod e602;
++
++/// The orders page's nav item.
++const ORDERS_ITEM: usize = 0;
++
++/// One step of a sequence.
++#[derive(Clone, Copy)]
++pub(super) enum Step {
++    /// The search's text from the first to the second.
++    Search(&'static str, &'static str),
++    /// Every order name with a mark added.
++    RenameAll,
++    /// An update with nothing changed.
++    Idle,
++    /// The nav item clicked.
++    Page(usize),
++    /// E599: the search input clicked, so the next search edits it
++    /// after a page step took the focus, then an update.
++    FocusSearch,
++    /// Laid out at the narrow width, or back at the usual one.
++    Narrow,
++    Widen,
++    /// A wheel scroll of the content by this many thirds of the order
++    /// rows' height down (negative up), then an update.
++    Scroll(f32),
++    /// No update: time passes and only the idle reclaim runs (E585).
++    Quiet,
++    /// E592: the frame at the settle deadline, while the text cache
++    /// keeps hidden text: an update with nothing changed, then the
++    /// release `ElementsApp::settle_text` makes in it; else a quiet tick.
++    Expiry,
++    /// E602: the order history loaded and held, then an update.
++    LoadHistory,
++    /// E602: the held order history dropped, then an update.
++    DropHistory,
++}
++
++/// A named sequence of steps.
++#[derive(Clone, Copy)]
++pub struct Sequence {
++    pub(super) name: &'static str,
++    pub(super) steps: &'static [(&'static str, Step)],
++}
++
++/// The sequences, in order.
++pub const SEQUENCES: [Sequence; 19] = [
++    Sequence {
++        name: "immediate",
++        steps: &[
++            ("z", Step::Search("", "z")),
++            ("clear", Step::Search("z", "")),
++        ],
++    },
++    Sequence {
++        name: "late",
++        steps: &[
++            ("z", Step::Search("", "z")),
++            ("zq", Step::Search("z", "zq")),
++            ("zqx", Step::Search("zq", "zqx")),
++            ("clear", Step::Search("zqx", "")),
++        ],
++    },
++    Sequence {
++        name: "unrelated",
++        steps: &[
++            ("olivia", Step::Search("", "olivia")),
++            ("felix", Step::Search("olivia", "felix")),
++            ("olivia-again", Step::Search("felix", "olivia")),
++            ("clear", Step::Search("olivia", "")),
++        ],
++    },
++    Sequence {
++        name: "churn",
++        steps: &[
++            ("rename", Step::RenameAll),
++            ("rename-again", Step::RenameAll),
++        ],
++    },
++    Sequence {
++        name: "cold-shrink",
++        steps: &[
++            ("z", Step::Search("", "z")),
++            ("idle-1", Step::Idle),
++            ("idle-2", Step::Idle),
++            ("idle-3", Step::Idle),
++        ],
++    },
++    // a search that hides every row, then six updates with nothing
++    // changed: past the grace a shrink waits before its hidden text is
++    // freed (E578)
++    Sequence {
++        name: "permanent-shrink",
++        steps: &[
++            ("zqxjv", Step::Search("", "zqxjv")),
++            ("idle-1", Step::Idle),
++            ("idle-2", Step::Idle),
++            ("idle-3", Step::Idle),
++            ("idle-4", Step::Idle),
++            ("idle-5", Step::Idle),
++            ("idle-6", Step::Idle),
++        ],
++    },
++    Sequence {
++        name: "template",
++        steps: &[
++            ("messages", Step::Page(MESSAGES_ITEM)),
++            ("orders", Step::Page(ORDERS_ITEM)),
++            ("messages-again", Step::Page(MESSAGES_ITEM)),
++            ("orders-again", Step::Page(ORDERS_ITEM)),
++        ],
++    },
++    // an update, then scrolls a third of the rows down, another third,
++    // and back to the top (E566-J3); on this page the paint holds each
++    // row's painted layout, so a scroll reuses it (E567 review)
++    Sequence {
++        name: "scroll",
++        steps: &[
++            ("idle", Step::Idle),
++            ("scroll-third", Step::Scroll(1.0)),
++            ("scroll-two-thirds", Step::Scroll(1.0)),
++            ("scroll-top", Step::Scroll(-2.0)),
++        ],
++    },
++    Sequence {
++        name: "rewrap",
++        steps: &[
++            ("narrowed", Step::Narrow),
++            ("widened", Step::Widen),
++            ("narrowed-again", Step::Narrow),
++        ],
++    },
++    // E585: the page shown through six renames, which leave the old
++    // names unheld and asked after the page was built, then hidden and
++    // shown again at the update that sees the shrink (review finding 6)
++    Sequence {
++        name: "stale-stamp",
++        steps: &[
++            ("rename-1", Step::RenameAll),
++            ("rename-2", Step::RenameAll),
++            ("rename-3", Step::RenameAll),
++            ("rename-4", Step::RenameAll),
++            ("rename-5", Step::RenameAll),
++            ("rename-6", Step::RenameAll),
++            ("zqxjv", Step::Search("", "zqxjv")),
++            ("clear", Step::Search("zqxjv", "")),
++        ],
++    },
++    // E585: real idle right after a search that hides every row
++    Sequence {
++        name: "quiet-after-shrink",
++        steps: &[
++            ("zqxjv", Step::Search("", "zqxjv")),
++            ("quiet-1", Step::Quiet),
++            ("quiet-2", Step::Quiet),
++            ("quiet-3", Step::Quiet),
++        ],
++    },
++    // E585: real idle after that search and one more update
++    Sequence {
++        name: "quiet-after-update",
++        steps: &[
++            ("zqxjv", Step::Search("", "zqxjv")),
++            ("update", Step::Idle),
++            ("quiet-1", Step::Quiet),
++            ("quiet-2", Step::Quiet),
++            ("quiet-3", Step::Quiet),
++        ],
++    },
++    Sequence {
++        name: "expiry-after-shrink",
++        steps: &[
++            ("zqxjv", Step::Search("", "zqxjv")),
++            ("quiet-1", Step::Quiet),
++            ("expiry", Step::Expiry),
++            ("quiet-2", Step::Quiet),
++        ],
++    },
++    Sequence {
++        name: "expiry-after-update",
++        steps: &[
++            ("zqxjv", Step::Search("", "zqxjv")),
++            ("update", Step::Idle),
++            ("quiet-1", Step::Quiet),
++            ("expiry", Step::Expiry),
++            ("quiet-2", Step::Quiet),
++        ],
++    },
++    Sequence {
++        name: "resume-after-expiry",
++        steps: &[
++            ("zqxjv", Step::Search("", "zqxjv")),
++            ("quiet-1", Step::Quiet),
++            ("expiry", Step::Expiry),
++            ("clear", Step::Search("zqxjv", "")),
++        ],
++    },
++    Sequence {
++        name: "alternating",
++        steps: e599::ALTERNATING,
++    },
++    Sequence {
++        name: "partial-updates",
++        steps: e599::PARTIAL_UPDATES,
++    },
++    Sequence {
++        name: "competing",
++        steps: e599::COMPETING,
++    },
++    Sequence {
++        name: "competing-large",
++        steps: e602::COMPETING_LARGE,
++    },
++];
+diff --git a/crates/gui-bench-app/src/seqbench_steps_e599.rs b/crates/gui-bench-app/src/seqbench_steps_e599.rs
+new file mode 100644
+index 00000000..f0c936a6
+--- /dev/null
++++ b/crates/gui-bench-app/src/seqbench_steps_e599.rs
+@@ -0,0 +1,57 @@
++//! E599 (measurement only, never proposed): the steps of the three
++//! sequences that evaluate the bounded text cache against main.
++
++use super::{ORDERS_ITEM, Step};
++use crate::dashboard::MESSAGES_ITEM;
++
++/// Two disjoint searches, ten times each in turn, then the clear.
++pub(super) const ALTERNATING: &[(&str, Step)] = &[
++    ("olivia-1", Step::Search("", "olivia")),
++    ("felix-1", Step::Search("olivia", "felix")),
++    ("olivia-2", Step::Search("felix", "olivia")),
++    ("felix-2", Step::Search("olivia", "felix")),
++    ("olivia-3", Step::Search("felix", "olivia")),
++    ("felix-3", Step::Search("olivia", "felix")),
++    ("olivia-4", Step::Search("felix", "olivia")),
++    ("felix-4", Step::Search("olivia", "felix")),
++    ("olivia-5", Step::Search("felix", "olivia")),
++    ("felix-5", Step::Search("olivia", "felix")),
++    ("olivia-6", Step::Search("felix", "olivia")),
++    ("felix-6", Step::Search("olivia", "felix")),
++    ("olivia-7", Step::Search("felix", "olivia")),
++    ("felix-7", Step::Search("olivia", "felix")),
++    ("olivia-8", Step::Search("felix", "olivia")),
++    ("felix-8", Step::Search("olivia", "felix")),
++    ("olivia-9", Step::Search("felix", "olivia")),
++    ("felix-9", Step::Search("olivia", "felix")),
++    ("olivia-10", Step::Search("felix", "olivia")),
++    ("felix-10", Step::Search("olivia", "felix")),
++    ("clear", Step::Search("felix", "")),
++];
++
++/// A search that leaves some rows shown, six updates with nothing
++/// changed, then the clear.
++pub(super) const PARTIAL_UPDATES: &[(&str, Step)] = &[
++    ("olivia", Step::Search("", "olivia")),
++    ("idle-1", Step::Idle),
++    ("idle-2", Step::Idle),
++    ("idle-3", Step::Idle),
++    ("idle-4", Step::Idle),
++    ("idle-5", Step::Idle),
++    ("idle-6", Step::Idle),
++    ("clear", Step::Search("olivia", "")),
++];
++
++/// A search that hides every row and one more update (after which C
++/// keeps the hidden page and main does not), then the messages page with
++/// its own allocations, an update, the orders page, the search clicked (the
++/// page step took the focus) and the clear.
++pub(super) const COMPETING: &[(&str, Step)] = &[
++    ("zqxjv", Step::Search("", "zqxjv")),
++    ("update", Step::Idle),
++    ("messages", Step::Page(MESSAGES_ITEM)),
++    ("messages-update", Step::Idle),
++    ("orders", Step::Page(ORDERS_ITEM)),
++    ("focus", Step::FocusSearch),
++    ("clear", Step::Search("zqxjv", "")),
++];
+diff --git a/crates/gui-bench-app/src/seqbench_steps_e602.rs b/crates/gui-bench-app/src/seqbench_steps_e602.rs
+new file mode 100644
+index 00000000..695354c2
+--- /dev/null
++++ b/crates/gui-bench-app/src/seqbench_steps_e602.rs
+@@ -0,0 +1,21 @@
++//! E602 (measurement only, never proposed): the one larger competing
++//! case. The search hides every row (the shrink) and an update follows,
++//! so C keeps the hidden page's text where main frees it; the order
++//! history (80 MiB) is then loaded and held across C's shrink trim,
++//! which runs at the fifth update after the shrink (E599 job 9,
++//! partial-updates: kept through idle-4, freed at idle-5), dropped, and
++//! the search cleared.
++
++use super::Step;
++
++/// The steps, each an update after what it names.
++pub(super) const COMPETING_LARGE: &[(&str, Step)] = &[
++    ("zqxjv", Step::Search("", "zqxjv")),
++    ("update", Step::Idle),
++    ("load", Step::LoadHistory),
++    ("load-update", Step::Idle),
++    ("hold", Step::Idle),
++    ("trim", Step::Idle),
++    ("drop", Step::DropHistory),
++    ("clear", Step::Search("zqxjv", "")),
++];
+diff --git a/crates/gui-bench-app/src/seqbench_tests.rs b/crates/gui-bench-app/src/seqbench_tests.rs
+new file mode 100644
+index 00000000..61f158eb
+--- /dev/null
++++ b/crates/gui-bench-app/src/seqbench_tests.rs
+@@ -0,0 +1,181 @@
++use super::{Part, SEQUENCES, Sequence, Texts};
++use crate::headless::by_class;
++
++pub(super) const ROWS: usize = 60;
++
++/// After each part: the part, the order rows shown and the texts.
++pub(super) fn trace(sequence: Sequence) -> Vec<(Option<Part>, usize, Texts)> {
++    let mut seen = Vec::new();
++    sequence.run(ROWS, &mut |part, probe| {
++        seen.push(probe.map_or((part, 0, Texts::default()), |p| (part, p.rows(), p.texts())));
++    });
++    seen
++}
++
++pub(super) fn named(name: &str) -> Sequence {
++    SEQUENCES
++        .into_iter()
++        .find(|s| s.name() == name)
++        .expect("a sequence")
++}
++
++/// The rows shown after the named step's update.
++pub(super) fn rows_after(seen: &[(Option<Part>, usize, Texts)], step: &'static str) -> usize {
++    seen.iter()
++        .find(|s| s.0 == Some(Part::Update(step)))
++        .expect("the step")
++        .1
++}
++
++#[test]
++fn every_sequence_marks_each_step_update_then_release_and_ends_in_a_teardown() {
++    for sequence in SEQUENCES {
++        // Given
++        let mut parts = Vec::new();
++
++        // When
++        sequence.run(ROWS, &mut |part, _| parts.push(part));
++
++        // Then
++        let mut expected = vec![None];
++        for &(name, _) in sequence.steps {
++            expected.extend([Some(Part::Update(name)), Some(Part::Release(name))]);
++        }
++        expected.push(Some(Part::Teardown));
++        assert_eq!(parts, expected, "{}", sequence.name());
++    }
++}
++
++#[test]
++fn searches_filter_the_rows_and_a_clear_shows_them_all_again() {
++    // When
++    let late = trace(named("late"));
++    let unrelated = trace(named("unrelated"));
++
++    // Then
++    assert_eq!(rows_after(&late, "z"), 0);
++    assert_eq!(rows_after(&late, "clear"), ROWS);
++    let olivia = rows_after(&unrelated, "olivia");
++    assert!(olivia > 0 && olivia < ROWS, "{olivia}");
++    assert_eq!(rows_after(&unrelated, "olivia-again"), olivia);
++}
++
++#[test]
++fn a_permanent_shrink_hides_every_row_through_its_idle_updates() {
++    // When
++    let seen = trace(named("permanent-shrink"));
++
++    // Then
++    for step in ["zqxjv", "idle-1", "idle-6"] {
++        assert_eq!(rows_after(&seen, step), 0, "{step}");
++    }
++}
++
++/// The texts after the named step's release.
++fn texts_after(seen: &[(Option<Part>, usize, Texts)], step: &'static str) -> Texts {
++    seen.iter()
++        .find(|s| s.0 == Some(Part::Release(step)))
++        .expect("the step's release")
++        .2
++}
++
++#[test]
++fn a_quiet_step_leaves_the_last_updates_text_work_so_it_ran_no_update() {
++    // When
++    let seen = trace(named("quiet-after-shrink"));
++
++    // Then: the search built a layout, and an update would have reset that
++    // count; with none, the counts and the cache stay as the search left them
++    let search = texts_after(&seen, "zqxjv");
++    assert!(search.built_shaped.0 > 0, "the search built no layout");
++    assert_eq!(texts_after(&seen, "quiet-3"), search);
++}
++
++#[test]
++fn the_stale_stamp_sequence_hides_every_row_after_its_renames_and_shows_them_again() {
++    // When
++    let seen = trace(named("stale-stamp"));
++
++    // Then
++    assert_eq!(rows_after(&seen, "rename-6"), ROWS);
++    assert_eq!(rows_after(&seen, "zqxjv"), 0);
++    assert_eq!(rows_after(&seen, "clear"), ROWS);
++}
++
++#[test]
++fn page_steps_leave_and_return_to_the_orders_page_shaping_the_messages() {
++    // When
++    let seen = trace(named("template"));
++
++    // Then
++    assert_eq!(rows_after(&seen, "messages"), 0);
++    let messages = seen
++        .iter()
++        .find(|s| s.0 == Some(Part::Update("messages")))
++        .expect("messages");
++    assert!(messages.2.built_shaped.1 > 0, "{:?}", messages.2);
++    assert_eq!(rows_after(&seen, "orders"), ROWS);
++}
++
++#[test]
++fn a_rename_marks_every_order_name() {
++    // Given
++    let mut marked = Vec::new();
++
++    // When
++    named("churn").run(ROWS, &mut |part, probe| {
++        if part == Some(Part::Update("rename-again")) {
++            let probe = probe.expect("the dashboard");
++            let doc = probe.mounted().document.borrow();
++            let names = by_class(&doc, "order-name");
++            marked = names
++                .iter()
++                .map(|&n| {
++                    doc.text(doc.children(n)[0])
++                        .expect("a name")
++                        .ends_with("!!")
++                })
++                .collect();
++        }
++    });
++
++    // Then
++    assert_eq!(marked.len(), ROWS);
++    assert!(marked.iter().all(|&m| m));
++}
++
++#[test]
++fn a_sequence_run_twice_in_one_thread_does_the_same_text_work() {
++    // When
++    let first = trace(named("unrelated"));
++    let second = trace(named("unrelated"));
++
++    // Then
++    assert_eq!(first, second);
++}
++
++#[test]
++fn the_frame_at_the_deadline_releases_the_hidden_page_after_a_shrink_or_a_later_update() {
++    for name in ["expiry-after-shrink", "expiry-after-update"] {
++        // When
++        let seen = trace(named(name));
++
++        // Then: the page's layouts go at the expiry, and nothing after it
++        let (quiet, expiry) = (texts_after(&seen, "quiet-1"), texts_after(&seen, "expiry"));
++        assert!(
++            quiet.kept.0 >= expiry.kept.0 + ROWS,
++            "{name}: {quiet:?} then {expiry:?}"
++        );
++        assert_eq!(texts_after(&seen, "quiet-2").kept, expiry.kept, "{name}");
++    }
++}
++
++#[test]
++fn a_clear_after_the_release_lays_the_page_out_again() {
++    // When
++    let seen = trace(named("resume-after-expiry"));
++
++    // Then
++    assert_eq!(rows_after(&seen, "clear"), ROWS);
++    assert!(texts_after(&seen, "clear").built_shaped.0 >= ROWS);
++}
+diff --git a/crates/gui-bench-app/src/tests.rs b/crates/gui-bench-app/src/tests.rs
+index 9a4645b6..ed8678d8 100644
+--- a/crates/gui-bench-app/src/tests.rs
++++ b/crates/gui-bench-app/src/tests.rs
+@@ -10,12 +10,21 @@ mod content_rows;
+ mod controls_behaviour;
+ mod data_colours;
+ mod data_colours_oracle;
++#[cfg(feature = "e562-bytes")]
++mod e562_bytes;
++mod e562_retention;
++mod e566_bounded;
++#[cfg(feature = "e562-bytes")]
++mod e566_calibrate;
++mod e578_bounded;
++mod e605_shrink;
+ mod filter_restyles;
+ mod filter_rows;
+ mod filter_work;
+ mod fixed_text;
+ mod foreign_holes;
+ mod gpu_compare_pixels;
++mod gpu_e562_retention_pixels;
+ mod gpu_filter_band_pixels;
+ mod hole_mount;
+ mod hole_pages;
+diff --git a/crates/gui-bench-app/src/tests/e562_bytes.rs b/crates/gui-bench-app/src/tests/e562_bytes.rs
+new file mode 100644
+index 00000000..278aec7f
+--- /dev/null
++++ b/crates/gui-bench-app/src/tests/e562_bytes.rs
+@@ -0,0 +1,123 @@
++//! E562 (private experiment, never proposed): the live heap bytes and
++//! text work after each step of a search and page sequence, counted by
++//! this test binary's allocator, for comparing main with the live
++//! window. What a step removes is released before the bytes are read, as
++//! `ElementsApp`'s idle reclaim releases it. `E562_ROWS` rows (1,000 by
++//! default). Run alone (`--test-threads 1`): the allocator counts every
++//! thread.
++#![allow(clippy::print_stdout)] // the lines are the evidence
++
++use std::alloc::System;
++
++use stats_alloc::{INSTRUMENTED_SYSTEM, StatsAlloc};
++use vapors_dom::Dom;
++
++use crate::app::Mounted;
++use crate::dashboard::MESSAGES_ITEM;
++use crate::headless::{by_class, centre_of, click, refresh, refresh_at, with_rows};
++use crate::microbench::{NARROW, edit, release, release_signals};
++
++#[global_allocator]
++static GLOBAL: &StatsAlloc<System> = &INSTRUMENTED_SYSTEM;
++
++/// The orders page's nav item.
++const ORDERS_ITEM: usize = 0;
++
++pub(super) fn rows() -> usize {
++    std::env::var("E562_ROWS").map_or(1_000, |r| r.parse().expect("E562_ROWS is a count"))
++}
++
++pub(super) fn live() -> i64 {
++    let stats = GLOBAL.stats();
++    let allocated = i64::try_from(stats.bytes_allocated).expect("fits");
++    allocated - i64::try_from(stats.bytes_deallocated).expect("fits")
++}
++
++/// Releases what the step removed, then prints its text work and the
++/// live heap.
++fn note(mounted: &Mounted, step: &str) {
++    let (built, shaped) = {
++        let doc = mounted.document.borrow();
++        (doc.text_layouts_built(), doc.texts_shaped())
++    };
++    release(mounted);
++    let shown = by_class(&mounted.document.borrow(), "order-row").len();
++    let estimated = mounted.document.borrow().texts_kept_bytes();
++    let (indirect_shapings, _) = mounted.document.borrow().texts_held_bytes();
++    let unheld = mounted.document.borrow().texts_unheld_bytes();
++    let live = live();
++    println!(
++        "E562B step={step} layouts_built={built} shaped={shaped} rows_shown={shown} live={live} kept_estimate={estimated} indirect_shaping_estimate={indirect_shapings} unheld_estimate={unheld}"
++    );
++}
++
++fn search(mounted: &Mounted, before: &str, text: &str, step: &str) {
++    edit(mounted, before, text);
++    note(mounted, step);
++}
++
++fn rename_every_row(mounted: &Mounted) {
++    let mut doc = mounted.document.borrow_mut();
++    for name in by_class(&doc, "order-name") {
++        let text = doc
++            .children(name)
++            .into_iter()
++            .next()
++            .expect("the name's text");
++        let old = doc.text(text).expect("a text node").to_owned();
++        doc.set_text(text, &format!("{old}!"));
++    }
++}
++
++fn searches(mounted: &Mounted) {
++    search(mounted, "", "z", "type");
++    search(mounted, "z", "", "clear");
++    search(mounted, "", "z", "type-again");
++    search(mounted, "z", "zq", "typed-on");
++    search(mounted, "zq", "zqx", "typed-on-2");
++    for n in 1..=3 {
++        refresh(mounted);
++        note(mounted, &format!("idle-{n}"));
++    }
++    search(mounted, "zqx", "", "clear-late");
++    search(mounted, "", "olivia", "olivia");
++    search(mounted, "olivia", "felix", "felix");
++    search(mounted, "felix", "olivia", "olivia-again");
++    search(mounted, "olivia", "", "clear-names");
++}
++
++fn edits_and_pages(mounted: &Mounted) {
++    rename_every_row(mounted);
++    refresh(mounted);
++    note(mounted, "churn");
++    refresh_at(mounted, NARROW);
++    note(mounted, "narrowed");
++    refresh(mounted);
++    note(mounted, "widened");
++    click(mounted, centre_of(mounted, "item", MESSAGES_ITEM));
++    note(mounted, "messages");
++    click(mounted, centre_of(mounted, "item", ORDERS_ITEM));
++    note(mounted, "orders-again");
++}
++
++#[test]
++fn e562_live_bytes_through_searches_edits_and_pages() {
++    // Given
++    release_signals();
++    let start = live();
++    let mounted = with_rows(rows());
++    mounted.document.borrow_mut().hold_freed(true);
++    vapors_signals::hold_disposed(true);
++    note(&mounted, "mount");
++    click(&mounted, centre_of(&mounted, "search-input", 0));
++    refresh(&mounted);
++    note(&mounted, "focus");
++
++    // When
++    searches(&mounted);
++    edits_and_pages(&mounted);
++
++    // Then
++    println!("E562B start live={start}");
++    assert!(live() > start, "E562: the dashboard holds nothing");
++}
+diff --git a/crates/gui-bench-app/src/tests/e562_retention.rs b/crates/gui-bench-app/src/tests/e562_retention.rs
+new file mode 100644
+index 00000000..0a42baf7
+--- /dev/null
++++ b/crates/gui-bench-app/src/tests/e562_retention.rs
+@@ -0,0 +1,117 @@
++//! E562 (private experiment, never proposed): text the search hides for
++//! one update is found again when it is cleared; text hidden longer, a
++//! new scale, a renamed row and another page shape as they do without
++//! the window. Counts only, at a page far smaller than the benchmark's.
++
++use vapors_elements::Viewport;
++
++use crate::app::Mounted;
++use crate::dashboard::{MESSAGES_ITEM, WINDOW};
++use crate::headless::{centre_of, click, refresh, with_rows};
++use crate::microbench::{edit, release, release_signals, rename_middle_row};
++
++const ROWS: usize = 60;
++
++/// The dashboard with the search focused, removed rows held as
++/// `ElementsApp` holds them.
++fn searched() -> Mounted {
++    release_signals();
++    let mounted = with_rows(ROWS);
++    mounted.document.borrow_mut().hold_freed(true);
++    vapors_signals::hold_disposed(true);
++    click(&mounted, centre_of(&mounted, "search-input", 0));
++    refresh(&mounted);
++    mounted
++}
++
++/// Each released, as the idle reclaim releases what a key removed.
++fn keys(mounted: &Mounted, steps: &[(&str, &str)]) {
++    for &(before, text) in steps {
++        edit(mounted, before, text);
++        release(mounted);
++    }
++}
++
++/// (layouts built, runs shaped) by the last update.
++fn texts(mounted: &Mounted) -> (usize, usize) {
++    let doc = mounted.document.borrow();
++    (doc.text_layouts_built(), doc.texts_shaped())
++}
++
++#[test]
++fn a_search_cleared_at_the_next_update_lays_out_no_text() {
++    // Given
++    let mounted = searched();
++    keys(&mounted, &[("", "z")]);
++
++    // When
++    edit(&mounted, "z", "");
++
++    // Then
++    assert_eq!(texts(&mounted), (0, 0));
++}
++
++// E566 (B): a clear after more keys is held to laying out no text under
++// the cap, in e566_bounded.rs, replacing E562's one-update window test.
++
++#[test]
++fn a_clear_at_a_new_scale_shapes_every_row_again() {
++    // Given
++    let mounted = searched();
++    keys(&mounted, &[("", "z")]);
++    let edit_text = vapors_elements::TextEdit {
++        before: "z".into(),
++        text: String::new(),
++        selection: (0, 0),
++        composing: None,
++    };
++    vapors_elements::Document::text_edited(&mounted.document, &edit_text).expect("edits");
++
++    // When
++    let viewport = Viewport {
++        width: WINDOW.0,
++        height: WINDOW.1,
++        scale: 2.0,
++    };
++    mounted
++        .document
++        .borrow_mut()
++        .update(viewport)
++        .expect("lays out");
++
++    // Then: the scale is in every shaping's key
++    assert!(texts(&mounted).1 >= ROWS, "{:?}", texts(&mounted));
++}
++
++#[test]
++fn a_row_renamed_after_a_clear_shapes_its_one_new_name() {
++    // Given
++    let mounted = searched();
++    keys(&mounted, &[("", "z")]);
++    edit(&mounted, "z", "");
++
++    // When
++    rename_middle_row(&mounted);
++    refresh(&mounted);
++
++    // Then
++    assert_eq!(texts(&mounted).1, 1);
++}
++
++/// (layouts, shapings) of the Messages page's first update, after `before`.
++fn messages_after(before: &[(&str, &str)]) -> (usize, usize) {
++    let mounted = searched();
++    keys(&mounted, before);
++    click(&mounted, centre_of(&mounted, "item", MESSAGES_ITEM));
++    texts(&mounted)
++}
++
++#[test]
++fn the_messages_page_after_a_search_lays_out_what_it_does_without_one() {
++    // Given, When
++    let after_search = messages_after(&[("", "z")]);
++    let without = messages_after(&[]);
++
++    // Then
++    assert_eq!(after_search, without);
++}
+diff --git a/crates/gui-bench-app/src/tests/e566_bounded.rs b/crates/gui-bench-app/src/tests/e566_bounded.rs
+new file mode 100644
+index 00000000..97669060
+--- /dev/null
++++ b/crates/gui-bench-app/src/tests/e566_bounded.rs
+@@ -0,0 +1,139 @@
++//! E566 (private trial, never proposed): with the text cache's unheld
++//! bytes capped, text hidden for several updates is found again while
++//! under the cap, and a shrunk page's or a churned page's text goes
++//! down to the cap. Counts and estimated bytes only, at a page far
++//! smaller than the benchmark's.
++
++use crate::app::Mounted;
++use crate::dashboard::MESSAGES_ITEM;
++use crate::headless::{centre_of, click, refresh, with_rows};
++use crate::microbench::{edit, release, release_signals};
++use crate::microbench_e562::rename_every_row;
++
++const ROWS: usize = 60;
++
++/// The dashboard of `rows` rows with the search focused, removed rows
++/// held as `ElementsApp` holds them; the text cache capped at `cap`
++/// when given.
++fn searched(rows: usize, cap: Option<usize>) -> Mounted {
++    release_signals();
++    let mounted = with_rows(rows);
++    if let Some(cap) = cap {
++        // the cap on the maps that hold the page's text, from the next update
++        mounted.document.borrow_mut().cap_texts(cap);
++    }
++    mounted.document.borrow_mut().hold_freed(true);
++    vapors_signals::hold_disposed(true);
++    click(&mounted, centre_of(&mounted, "search-input", 0));
++    refresh(&mounted);
++    mounted
++}
++
++/// Each released, as the idle reclaim releases what a key removed.
++fn keys(mounted: &Mounted, steps: &[(&str, &str)]) {
++    for &(before, text) in steps {
++        edit(mounted, before, text);
++        release(mounted);
++    }
++}
++
++/// (layouts built, runs shaped) by the last update.
++fn texts(mounted: &Mounted) -> (usize, usize) {
++    let doc = mounted.document.borrow();
++    (doc.text_layouts_built(), doc.texts_shaped())
++}
++
++fn kept_bytes(mounted: &Mounted) -> usize {
++    mounted.document.borrow().texts_kept_bytes()
++}
++
++/// The estimated bytes the paint does not hold, which the cap bounds.
++fn unheld_bytes(mounted: &Mounted) -> usize {
++    mounted.document.borrow().texts_unheld_bytes()
++}
++
++#[test]
++fn a_search_cleared_after_three_keys_lays_out_no_text_under_the_cap() {
++    // Given
++    let mounted = searched(ROWS, None);
++    keys(&mounted, &[("", "z"), ("z", "zq"), ("zq", "zqx")]);
++
++    // When
++    edit(&mounted, "zqx", "");
++
++    // Then
++    assert_eq!(texts(&mounted), (0, 0));
++}
++
++#[test]
++fn a_search_returned_to_after_another_shapes_nothing_under_the_cap() {
++    // Given
++    let mounted = searched(ROWS, None);
++    keys(&mounted, &[("", "olivia"), ("olivia", "felix")]);
++
++    // When
++    edit(&mounted, "felix", "olivia");
++
++    // Then
++    assert_eq!(texts(&mounted).1, 0);
++}
++
++#[test]
++fn a_page_shrunk_by_a_search_keeps_no_more_than_the_cap_after_one_more_update() {
++    // Given: a cap of a quarter of the page's text, and what an empty page keeps unheld
++    let full = kept_bytes(&searched(ROWS, None));
++    let empty = unheld_bytes(&searched(0, None));
++    let cap = full / 4;
++    let mounted = searched(ROWS, Some(cap));
++    keys(&mounted, &[("", "z")]);
++
++    // When
++    refresh(&mounted);
++
++    // Then: the cap bounds every byte the paint does not hold
++    let unheld = unheld_bytes(&mounted);
++    assert!(
++        unheld <= cap + empty,
++        "{unheld} unheld bytes kept, over {cap} + {empty}"
++    );
++}
++
++#[test]
++fn a_page_whose_names_change_every_update_keeps_its_text_within_the_cap() {
++    // Given
++    let full = kept_bytes(&searched(ROWS, None));
++    let cap = full / 4;
++    let mounted = searched(ROWS, Some(cap));
++
++    for update in 0..6 {
++        // When
++        rename_every_row(&mounted);
++        refresh(&mounted);
++        release(&mounted);
++
++        // Then: the cap and what this update and the last asked for, under the page's text
++        let unheld = unheld_bytes(&mounted);
++        assert!(
++            unheld <= cap + full,
++            "update {update}: {unheld} unheld bytes, over {cap} + {full}"
++        );
++    }
++}
++
++#[test]
++fn the_messages_page_after_three_searches_lays_out_what_it_does_after_none() {
++    // Given
++    let after_searches = searched(ROWS, None);
++    keys(&after_searches, &[("", "z"), ("z", "zq"), ("zq", "")]);
++    let without = searched(ROWS, None);
++
++    // When
++    click(
++        &after_searches,
++        centre_of(&after_searches, "item", MESSAGES_ITEM),
++    );
++    click(&without, centre_of(&without, "item", MESSAGES_ITEM));
++
++    // Then
++    assert_eq!(texts(&after_searches), texts(&without));
++}
+diff --git a/crates/gui-bench-app/src/tests/e566_calibrate.rs b/crates/gui-bench-app/src/tests/e566_calibrate.rs
+new file mode 100644
+index 00000000..89c53d1d
+--- /dev/null
++++ b/crates/gui-bench-app/src/tests/e566_calibrate.rs
+@@ -0,0 +1,176 @@
++//! E566 (private trial, never proposed): the heap bytes a shaping and a
++//! layout of a run hold, by the run's length, counted by this test
++//! binary's allocator (`e562_bytes.rs`), to set the text cache's
++//! per-entry estimate; and, on the dashboard, the estimate held against
++//! the bytes freed when the cache is emptied with no row shown (held
++//! entries, the page's own text, stay alive in the paint and are
++//! reported apart). Run
++//! alone (`--test-threads 1`): the allocator counts every thread.
++#![allow(clippy::print_stdout)] // the lines are the evidence
++
++use vapors_text::parley::BaseDirection;
++use vapors_text::{Align, Family, Shaped, Style};
++
++use super::e562_bytes::live;
++use crate::headless::{centre_of, click, refresh, with_rows};
++use crate::microbench::{edit, release, release_signals};
++
++const RUNS: usize = 200;
++
++/// `RUNS` distinct texts of `len` bytes, words of five letters.
++fn texts(len: usize) -> Vec<String> {
++    (0..RUNS)
++        .map(|n| {
++            let word = format!("{n:05} ");
++            word.repeat(len / word.len() + 1)[..len].to_owned()
++        })
++        .collect()
++}
++
++#[test]
++fn e566_heap_bytes_of_a_shaping_and_a_layout_by_length() {
++    // the bench's fonts, which the dashboard lays out with (Geist is not compiled in here)
++    let mut fonts = crate::fonts::system();
++    let style = Style::new(Family::SansSerif, 14.0);
++    // warm-up: the font system's and parley's one-time allocations, outside every count
++    for text in texts(100) {
++        drop(
++            Shaped::new(&mut fonts, &text, &style, &[], 1.0, BaseDirection::Ltr)
++                .lay_out(None, Align::Start),
++        );
++    }
++    for len in [4, 16, 64, 256] {
++        let texts = texts(len);
++        let start = live();
++        let shaped: Vec<_> = (texts.iter())
++            .map(|t| Shaped::new(&mut fonts, t, &style, &[], 1.0, BaseDirection::Ltr))
++            .collect();
++        let after_shaping = live();
++        let laid: Vec<_> = shaped
++            .iter()
++            .map(|s| s.lay_out(None, Align::Start))
++            .collect();
++        let after_layout = live();
++        let per = |bytes: i64| bytes / i64::try_from(RUNS).expect("fits");
++        println!(
++            "E566C len={len} shaping_bytes={} layout_bytes={}",
++            per(after_shaping - start),
++            per(after_layout - after_shaping)
++        );
++        drop((laid, shaped));
++    }
++}
++
++#[test]
++fn e566_the_estimate_against_the_bytes_freed_by_emptying_the_cache() {
++    // the rows' text unheld (no row shown, each removed row released), then the cache emptied
++    release_signals();
++    let rows = super::e562_bytes::rows();
++    let mounted = with_rows(rows);
++    mounted.document.borrow_mut().hold_freed(true);
++    vapors_signals::hold_disposed(true);
++    click(&mounted, centre_of(&mounted, "search-input", 0));
++    refresh(&mounted);
++    edit(&mounted, "", "z");
++    release(&mounted);
++    let estimated = mounted.document.borrow().texts_kept_bytes();
++    let (indirect, paint_held) = mounted.document.borrow().texts_held_bytes();
++    let before = live();
++    mounted.document.borrow_mut().forget_texts();
++    let freed = before - live();
++    // emptying frees every entry and every shaping; the layouts the paint holds stay
++    println!(
++        "E566E rows={rows} estimated={estimated} estimated_paint_held_layouts={paint_held} estimated_indirect_shapings={indirect} expected_freed={} freed={freed}",
++        estimated - paint_held
++    );
++}
++
++/// E566T: each sequence at each cap, per part: the estimated bytes the
++/// paint does not hold (shapings held through unheld layouts included,
++/// and shown apart), and each map's most unheld bytes just before a trim
++/// and most left just after one within the part.
++#[test]
++fn e566_unheld_bytes_and_trim_peaks_per_sequence() {
++    let rows = super::e562_bytes::rows();
++    for (cap_label, cap) in [("64M", 64 << 20), ("16M", 16 << 20)] {
++        // E599: one cap and one sequence per process, so the process's
++        // resident bytes after each part are that sequence's
++        if std::env::var("E599_CAP").is_ok_and(|only| only != cap_label) {
++            continue;
++        }
++        for sequence in crate::seqbench::SEQUENCES {
++            if std::env::var("E599_SEQ").is_ok_and(|only| only != sequence.name()) {
++                continue;
++            }
++            sequence.run(rows, &mut |part, probe| {
++                trim_line(cap_label, cap, sequence.name(), part, probe);
++            });
++        }
++    }
++}
++
++fn trim_line(
++    cap_label: &str,
++    cap: usize,
++    sequence: &str,
++    part: Option<crate::seqbench::Part>,
++    probe: Option<crate::seqbench::Probe>,
++) {
++    let Some(probe) = probe else { return };
++    let peaks = probe.take_trim_peaks();
++    let Some(part) = part else {
++        // the mount's trims are not the sequence's; the cap holds from here
++        probe.mounted().document.borrow_mut().cap_texts(cap);
++        return;
++    };
++    let texts = probe.texts();
++    println!(
++        "E566T cap={cap_label} sequence={sequence} part={part:?} unheld={} indirect_shapings={} live={} layouts_before_trim={} layouts_after_trim={} shapes_before_trim={} shapes_after_trim={} hidden={} rss_kib={} minflt={} anon_huge_kib={}",
++        texts.unheld_bytes,
++        texts.indirect_shaping_bytes,
++        live(),
++        peaks[0].0,
++        peaks[0].1,
++        peaks[1].0,
++        peaks[1].1,
++        probe.mounted().document.borrow().hidden_text_kept(),
++        resident_kib(),
++        minor_faults(),
++        anon_huge_kib()
++    );
++}
++
++/// E602: this process's minor page faults so far: pages it touched for
++/// the first time (fresh memory), where memory it reuses makes none. One
++/// fault can map a whole huge page (`anon_huge_kib`).
++fn minor_faults() -> u64 {
++    let stat = std::fs::read_to_string("/proc/self/stat").expect("/proc/self/stat");
++    // the fields after the command name, which ends at the last ')': state is the first, minflt the eighth
++    let (_, fields) = stat.rsplit_once(')').expect("a ')' in /proc/self/stat");
++    fields
++        .split_whitespace()
++        .nth(7)
++        .and_then(|faults| faults.parse().ok())
++        .unwrap_or_else(|| panic!("E602: no minflt field in /proc/self/stat: {stat}"))
++}
++
++/// E602: this process's anonymous memory in huge pages now, in KiB.
++fn anon_huge_kib() -> u64 {
++    let rollup =
++        std::fs::read_to_string("/proc/self/smaps_rollup").expect("/proc/self/smaps_rollup");
++    kib_field(&rollup, "AnonHugePages:", "/proc/self/smaps_rollup")
++}
++
++fn kib_field(text: &str, name: &str, source: &str) -> u64 {
++    text.lines()
++        .find(|line| line.starts_with(name))
++        .and_then(|line| line.split_whitespace().nth(1))
++        .and_then(|kib| kib.parse().ok())
++        .unwrap_or_else(|| panic!("E602: no {name} line in kB in {source}"))
++}
++
++/// E599: this process's resident bytes now (`VmRSS`), in KiB.
++fn resident_kib() -> u64 {
++    let status = std::fs::read_to_string("/proc/self/status").expect("/proc/self/status");
++    kib_field(&status, "VmRSS:", "/proc/self/status")
++}
+diff --git a/crates/gui-bench-app/src/tests/e578_bounded.rs b/crates/gui-bench-app/src/tests/e578_bounded.rs
+new file mode 100644
+index 00000000..97422c39
+--- /dev/null
++++ b/crates/gui-bench-app/src/tests/e578_bounded.rs
+@@ -0,0 +1,98 @@
++//! E578 (private trial, never proposed): text a shrink hid is found again
++//! through searches of up to four keys, and freed at the start of the
++//! fourth update after the one that first sees the shrink, with no trim
++//! before it; a page
++//! returned to lays out nothing. Counts and estimated bytes only, at a
++//! page far smaller than the benchmark's.
++
++use crate::app::Mounted;
++use crate::dashboard::MESSAGES_ITEM;
++use crate::headless::{centre_of, click, refresh, with_rows};
++use crate::microbench::{edit, release, release_signals};
++
++const ROWS: usize = 60;
++const ORDERS_ITEM: usize = 0;
++
++/// The dashboard of `rows` rows with the search focused, removed rows
++/// held as `ElementsApp` holds them.
++fn searched(rows: usize) -> Mounted {
++    release_signals();
++    let mounted = with_rows(rows);
++    mounted.document.borrow_mut().hold_freed(true);
++    vapors_signals::hold_disposed(true);
++    click(&mounted, centre_of(&mounted, "search-input", 0));
++    refresh(&mounted);
++    mounted
++}
++
++/// Each released, as the idle reclaim releases what a key removed.
++fn keys(mounted: &Mounted, steps: &[(&str, &str)]) {
++    for &(before, text) in steps {
++        edit(mounted, before, text);
++        release(mounted);
++    }
++}
++
++/// (layouts built, runs shaped) by the last update.
++fn texts(mounted: &Mounted) -> (usize, usize) {
++    let doc = mounted.document.borrow();
++    (doc.text_layouts_built(), doc.texts_shaped())
++}
++
++/// The estimated bytes the paint does not hold.
++fn unheld_bytes(mounted: &Mounted) -> usize {
++    mounted.document.borrow().texts_unheld_bytes()
++}
++
++/// The shrink is first seen at the second key's update (s); the clear
++/// after the fourth key is s + 3, the last before the shrink trim at
++/// s + GRACE.
++const FOUR_KEYS: [(&str, &str); 4] = [("", "z"), ("z", "zq"), ("zq", "zqx"), ("zqx", "zqxj")];
++
++#[test]
++fn a_search_cleared_after_four_keys_lays_out_no_text() {
++    // Given
++    let mounted = searched(ROWS);
++    keys(&mounted, &FOUR_KEYS);
++
++    // When
++    edit(&mounted, "zqxj", "");
++
++    // Then
++    assert_eq!(texts(&mounted), (0, 0));
++}
++
++#[test]
++fn a_page_shrunk_for_good_keeps_no_hidden_rows_text_five_updates_after() {
++    // Given: what a page with no rows keeps unheld, and a search that hides every row
++    let empty = unheld_bytes(&searched(0));
++    let mounted = searched(ROWS);
++    keys(&mounted, &[("", "zqxjv")]);
++
++    // When: the update that sees the shrink, then four more with nothing changed
++    for _ in 0..5 {
++        refresh(&mounted);
++    }
++
++    // Then: no more unheld text than the empty page's and the search's
++    let unheld = unheld_bytes(&mounted);
++    assert!(
++        unheld <= empty * 2,
++        "{unheld} unheld bytes, over 2 x {empty}"
++    );
++}
++
++#[test]
++fn the_orders_page_returned_to_from_messages_lays_out_no_text() {
++    // Given
++    let mounted = searched(ROWS);
++    click(&mounted, centre_of(&mounted, "item", MESSAGES_ITEM));
++    click(&mounted, centre_of(&mounted, "item", ORDERS_ITEM));
++    click(&mounted, centre_of(&mounted, "item", MESSAGES_ITEM));
++
++    // When
++    click(&mounted, centre_of(&mounted, "item", ORDERS_ITEM));
++
++    // Then
++    assert_eq!(texts(&mounted), (0, 0));
++}
+diff --git a/crates/gui-bench-app/src/tests/e605_shrink.rs b/crates/gui-bench-app/src/tests/e605_shrink.rs
+new file mode 100644
+index 00000000..ef4ef93a
+--- /dev/null
++++ b/crates/gui-bench-app/src/tests/e605_shrink.rs
+@@ -0,0 +1,59 @@
++//! E605 (private trial, never proposed): the update whose paint hides
++//! the page trims its text to a quarter of the cap before it returns, so
++//! nothing the app allocates next comes before the trim. Estimated bytes
++//! only, at a page far smaller than the benchmark's, with a cap scaled
++//! down to it.
++
++use crate::app::Mounted;
++use crate::headless::{by_class, centre_of, click, refresh, with_rows};
++use crate::microbench::{edit, release_signals};
++
++const ROWS: usize = 60;
++/// Under the 60-row page's hidden text (about 1.8 MB), so a quarter of
++/// it is a trim the page can show.
++const CAP: usize = 1 << 20;
++
++/// The dashboard with the search focused and the cap at `CAP`.
++fn capped() -> Mounted {
++    release_signals();
++    let mounted = with_rows(ROWS);
++    click(&mounted, centre_of(&mounted, "search-input", 0));
++    refresh(&mounted);
++    mounted.document.borrow_mut().cap_texts(CAP);
++    refresh(&mounted);
++    mounted
++}
++
++#[test]
++fn the_search_that_hides_every_row_returns_with_the_hidden_text_trimmed_to_a_quarter_of_the_cap() {
++    // Given
++    let mounted = capped();
++
++    // When
++    edit(&mounted, "", "zqxjv");
++
++    // Then
++    let unheld = mounted.document.borrow().texts_unheld_bytes();
++    assert!(unheld <= CAP / 4, "{unheld} unheld after the hiding update");
++}
++
++#[test]
++fn a_partial_shrink_trims_the_hidden_text_and_the_next_update_rebuilds_none_of_the_shown_rows() {
++    // Given
++    let mounted = capped();
++    edit(&mounted, "", "olivia");
++    let shown = by_class(&mounted.document.borrow(), "order-row").len();
++    assert!(shown > 0 && shown < ROWS / 2, "{shown} rows shown");
++    let unheld = mounted.document.borrow().texts_unheld_bytes();
++    assert!(
++        unheld <= CAP / 4,
++        "{unheld} unheld: the partial shrink did not trim"
++    );
++
++    // When
++    refresh(&mounted);
++
++    // Then
++    let doc = mounted.document.borrow();
++    assert_eq!((doc.text_layouts_built(), doc.texts_shaped()), (0, 0));
++}
+diff --git a/crates/gui-bench-app/src/tests/gpu_e562_retention_pixels.rs b/crates/gui-bench-app/src/tests/gpu_e562_retention_pixels.rs
+new file mode 100644
+index 00000000..31a5c8c9
+--- /dev/null
++++ b/crates/gui-bench-app/src/tests/gpu_e562_retention_pixels.rs
+@@ -0,0 +1,99 @@
++//! E562 (private experiment, never proposed): a search cleared at the
++//! next update draws what a full draw of the same state draws, its rows'
++//! text laid out from the text cache's kept layouts.
++
++use vapors_app::ElementsApp;
++use vapors_gpu_harness::{Gpu, gpu, read_rgba8};
++use vapors_platform::{App, Frame, Instant};
++
++use crate::app::Mounted;
++use crate::headless::{centre_of, click, refresh, with_rows};
++use crate::microbench::{release, release_signals};
++
++const ROWS: usize = 120;
++const SIZE: (u32, u32) = (1280, 800);
++
++fn draw(app: &mut ElementsApp, gpu: &Gpu) -> Vec<u8> {
++    let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
++        label: Some("e562 target"),
++        size: wgpu::Extent3d {
++            width: SIZE.0,
++            height: SIZE.1,
++            depth_or_array_layers: 1,
++        },
++        mip_level_count: 1,
++        sample_count: 1,
++        dimension: wgpu::TextureDimension::D2,
++        format: wgpu::TextureFormat::Rgba8Unorm,
++        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
++            | wgpu::TextureUsages::COPY_SRC
++            | wgpu::TextureUsages::COPY_DST,
++        view_formats: &[],
++    });
++    let (adapter, device, queue) = (&gpu.adapter, &gpu.device, &gpu.queue);
++    app.frame(&Frame {
++        adapter,
++        device,
++        queue,
++        texture: &texture,
++        index: 0,
++        scale_factor: 1.,
++        now: Instant::now(),
++        resumed: false,
++    });
++    assert_eq!(
++        app.failure().get(),
++        None,
++        "the frame failed; its message names the cause"
++    );
++    read_rgba8(device, queue, &texture)
++}
++
++/// The search's text changed from `before` to `text`, laid out by the
++/// next frame only, as in the app: one update per key.
++fn key(mounted: &Mounted, before: &str, text: &str) {
++    let edit = vapors_elements::TextEdit {
++        before: before.into(),
++        text: text.into(),
++        selection: (text.len(), text.len()),
++        composing: None,
++    };
++    vapors_elements::Document::text_edited(&mounted.document, &edit)
++        .expect("the search takes the edit");
++}
++
++fn searched() -> Mounted {
++    release_signals();
++    let mounted = with_rows(ROWS);
++    mounted.document.borrow_mut().hold_freed(true);
++    vapors_signals::hold_disposed(true);
++    click(&mounted, centre_of(&mounted, "search-input", 0));
++    refresh(&mounted);
++    mounted
++}
++
++#[test]
++fn gpu_a_search_cleared_at_the_next_update_draws_as_a_full_draw() {
++    // Given: drawn, then `z` typed, released and drawn
++    let gpu = gpu();
++    let mounted = searched();
++    let mut app = ElementsApp::new(mounted.document.clone());
++    draw(&mut app, &gpu);
++    key(&mounted, "", "z");
++    draw(&mut app, &gpu);
++    release(&mounted);
++
++    // When
++    key(&mounted, "z", "");
++    let after = draw(&mut app, &gpu);
++
++    // Then: laid out from kept text, and as a full draw
++    let texts = {
++        let doc = mounted.document.borrow();
++        (doc.text_layouts_built(), doc.texts_shaped())
++    };
++    assert_eq!(texts, (0, 0), "the cleared frame laid out text again");
++    mounted.document.borrow_mut().forget_kept();
++    let full = draw(&mut ElementsApp::new(mounted.document.clone()), &gpu);
++    assert!(after == full, "the cleared frame differs from a full draw");
++}
+diff --git a/crates/perf/src/microbench_main.rs b/crates/perf/src/microbench_main.rs
+index 7ca81ad2..60932703 100644
+--- a/crates/perf/src/microbench_main.rs
++++ b/crates/perf/src/microbench_main.rs
+@@ -16,6 +16,9 @@ use vapors_perf::microbench_run::measure;
+ /// other run's work is compared with (`microbench_run::measure`).
+ const WARMUP: usize = 2;
+ 
++#[path = "seqbench_run.rs"]
++mod seqbench_run;
++
+ fn main() {
+     if let Err(error) = run() {
+         eprintln!("FAIL microbench: {error}");
+@@ -27,9 +30,47 @@ fn run() -> Result<(), String> {
+     judged_build(BUILT)?;
+     let (orders, runs) = arguments(std::env::args().skip(1))?;
+     let mut counter = checked_counter()?;
++    // E566 (measurement only, never proposed): SEQ_ONLY=<name> runs that whole sequence instead
++    if let Ok(name) = std::env::var("SEQ_ONLY") {
++        seqbench_run::run(&mut counter, &name, orders, runs)?;
++        println!("memory sequence={name} {}", memory());
++        return Ok(());
++    }
++    // E559 (profiling only, never proposed): MICROBENCH_ONLY=<name> runs
++    // that scenario alone, so a profile holds one scenario's updates.
++    let only = std::env::var("MICROBENCH_ONLY").ok();
+     for scenario in Scenario::ALL {
++        if only.as_deref().is_some_and(|name| name != scenario.name()) {
++            continue;
++        }
+         let measured = measure(&mut counter, (scenario, orders), (WARMUP, runs))?;
+         println!("{}", line(&measured)?);
++        // E562 (measurement only): one more run, not counted, for its text work
++        let (layouts, shaped) = scenario.prepare(orders).act().texts();
++        println!(
++            "texts scenario={} text_layouts={layouts} texts_shaped={shaped}",
++            scenario.name()
++        );
++        println!("memory scenario={} {}", scenario.name(), memory());
+     }
+     Ok(())
+ }
++
++/// E531 (measurement only): the process's peak and current resident size
++/// after a scenario, from `/proc/self/status`.
++fn memory() -> String {
++    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
++    let field = |name: &str| {
++        status
++            .lines()
++            .find_map(|l| l.strip_prefix(name))
++            .map_or("unread".to_owned(), |v| {
++                v.trim().trim_end_matches(" kB").to_owned()
++            })
++    };
++    format!(
++        "vmhwm_kib={} vmrss_kib={}",
++        field("VmHWM:"),
++        field("VmRSS:")
++    )
++}
+diff --git a/crates/perf/src/seqbench_run.rs b/crates/perf/src/seqbench_run.rs
+new file mode 100644
+index 00000000..4a0386f2
+--- /dev/null
++++ b/crates/perf/src/seqbench_run.rs
+@@ -0,0 +1,135 @@
++//! E566 (measurement only, never proposed): `SEQ_ONLY=<name>
++//! vapors-microbench <orders> <runs>` runs that whole sequence
++//! (`vapors_gui_bench_app::seqbench`) [`WARMUP`] times unkept and
++//! `<runs>` times kept, each part's instructions counted; prints each
++//! part's median and text work, the median total with and without the
++//! teardown, and the update or release with the largest median (the
++//! teardown left out, as it is reported on its own). Refuses runs whose
++//! text work differs from the first.
++
++use vapors_gui_bench_app::seqbench::{Part, SEQUENCES, Sequence, Texts};
++use vapors_perf::instructions::InstructionCounter;
++
++const WARMUP: usize = 2;
++
++/// One run: each part, its instructions and the texts read after it.
++type Run = Vec<(Part, u64, Texts)>;
++
++pub fn run(
++    counter: &mut InstructionCounter,
++    name: &str,
++    orders: usize,
++    runs: usize,
++) -> Result<(), String> {
++    let sequence = SEQUENCES
++        .into_iter()
++        .find(|s| s.name() == name)
++        .ok_or_else(|| {
++            format!("SEQ_ONLY={name} names no sequence. Fix: one of the names in seqbench.rs")
++        })?;
++    let first = once(counter, sequence, orders)?;
++    let mut kept = Vec::with_capacity(runs);
++    for at in 1..WARMUP + runs {
++        let run = once(counter, sequence, orders)?;
++        same_texts(&first, &run, at)?;
++        if at >= WARMUP {
++            kept.push(run);
++        }
++    }
++    print(name, orders, &first, &kept);
++    Ok(())
++}
++
++fn once(
++    counter: &mut InstructionCounter,
++    sequence: Sequence,
++    orders: usize,
++) -> Result<Run, String> {
++    let mut parts = Vec::new();
++    let mut failed = None;
++    let mut before = counter.read()?;
++    sequence.run(orders, &mut |part, probe| {
++        let now = counter.read();
++        // read after the count: the probe's reads lie outside every part
++        let texts = probe.map_or_else(Texts::default, |p| p.texts());
++        match (now, part) {
++            (Ok(now), Some(part)) => parts.push((part, now - before, texts)),
++            (Ok(_), None) => {}
++            (Err(e), _) => failed = Some(e),
++        }
++        // the texts read and this push lie outside every part: read again to start the next
++        match counter.read() {
++            Ok(now) => before = now,
++            Err(e) => failed = Some(e),
++        }
++    });
++    failed.map_or(Ok(parts), Err)
++}
++
++fn same_texts(first: &Run, run: &Run, at: usize) -> Result<(), String> {
++    let texts = |r: &Run| r.iter().map(|&(p, _, t)| (p, t)).collect::<Vec<_>>();
++    if texts(first) == texts(run) {
++        return Ok(());
++    }
++    Err(format!(
++        "run {at} did other text work than run 0: {:?} against {:?}",
++        texts(run),
++        texts(first)
++    ))
++}
++
++fn median(mut values: Vec<u64>) -> u64 {
++    values.sort_unstable();
++    values[values.len() / 2]
++}
++
++fn label(part: Part) -> String {
++    match part {
++        Part::Update(name) => format!("update:{name}"),
++        Part::Release(name) => format!("release:{name}"),
++        Part::Teardown => "teardown".into(),
++    }
++}
++
++fn print(name: &str, orders: usize, first: &Run, kept: &[Run]) {
++    let mut worst = (String::new(), 0);
++    for (i, &(part, _, t)) in first.iter().enumerate() {
++        let m = median(kept.iter().map(|r| r[i].1).collect());
++        if m > worst.1 && part != Part::Teardown {
++            worst = (label(part), m);
++        }
++        println!(
++            "seq sequence={name} part={} instructions_median={m} built={} shaped={} kept_layouts={} kept_shapes={} indirect_shaping_bytes={} unheld_bytes={}",
++            label(part),
++            t.built_shaped.0,
++            t.built_shaped.1,
++            t.kept.0,
++            t.kept.1,
++            t.indirect_shaping_bytes,
++            t.unheld_bytes
++        );
++    }
++    let held = first
++        .iter()
++        .map(|p| p.2.indirect_shaping_bytes)
++        .max()
++        .unwrap_or(0);
++    println!("indirectshapings sequence={name} max_estimated_bytes={held}");
++    let total = median(kept.iter().map(|r| r.iter().map(|p| p.1).sum()).collect());
++    let without = median(
++        kept.iter()
++            .map(|r| {
++                r.iter()
++                    .filter(|p| p.0 != Part::Teardown)
++                    .map(|p| p.1)
++                    .sum()
++            })
++            .collect(),
++    );
++    println!(
++        "seqtotal sequence={name} orders={orders} runs={} total_median={total} no_teardown_median={without} worst_step_part={} worst_step_median={}",
++        kept.len(),
++        worst.0,
++        worst.1
++    );
++}
+diff --git a/crates/perf/tests/global_allocator_confined.rs b/crates/perf/tests/global_allocator_confined.rs
+index 9e636299..cc181290 100644
+--- a/crates/perf/tests/global_allocator_confined.rs
++++ b/crates/perf/tests/global_allocator_confined.rs
+@@ -7,7 +7,18 @@ use std::path::{Path, PathBuf};
+ 
+ /// The files allowed to set the global allocator, from `crates/`.
+ /// This file names it too, to look for it.
+-const ALLOWED: [&str; 3] = [
++/// Relaxed for E562 (measurement only, never proposed): the live-bytes
++/// test sets one behind the `e562-bytes` feature, which no timed build
++/// enables; it goes with the experiment's branch.
++/// Relaxed again for E605 (measurement only, never proposed, never
++/// ported): the `e605_bytes` example sets one so the live bytes are
++/// counted on the process's main thread, in glibc's main arena as in
++/// the app, which the libtest thread of the test above is not (E602);
++/// it builds only with `e562-bytes`. Retired with the experiment's
++/// harness commit, which no port carries.
++const ALLOWED: [&str; 5] = [
++    "gui-bench-app/examples/e605_bytes.rs",
++    "gui-bench-app/src/tests/e562_bytes.rs",
+     "perf/src/memory_main.rs",
+     "perf/tests/gpu_element_memory.rs",
+     "perf/tests/global_allocator_confined.rs",

@@ -1,0 +1,13 @@
+diff --git a/crates/elements/src/layout/text_cache.rs b/crates/elements/src/layout/text_cache.rs
+index a66f7cde..5b3efe8b 100644
+--- a/crates/elements/src/layout/text_cache.rs
++++ b/crates/elements/src/layout/text_cache.rs
+@@ -99,7 +99,7 @@ impl Held for Laid {
+ /// that the cache may keep: the layouts map's cap (each layout charged
+ /// with its shaping); the shapes map keeps no unheld shaping of its own
+ /// beyond the last two updates' asks.
+-pub(crate) const TEXT_CAP_BYTES: usize = 64 << 20;
++pub(crate) const TEXT_CAP_BYTES: usize = 16 << 20;
+ 
+ /// E566: an entry's estimated bytes, fixed and per byte of its text: a
+ /// linear fit of the heap bytes the E566C test counted for 200 runs at

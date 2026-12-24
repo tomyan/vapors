@@ -1,0 +1,18 @@
+seq sequence=permanent-shrink part=update:zqxjv instructions_median=272536578 built=1 shaped=1 kept_layouts=12782 kept_shapes=6392 indirect_shaping_bytes=0 unheld_bytes=46457545
+seq sequence=permanent-shrink part=release:zqxjv instructions_median=28142173 built=1 shaped=1 kept_layouts=12782 kept_shapes=6392 indirect_shaping_bytes=0 unheld_bytes=46457545
+seq sequence=permanent-shrink part=update:idle-1 instructions_median=69341253 built=0 shaped=0 kept_layouts=46 kept_shapes=6 indirect_shaping_bytes=0 unheld_bytes=15602
+seq sequence=permanent-shrink part=release:idle-1 instructions_median=509 built=0 shaped=0 kept_layouts=46 kept_shapes=6 indirect_shaping_bytes=0 unheld_bytes=15602
+seq sequence=permanent-shrink part=update:idle-2 instructions_median=481606 built=0 shaped=0 kept_layouts=46 kept_shapes=6 indirect_shaping_bytes=0 unheld_bytes=15602
+seq sequence=permanent-shrink part=release:idle-2 instructions_median=509 built=0 shaped=0 kept_layouts=46 kept_shapes=6 indirect_shaping_bytes=0 unheld_bytes=15602
+seq sequence=permanent-shrink part=update:idle-3 instructions_median=415150 built=0 shaped=0 kept_layouts=46 kept_shapes=6 indirect_shaping_bytes=0 unheld_bytes=15602
+seq sequence=permanent-shrink part=release:idle-3 instructions_median=509 built=0 shaped=0 kept_layouts=46 kept_shapes=6 indirect_shaping_bytes=0 unheld_bytes=15602
+seq sequence=permanent-shrink part=update:idle-4 instructions_median=414567 built=0 shaped=0 kept_layouts=46 kept_shapes=6 indirect_shaping_bytes=0 unheld_bytes=15602
+seq sequence=permanent-shrink part=release:idle-4 instructions_median=509 built=0 shaped=0 kept_layouts=46 kept_shapes=6 indirect_shaping_bytes=0 unheld_bytes=15602
+seq sequence=permanent-shrink part=update:idle-5 instructions_median=398397 built=0 shaped=0 kept_layouts=46 kept_shapes=6 indirect_shaping_bytes=0 unheld_bytes=15602
+seq sequence=permanent-shrink part=release:idle-5 instructions_median=509 built=0 shaped=0 kept_layouts=46 kept_shapes=6 indirect_shaping_bytes=0 unheld_bytes=15602
+seq sequence=permanent-shrink part=update:idle-6 instructions_median=398397 built=0 shaped=0 kept_layouts=46 kept_shapes=6 indirect_shaping_bytes=0 unheld_bytes=15602
+seq sequence=permanent-shrink part=release:idle-6 instructions_median=509 built=0 shaped=0 kept_layouts=46 kept_shapes=6 indirect_shaping_bytes=0 unheld_bytes=15602
+seq sequence=permanent-shrink part=teardown instructions_median=11704015 built=0 shaped=0 kept_layouts=0 kept_shapes=0 indirect_shaping_bytes=0 unheld_bytes=0
+indirectshapings sequence=permanent-shrink max_estimated_bytes=0
+seqtotal sequence=permanent-shrink orders=3000 runs=9 total_median=384010827 no_teardown_median=372144707 worst_step_part=update:zqxjv worst_step_median=272536578
+memory sequence=permanent-shrink vmhwm_kib=349628 vmrss_kib=198324

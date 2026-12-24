@@ -1,0 +1,12 @@
+seq sequence=unrelated part=update:olivia instructions_median=274248239 built=1 shaped=1 kept_layouts=12782 kept_shapes=6392 indirect_shaping_bytes=32669498 unheld_bytes=61268446
+seq sequence=unrelated part=release:olivia instructions_median=26338540 built=1 shaped=1 kept_layouts=12782 kept_shapes=6392 indirect_shaping_bytes=32669498 unheld_bytes=61268446
+seq sequence=unrelated part=update:felix instructions_median=102385617 built=1 shaped=1 kept_layouts=12783 kept_shapes=6393 indirect_shaping_bytes=33566887 unheld_bytes=62951354
+seq sequence=unrelated part=release:felix instructions_median=1671198 built=1 shaped=1 kept_layouts=12783 kept_shapes=6393 indirect_shaping_bytes=33566887 unheld_bytes=62951354
+seq sequence=unrelated part=update:olivia-again instructions_median=94642105 built=0 shaped=0 kept_layouts=12783 kept_shapes=6393 indirect_shaping_bytes=33566740 unheld_bytes=62951060
+seq sequence=unrelated part=release:olivia-again instructions_median=1956863 built=0 shaped=0 kept_layouts=12783 kept_shapes=6393 indirect_shaping_bytes=33566740 unheld_bytes=62951060
+seq sequence=unrelated part=update:clear instructions_median=935640263 built=0 shaped=0 kept_layouts=12783 kept_shapes=6393 indirect_shaping_bytes=33377703 unheld_bytes=62596746
+seq sequence=unrelated part=release:clear instructions_median=509 built=0 shaped=0 kept_layouts=12783 kept_shapes=6393 indirect_shaping_bytes=33377703 unheld_bytes=62596746
+seq sequence=unrelated part=teardown instructions_median=141396066 built=0 shaped=0 kept_layouts=0 kept_shapes=0 indirect_shaping_bytes=0 unheld_bytes=0
+indirectshapings sequence=unrelated max_estimated_bytes=33566887
+seqtotal sequence=unrelated orders=3000 runs=9 total_median=1578322191 no_teardown_median=1436929653 worst_step_part=update:clear worst_step_median=935640263
+memory sequence=unrelated vmhwm_kib=348608 vmrss_kib=178524

@@ -1,0 +1,305 @@
+diff --git a/crates/elements/src/layout/text_kept.rs b/crates/elements/src/layout/text_kept.rs
+index e8f6bf4e..db87995d 100644
+--- a/crates/elements/src/layout/text_kept.rs
++++ b/crates/elements/src/layout/text_kept.rs
+@@ -1,10 +1,7 @@
+ //! A map of values kept between updates, each with the update that last
+-//! asked for it and its estimated bytes, trimmed oldest first to a byte
+-//! cap on what nothing else holds (E566, private trial; `text_cache.rs`
+-//! gives the bound and its cost). A value something outside the map
+-//! holds is never dropped.
++//! asked for it, swept by age (`text_cache.rs` gives the bound and its
++//! cost). A value something outside the map holds is never swept.
+ 
+-use std::collections::BTreeMap;
+ use std::hash::Hash;
+ use std::rc::Rc;
+ 
+@@ -22,38 +19,31 @@ impl<T> Held for Rc<T> {
+     }
+ }
+ 
+-/// Whether a kept layout holds its shaping, so a shaping is held while
+-/// any kept layout of it is (E566 B, plan §6 item 3).
+-pub(crate) const LAYOUTS_HOLD_SHAPINGS: bool = true;
++/// Whether a kept layout holds its shaping (E566: off, as on main).
++pub(crate) const LAYOUTS_HOLD_SHAPINGS: bool = false;
+ 
+-/// Values by key, each with the update that last asked for it and the
+-/// bytes it is estimated to hold (E566, private trial: byte-bounded).
++/// Values by key, each with the update that last asked for it.
+ #[derive(Clone)]
+ pub(crate) struct Kept<K, V> {
+     pub(super) entries: FxHashMap<K, Entry<V>>,
+     /// The update under way, counting from 1 (`begin`).
+     update: u64,
+-    /// The bytes the entries are estimated to hold, each fixed when
+-    /// inserted.
++    /// How many entries the last sweep left.
++    pub(super) swept_to: usize,
++    /// How many entries this update asked for or inserted.
++    asked_now: usize,
++    /// E562 (private experiment): the live set measured at the last
++    /// update's start, so a sweep judges the map against the larger of
++    /// the last two: what one update hides and the next shows again stays.
++    live_before: usize,
++    /// E566 (private trial): the bytes the entries are estimated to hold
++    /// (each fixed when inserted), and the unheld bytes allowed.
+     bytes: usize,
+-    /// The unheld bytes allowed.
++    #[allow(dead_code)] // E566 arm: this rule has no cap; the field keeps the shared interface
+     cap: usize,
+-    /// The held bytes and the last paint's shown count when the last
+-    /// trim ran.
+-    held_at_trim: usize,
+-    shown_at_trim: usize,
+-    /// The last paint's shown count, from `begin`.
+-    shown: usize,
+-    /// The update whose insert last trimmed: one insert trim per update.
+-    insert_trimmed: u64,
+-    /// How many trims have run (each one pass over the map).
++    /// E566: trims run (never here; the shared cache reads it).
+     pub(super) trims: u64,
+-    /// Whether the map trims only when told or on a shrink, never for
+-    /// being over its cap: the shapes map, whose shapings kept layouts
+-    /// hold, follows the layouts map (E566 B, plan §7 H-2).
+-    follows: bool,
+-    /// E566 (measurement): the most unheld bytes measured just before a
+-    /// trim, and the most left just after one, since last taken.
++    /// E566: trim peaks, never set by this rule.
+     pub(super) trim_peaks: (usize, usize),
+ }
+ 
+@@ -61,7 +51,7 @@ pub(crate) struct Kept<K, V> {
+ pub(crate) struct Entry<V> {
+     pub(super) value: V,
+     pub(super) asked: u64,
+-    /// The bytes the value is estimated to hold.
++    /// E566: the bytes the value is estimated to hold.
+     pub(super) bytes: usize,
+ }
+ 
+@@ -70,21 +60,19 @@ impl<K, V> Default for Kept<K, V> {
+         Self {
+             entries: FxHashMap::default(),
+             update: 0,
++            swept_to: 0,
++            asked_now: 0,
++            live_before: 0,
+             bytes: 0,
+             cap: usize::MAX,
+-            held_at_trim: 0,
+-            shown_at_trim: 0,
+-            shown: 0,
+-            insert_trimmed: 0,
+             trims: 0,
+-            follows: false,
+             trim_peaks: (0, 0),
+         }
+     }
+ }
+ 
+ impl<K: Hash + Eq, V: Held> Kept<K, V> {
+-    /// An empty map allowing `cap` unheld bytes.
++    /// E566: an empty map allowing `cap` unheld bytes.
+     pub(crate) fn with_cap(cap: usize) -> Self {
+         Self {
+             cap,
+@@ -92,29 +80,22 @@ impl<K: Hash + Eq, V: Held> Kept<K, V> {
+         }
+     }
+ 
+-    /// An empty map that keeps only what something outside holds and
+-    /// what the last two updates asked for, trimmed when `begin` is told
+-    /// to or on a shrink.
++    /// E566: the bytes the entries are estimated to hold.
++    pub(crate) fn bytes(&self) -> usize {
++        self.bytes
++    }
++
++    /// E566: an empty map; this rule has no cap.
+     pub(crate) fn following() -> Self {
+-        Self {
+-            cap: 0,
+-            follows: true,
+-            ..Self::default()
+-        }
++        Self::default()
+     }
+ 
+-    /// Allows `cap` unheld bytes from now on, keeping the entries.
++    /// E566: the cap, unused by this rule.
+     pub(crate) fn set_cap(&mut self, cap: usize) {
+         self.cap = cap;
+     }
+ 
+-    /// The bytes the entries are estimated to hold.
+-    pub(crate) fn bytes(&self) -> usize {
+-        self.bytes
+-    }
+-
+-    /// The bytes of the entries something outside the map holds: one
+-    /// pass, for measurement.
++    /// E566 (measurement, one pass): the bytes of held entries.
+     pub(crate) fn held_bytes(&self) -> usize {
+         (self.entries.values())
+             .filter(|entry| entry.value.held())
+@@ -133,126 +114,58 @@ impl<K: Hash + Eq, V: Held> Kept<K, V> {
+         Q: Hash + Eq + ?Sized,
+     {
+         let entry = self.entries.get_mut(key)?;
+-        entry.asked = self.update;
++        if entry.asked != self.update {
++            entry.asked = self.update;
++            self.asked_now += 1;
++        }
+         Some(&entry.value)
+     }
+ 
+-    /// Keeps `value`, estimated to hold `bytes`, by `key`; trims when the
+-    /// map is over its bound and no insert has trimmed this update.
++    /// Keeps `value`, estimated to hold `bytes`, by `key`, sweeping
++    /// first when the map has doubled since the last sweep.
+     pub(crate) fn insert(&mut self, key: K, value: V, bytes: usize) {
++        if self.entries.len() >= 2 * self.swept_to.max(1) {
++            self.sweep();
++        }
+         let asked = self.update;
+         self.bytes += bytes;
+-        let entry = Entry {
+-            value,
+-            asked,
+-            bytes,
+-        };
+-        if let Some(old) = self.entries.insert(key, entry) {
++        if let Some(old) = self.entries.insert(key, Entry { value, asked, bytes }) {
+             self.bytes -= old.bytes;
+         }
+-        if self.over() && self.insert_trimmed != self.update {
+-            self.insert_trimmed = self.update;
+-            self.trim();
+-        }
++        self.asked_now += 1;
+     }
+ 
+-    /// Starts an update, the last paint having shown `shown` values;
+-    /// trims when the map is over its bound, when `force`, or when the
+-    /// shown count has fallen below half of what it was at the last trim
+-    /// (a shrink: what the page stopped showing is no longer held).
+-    /// Returns whether it trimmed.
+-    pub(crate) fn begin(&mut self, shown: usize, force: bool) -> bool {
+-        self.update += 1;
+-        self.shown = shown;
+-        let shrunk = shown < self.shown_at_trim / 2;
+-        if force || shrunk || self.over() {
+-            self.trim();
+-            return true;
+-        }
+-        false
+-    }
+-
+-    /// Whether the map holds more than the held bytes the last trim
+-    /// measured and the cap.
+-    fn over(&self) -> bool {
+-        !self.follows && self.bytes > self.held_at_trim.saturating_add(self.cap)
+-    }
+-
+-    /// Measures the held bytes and drops unheld entries asked before the
+-    /// last update, oldest first, until the map holds at most the held
+-    /// bytes and three quarters of the cap: the quarter left keeps the
+-    /// next trim at least a quarter of the cap of inserts away.
+-    fn trim(&mut self) {
++    /// Drops the entries asked for before the last update that nothing
++    /// outside the map holds.
++    fn sweep(&mut self) {
+         let since = self.update.saturating_sub(1);
+-        let (held, ages) = self.measure(since);
+-        let target = held.saturating_add(self.cap / 4 * 3);
+-        let before = self.bytes - held;
+-        if self.bytes > target {
+-            self.drop_oldest(since, &ages, self.bytes - target);
+-        }
+-        let peaks = &mut self.trim_peaks;
+-        *peaks = (peaks.0.max(before), peaks.1.max(self.bytes - held));
+-        self.held_at_trim = held;
+-        self.shown_at_trim = self.shown;
+-        self.trims += 1;
+-    }
+-
+-    /// The held bytes, and the droppable bytes by the update that last
+-    /// asked for them. In a capped map a held entry is stamped as asked now: what the
+-    /// paint holds was in use until now, though kept parts never ask for
+-    /// it, so once unheld it is not taken for the oldest (plan §7 M-1).
+-    fn measure(&mut self, since: u64) -> (usize, BTreeMap<u64, usize>) {
+-        let (mut held, mut ages) = (0, BTreeMap::new());
+-        for entry in self.entries.values_mut() {
+-            if entry.value.held() {
+-                // the following shapes map keeps no stamps of its own: a
+-                // stamped orphan would outlive the forced trim meant to
+-                // free it, and it has no over-cap check (plan §8, E566-H1)
+-                if !self.follows {
+-                    entry.asked = self.update;
+-                }
+-                held += entry.bytes;
+-            } else if entry.asked < since {
+-                *ages.entry(entry.asked).or_insert(0) += entry.bytes;
+-            }
+-        }
+-        (held, ages)
+-    }
+-
+-    /// Drops droppable entries, the oldest updates' whole and the next
+-    /// one's in part, until `excess` bytes are freed or none is left.
+-    fn drop_oldest(&mut self, since: u64, ages: &BTreeMap<u64, usize>, excess: usize) {
+-        let (cutoff, mut within) = cutoff(ages, excess).unwrap_or((since, 0));
+         let mut freed = 0;
+         self.entries.retain(|_, entry| {
+-            let droppable = entry.asked < since && !entry.value.held();
+-            let goes = droppable && (entry.asked < cutoff || (entry.asked == cutoff && within > 0));
+-            if goes {
+-                if entry.asked == cutoff {
+-                    within = within.saturating_sub(entry.bytes);
+-                }
++            let kept = entry.asked >= since || entry.value.held();
++            if !kept {
+                 freed += entry.bytes;
+             }
+-            !goes
++            kept
+         });
+         self.bytes -= freed;
++        self.swept_to = self.entries.len();
+     }
+-}
+ 
+-/// The update whose droppable bytes, added to every older update's,
+-/// first reach `excess`, and how many of its own that takes; None when
+-/// all of them together fall short.
+-fn cutoff(ages: &BTreeMap<u64, usize>, excess: usize) -> Option<(u64, usize)> {
+-    let mut need = excess;
+-    for (&age, &bytes) in ages {
+-        if bytes >= need {
+-            return Some((age, need));
++    /// Starts an update, the last one's paint showing `shown` values;
++    /// sweeps when the map holds more than 4 times the live set, the
++    /// larger of the update just ended's and the one before it (E562).
++    pub(crate) fn begin(&mut self, shown: usize, _force: bool) -> bool {
++        let live = self.asked_now.max(shown).max(1);
++        let window = live.max(self.live_before);
++        self.live_before = live;
++        self.update += 1;
++        self.asked_now = 0;
++        if self.entries.len() > 4 * window {
++            self.sweep();
++            return true;
+         }
+-        need -= bytes;
++        false
+     }
+-    None
+ }
+ 
+-#[cfg(test)]
+-#[path = "text_kept_tests.rs"]
+-mod tests;
++// E566 arm file: no test module here; job 2's red arm appends B's map tests.
