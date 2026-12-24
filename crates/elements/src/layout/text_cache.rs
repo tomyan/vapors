@@ -25,10 +25,12 @@
 //! so each byte is counted once. One budget, `TEXT_CAP_BYTES`, bounds the
 //! unheld bytes of both maps together (`text_budget.rs` decides when a
 //! trim runs). A trim measures what the paint holds, stamps each held
-//! layout and its shaping as asked now (kept parts never ask for what
-//! the paint shows, so once unheld it is not taken for the oldest, and
-//! a later width finds the shaping), and drops the oldest unheld
-//! entries of either map asked before its start (`text_kept.rs`).
+//! layout and its shaping as asked by the last update at least (kept
+//! parts never ask for what the paint shows, so once unheld it is not
+//! taken for the oldest, and a later width finds the shaping; the last
+//! update, because the paint holding it may be the one this update
+//! replaces), and drops the oldest unheld entries of either map asked
+//! before its start (`text_kept.rs`).
 //!
 //! An over-cap trim, at an update's start or once an update on an
 //! insert, leaves at most three quarters of the cap of entries the last
@@ -277,6 +279,10 @@ mod bytes;
 #[cfg(test)]
 #[path = "text_cache_painted_tests.rs"]
 mod painted_tests;
+
+#[cfg(test)]
+#[path = "text_cache_painted_after_trim_tests.rs"]
+mod painted_after_trim_tests;
 
 #[path = "text_budget.rs"]
 mod budget;

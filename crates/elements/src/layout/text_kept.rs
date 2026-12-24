@@ -32,6 +32,10 @@ pub(crate) struct Kept<K, V> {
     /// The bytes the entries are estimated to hold, each fixed when
     /// inserted.
     bytes: usize,
+    /// The trim under way, counting from 1 (`trim_pair`): an entry kept
+    /// for a held entry of the other map counts as held in that trim
+    /// alone, not in a later trim of the same update.
+    trim: u64,
 }
 
 #[derive(Clone)]
@@ -40,8 +44,8 @@ pub(crate) struct Entry<V> {
     pub(super) asked: u64,
     /// The bytes the value is estimated to hold.
     pub(super) bytes: usize,
-    /// The update whose trim last found the value kept for a held entry
-    /// of the other map: it then counts as held, once.
+    /// The trim that last found the value kept for a held entry of the
+    /// other map: it counts as held in that trim; 0 is none.
     pub(super) kept_for: u64,
 }
 
@@ -51,6 +55,7 @@ impl<K, V> Default for Kept<K, V> {
             entries: FxHashMap::default(),
             update: 0,
             bytes: 0,
+            trim: 0,
         }
     }
 }
@@ -118,15 +123,20 @@ impl<K: Hash + Eq, V: Held> Kept<K, V> {
 
     /// The held bytes, and the droppable bytes (unheld, asked before
     /// `since`) by the update that last asked for them. A held entry, or
-    /// one kept this update for a held entry of the other map, is
-    /// stamped as asked now, and `link` is given its value: what the
-    /// paint holds was in use until now, though kept parts never ask for
-    /// it, so once unheld it is not taken for the oldest.
+    /// one kept in this trim for a held entry of the other map, is
+    /// stamped as asked by the last update at least, and `link` is given
+    /// its value: kept parts never ask for what the paint holds, so once
+    /// unheld it would be taken for the oldest. The last update, not this
+    /// one: the paint holding it may be the last update's, which this
+    /// update's paint replaces, so text it hides is not shielded from a
+    /// trim of what this update did not ask for. A stamp is never
+    /// lowered, so text this update asked for keeps it.
     fn measure(&mut self, since: u64, mut link: impl FnMut(&V)) -> (usize, BTreeMap<u64, usize>) {
         let (mut held, mut ages) = (0, BTreeMap::new());
+        let in_use = self.update.saturating_sub(1);
         for entry in self.entries.values_mut() {
-            if entry.value.held() || entry.kept_for == self.update {
-                entry.asked = self.update;
+            if entry.value.held() || entry.kept_for == self.trim {
+                entry.asked = entry.asked.max(in_use);
                 held += entry.bytes;
                 link(&entry.value);
             } else if entry.asked < since {
@@ -136,11 +146,16 @@ impl<K: Hash + Eq, V: Held> Kept<K, V> {
         (held, ages)
     }
 
+    /// Starts a trim of this map.
+    fn start_trim(&mut self) {
+        self.trim += 1;
+    }
+
     /// Marks the entry kept by `key` as kept for a held entry of the
-    /// other map this update, if there is one.
+    /// other map in this trim, if there is one.
     fn keep(&mut self, key: &K) {
         if let Some(entry) = self.entries.get_mut(key) {
-            entry.kept_for = self.update;
+            entry.kept_for = self.trim;
         }
     }
 
@@ -150,7 +165,7 @@ impl<K: Hash + Eq, V: Held> Kept<K, V> {
     fn drop_oldest(&mut self, since: u64, cutoff: u64, mut within: usize) -> usize {
         let mut freed = 0;
         self.entries.retain(|_, entry| {
-            let held = entry.value.held() || entry.kept_for == self.update;
+            let held = entry.value.held() || entry.kept_for == self.trim;
             let droppable = entry.asked < since && !held;
             let goes = droppable && (entry.asked < cutoff || (entry.asked == cutoff && within > 0));
             if goes {
@@ -185,6 +200,8 @@ where
     K2: Hash + Eq,
     V2: Held,
 {
+    first.start_trim();
+    second.start_trim();
     let (held_first, mut ages) = first.measure(since, |value| {
         if let Some(key) = link(value) {
             second.keep(key);

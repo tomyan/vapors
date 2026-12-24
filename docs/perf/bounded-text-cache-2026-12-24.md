@@ -36,8 +36,9 @@ work on the same search is in
   `D-competing-large-1.txt`, `M-competing-large-1.txt`, lines 14 and 15).
   The port validation (job 12, below) repeats the cycle 12 times with
   transparent huge pages off: there, after the last clear, P's VmRSS is
-  612 KiB below main's and its `[heap]` 588 KiB below, with an A/A guard
-  of 11.8 MiB (`job12-port/bytes-verdict.txt` lines 11, 15).
+  612 KiB below main's and its `[heap]` 588 KiB below, with A/A guards
+  of 11.8 MiB for VmRSS and 11.9 MiB for `[heap]`
+  (`job12-port/bytes-verdict.txt` lines 11, 15).
 - **A global 16 MiB cap on every unheld byte (revision B16) costs 563M
   instructions more than main on a page switch that comes back to a
   template** (job 3; `job3-b64-b16/timing-verdict.txt` line 67), because
@@ -196,12 +197,15 @@ only, 3,000 rows, transparent huge pages off for each process (set with
 `prctl(PR_SET_THP_DISABLE)` and read back before the binary starts;
 `scripts/thpoff607-v2.py`). The binaries were built once, by the commands
 under Reproduce, and checked against their recorded sha256 before every
-process. The production code P measured is this pull request's code: the
-harness commits on top of it change the text cache's files only to compile
+process. The production code P measured is this pull request's code at
+commit ad4524b4, before the review fix that follows it (the trim's stamp
+of held text, `text_kept.rs`; see the pull request for the review of
+that change against these measurements). The harness commits on top of
+it change the text cache's files only to compile
 its test-only byte accessors into the build, to make one setter test-only,
 and to add a module that reads the kept counts and unheld bytes
-(`patches/head.patch`, files `text_cache.rs`, `text_cache_bytes.rs`, `text_kept.rs`, `text_counts.rs`
-and the two `*_harness.rs`).
+(`patches/head.patch`, files `text_cache.rs`, `text_cache_bytes.rs`,
+`text_kept.rs`, `text_counts.rs` and the two `*_harness.rs`).
 
 **Analysis.** `scripts/retention607-v2.py` was written, proved on planted
 failures and on resamples of two earlier runs of the same binaries, reviewed
@@ -232,8 +236,9 @@ exit 1 on resampled correct data. None of their results is used here.
   search field's undo history (`text_history.rs`), which is the same in
   this pull request and its base. Each cycle types "zqxjv" into the field
   and clears it; the typing joins the previous cycle's deletion step and
-  the deletion opens a new one, so one step is added a cycle, holding
-  "zqxjv" twice (10 B). A step is two `(String, Range<usize>)` snapshots,
+  the deletion opens a new one, so one step is added a cycle: the
+  previous step's text after it becomes "zqxjv" (+5 B) and the new step's
+  text before it is "zqxjv" (+5 B). A step is two `(String, Range<usize>)` snapshots,
   80 B, in a `Vec` whose capacity goes from 4 to 8 at the fifth step
   (cycle 4, +320 B) and to 16 at the ninth (cycle 8, +640 B). A model of
   these rules gives the measured growth at every clear to the byte; it was
@@ -259,8 +264,11 @@ system font files), stacks, or C allocations: fontconfig and the libraries
 it loads with dlopen (freetype, expat, libpng, zlib, brotli, bz2) allocate
 about 170 KB through malloc outside the counter, measured with an
 `LD_PRELOAD` shim, the same in P and main and constant from cycle 1 to the
-teardown. The analysis's own docstring says no native library allocates
-outside the counter; that is wrong, and the frozen file is kept as it ran.
+teardown. The analysis's docstring says "the binary links only libc, libm
+and libgcc_s and runs one thread (V2-DESIGN.md section 1)": it leaves out
+these libraries, which are loaded at run time, and V2-DESIGN.md is a
+working note that is not in this repository. The frozen file is kept as
+it ran.
 
 **What a pass does not show.** It shows the measured values stayed within
 these bounds; it does not show that nothing leaks. These would pass:

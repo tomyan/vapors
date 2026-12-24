@@ -152,18 +152,20 @@ fn an_entry_kept_for_a_held_one_counts_as_held_once_and_not_against_the_target()
 
 #[test]
 fn a_held_entry_is_stamped_so_once_unheld_it_goes_after_older_entries() {
-    // Given: key 0 held from update 1, keys 1..4 asked at update 2, a trim at update 3
+    // Given: key 0 held from update 1, keys 1..4 asked at update 2, and
+    // key 0 still held at a trim at update 4, which stamps it as asked by
+    // update 3 (the last update's paint may be what holds it)
     let (mut first, mut second) = (Map::default(), Map::default());
     begin(&mut first, &mut second);
     let held = insert_held(&mut first, 0..1);
     begin(&mut first, &mut second);
     insert(&mut first, 1..4);
     begin(&mut first, &mut second);
+    begin(&mut first, &mut second);
     trim(&mut first, &mut second, 2, 10_000);
 
     // When: key 0 let go, then a trim at update 5 freeing 100 bytes
     drop(held);
-    begin(&mut first, &mut second);
     begin(&mut first, &mut second);
     trim(&mut first, &mut second, 5, 300);
 
