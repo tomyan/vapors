@@ -55,14 +55,22 @@ fn args() -> Result<(String, usize), String> {
 }
 
 /// Runs `step`, returning `name`'s instructions and the live bytes after.
+/// With `MEASURE_STEP` naming it, `perf record --control` records it alone.
 fn step(
     counter: &mut InstructionCounter,
     name: &str,
     step: impl FnOnce(),
 ) -> Result<String, String> {
+    let window = std::env::var("MEASURE_STEP").is_ok_and(|chosen| chosen == name);
+    if window {
+        perf_control("enable")?;
+    }
     let before = counter.read()?;
     step();
     let after = counter.read()?;
+    if window {
+        perf_control("disable")?;
+    }
     Ok(format!("{name}={}/{}", after - before, live_bytes(GLOBAL)))
 }
 
@@ -156,6 +164,29 @@ fn type_search(doc: &Doc) {
 
 fn update(doc: &Doc) {
     doc.borrow_mut().update(VIEWPORT).expect("updates");
+}
+
+/// Writes `command` to perf's control fifo (`PERF_CTL_FIFO`) and waits
+/// for its acknowledgement (`PERF_ACK_FIFO`).
+fn perf_control(command: &str) -> Result<(), String> {
+    use std::io::{Read, Write};
+    let path = |name: &str| {
+        std::env::var(name).map_err(|_| {
+            format!("MEASURE_STEP set without {name}: give perf record --control fifo:<ctl>,<ack>")
+        })
+    };
+    let mut control = std::fs::OpenOptions::new()
+        .write(true)
+        .open(path("PERF_CTL_FIFO")?)
+        .map_err(|e| format!("perf control fifo: {e}"))?;
+    control
+        .write_all(format!("{command}\n").as_bytes())
+        .map_err(|e| format!("perf control: {e}"))?;
+    let mut ack = [0u8; 5];
+    let mut fifo =
+        std::fs::File::open(path("PERF_ACK_FIFO")?).map_err(|e| format!("perf ack fifo: {e}"))?;
+    fifo.read_exact(&mut ack)
+        .map_err(|e| format!("perf ack: {e}"))
 }
 
 fn peak_rss_kb() -> Result<String, String> {
