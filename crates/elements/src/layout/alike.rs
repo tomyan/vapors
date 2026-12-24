@@ -292,7 +292,10 @@ impl BoxTree<'_> {
     fn region_unasked(&self, slot: usize) -> bool {
         let node = &self.boxes[slot];
         node.region
-            && self.regions.as_deref().is_some_and(|eval| eval.reuses())
+            && self
+                .regions
+                .as_deref()
+                .is_some_and(crate::layout::region_eval::RegionEval::reuses)
             && node.asked.is_empty()
             && !node.asked_overflowed
             && node.cache.is_empty()

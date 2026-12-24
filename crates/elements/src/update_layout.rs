@@ -118,18 +118,20 @@ impl Document {
             images: &self.images,
             text_marks,
             regions_on: self.regions_honoured(),
-            guard_built: Default::default(),
+            guard_built: crate::layout::region::nested::GuardBuilt::default(),
         };
         let layout = Inputs {
             fonts: &mut self.fonts,
             calcs: &kept.calcs,
             viewport,
         };
-        let fresh = check_layout_against_fresh(placed, &source, root, layout);
         #[cfg(test)]
-        self.boxes.regions.assert_as_fresh(&fresh);
+        {
+            let fresh = check_layout_against_fresh(placed, &source, root, layout);
+            self.boxes.regions.assert_as_fresh(&fresh);
+        }
         #[cfg(not(test))]
-        let () = fresh;
+        check_layout_against_fresh(placed, &source, root, layout);
     }
 
     /// The boxes built again where marked, the rest kept, and the
@@ -145,7 +147,7 @@ impl Document {
             images: &self.images,
             text_marks,
             regions_on: self.regions_honoured(),
-            guard_built: Default::default(),
+            guard_built: crate::layout::region::nested::GuardBuilt::default(),
         };
         let afresh = self.boxes.mark_region_roots(&self.arena);
         let may_keep = |node| kept.may_keep_layout(node) && !afresh.contains(&node);

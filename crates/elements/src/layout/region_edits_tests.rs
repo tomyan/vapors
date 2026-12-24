@@ -20,9 +20,9 @@ pub(super) const CSS: &str = "body { margin: 0 } .card { width: 200px; padding: 
     .blue { color: #00f; background-color: #eef } .tall { height: 24px } .round { border-radius: 3px; border: 1px solid #333 }";
 
 /// `div.card > div.text > (div.line "one" > div.line "inner", div.line
-/// "two", div.line "three")`, regions `on`, lanes `lanes`, the text block
+/// "two", div.line "three")`, regions `with_regions`, lanes `lanes`, the text block
 /// hinted: the document, the text block and the lines in tree order.
-pub(super) fn page(on: bool, lanes: bool) -> (Document, DomNode, Vec<DomNode>) {
+pub(super) fn page(with_regions: bool, lanes: bool) -> (Document, DomNode, Vec<DomNode>) {
     let mut doc = Document::new(FontSystem::bundle_only());
     let body = doc.body();
     let card = element(&mut doc, body, "card", None);
@@ -36,7 +36,7 @@ pub(super) fn page(on: bool, lanes: bool) -> (Document, DomNode, Vec<DomNode>) {
     let inner = element(&mut doc, one, "line", Some("inner"));
     let rest = ["two", "three"].map(|words| element(&mut doc, text, "line", Some(words)));
     doc.add_stylesheet("page.css", CSS).expect("parses");
-    doc.boxes.regions_off = !on;
+    doc.boxes.regions_off = !with_regions;
     doc.boxes.lanes_off = !lanes;
     doc.update(VIEWPORT).expect("updates");
     (doc, text, [vec![one, inner], rest.to_vec()].concat())
@@ -46,9 +46,9 @@ pub(super) fn page(on: bool, lanes: bool) -> (Document, DomNode, Vec<DomNode>) {
 pub(super) type Edit = fn(&mut Document, DomNode, &[DomNode]);
 
 /// Both pages, regions off then on, after `edits` in turn, each updated.
-pub(super) fn edited(lanes: bool, edits: &[Edit]) -> [(Document, DomNode); 2] {
-    [false, true].map(|on| {
-        let (mut doc, text, lines) = page(on, lanes);
+pub(super) fn edited(by_lane: bool, edits: &[Edit]) -> [(Document, DomNode); 2] {
+    [false, true].map(|with_regions| {
+        let (mut doc, text, lines) = page(with_regions, by_lane);
         for edit in edits {
             edit(&mut doc, text, &lines);
             doc.update(VIEWPORT).expect("updates");

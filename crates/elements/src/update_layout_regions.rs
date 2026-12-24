@@ -22,7 +22,7 @@ impl Document {
             images: &self.images,
             text_marks,
             regions_on: true,
-            guard_built: Default::default(),
+            guard_built: crate::layout::region::nested::GuardBuilt::default(),
         };
         let mut nested = crate::layout::region::nested::NestedBoxes::new(&source);
         #[cfg(test)]

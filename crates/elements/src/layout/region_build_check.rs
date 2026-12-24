@@ -40,7 +40,7 @@ impl Document {
             images: &self.images,
             text_marks: None,
             regions_on: false,
-            guard_built: Default::default(),
+            guard_built: crate::layout::region::nested::GuardBuilt::default(),
         };
         let inputs = Inputs {
             fonts: &mut self.fonts,

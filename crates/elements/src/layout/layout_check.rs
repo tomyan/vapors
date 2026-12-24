@@ -33,6 +33,13 @@ pub(crate) struct Inputs<'a> {
 /// whose size or location differ.
 /// Returns the fresh layout's region records, made by the evaluator
 /// with nothing shared, for the records' own check.
+#[cfg_attr(
+    not(test),
+    expect(
+        clippy::semicolon_if_nothing_returned,
+        reason = "FreshRegions is () outside tests: the records are compared in tests only (region_fresh_check.rs)"
+    )
+)]
 pub(crate) fn check_layout_against_fresh(
     placed: &Placed,
     source: &Source<'_>,
@@ -81,15 +88,7 @@ fn fresh_layout_and_regions(
         built: Vec::new(),
         lanes: false,
     };
-    // Every build: a region root needs an evaluator to be laid out.
-    let mut nested = source
-        .regions_on
-        .then(|| super::region::nested::NestedBoxes::new(source))
-        .map(|mut nested| {
-            // independent of the update's evaluator: every ask built
-            nested.keep = false;
-            nested
-        });
+    let mut nested = fresh_evaluator(source);
     let regions = nested
         .as_mut()
         .map(|n| n as &mut dyn super::region_eval::RegionEval);
@@ -106,15 +105,20 @@ fn fresh_layout_and_regions(
         .unwrap_or_else(|failed| panic!("a fresh layout failed: {}", failed.0))
         .0;
     #[cfg(test)]
-    let regions = nested.map(|mut n| {
-        (
-            std::mem::take(&mut n.records),
-            std::mem::take(&mut n.contents),
-        )
-    });
+    return (
+        placed,
+        nested.map(|mut n| {
+            (
+                std::mem::take(&mut n.records),
+                std::mem::take(&mut n.contents),
+            )
+        }),
+    );
     #[cfg(not(test))]
-    let regions = drop(nested);
-    (placed, regions)
+    {
+        drop(nested);
+        (placed, ())
+    }
 }
 
 /// How far a kept box's location or size may sit from the fresh one's,
@@ -207,3 +211,14 @@ fn stale(placed: &Placed, slot: usize, (new, kept): (&Layout, &Layout)) -> ! {
 #[cfg(test)]
 #[path = "layout_check_within_tests.rs"]
 mod within_tests;
+
+/// The fresh layout's region evaluator, in every build (a region root
+/// needs one to be laid out), independent of the update's: every ask
+/// built, nothing kept.
+fn fresh_evaluator<'s>(source: &'s Source<'s>) -> Option<super::region::nested::NestedBoxes<'s>> {
+    source.regions_on.then(|| {
+        let mut nested = super::region::nested::NestedBoxes::new(source);
+        nested.keep = false;
+        nested
+    })
+}

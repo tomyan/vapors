@@ -108,6 +108,10 @@ impl TreeParts {
 }
 
 /// A root's boxes held between asks.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "a Held lives in a map only between a root's asks in one layout; boxing the parts would add an allocation per size query"
+)]
 enum Held {
     /// As the build guard built them, not yet asked.
     Built(Vec<LayoutBox>),

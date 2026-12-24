@@ -20,12 +20,12 @@ const CSS: &str = "body { margin: 0 } .card { width: 200px; padding: 3px } \
     .text { padding: 2px 4px } .line { margin: 1px 6px; padding: 1px 2px 3px 5px; border-left: 2px solid; border-top: 1px solid } \
     .hide { visibility: hidden }";
 
-/// A page laid out with regions `on`, lanes `lanes`: `div.card >
+/// A page laid out with regions `with_regions`, lanes `lanes`: `div.card >
 /// div.text > (div.line "one" > div.line "inner", div.line "two",
 /// div.line.hide "three")`, each line a named `note`, the text block a
 /// `group` hinted as a region root. Returns the document, the text
 /// block, and the lines in tree order.
-fn page(on: bool, lanes: bool) -> (Document, DomNode, Vec<DomNode>) {
+fn page(with_regions: bool, by_lane: bool) -> (Document, DomNode, Vec<DomNode>) {
     let mut doc = Document::new(FontSystem::bundle_only());
     let body = doc.body();
     let card = element(&mut doc, body, "card", None);
@@ -45,8 +45,8 @@ fn page(on: bool, lanes: bool) -> (Document, DomNode, Vec<DomNode>) {
         named(&mut doc, line, "note", &format!("line {at}"));
     }
     doc.add_stylesheet("page.css", CSS).expect("parses");
-    doc.boxes.regions_off = !on;
-    doc.boxes.lanes_off = !lanes;
+    doc.boxes.regions_off = !with_regions;
+    doc.boxes.lanes_off = !by_lane;
     doc.update(VIEWPORT).expect("updates");
     (doc, text, lines)
 }
@@ -60,15 +60,15 @@ fn named(doc: &mut Document, node: DomNode, role: &str, name: &str) {
 /// The pages with regions off and on, lanes `lanes`, each edited by
 /// `edit` (given the document and the lines) and updated again; the
 /// region stands on the second, so each comparison reads members.
-fn pair(lanes: bool, edit: impl Fn(&mut Document, &[DomNode])) -> [(Document, Vec<DomNode>); 2] {
-    [false, true].map(|on| {
-        let (mut doc, text, lines) = page(on, lanes);
+fn pair(by_lane: bool, edit: impl Fn(&mut Document, &[DomNode])) -> [(Document, Vec<DomNode>); 2] {
+    [false, true].map(|with_regions| {
+        let (mut doc, text, lines) = page(with_regions, by_lane);
         edit(&mut doc, &lines);
         doc.update(VIEWPORT).expect("updates");
         let stands = doc.boxes.regions.record(text).is_some();
         assert_eq!(
-            stands, on,
-            "the region stands with regions on alone, lanes {lanes}; {FIX}"
+            stands, with_regions,
+            "the region stands with regions on alone, lanes {by_lane}; {FIX}"
         );
         (doc, lines)
     })

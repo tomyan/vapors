@@ -24,6 +24,13 @@ use crate::text_marks::TextMarks;
 
 /// The boxes laid out by the last update, in their slots, at its scale.
 #[derive(Default)]
+#[cfg_attr(
+    test,
+    expect(
+        clippy::struct_excessive_bools,
+        reason = "the bools past the first are test-only seams (lanes, regions, reuse, a forced collision), each set alone by the tests that need it"
+    )
+)]
 pub(crate) struct KeptBoxes {
     pub(super) scale: f32,
     pub(super) placed: Placed,

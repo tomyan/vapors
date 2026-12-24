@@ -84,6 +84,8 @@ fn copies(each: &[&[(&str, &str)]]) -> usize {
     on.boxes.region_counts.copies
 }
 
+/// One card's lines: (class, text) each.
+type Card<'a> = &'a [(&'a str, &'a str)];
 #[test]
 fn two_equal_cards_in_rows_copy_one_record() {
     // Given: a row alike to an earlier one copies its card's record
@@ -111,7 +113,7 @@ fn two_equal_cards_copy_one_record() {
 #[test]
 fn cards_whose_member_text_differs_copy_none() {
     // Given
-    let (first, second): (&[(&str, &str)], &[(&str, &str)]) = (
+    let (first, second): (Card, Card) = (
         &[("line", "Ada")],
         &[("line", "Ada Lovelace, who wrote the first program")],
     );
@@ -126,8 +128,7 @@ fn cards_whose_member_text_differs_copy_none() {
 #[test]
 fn cards_whose_member_style_differs_copy_none() {
     // Given
-    let (first, second): (&[(&str, &str)], &[(&str, &str)]) =
-        (&[("line", "Ada")], &[("line wide", "Ada")]);
+    let (first, second): (Card, Card) = (&[("line", "Ada")], &[("line wide", "Ada")]);
 
     // When
     let copied = copies(&[first, second]);
@@ -139,8 +140,7 @@ fn cards_whose_member_style_differs_copy_none() {
 #[test]
 fn cards_whose_member_count_differs_copy_none() {
     // Given
-    let (first, second): (&[(&str, &str)], &[(&str, &str)]) =
-        (&[("line", "Ada")], &[("line", "Ada"), ("line", "Ada")]);
+    let (first, second): (Card, Card) = (&[("line", "Ada")], &[("line", "Ada"), ("line", "Ada")]);
 
     // When
     let copied = copies(&[first, second]);
@@ -198,8 +198,7 @@ fn a_kept_record_unlike_a_fresh_one_fails_the_debug_check() {
 #[test]
 fn cards_whose_member_text_differs_start_no_member_walk() {
     // Given: each card in a row, so rows and roots both look alike up
-    let (first, second): (&[(&str, &str)], &[(&str, &str)]) =
-        (&[("line", "Ada")], &[("line", "Bob")]);
+    let (first, second): (Card, Card) = (&[("line", "Ada")], &[("line", "Bob")]);
 
     // When
     let doc = page(&[first, second], true, |doc| doc.boxes.regions_off = false);

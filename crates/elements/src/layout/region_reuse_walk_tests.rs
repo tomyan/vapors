@@ -45,7 +45,7 @@ fn compared(first: &[(&str, &str)], second: &[(&str, &str)]) -> (bool, bool) {
         images: &doc.images,
         text_marks: None,
         regions_on: false,
-        guard_built: Default::default(),
+        guard_built: crate::layout::region::nested::GuardBuilt::default(),
     };
     (
         members_alike(&source, a, b),
