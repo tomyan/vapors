@@ -16,9 +16,11 @@ const VIEWPORT: Viewport = Viewport {
 };
 
 const ROWS: usize = 60;
-/// Over the 60 rows' estimated text (about 600 KB) and under four times
-/// it, so the trim to a quarter of the cap is one only this rule makes.
-const CAP: usize = 1 << 20;
+/// Over the 60 rows' estimated unheld text once hidden (about 267 KB;
+/// 40 rows hidden leave 177,840 bytes), and a quarter of it under 40
+/// rows', so the trim to a quarter of the cap is one only this rule
+/// makes: no cap trim runs, and each test fails without it.
+const CAP: usize = 512 << 10;
 
 /// The page with its rows shown and the cap at `CAP`; the rows.
 fn page() -> (Document, Vec<NodeId>) {

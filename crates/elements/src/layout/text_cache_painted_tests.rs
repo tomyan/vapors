@@ -25,9 +25,11 @@ fn show(
         .collect()
 }
 
-/// 30 runs shown and held, then 2 shown and held in their place, with
-/// the cap set to the unheld bytes that leaves: the 28 hidden runs are
-/// within the cap, and over a quarter of it.
+/// 30 runs and 2 more shown and held, then an update that asks for
+/// none of them while the 30 are let go, with the cap set to the unheld
+/// bytes that leaves: the 30 hidden runs are within the cap, and over a
+/// quarter of it. The 2 kept were asked before this update, so only
+/// their being held keeps them through a trim of what it did not ask.
 fn hidden_within_the_cap() -> (FontSystem, TextCache, Vec<Rc<Layout>>, usize) {
     let (mut fonts, mut cache) = (
         FontSystem::bundle_only(),
@@ -35,9 +37,9 @@ fn hidden_within_the_cap() -> (FontSystem, TextCache, Vec<Rc<Layout>>, usize) {
     );
     cache.begin(0);
     let page = show(&mut cache, &mut fonts, 0, 30);
-    cache.begin(30);
-    drop(page);
     let kept = show(&mut cache, &mut fonts, 1, 2);
+    cache.begin(32);
+    drop(page);
     let unheld = cache.unheld_bytes();
     cache.set_cap(unheld);
     (fonts, cache, kept, unheld)
@@ -78,13 +80,17 @@ fn the_paint_that_hides_text_keeps_every_layout_the_paint_holds() {
 
 #[test]
 fn a_paint_that_hides_nothing_trims_nothing() {
-    // Given
+    // Given: 30 runs held and 5 let go in a first update, an update that
+    // asks for none of them, and the cap at 0, so any trim takes the 5
     let (mut fonts, mut cache) = (
         FontSystem::bundle_only(),
         TextCache::with_cap(TEXT_CAP_BYTES),
     );
     cache.begin(0);
     let _page = show(&mut cache, &mut fonts, 0, 30);
+    drop(show(&mut cache, &mut fonts, 1, 5));
+    cache.begin(30);
+    cache.set_cap(0);
     let before = cache.kept_counts();
 
     // When
