@@ -49,6 +49,7 @@ fn a_box_whose_answer_may_follow_its_parents_width_is_laid_out_again() {
         ".x { position: absolute; left: 10%; top: 0 }",
         ".x { overflow: hidden; width: auto }",
         ".x { aspect-ratio: 2 }",
+        ".x { position: absolute; left: 0; top: 0; min-width: 60% }",
         ".x { margin-left: auto }",
     ] {
         assert!(narrowed(rule), "kept under {rule}; {FIX}");

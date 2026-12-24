@@ -16,7 +16,8 @@ static LABEL: StyleKey = StyleKey {
     winners: Winners::Unanalysed,
 };
 
-/// A label that fails the width-free proof (a percentage width), the
+/// A label that fails the width-free proof (a percentage padding, which
+/// it resolves against the parent size itself), the
 /// control that must still be laid out again on a parent resize.
 static WIDE: StyleKey = StyleKey {
     site: "fixed_text.wisp:2:1",
@@ -49,7 +50,7 @@ fn a_definite_size_label_reuses_its_final_answer_on_a_parent_resize_hinted_or_no
     // Given: a 36 x 36 flex: none label, hinted or not (width-free either way:
     // layout/width_free.rs), and a control that fails the proof
     let css = ".parent { display:flex; } .label { flex:none; display:flex; width:36px; height:36px; } \
-        .wide { flex:none; display:flex; width:50%; height:36px; }";
+        .wide { flex:none; display:flex; padding-left:10%; height:36px; }";
     let hinted: fn(&mut crate::Document, &'static StyleKey) -> vapors_dom::NodeId =
         |doc, key| doc.create_fixed_text_element(key);
     let unhinted: fn(&mut crate::Document, &'static StyleKey) -> vapors_dom::NodeId =
@@ -57,7 +58,7 @@ fn a_definite_size_label_reuses_its_final_answer_on_a_parent_resize_hinted_or_no
     for (what, make, key, relaid) in [
         ("hinted", hinted, &LABEL, false),
         ("unhinted", unhinted, &LABEL, false),
-        ("unhinted 50% control", unhinted, &WIDE, true),
+        ("unhinted 10% padding control", unhinted, &WIDE, true),
     ] {
         let build = label_page(make, key);
         let mut doc = super::width_free_page::page(css, 300.0, &build);

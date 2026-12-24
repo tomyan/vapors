@@ -91,8 +91,9 @@ fn a_cell_is_laid_out_again_only_while_its_row_leaves_it_more_than_its_width() {
 
 #[test]
 fn a_cell_whose_text_wrapped_when_laid_out_is_laid_out_again_when_its_row_widens() {
-    // Given: so narrow the text wraps
-    let wrapped = 24.0 + 40.0;
+    // Given: narrow enough that the text wraps, each line still fitting,
+    // so the cell fills its space exactly
+    let wrapped = 24.0 + cell(&page(CELL, 300.0, &cell_page)).1 - 10.0;
     // When / Then
     assert!(
         relaid(CELL, &cell_page, &the_cell, wrapped, 300.0),

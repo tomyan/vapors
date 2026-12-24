@@ -22,6 +22,16 @@ use taffy::{
 /// no percentage or calc length, nothing anchored to the right or
 /// bottom, no auto margin, no growth, no wrapping, no grid, no aspect
 /// ratio, nothing clipped.
+///
+/// Some of these are defence only. A percentage width or flex-basis, a
+/// growing item and a right anchor are resolved by the parent into the
+/// size it gives the box, or the place it puts it, before the box is
+/// asked, so the key already differs; no test fails without those
+/// refusals (a mutant removing the growth, right-anchor or overflow
+/// refusal survives). They stay refused until a test shows
+/// a box is safe with them. Percentages the box resolves itself
+/// (padding, border, gap, margin, insets, min and max sizes) read the
+/// parent size the width-free key drops, and are caught.
 pub(super) fn eligible(style: &Style) -> bool {
     !reads_parent_lengths(style)
         && placed_from_the_left(style)
