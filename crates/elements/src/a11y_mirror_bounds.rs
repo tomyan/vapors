@@ -58,20 +58,24 @@ impl Document {
     /// it is placed in (its containing block, for an out-of-flow box)
     /// passes `parent`'s, so it moves and scrolls with it.
     fn ax_placed_in(&self, node: NodeId, parent: NodeId) -> bool {
+        if let Some(placed) = self.ax_member_placed_in(node, parent) {
+            return placed;
+        }
         self.boxes
             .slot_of(parent)
             .is_some_and(|target| self.ax_placed_under(node, &|slot| slot == target))
     }
 
     /// Whether the chain of boxes `node`'s box is placed in passes a
-    /// slot `under` holds for; false for a node with no box.
+    /// slot `under` holds for; false for a node with no box. A region
+    /// member's chain starts at its root's slot (`a11y_mirror_members.rs`).
     pub(crate) fn ax_placed_under(&self, node: NodeId, under: &dyn Fn(usize) -> bool) -> bool {
         let painted = self.painted.as_ref().expect("read from the last update");
         let up = &painted.from.placement.up;
-        let Some(slot) = self.boxes.slot_of(node) else {
+        let first = self.boxes.slot_of(node).map(|slot| up[slot]);
+        let Some(mut cursor) = first.or_else(|| self.ax_member_root_slot(node)) else {
             return false;
         };
-        let mut cursor = up[slot];
         while cursor != NO_SLOT {
             if under(cursor) {
                 return true;

@@ -44,6 +44,13 @@ impl BoxTree<'_> {
             let node = &self.boxes[slot];
             hash_box(node, self.scale, measure, &mut hasher);
             slots.extend_from_slice(&node.children);
+            let region = match (node.region, &node.content) {
+                (true, &Content::Element(root)) => Some(root),
+                _ => None,
+            };
+            if let Some(root) = region {
+                self.region_lookup_hash(root).hash(&mut hasher);
+            }
             at += 1;
         }
         Some(hasher.finish())

@@ -34,6 +34,9 @@ mod paint_attributes;
 mod passes;
 mod prop_suggestion;
 mod props_index;
+mod region_judge;
+mod region_select;
+mod region_unmatched;
 mod render_dynamic;
 mod script;
 mod script_dispatcher;
@@ -187,7 +190,8 @@ fn generated(
     let hashes = others.hashes_for(component);
     let own = component.style.as_ref().and(component.scope.as_deref());
     let styled = component.style.is_some();
-    let winners = key_winners::Winners::new(&analysis, &hashes, (own, styled));
+    let mut winners = key_winners::Winners::new(&analysis, &hashes, (own, styled));
+    winners.region_marks = region_select::marks(&component.template.children, &winners, &source);
     let passes = passes::Passes {
         component,
         source: &source,

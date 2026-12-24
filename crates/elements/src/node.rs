@@ -34,6 +34,8 @@ pub(crate) struct Element {
     pub(crate) toggles: u64,
     pub(crate) fixed_text_site: bool,
     pub(crate) baseline_row_site: bool,
+    /// The compiler marked this element a region root (`Dom::__hint_region_root`).
+    pub(crate) region_hint: bool,
     /// The calls refused on it, each naming the site and the fix
     /// (`dom_keyed`); every update refuses while it is in the tree.
     pub(crate) refused: Vec<String>,
@@ -58,6 +60,7 @@ impl Element {
             toggles: 0,
             fixed_text_site: false,
             baseline_row_site: false,
+            region_hint: false,
             refused: Vec::new(),
             bound: Vec::new(),
         }

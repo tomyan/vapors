@@ -12,7 +12,9 @@ impl Painted {
     /// box (`display: none`, or outside the document).
     #[must_use]
     pub fn border_box(&self, node: NodeId) -> Option<BoxRect> {
-        let rect = *self.rects.get(&node)?;
+        let Some(&rect) = self.rects.get(&node) else {
+            return self.member_border_box(node);
+        };
         Some(self.frames.rect(self.frame_of(node), rect))
     }
 
@@ -20,7 +22,9 @@ impl Painted {
     /// when it has no box.
     #[must_use]
     pub fn padding_origin(&self, node: NodeId) -> Option<[f32; 2]> {
-        let origin = *self.paddings.get(&node)?;
+        let Some(&origin) = self.paddings.get(&node) else {
+            return self.member_padding_origin(node);
+        };
         Some(self.frames.point(self.frame_of(node), origin))
     }
 
@@ -38,7 +42,7 @@ impl Painted {
     }
 
     /// The scroll frame `node`'s entries are in, or a panic naming it.
-    fn frame_of(&self, node: NodeId) -> usize {
+    pub(crate) fn frame_of(&self, node: NodeId) -> usize {
         *self.node_frames.get(&node).unwrap_or_else(|| {
             panic!(
                 "{node:?} has a painted position but no scroll frame: its entry was put \

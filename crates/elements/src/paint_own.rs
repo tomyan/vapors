@@ -20,15 +20,19 @@ pub(crate) fn paint_own(
     out: &mut Painting,
 ) {
     match &boxes[index].content {
+        #[cfg(test)]
+        Content::Element(node) if boxes[index].region => {
+            paint_element(*node, rects[index], input, out);
+            crate::layout::region::paint::members(*node, rects[index], input, out);
+        }
         Content::Element(node) => paint_element(*node, rects[index], input, out),
         Content::Text(run) => paint_text(run, rects[index], input, out),
         Content::Vacant => unreachable!("a vacant slot is no box's child"),
     }
 }
 
-/// The element's shadows, then its background and border, unless it is
-/// hidden; a background that became the canvas's is not painted again.
-/// Also its place among the elements the pointer can hit.
+/// The element's place among the elements the pointer can hit, then its
+/// decoration (`paint_decoration`).
 fn paint_element(node: NodeId, rect: BoxRect, input: &PaintInput<'_>, out: &mut Painting) {
     let used = &input.used[&node];
     if used.visible && used.takes_pointer {
@@ -38,6 +42,18 @@ fn paint_element(node: NodeId, rect: BoxRect, input: &PaintInput<'_>, out: &mut 
         let radii = crate::clip_rounded::border_radii(rect, used.decoration.radii);
         out.own_radii = radii.iter().any(|r| *r > 0.0).then_some((node, radii));
     }
+    paint_decoration(node, rect, input, out);
+}
+
+/// The element's shadows, then its background and border, unless it is
+/// hidden; a background that became the canvas's is not painted again.
+pub(crate) fn paint_decoration(
+    node: NodeId,
+    rect: BoxRect,
+    input: &PaintInput<'_>,
+    out: &mut Painting,
+) {
+    let used = &input.used[&node];
     if !used.visible {
         return;
     }
@@ -89,7 +105,12 @@ fn shadow_item(shadow: &BoxShadow, caster: Rect, radii: [f32; 4], scale: f32) ->
     }
 }
 
-fn paint_text(run: &InlineRun, rect: BoxRect, input: &mut PaintInput<'_>, out: &mut Painting) {
+pub(crate) fn paint_text(
+    run: &InlineRun,
+    rect: BoxRect,
+    input: &mut PaintInput<'_>,
+    out: &mut Painting,
+) {
     let layout = input
         .cache
         .layout(input.fonts, input.scale, run, Some(rect.width));

@@ -45,7 +45,7 @@ use rustc_hash::FxHashMap;
 use taffy::{CompactLength, NodeId, Position};
 
 use super::alike_hash::Measure;
-use super::boxes::LayoutBox;
+use super::boxes::{Content, LayoutBox};
 use super::tree::BoxTree;
 
 /// The most boxes a subtree is compared with: a subtree of more is laid
@@ -95,6 +95,21 @@ pub(crate) struct Alike {
     in_lists: usize,
     /// How many boxes were given what another holds.
     pub(super) copied: usize,
+    /// How many subtrees were looked up.
+    pub(crate) lookups: usize,
+    /// No lookups at all: a nested tree's, which holds one region's
+    /// members, so a lookup there rarely finds anything (E606-R13).
+    off: bool,
+}
+
+impl Alike {
+    /// A nested tree's: it looks nothing up.
+    pub(crate) fn off() -> Self {
+        Self {
+            off: true,
+            ..Self::default()
+        }
+    }
 }
 
 impl Alike {
@@ -112,7 +127,10 @@ impl BoxTree<'_> {
     /// it was built or cleared, what a box alike already answered.
     pub(super) fn seed_alike(&mut self, id: NodeId, in_block: bool) {
         let slot = usize::from(id);
-        if !self.lanes_enabled || !unasked(&self.boxes[slot]) {
+        if self.alike.off
+            || !self.lanes_enabled
+            || !(unasked(&self.boxes[slot]) || self.region_unasked(slot))
+        {
             return;
         }
         let mut alike = std::mem::take(&mut self.alike);
@@ -120,6 +138,7 @@ impl BoxTree<'_> {
             for at in 0..alike.ours.len() {
                 self.seed(&alike, at);
             }
+            self.note_region_copies(&alike);
             alike.copied += alike.ours.len();
         }
         self.alike = alike;
@@ -132,6 +151,7 @@ impl BoxTree<'_> {
     /// box's style and no string (`hash_box`), so subtrees of one shape
     /// can lose sharing that way.
     fn finds_alike(&mut self, slot: usize, in_block: bool, alike: &mut Alike) -> bool {
+        alike.lookups += 1;
         let bulk = alike.in_bulk(self.under_many > 0);
         let Alike {
             firsts,
@@ -167,8 +187,9 @@ impl BoxTree<'_> {
     /// Whether the box in `ours`, its children aside, answers as the one
     /// in `theirs` whatever its parent's height, and what that one holds
     /// can be copied: no lane, whose children are laid out beside the
-    /// boxes, no note of a baseline row, and no more asks than it
-    /// records. Contents are compared last: a text's comparison measures.
+    /// boxes, no note of a baseline row, no region root, whose evaluator
+    /// keeps a record a copy would not make (E559 P2), and no more asks
+    /// than it records. Contents are compared last: a text's comparison measures.
     fn answers_as(&mut self, theirs: usize, ours: usize) -> bool {
         self.reads_alike(theirs, ours) && self.same_content(theirs, ours)
     }
@@ -183,7 +204,27 @@ impl BoxTree<'_> {
             && a.fixed_text == b.fixed_text
             && !(a.asked_overflowed || a.baseline_row_site || b.baseline_row_site)
             && !(self.holds_lane(theirs) || self.holds_lane(ours))
+            && a.region == b.region
             && self.hoists_its_own(a)
+    }
+
+    /// Tells the evaluator of each region root in ours that took the
+    /// answers of the one at its place in theirs (`region_reuse.rs`).
+    fn note_region_copies(&mut self, alike: &Alike) {
+        for (&theirs, &ours) in std::iter::zip(&alike.theirs, &alike.ours) {
+            if !self.boxes[ours].region {
+                continue;
+            }
+            let (Content::Element(a), Content::Element(b)) =
+                (&self.boxes[theirs].content, &self.boxes[ours].content)
+            else {
+                unreachable!("region boxes are elements'");
+            };
+            let (a, b) = (*a, *b);
+            if let Some(eval) = self.regions.as_deref_mut() {
+                eval.copied(a, (b, ours));
+            }
+        }
     }
 
     fn holds_lane(&self, slot: usize) -> bool {
@@ -244,6 +285,20 @@ impl Alike {
 
 /// Whether `node` holds children and no answer: a leaf's answer is
 /// its text's, which the text cache shares already.
+impl BoxTree<'_> {
+    /// Whether the box at `slot` is a region root not yet asked, which
+    /// is looked up though a leaf while records may be reused: its
+    /// evaluation is a subtree's layout (`region_reuse.rs`).
+    fn region_unasked(&self, slot: usize) -> bool {
+        let node = &self.boxes[slot];
+        node.region
+            && self.regions.as_deref().is_some_and(|eval| eval.reuses())
+            && node.asked.is_empty()
+            && !node.asked_overflowed
+            && node.cache.is_empty()
+    }
+}
+
 fn unasked(node: &LayoutBox) -> bool {
     !node.children.is_empty()
         && node.asked.is_empty()

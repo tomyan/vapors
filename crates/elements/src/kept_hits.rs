@@ -226,7 +226,7 @@ fn framed(kept: &KeptBox) -> impl Iterator<Item = FramedHit> + '_ {
 
 /// Whether `rect` holds `[x, y]`: its left and top edges, not its right
 /// and bottom.
-fn holds(rect: &BoxRect, [x, y]: [f32; 2]) -> bool {
+pub(crate) fn holds(rect: &BoxRect, [x, y]: [f32; 2]) -> bool {
     x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height
 }
 
@@ -299,3 +299,7 @@ mod tests;
 #[cfg(test)]
 #[path = "kept_hits_lane_tests.rs"]
 mod lane_tests;
+
+#[cfg(test)]
+#[path = "kept_hits_region.rs"]
+pub(crate) mod region;

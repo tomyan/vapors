@@ -14,6 +14,9 @@ use vapors_css::cascade::{INLINE_SHEET, PRESENTATION_SHEET, unshareable};
 use super::shell_sheet::in_crate;
 use crate::styles::{Analysis, ElementStyles};
 
+#[path = "key_winners_facts.rs"]
+mod facts;
+
 /// A component's analysis, with each of its sheets' hash, by element
 /// position.
 pub(crate) struct Winners<'a> {
@@ -27,6 +30,8 @@ pub(crate) struct Winners<'a> {
     /// `vapors_css::sheet_hash` of each of `analysis.sheets`' text.
     hashes: &'a [u64],
     at: HashMap<(usize, usize), usize>,
+    /// The elements marked as region roots (`region_select.rs`).
+    pub(super) region_marks: super::region_select::RegionMarks,
 }
 
 impl<'a> Winners<'a> {
@@ -51,6 +56,7 @@ impl<'a> Winners<'a> {
             own_index: styled.then_some(1),
             hashes,
             at,
+            region_marks: super::region_select::RegionMarks::default(),
         }
     }
 
@@ -86,7 +92,7 @@ impl<'a> Winners<'a> {
             && matches!(self.constant_token(position,HEIGHT),Some(TokenKind::Dimension {value,unit}) if unit=="px" && value.is_finite() && *value>0.)
     }
 
-    fn constant_token(
+    pub(super) fn constant_token(
         &self,
         position: (usize, usize),
         id: vapors_css::property::PropertyId,
@@ -95,15 +101,7 @@ impl<'a> Winners<'a> {
         let Winner::Constant { place, .. } = &element.winners.longhands[id.index()] else {
             return None;
         };
-        let sheet = &self.analysis.sheets.get(place.sheet)?.1;
-        let [vapors_css::ast::ComponentValue::Token(token)] = sheet.rules[place.rule].declarations
-            [place.declaration]
-            .value
-            .as_slice()
-        else {
-            return None;
-        };
-        Some(&token.kind)
+        self.place_token(place)
     }
 
     /// True when the element has at least one conditional rule with

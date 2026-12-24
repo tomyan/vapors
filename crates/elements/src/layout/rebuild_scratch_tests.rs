@@ -78,6 +78,8 @@ fn a_build_into_a_list_that_still_holds_boxes_is_refused() {
         used: &kept.used,
         images: &doc.images,
         text_marks: None,
+        regions_on: false,
+        guard_built: Default::default(),
     };
     let mut scratch = BuildScratch::new();
     build_into(&source, list, &mut scratch);

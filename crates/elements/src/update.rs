@@ -70,6 +70,12 @@ impl Document {
         if quiet.is_some() && quiet::takes_shortcut() {
             return Ok(self.keep_quiet(last.expect("a quiet update holds a paint"), viewport));
         }
+        // the kept regions, unshared, change in place (E600-S6c); after
+        // the shortcut's return, which keeps the last paint sharing them
+        #[cfg(test)]
+        if let Some(last) = last.as_mut() {
+            last.release_regions();
+        }
         // tessellations made outside this update are not its own: an
         // acquire between updates, or the shape checks of an update that
         // was refused after layout (which tessellate before refusing), so
@@ -104,11 +110,21 @@ impl Document {
         self.counts.boxes_kept = self.boxes.keep(slotted, viewport.scale, &changed.rebuilt);
         (painted.from, painted.stackings) = (from, stackings);
         self.keep_runtime_shapes(&mut painted);
-        self.shown(painted, viewport);
+        self.shown_checked(painted, viewport);
         let painted = self.painted.as_ref().expect("shown keeps the paint");
         #[cfg(debug_assertions)]
         quiet::check(quiet, &self.counts, painted);
         Ok(painted)
+    }
+
+    /// [`Self::shown`]; debug test builds then check each region against
+    /// the record check with regions off (`layout/region_build_check.rs`).
+    fn shown_checked(&mut self, painted: Painted, viewport: Viewport) {
+        self.shown(painted, viewport);
+        #[cfg(all(test, debug_assertions))]
+        if self.boxes.regions_on {
+            self.check_regions_against_fresh(viewport);
+        }
     }
 
     /// Shares the document's shapes with `painted`, and counts the

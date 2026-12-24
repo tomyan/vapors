@@ -55,6 +55,14 @@ impl Dom for Document {
         self.hover_fill_sites.insert(node);
     }
 
+    fn __hint_region_root(&mut self, node: NodeId) {
+        self.arena
+            .get_mut(node, "__hint_region_root")
+            .element_mut()
+            .expect("__hint_region_root: the generated code hints only elements it created")
+            .region_hint = true;
+    }
+
     fn toggle_classes(&mut self, node: NodeId, toggles: &[(&str, bool)]) {
         match self.toggled_class(node, toggles) {
             Ok(Some(class)) => self.write_attribute_text(node, "class", class),

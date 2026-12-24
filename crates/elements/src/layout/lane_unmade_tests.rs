@@ -62,6 +62,7 @@ fn asked(doc: &mut Document, children: usize, ask: impl FnOnce(&mut BoxTree<'_>,
         under_many: 0,
         alike: crate::layout::alike::Alike::default(),
         shells: crate::layout::block_shell::Shells::default(),
+        regions: None,
     };
     ask(&mut tree, found[0]);
 }

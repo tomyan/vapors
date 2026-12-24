@@ -14,6 +14,10 @@ use crate::placement::{Changes, LaidOut, Placed as Placing, Placement};
 use crate::placement_check::Before;
 use crate::update::Viewport;
 
+/// What laying the boxes out gives: them and what layout did, or the failure.
+type LaidOutBoxes =
+    Result<(Placed, crate::layout::LayoutWork), Box<(String, crate::layout::LayoutWork)>>;
+
 impl Document {
     /// The boxes, built again where marked and laid out for
     /// `viewport`, the slots built and freed, and the slots layout
@@ -23,16 +27,12 @@ impl Document {
         viewport: Viewport,
     ) -> Result<(Placed, Rebuilt, Written), Vec<ElementError>> {
         let (boxes, mut built) = self.rebuilt(viewport.scale);
-        let lanes = self.lanes_on();
-        let kept = self.kept.as_ref().expect("styled keeps the styles");
-        let size = (viewport.width, viewport.height);
-        let texts = (&mut self.fonts, &mut self.texts);
         let settling = Settling {
             changed: std::mem::take(&mut built.changed),
             built: built.slots.clone(),
-            lanes,
+            lanes: self.lanes_on(),
         };
-        let laid_out = lay_out(boxes, texts, viewport.scale, size, &kept.calcs, settling);
+        let laid_out = self.layout_boxes(boxes, viewport, settling);
         let work = match &laid_out {
             Ok((_, work)) => work,
             Err(failed) => &failed.1,
@@ -50,6 +50,79 @@ impl Document {
             self.check_layout(&slotted, viewport);
         }
         Ok((slotted, built, work.written))
+    }
+
+    /// `boxes` laid out for `viewport`; with regions on, each region
+    /// root's members by the nested evaluator, their records kept.
+    fn layout_boxes(
+        &mut self,
+        boxes: Placed,
+        viewport: Viewport,
+        settling: Settling,
+    ) -> LaidOutBoxes {
+        let size = (viewport.width, viewport.height);
+        #[cfg(test)]
+        if self.boxes.regions_on {
+            return self.layout_boxes_as_regions(boxes, viewport, settling);
+        }
+        let kept = self.kept.as_ref().expect("styled keeps the styles");
+        let texts = (&mut self.fonts, &mut self.texts);
+        lay_out(
+            boxes,
+            texts,
+            viewport.scale,
+            size,
+            &kept.calcs,
+            settling,
+            None,
+        )
+    }
+
+    #[cfg(test)]
+    fn layout_boxes_as_regions(
+        &mut self,
+        boxes: Placed,
+        viewport: Viewport,
+        settling: Settling,
+    ) -> LaidOutBoxes {
+        let text_marks = self.focused_text_marks(viewport.scale);
+        let kept = self.kept.as_ref().expect("styled keeps the styles");
+        let source = crate::layout::Source {
+            arena: &self.arena,
+            used: &kept.used,
+            images: &self.images,
+            text_marks,
+            regions_on: true,
+            guard_built: Default::default(),
+        };
+        let mut nested = crate::layout::region::nested::NestedBoxes::new(&source);
+        nested.reuse = !self.boxes.region_reuse_off;
+        nested.fingerprints_collide = self.boxes.region_fingerprints_collide;
+        nested.hold_guard_builds(std::mem::take(&mut self.boxes.guard_built));
+        let texts = (&mut self.fonts, &mut self.texts);
+        let size = (viewport.width, viewport.height);
+        let laid = lay_out(
+            boxes,
+            texts,
+            viewport.scale,
+            size,
+            &kept.calcs,
+            settling,
+            Some(&mut nested),
+        );
+        nested.finish_copies();
+        nested.finish_held();
+        self.boxes.region_counts = nested.counts;
+        let records = (
+            std::mem::take(&mut nested.records),
+            std::mem::take(&mut nested.contents),
+        );
+        if let Ok((placed, _)) = &laid {
+            self.boxes.keep_regions(placed, records);
+            #[cfg(debug_assertions)]
+            self.boxes.assert_regions_recorded(placed);
+        }
+        laid
     }
 
     /// Whether this update lays containers out by lane: always, but
@@ -92,13 +165,21 @@ impl Document {
             used: &kept.used,
             images: &self.images,
             text_marks,
+            #[cfg(test)]
+            regions_on: self.boxes.regions_on,
+            #[cfg(test)]
+            guard_built: Default::default(),
         };
         let layout = Inputs {
             fonts: &mut self.fonts,
             calcs: &kept.calcs,
             viewport,
         };
-        check_layout_against_fresh(placed, &source, root, layout);
+        let fresh = check_layout_against_fresh(placed, &source, root, layout);
+        #[cfg(test)]
+        self.boxes.regions.assert_as_fresh(&fresh);
+        #[cfg(not(test))]
+        let () = fresh;
     }
 
     /// The boxes built again where marked, the rest kept, and the
@@ -113,9 +194,26 @@ impl Document {
             used: &kept.used,
             images: &self.images,
             text_marks,
+            #[cfg(test)]
+            regions_on: self.boxes.regions_on,
+            #[cfg(test)]
+            guard_built: Default::default(),
         };
-        let may_keep = |node| kept.may_keep_layout(node);
+        #[cfg(test)]
+        let afresh = self.boxes.mark_region_roots(&self.arena);
+        #[cfg(not(test))]
+        let afresh = crate::node_map::NodeSet::default();
+        let may_keep = |node| kept.may_keep_layout(node) && !afresh.contains(&node);
         let (boxes, built) = self.boxes.rebuild(&source, root, scale, &may_keep);
+        #[cfg(test)]
+        {
+            assert!(
+                self.boxes.guard_built.is_empty(),
+                "a box build's guard builds were never taken by its layout (update_layout.rs layout_boxes_as_regions); \
+                 reproduce: cargo nextest run -p vapors-elements layout::region"
+            );
+            self.boxes.guard_built = source.guard_built.take();
+        }
         self.counts.boxes_built = built.count();
         self.counts.children_edited = built.edits.edited;
         self.counts.boxes_lend_visited = built.lend_visits;

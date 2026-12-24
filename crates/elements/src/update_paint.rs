@@ -48,7 +48,15 @@ impl Document {
         let places = (&self.scroll, lanes, &*self.shapes);
         let mut input = PaintInput::new((used, stackings), page, text, places, from);
         input.track_hover_fills = track_hover_fills;
-        let painted = match last {
+        #[cfg(test)]
+        if self.boxes.regions_on {
+            input.regions = Some(&*self.boxes.regions);
+        }
+        #[cfg_attr(
+            not(test),
+            expect(unused_mut, reason = "only test builds refresh the regions held")
+        )]
+        let mut painted = match last {
             Some(kept) if kept.from.shows(from, changed) => {
                 keep(kept, boxes, &from.placement.rects, &mut input)
             }
@@ -58,6 +66,12 @@ impl Document {
                 painted
             }
         };
+        #[cfg(test)]
+        if self.boxes.regions_on {
+            painted.regions = crate::painted_members::SharedRegions::Held(std::rc::Rc::clone(
+                &self.boxes.regions,
+            ));
+        }
         let scrolls = |slot| stackings.scrolls(slot);
         let lanes = lanes.borrow();
         crate::frames_check::assert_frames_follow_placement(

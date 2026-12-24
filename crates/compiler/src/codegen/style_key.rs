@@ -98,6 +98,10 @@ impl Emitter<'_> {
         if (self.winners).is_some_and(|w| w.hover_fill(self.source.position(element.offset))) {
             self.line(format!("dom.borrow_mut().hint_hover_fill({var});"));
         }
+        let position = self.source.position(element.offset);
+        if (self.winners).is_some_and(|w| w.region_marks.at.contains(&position)) {
+            self.line(format!("dom.borrow_mut().__hint_region_root({var});"));
+        }
         Ok(())
     }
 

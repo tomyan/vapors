@@ -130,6 +130,7 @@ fn laid_out_at(texts: &mut Texts, mut placed: Placed, widths: impl Iterator<Item
             size,
             &Calcs::default(),
             Settling::of(Vec::new()),
+            None,
         )
         .unwrap_or_else(|failed| panic!("refused: {}", failed.0))
         .0;

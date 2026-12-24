@@ -1,0 +1,188 @@
+//! A region root's members built once an update (E606-W7): the build
+//! guard's build serves the root's first ask, and after a size query the
+//! nested tree's own parts (the boxes with their Taffy caches, lanes,
+//! stale slots, asides and likenesses) are kept for the root's next ask,
+//! as a kept subtree's boxes would be in the outer tree. They are
+//! released at the root's final layout, and whatever is left unasked at
+//! the end of the layout (a root that took a copy, for one).
+
+use std::cell::RefCell;
+
+use rustc_hash::{FxHashMap, FxHashSet};
+use vapors_dom::NodeId;
+
+use super::NestedBoxes;
+use crate::layout::lane_layout::LaneCounts;
+use crate::layout::lane_set::Lanes;
+use crate::layout::layout_box::LayoutBox;
+use crate::layout::region_eval::RegionShared;
+use crate::layout::tree::BoxTree;
+
+/// The build guard's builds, by admitted root, from box build to layout.
+#[derive(Default)]
+pub(crate) struct GuardBuilt(RefCell<FxHashMap<NodeId, Vec<LayoutBox>>>);
+
+impl GuardBuilt {
+    pub(crate) fn hold(&self, root: NodeId, boxes: Vec<LayoutBox>) {
+        self.0.borrow_mut().insert(root, boxes);
+    }
+
+    pub(crate) fn take(&self) -> FxHashMap<NodeId, Vec<LayoutBox>> {
+        std::mem::take(&mut *self.0.borrow_mut())
+    }
+}
+
+/// What a nested tree owns, kept between a root's asks.
+#[derive(Default)]
+pub(super) struct TreeParts {
+    pub(super) lanes: Lanes,
+    pub(super) stale: FxHashSet<usize>,
+    pub(super) written: crate::layout::Written,
+    pub(super) disowned: usize,
+    pub(super) lane_counts: LaneCounts,
+    pub(super) asides: crate::layout::lane_aside::Asides,
+    pub(super) alike: crate::layout::alike::Alike,
+    pub(super) shells: crate::layout::block_shell::Shells,
+}
+
+impl TreeParts {
+    /// The parts of a tree over `boxes` just built: every slot stale.
+    pub(super) fn fresh(boxes: &[LayoutBox]) -> Self {
+        Self {
+            stale: (0..boxes.len()).collect(),
+            alike: crate::layout::alike::Alike::off(),
+            ..Self::default()
+        }
+    }
+
+    /// A box tree over `boxes` alone with these parts, sharing the outer
+    /// layout's text and calcs, `lanes` lent to it.
+    pub(super) fn tree<'t>(
+        self,
+        boxes: Vec<LayoutBox>,
+        shared: RegionShared<'t>,
+        lanes: &'t mut Lanes,
+    ) -> BoxTree<'t> {
+        let RegionShared {
+            fonts,
+            cache,
+            scale,
+            calcs,
+            lanes_enabled,
+        } = shared;
+        BoxTree {
+            boxes: crate::slot_list::SlotList::lent(boxes),
+            fonts,
+            cache,
+            scale,
+            calcs,
+            written: self.written,
+            calls: 0,
+            disowned: self.disowned,
+            lanes,
+            lanes_enabled,
+            stale: self.stale,
+            lane_counts: self.lane_counts,
+            asides: self.asides,
+            under_many: 0,
+            alike: self.alike,
+            shells: self.shells,
+            regions: None,
+        }
+    }
+
+    /// `tree`'s boxes and parts, its lanes left to the lender.
+    pub(super) fn taken_back(tree: BoxTree<'_>) -> (Vec<LayoutBox>, Self) {
+        let parts = Self {
+            lanes: Lanes::default(),
+            stale: tree.stale,
+            written: tree.written,
+            disowned: tree.disowned,
+            lane_counts: tree.lane_counts,
+            asides: tree.asides,
+            alike: tree.alike,
+            shells: tree.shells,
+        };
+        (tree.boxes.taken_back(), parts)
+    }
+}
+
+/// A root's boxes held between asks.
+enum Held {
+    /// As the build guard built them, not yet asked.
+    Built(Vec<LayoutBox>),
+    /// Asked a size query: the boxes with their caches, and the parts.
+    Sized(Vec<LayoutBox>, TreeParts),
+}
+
+impl Held {
+    fn bytes(&self) -> usize {
+        let (Self::Built(boxes) | Self::Sized(boxes, _)) = self;
+        boxes.capacity() * size_of::<LayoutBox>()
+    }
+}
+
+/// The roots holding boxes, and the bytes their storage holds.
+#[derive(Default)]
+pub(super) struct HeldRoots {
+    roots: FxHashMap<NodeId, Held>,
+    bytes: usize,
+}
+
+impl NestedBoxes<'_> {
+    /// Holds the build guard's builds for the roots' first asks.
+    pub(crate) fn hold_guard_builds(&mut self, built: FxHashMap<NodeId, Vec<LayoutBox>>) {
+        for (root, boxes) in built {
+            self.put(root, Held::Built(boxes));
+        }
+    }
+
+    /// `root`'s boxes and tree parts for an ask: those held, else built.
+    pub(super) fn taken(&mut self, root: NodeId) -> (Vec<LayoutBox>, TreeParts) {
+        let held = self.held.roots.remove(&root);
+        self.held.bytes -= held.as_ref().map_or(0, Held::bytes);
+        match held {
+            Some(Held::Built(boxes)) => {
+                self.counts.guard_builds_used += 1;
+                let parts = TreeParts::fresh(&boxes);
+                (boxes, parts)
+            }
+            Some(Held::Sized(boxes, parts)) => (boxes, parts),
+            None => {
+                let boxes = self.built(root);
+                let parts = TreeParts::fresh(&boxes);
+                (boxes, parts)
+            }
+        }
+    }
+
+    /// Drops the guard build of `root`, which took a copy of an alike
+    /// root's answers; should it be asked after all, it is built then.
+    pub(super) fn drop_at_copy(&mut self, root: NodeId) {
+        if let Some(held) = self.held.roots.remove(&root) {
+            self.held.bytes -= held.bytes();
+            self.counts.dropped_at_copy += 1;
+        }
+    }
+
+    /// Keeps `root`'s boxes and parts after a size query.
+    pub(super) fn keep_sized(&mut self, root: NodeId, boxes: Vec<LayoutBox>, parts: TreeParts) {
+        self.put(root, Held::Sized(boxes, parts));
+    }
+
+    fn put(&mut self, root: NodeId, held: Held) {
+        self.held.bytes += held.bytes();
+        if let Some(replaced) = self.held.roots.insert(root, held) {
+            self.held.bytes -= replaced.bytes();
+        }
+        let counts = &mut self.counts;
+        counts.held_roots_peak = counts.held_roots_peak.max(self.held.roots.len());
+        counts.held_bytes_peak = counts.held_bytes_peak.max(self.held.bytes);
+    }
+
+    /// Drops what no final layout asked for, counted.
+    pub(crate) fn finish_held(&mut self) {
+        self.counts.kept_dropped_unasked += self.held.roots.len();
+        self.held = HeldRoots::default();
+    }
+}
