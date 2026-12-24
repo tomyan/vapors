@@ -64,7 +64,8 @@ pub(crate) struct Before {
     pub(crate) style: std::rc::Rc<Style>,
     pub(crate) natural: Option<[f32; 2]>,
     fixed_text: bool,
-    /// Whether its cache may hold width-free answers (`width_free.rs`).
+    /// Whether its cache holds width-free answers, as `tree_cache.rs`
+    /// stored them (`LayoutBox::width_free_stored`).
     width_free: bool,
 }
 
@@ -73,7 +74,7 @@ impl Before {
     pub(crate) fn of(old: LayoutBox) -> Self {
         Self {
             fixed_text: old.fixed_text && old.hoisted.is_empty(),
-            width_free: old.width_free && old.hoisted.is_empty() && !old.fixed_text,
+            width_free: old.width_free_stored,
             cache: old.cache,
             layout: old.layout,
             asked: old.asked,
