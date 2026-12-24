@@ -25,8 +25,11 @@ const CAP: usize = 512 << 10;
 /// The page with its rows shown and the cap at `CAP`; the rows.
 fn page() -> (Document, Vec<NodeId>) {
     let mut doc = Document::new(FontSystem::bundle_only());
-    doc.add_stylesheet("t.css", ".gone { display: none; } .row { font-size: 10px; }")
-        .expect("parses");
+    doc.add_stylesheet(
+        "t.css",
+        ".gone { display: none; } .row { font-size: 10px; }",
+    )
+    .expect("parses");
     let rows = (0..ROWS).map(|n| row(&mut doc, n)).collect();
     doc.update(VIEWPORT).expect("updates");
     doc.texts.set_cap(CAP);
@@ -71,7 +74,10 @@ fn a_partial_shrink_trims_the_hidden_text_and_the_next_update_rebuilds_none_of_t
     let (mut doc, rows) = page();
     hide(&mut doc, &rows[20..]);
     let unheld = doc.texts.unheld_bytes();
-    assert!(unheld <= CAP / 4, "{unheld} unheld: the partial shrink did not trim");
+    assert!(
+        unheld <= CAP / 4,
+        "{unheld} unheld: the partial shrink did not trim"
+    );
 
     // When
     doc.update(VIEWPORT).expect("updates");

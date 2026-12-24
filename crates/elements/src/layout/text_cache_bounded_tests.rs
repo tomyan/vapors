@@ -128,3 +128,32 @@ fn the_update_that_frees_a_shrink_also_trims_what_two_updates_before_left_over_t
     let unheld = cache.unheld_bytes();
     assert!(unheld <= 20_000, "{unheld} unheld bytes");
 }
+
+/// At most one insert trim runs in an update (`text_budget.rs`), so the
+/// inserts after it may take the maps over the cap again until the next
+/// update's start; this pins that the cache runs it.
+#[test]
+fn inserts_that_take_the_maps_over_the_cap_trim_mid_update_what_two_updates_before_asked() {
+    // Given: 30 runs let go in a first update, with the cap at one and a
+    // half times their bytes, and an update that asks for nothing
+    let (mut fonts, mut cache) = (
+        FontSystem::bundle_only(),
+        TextCache::with_cap(TEXT_CAP_BYTES),
+    );
+    cache.begin(0);
+    drop(show(&mut cache, &mut fonts, 0, 30));
+    let cap = cache.unheld_bytes() * 3 / 2;
+    cache.set_cap(cap);
+    cache.begin(0);
+    cache.begin(0);
+
+    // When: 30 more runs in this update, each let go once laid out, over
+    // the cap together
+    for n in 0..30 {
+        drop(cache.layout(&mut fonts, 1.0, &named(1, n), None));
+    }
+
+    // Then: some of the first update's 30 layouts went
+    let (layouts, _) = cache.kept_counts();
+    assert!(layouts < 60, "{layouts} layouts kept: no insert trim ran");
+}

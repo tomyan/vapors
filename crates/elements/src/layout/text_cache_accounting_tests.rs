@@ -7,8 +7,8 @@ use std::rc::Rc;
 use vapors_text::{Align, FontSystem, Layout};
 
 use super::super::inline::InlineRun;
-use super::tests::run;
 use super::super::text_estimate::{layout_estimate, shaping_estimate};
+use super::tests::run;
 use super::{TEXT_CAP_BYTES, TextCache};
 
 /// A run no other call names: `group`'s `n`th.
