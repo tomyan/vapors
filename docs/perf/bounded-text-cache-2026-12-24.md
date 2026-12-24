@@ -104,7 +104,7 @@ names the runs). Other scripts, fonts and wrapped text were not measured.
   uses.
 - **Competing allocation (jobs 10 to 12).** After the search hides every
   row and one update follows, the app loads an order history of 80 MiB in
-  small chunks of 256 orders (each below glibc's mmap threshold, so they come
+  pages of 256 orders, about 16 KiB each (below glibc's mmap threshold, so they come
   from the heap) and holds it across C's shrink trim. Then it drops the
   history and clears the search.
 
@@ -234,7 +234,7 @@ regenerated verdicts print those averages alone.
   shows faults that never reach VmRSS.
 - Jobs 9 and 10 measured memory on the libtest thread, in a glibc thread
   arena; jobs 11 and 12 on the main thread.
-- One competing allocation size (80 MiB in chunks of 256 orders) was
+- One competing allocation size (80 MiB in pages of 256 orders) was
   measured.
 - The harnesses are applied as patches, not built from this repository's
   history, and their bytes tests and example need the `e562-bytes` feature.
