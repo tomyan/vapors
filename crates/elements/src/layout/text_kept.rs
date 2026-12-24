@@ -1,13 +1,16 @@
 //! A map of values kept between updates, each with the update that last
-//! asked for it, swept by age (`text_cache.rs` gives the bound and its
-//! cost). A value something outside the map holds is never swept.
+//! asked for it and its estimated bytes, and the trim of a pair of such
+//! maps under one budget (`text_budget.rs` decides
+//! when a trim runs and how far, `text_cache.rs` gives the bound). A
+//! value something outside the map holds is never dropped.
 
+use std::collections::BTreeMap;
 use std::hash::Hash;
 use std::rc::Rc;
 
 use rustc_hash::FxHashMap;
 
-/// Whether something outside the map holds a value, so a sweep keeps it.
+/// Whether something outside the map holds a value, so a trim keeps it.
 pub(crate) trait Held {
     fn held(&self) -> bool;
 }
@@ -19,22 +22,27 @@ impl<T> Held for Rc<T> {
     }
 }
 
-/// Values by key, each with the update that last asked for it.
+/// Values by key, each with the update that last asked for it and the
+/// bytes it is estimated to hold.
 #[derive(Clone)]
 pub(crate) struct Kept<K, V> {
     pub(super) entries: FxHashMap<K, Entry<V>>,
     /// The update under way, counting from 1 (`begin`).
     update: u64,
-    /// How many entries the last sweep left.
-    pub(super) swept_to: usize,
-    /// How many entries this update asked for or inserted.
-    asked_now: usize,
+    /// The bytes the entries are estimated to hold, each fixed when
+    /// inserted.
+    bytes: usize,
 }
 
 #[derive(Clone)]
 pub(crate) struct Entry<V> {
     pub(super) value: V,
     pub(super) asked: u64,
+    /// The bytes the value is estimated to hold.
+    pub(super) bytes: usize,
+    /// The update whose trim last found the value kept for a held entry
+    /// of the other map: it then counts as held, once.
+    pub(super) kept_for: u64,
 }
 
 impl<K, V> Default for Kept<K, V> {
@@ -42,13 +50,42 @@ impl<K, V> Default for Kept<K, V> {
         Self {
             entries: FxHashMap::default(),
             update: 0,
-            swept_to: 0,
-            asked_now: 0,
+            bytes: 0,
         }
     }
 }
 
+/// What a trim measured and left: the held bytes, and the unheld bytes
+/// before and after it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Trimmed {
+    pub(crate) held: usize,
+    pub(crate) before: usize,
+    pub(crate) after: usize,
+}
+
 impl<K: Hash + Eq, V: Held> Kept<K, V> {
+    /// Starts an update; returns its number.
+    pub(crate) fn begin(&mut self) -> u64 {
+        self.update += 1;
+        self.update
+    }
+
+    /// The bytes the entries are estimated to hold.
+    pub(crate) fn bytes(&self) -> usize {
+        self.bytes
+    }
+
+    /// The bytes of the entries something outside the map holds: one
+    /// pass, for tests.
+    #[cfg(test)]
+    pub(crate) fn held_bytes(&self) -> usize {
+        (self.entries.values())
+            .filter(|entry| entry.value.held())
+            .map(|entry| entry.bytes)
+            .sum()
+    }
+
     /// The value kept by `key`, recorded as asked for this update.
     ///
     /// `key` may be the key's own type or one it borrows as: a text
@@ -60,41 +97,132 @@ impl<K: Hash + Eq, V: Held> Kept<K, V> {
         Q: Hash + Eq + ?Sized,
     {
         let entry = self.entries.get_mut(key)?;
-        if entry.asked != self.update {
-            entry.asked = self.update;
-            self.asked_now += 1;
-        }
+        entry.asked = self.update;
         Some(&entry.value)
     }
 
-    /// Keeps `value` by `key`, sweeping first when the map has doubled
-    /// since the last sweep.
-    pub(crate) fn insert(&mut self, key: K, value: V) {
-        if self.entries.len() >= 2 * self.swept_to.max(1) {
-            self.sweep();
-        }
+    /// Keeps `value`, estimated to hold `bytes`, by `key`.
+    pub(crate) fn insert(&mut self, key: K, value: V, bytes: usize) {
         let asked = self.update;
-        self.entries.insert(key, Entry { value, asked });
-        self.asked_now += 1;
-    }
-
-    /// Drops the entries asked for before the last update that nothing
-    /// outside the map holds.
-    fn sweep(&mut self) {
-        let since = self.update.saturating_sub(1);
-        self.entries
-            .retain(|_, entry| entry.asked >= since || entry.value.held());
-        self.swept_to = self.entries.len();
-    }
-
-    /// Starts an update, the last one's paint showing `shown` values;
-    /// sweeps when the map holds more than 4 times the live set.
-    pub(crate) fn begin(&mut self, shown: usize) {
-        let live = self.asked_now.max(shown).max(1);
-        self.update += 1;
-        self.asked_now = 0;
-        if self.entries.len() > 4 * live {
-            self.sweep();
+        self.bytes += bytes;
+        let entry = Entry {
+            value,
+            asked,
+            bytes,
+            kept_for: 0,
+        };
+        if let Some(old) = self.entries.insert(key, entry) {
+            self.bytes -= old.bytes;
         }
+    }
+
+    /// The held bytes, and the droppable bytes (unheld, asked before
+    /// `since`) by the update that last asked for them. A held entry, or
+    /// one kept this update for a held entry of the other map, is
+    /// stamped as asked now, and `link` is given its value: what the
+    /// paint holds was in use until now, though kept parts never ask for
+    /// it, so once unheld it is not taken for the oldest.
+    fn measure(&mut self, since: u64, mut link: impl FnMut(&V)) -> (usize, BTreeMap<u64, usize>) {
+        let (mut held, mut ages) = (0, BTreeMap::new());
+        for entry in self.entries.values_mut() {
+            if entry.value.held() || entry.kept_for == self.update {
+                entry.asked = self.update;
+                held += entry.bytes;
+                link(&entry.value);
+            } else if entry.asked < since {
+                *ages.entry(entry.asked).or_insert(0) += entry.bytes;
+            }
+        }
+        (held, ages)
+    }
+
+    /// Marks the entry kept by `key` as kept for a held entry of the
+    /// other map this update, if there is one.
+    fn keep(&mut self, key: &K) {
+        if let Some(entry) = self.entries.get_mut(key) {
+            entry.kept_for = self.update;
+        }
+    }
+
+    /// Drops droppable entries asked before `cutoff`, and of those
+    /// asked at `cutoff`, until `within` of their bytes are freed;
+    /// returns what is left of `within`.
+    fn drop_oldest(&mut self, since: u64, cutoff: u64, mut within: usize) -> usize {
+        let mut freed = 0;
+        self.entries.retain(|_, entry| {
+            let held = entry.value.held() || entry.kept_for == self.update;
+            let droppable = entry.asked < since && !held;
+            let goes = droppable && (entry.asked < cutoff || (entry.asked == cutoff && within > 0));
+            if goes {
+                if entry.asked == cutoff {
+                    within = within.saturating_sub(entry.bytes);
+                }
+                freed += entry.bytes;
+            }
+            !goes
+        });
+        self.bytes -= freed;
+        within
     }
 }
+
+/// Trims `first` and `second` as one: measures both (the entry of
+/// `second` that `link` names for a held entry of `first` counting as
+/// held, once), then
+/// drops the oldest droppable entries of either, those asked before
+/// `since` and held by nothing, until at most `target` unheld bytes are
+/// left or none is droppable.
+pub(crate) fn trim_pair<K1, V1, K2, V2>(
+    first: &mut Kept<K1, V1>,
+    second: &mut Kept<K2, V2>,
+    since: u64,
+    target: usize,
+    link: impl Fn(&V1) -> Option<&K2>,
+) -> Trimmed
+where
+    K1: Hash + Eq,
+    V1: Held,
+    K2: Hash + Eq,
+    V2: Held,
+{
+    let (held_first, mut ages) = first.measure(since, |value| {
+        if let Some(key) = link(value) {
+            second.keep(key);
+        }
+    });
+    let (held_second, ages_second) = second.measure(since, |_| {});
+    for (age, bytes) in ages_second {
+        *ages.entry(age).or_insert(0) += bytes;
+    }
+    let held = held_first + held_second;
+    let before = first.bytes + second.bytes - held;
+    if before > target {
+        let (cutoff, within) = cutoff(&ages, before - target).unwrap_or((since, 0));
+        let within = first.drop_oldest(since, cutoff, within);
+        second.drop_oldest(since, cutoff, within);
+    }
+    let after = first.bytes + second.bytes - held;
+    Trimmed {
+        held,
+        before,
+        after,
+    }
+}
+
+/// The update whose droppable bytes, added to every older update's,
+/// first reach `excess`, and how many of its own that takes; None when
+/// all of them together fall short.
+fn cutoff(ages: &BTreeMap<u64, usize>, excess: usize) -> Option<(u64, usize)> {
+    let mut need = excess;
+    for (&age, &bytes) in ages {
+        if bytes >= need {
+            return Some((age, need));
+        }
+        need -= bytes;
+    }
+    None
+}
+
+#[cfg(test)]
+#[path = "text_kept_tests.rs"]
+mod tests;
