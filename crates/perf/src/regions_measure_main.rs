@@ -93,6 +93,15 @@ fn run() -> Result<(), String> {
     if let Ok(chosen) = std::env::var("PROFILE_STEP") {
         return profile::repeat(&mut counter, &chosen, rows, &|step, words| match step {
             "idle" => update(&doc),
+            // the widths alternate, as the edits' texts do
+            "narrow" => update_at(
+                &doc,
+                if words.ends_with('a') {
+                    1000.0
+                } else {
+                    VIEWPORT.width
+                },
+            ),
             "edit1" => edit_to(&doc, std::iter::once(rows / 2), words),
             _ => edit_to(&doc, (0..10).map(|i| i * rows / 10 + 1), words),
         });
@@ -179,6 +188,12 @@ fn type_search(doc: &Doc) {
 
 fn update(doc: &Doc) {
     doc.borrow_mut().update(VIEWPORT).expect("updates");
+}
+
+/// An update at `width`, the viewport's other measures kept.
+fn update_at(doc: &Doc, width: f32) {
+    let viewport = Viewport { width, ..VIEWPORT };
+    doc.borrow_mut().update(viewport).expect("updates");
 }
 
 /// Writes `command` to perf's control fifo (`PERF_CTL_FIFO`) and waits

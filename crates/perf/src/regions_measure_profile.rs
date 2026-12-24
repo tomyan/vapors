@@ -1,5 +1,5 @@
-//! `vapors-regions-measure`'s profile mode: one step (idle, edit1 or
-//! edit10, by `PROFILE_STEP`) repeated `PROFILE_TIMES` times inside
+//! `vapors-regions-measure`'s profile mode: one step (idle, narrow (the
+//! viewport 1280 then 1000 px wide), edit1 or edit10, by `PROFILE_STEP`) repeated `PROFILE_TIMES` times inside
 //! perf's window, the edits alternating their text so each repeat edits.
 //! A single edit is too short for perf's sampling (2,500 a second at
 //! most here), so its split by function needs repeats.
@@ -18,8 +18,10 @@ pub(crate) fn repeat(
     rows: usize,
     run: &dyn Fn(&str, &str),
 ) -> Result<(), String> {
-    if !["idle", "edit1", "edit10"].contains(&step) {
-        return Err(format!("PROFILE_STEP {step}: one of idle, edit1, edit10"));
+    if !["idle", "narrow", "edit1", "edit10"].contains(&step) {
+        return Err(format!(
+            "PROFILE_STEP {step}: one of idle, narrow, edit1, edit10"
+        ));
     }
     let times: u64 = std::env::var("PROFILE_TIMES")
         .map_err(|_| "PROFILE_STEP set without PROFILE_TIMES".to_owned())?
