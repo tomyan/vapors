@@ -276,6 +276,9 @@ mod width_free_isolated_tests;
 #[cfg(test)]
 #[path = "width_free_refusal_tests.rs"]
 mod width_free_refusal_tests;
+#[cfg(test)]
+#[path = "width_free_subtree_tests.rs"]
+mod width_free_subtree_tests;
 
 #[cfg(test)]
 #[path = "hover_hint_tests.rs"]
