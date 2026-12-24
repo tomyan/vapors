@@ -63,16 +63,15 @@ fn a_definite_size_label_reuses_its_final_answer_on_a_parent_resize_hinted_or_no
         let build = label_page(make, key);
         let mut doc = super::width_free_page::page(css, 300.0, &build);
         let label = |doc: &crate::Document| doc.children(doc.children(doc.body())[0])[0];
-        let before = super::width_free_page::finals(&doc, label(&doc));
         // When
         doc.update(super::width_free_page::at(225.5)).unwrap();
-        // Then: a final layout asked again is recorded as a new way
+        // Then
         super::width_free_page::assert_as_fresh(&doc, css, 225.5, &build, what);
-        let after = super::width_free_page::finals(&doc, label(&doc));
         assert_eq!(
-            after > before,
+            super::width_free_page::laid_out(&doc, label(&doc)),
             relaid,
-            "{what}: final layouts {before} -> {after}"
+            "{what}: laid out again {}",
+            !relaid
         );
     }
 }

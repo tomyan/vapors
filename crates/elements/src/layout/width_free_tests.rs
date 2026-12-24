@@ -4,7 +4,7 @@
 
 use vapors_dom::NodeId;
 
-use super::width_free_page::{FIX, assert_as_fresh, at, div, finals, page};
+use super::width_free_page::{FIX, assert_as_fresh, at, div, laid_out, page};
 use crate::document::Document;
 
 /// A row of the parent's width holding one absolutely placed cell at a
@@ -35,10 +35,9 @@ fn relaid(
     to: f32,
 ) -> bool {
     let mut doc = page(css, from, build);
-    let before = finals(&doc, node(&doc));
     doc.update(at(to)).expect("updates");
     assert_as_fresh(&doc, css, to, build, &format!("{from} -> {to} px"));
-    finals(&doc, node(&doc)) > before
+    laid_out(&doc, node(&doc))
 }
 
 fn the_cell(doc: &Document) -> NodeId {

@@ -4,7 +4,7 @@
 
 use vapors_dom::{Dom, NodeId};
 
-use super::width_free_page::{assert_as_fresh, at, div, finals, page};
+use super::width_free_page::{assert_as_fresh, at, div, laid_out, page};
 use crate::document::Document;
 
 /// An absolutely placed flex column sized by its content, holding an
@@ -166,17 +166,16 @@ fn parts_page(parts: usize) -> impl Fn(&mut Document, NodeId) {
 fn a_box_is_width_free_only_while_its_subtree_is_within_the_walk_budget() {
     for (parts, kept) in [(4, true), (40, false)] {
         // Given
-        let mut doc = page(PARTS, 300.0, &parts_page(parts));
+        let mut doc = page(PARTS, 600.0, &parts_page(parts));
         let cell = doc.children(doc.children(doc.body())[0])[0];
-        let before = finals(&doc, cell);
-        // When
-        doc.update(at(200.0)).expect("updates");
+        // When: narrowed, the parts still fitting on one line
+        doc.update(at(500.0)).expect("updates");
         // Then
         assert_eq!(
-            finals(&doc, cell) == before,
+            !laid_out(&doc, cell),
             kept,
             "{parts} parts: kept {kept} expected (tree_cache.rs WALK_BUDGET)"
         );
-        assert_as_fresh(&doc, PARTS, 200.0, &parts_page(parts), "parts");
+        assert_as_fresh(&doc, PARTS, 500.0, &parts_page(parts), "parts");
     }
 }

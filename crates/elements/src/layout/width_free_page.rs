@@ -39,16 +39,11 @@ pub(super) fn div(doc: &mut Document, parent: NodeId, class: &str, text: Option<
     super::lane_page::element(doc, parent, class, text)
 }
 
-/// How many distinct final layouts the box of `node` was asked for since
-/// its cache was last cleared: one more after an update that laid it
-/// out again at a new width.
-pub(super) fn finals(doc: &Document, node: NodeId) -> usize {
+/// Whether the last update laid the box of `node` out rather than
+/// answering from its cache.
+pub(super) fn laid_out(doc: &Document, node: NodeId) -> bool {
     let slot = doc.boxes.slot_of(node).expect("a box");
-    let asked = &doc.boxes.placed.boxes[slot].asked;
-    asked
-        .iter()
-        .filter(|a| a.input.run_mode == taffy::RunMode::PerformLayout)
-        .count()
+    doc.boxes.last_laid_out.contains(&slot)
 }
 
 /// Panics naming the first way `doc` differs from the same page built

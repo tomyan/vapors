@@ -4,7 +4,7 @@
 
 use vapors_dom::{Dom, NodeId};
 
-use super::width_free_page::{FIX, assert_as_fresh, at, div, finals, page};
+use super::width_free_page::{FIX, assert_as_fresh, at, div, laid_out, page};
 use crate::document::Document;
 
 /// A row holding one box `.x` with a line of text, styled by `rule`
@@ -21,10 +21,9 @@ fn narrowed(rule: &str) -> bool {
     };
     let mut doc = page(&css, 300.0, &build);
     let x = |doc: &Document| doc.children(doc.children(doc.body())[0])[0];
-    let before = finals(&doc, x(&doc));
     doc.update(at(200.0)).expect("updates");
     assert_as_fresh(&doc, &css, 200.0, &build, rule);
-    finals(&doc, x(&doc)) > before
+    laid_out(&doc, x(&doc))
 }
 
 #[test]

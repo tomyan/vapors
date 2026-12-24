@@ -74,6 +74,8 @@ impl Document {
         drop(style);
         let layout = tracing::trace_span!("update phase", phase = "layout").entered();
         let (slotted, rebuilt, written) = self.laid_out(viewport)?;
+        #[cfg(test)]
+        self.boxes.last_laid_out.clone_from(&written.laid_out);
         let (stackings, patched) = self.stackings(&slotted.boxes, &rebuilt, last.as_mut());
         let mut changed = ChangedSlots::of(rebuilt, last.as_ref(), patched);
         let laid = (&slotted, &stackings);
