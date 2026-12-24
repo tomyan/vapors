@@ -142,14 +142,14 @@ fn a_width_change_asks_each_order_row_once() {
     // column's two height queries of the orders card. The second is
     // answered from the first, and the card's layout takes the lane
     // the query filled: no order row reads the card's height. Each row
-    // is laid out once, 10 boxes with its five cells and what is in
-    // them; the layout laid the row itself out again before, its cells
-    // answering from their caches (11 boxes a row).
+    // lays out 2 boxes, where it laid out 10 with its five cells and
+    // what is in them: its cells, at fixed lefts and fitting, answer
+    // from their width-free cache entries (elements layout/width_free.rs).
     let asked = many.lane_children_asked - few.lane_children_asked;
     let laid_out = many.boxes_laid_out - few.boxes_laid_out;
     assert_eq!(
         (asked, laid_out),
-        (270, 10 * 270),
+        (270, 2 * 270),
         "{few:#?} at 30 rows, {many:#?} at 300"
     );
 }
