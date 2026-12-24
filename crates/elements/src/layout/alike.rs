@@ -16,7 +16,10 @@
 //!   parents of two heights, so a subtree where any box reads its
 //!   parent's height is not shared (`reads_parent_height`);
 //! - the space available along an axis whose size is given. Taffy lays a
-//!   box out by the given size there, so its answer is the same.
+//!   box out by the given size there, so its answer is the same;
+//! - for a box whose answer is stored width-free, the parent's width and
+//!   the available width while the answer fits (`width_free.rs`), which
+//!   its style and children decide alike for two boxes alike.
 //!
 //! Two text leaves are alike when their runs have one style and no
 //! inline element, and each answers every way the first was asked as

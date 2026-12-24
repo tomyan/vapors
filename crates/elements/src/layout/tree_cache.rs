@@ -73,10 +73,21 @@ fn note_new_way(node: &mut LayoutBox, asked: Asked) {
     node.asked_overflowed = true;
 }
 
+/// Whether `node` is a block whose width is auto and comes from its
+/// children.
+fn sized_by_children(node: &LayoutBox) -> bool {
+    node.style.display == taffy::Display::Block
+        && node.style.size.width.is_auto()
+        && !node.children.is_empty()
+}
+
 impl BoxTree<'_> {
     /// Whether the box at `id` may answer width-free (`width_free.rs`):
     /// its style eligible, nothing hoisted to it, not a fixed text or
-    /// baseline-row site, and, a flex container, no item that grows.
+    /// baseline-row site, a flex container with no item that grows, and
+    /// not a block sized by its children, whose margins Taffy resolves
+    /// against the space it offers the block (block.rs,
+    /// `determine_content_based_container_width`).
     fn width_free(&self, id: NodeId) -> Option<Free> {
         let node = self.node(id);
         let grows = |&child: &usize| self.boxes[child].style.flex_grow != 0.0;
@@ -84,7 +95,8 @@ impl BoxTree<'_> {
             && node.hoisted.is_empty()
             && !node.fixed_text
             && !node.baseline_row_site
-            && !(node.style.display == taffy::Display::Flex && node.children.iter().any(grows));
+            && !(node.style.display == taffy::Display::Flex && node.children.iter().any(grows))
+            && !sized_by_children(node);
         free.then(|| Free::of(&node.style, self.scale))
     }
 }
