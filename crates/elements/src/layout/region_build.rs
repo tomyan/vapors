@@ -14,13 +14,16 @@ use crate::layout::build_scratch::BuildScratch;
 use crate::layout::lane::FRAMED_CHILDREN;
 use crate::layout::layout_box::{Content, LayoutBox};
 
+#[cfg(test)]
 thread_local! {
-    /// Each hinted root the build guard refused on this thread, and why
+    /// Each hinted root the build guard refused (test only: never
+    /// drained outside tests) on this thread, and why
     /// (`None`: no member); every build counts, the debug check's too.
     static REFUSED: std::cell::RefCell<Vec<(NodeId, Option<Refused>)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// The refusals noted on this thread since the last take.
+#[cfg(test)]
 pub(crate) fn take_refused() -> Vec<(NodeId, Option<Refused>)> {
     REFUSED.with(|refused| std::mem::take(&mut *refused.borrow_mut()))
 }
@@ -46,7 +49,10 @@ pub(crate) fn region_root(source: &Source<'_>, node: NodeId) -> bool {
         Ok(_) => None,
         Err(refused) => Some(refused),
     };
+    #[cfg(test)]
     REFUSED.with(|refused| refused.borrow_mut().push((node, why)));
+    #[cfg(not(test))]
+    let _ = why;
     false
 }
 

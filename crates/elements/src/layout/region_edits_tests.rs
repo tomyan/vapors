@@ -36,7 +36,7 @@ pub(super) fn page(on: bool, lanes: bool) -> (Document, DomNode, Vec<DomNode>) {
     let inner = element(&mut doc, one, "line", Some("inner"));
     let rest = ["two", "three"].map(|words| element(&mut doc, text, "line", Some(words)));
     doc.add_stylesheet("page.css", CSS).expect("parses");
-    doc.boxes.regions_on = on;
+    doc.boxes.regions_off = !on;
     doc.boxes.lanes_off = !lanes;
     doc.update(VIEWPORT).expect("updates");
     (doc, text, [vec![one, inner], rest.to_vec()].concat())

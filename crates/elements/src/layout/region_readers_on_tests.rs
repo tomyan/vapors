@@ -45,7 +45,7 @@ fn page(on: bool, lanes: bool) -> (Document, DomNode, Vec<DomNode>) {
         named(&mut doc, line, "note", &format!("line {at}"));
     }
     doc.add_stylesheet("page.css", CSS).expect("parses");
-    doc.boxes.regions_on = on;
+    doc.boxes.regions_off = !on;
     doc.boxes.lanes_off = !lanes;
     doc.update(VIEWPORT).expect("updates");
     (doc, text, lines)

@@ -54,6 +54,7 @@ pub(crate) type FreshRegions = Option<(
 #[cfg(not(test))]
 pub(crate) type FreshRegions = ();
 
+#[cfg(test)]
 /// `root`'s boxes built and laid out with no cache and no lane, so a
 /// lane's layout is compared with Taffy's block layout.
 pub(super) fn fresh_layout(source: &Source<'_>, root: NodeId, layout: Inputs<'_>) -> Placed {

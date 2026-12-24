@@ -72,7 +72,6 @@ impl Document {
         }
         // the kept regions, unshared, change in place (E600-S6c); after
         // the shortcut's return, which keeps the last paint sharing them
-        #[cfg(test)]
         if let Some(last) = last.as_mut() {
             last.release_regions();
         }
@@ -122,7 +121,7 @@ impl Document {
     fn shown_checked(&mut self, painted: Painted, viewport: Viewport) {
         self.shown(painted, viewport);
         #[cfg(all(test, debug_assertions))]
-        if self.boxes.regions_on {
+        if self.regions_honoured() {
             self.check_regions_against_fresh(viewport);
         }
     }

@@ -22,7 +22,7 @@ const FIX: &str = "a region root in a subtree alike to an earlier one must be ev
 /// Two message cards under body, laid out with regions `on`, lanes `lanes`.
 fn two_cards(on: bool, lanes: bool) -> (Rc<RefCell<Document>>, Vec<Box<dyn std::any::Any>>) {
     let doc = Rc::new(RefCell::new(Document::new(FontSystem::bundle_only())));
-    doc.borrow_mut().boxes.regions_on = on;
+    doc.borrow_mut().boxes.regions_off = !on;
     doc.borrow_mut().boxes.lanes_off = !lanes;
     let body = doc.borrow().body();
     let cards = (0..2)

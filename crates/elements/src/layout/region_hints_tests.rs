@@ -44,7 +44,7 @@ fn mounted<C>(
     hint: impl FnOnce(&mut Document, NodeId),
 ) -> (Rc<RefCell<Document>>, C) {
     let doc = Rc::new(RefCell::new(Document::new(FontSystem::bundle_only())));
-    doc.borrow_mut().boxes.regions_on = on;
+    doc.borrow_mut().boxes.regions_off = !on;
     let body = doc.borrow().body();
     let component = mount(&doc, body);
     hint(&mut doc.borrow_mut(), body);

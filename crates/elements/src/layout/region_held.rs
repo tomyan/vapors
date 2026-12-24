@@ -8,8 +8,10 @@ use vapors_dom::NodeId;
 use super::RegionRecord;
 use super::content::RegionContent;
 use crate::document::Document;
+#[cfg(test)]
+use crate::layout::BoxRect;
 use crate::layout::keep::KeptBoxes;
-use crate::layout::{BoxRect, Key, Placed};
+use crate::layout::{Key, Placed};
 use crate::node_map::NodeMap;
 
 /// Where a member entry that disagrees with the records points.
@@ -35,6 +37,7 @@ impl Regions {
         }
     }
 
+    #[cfg(test)]
     /// Whether no region stands.
     pub(crate) fn is_empty(&self) -> bool {
         self.records.is_empty()
@@ -65,22 +68,26 @@ impl Regions {
         Some((root, record, index))
     }
 
+    #[cfg(test)]
     /// How many member -> root entries are held.
     pub(crate) fn roots_held(&self) -> usize {
         self.roots.len()
     }
 
+    #[cfg(test)]
     /// `root`'s record, to alter for the debug checks' tests.
     pub(crate) fn record_mut(&mut self, root: NodeId) -> &mut RegionRecord {
         self.records.get_mut(&root).expect("a record")
     }
 
+    #[cfg(test)]
     /// `root`'s record dropped with its entries, its box still a region
     /// root's: a lost record, for the debug check's tests.
     pub(crate) fn drop_record(&mut self, root: NodeId) {
         self.forget(root);
     }
 
+    #[cfg(test)]
     /// The last member dropped from `root`'s record, with its entry: a
     /// stale record, for the debug check's tests.
     pub(crate) fn drop_last_member(&mut self, root: NodeId) {
@@ -89,6 +96,7 @@ impl Regions {
         self.roots.remove(&member.node);
     }
 
+    #[cfg(test)]
     /// An entry naming `root` for `member`, which no record holds there:
     /// a stray entry, for the debug check's tests.
     pub(crate) fn add_stray_entry(&mut self, member: NodeId, root: NodeId) {
@@ -100,11 +108,13 @@ impl Regions {
         self.records.get(&root)
     }
 
+    #[cfg(test)]
     /// The standing regions' records.
     pub(crate) fn records(&self) -> impl Iterator<Item = &RegionRecord> {
         self.records.values()
     }
 
+    #[cfg(test)]
     /// Bytes the two maps hold, their spare capacity included.
     pub(crate) fn bytes(&self) -> usize {
         let records = self.records.capacity() * std::mem::size_of::<(NodeId, RegionRecord)>();
@@ -192,11 +202,13 @@ impl KeptBoxes {
         records.filter(|&root| !standing(placed, root)).collect()
     }
 
+    #[cfg(test)]
     /// The root of the region `member` belongs to, if it is a member.
     pub(crate) fn region_root_of(&self, member: NodeId) -> Option<NodeId> {
         self.regions.root_of(member)
     }
 
+    #[cfg(test)]
     /// How many member -> root entries are held.
     pub(crate) fn region_roots_held(&self) -> usize {
         self.regions.roots_held()
@@ -210,6 +222,7 @@ fn standing(placed: &Placed, root: NodeId) -> bool {
 }
 
 impl Document {
+    #[cfg(test)]
     /// The rects of `root`'s region's members in tree order, rebuilt from
     /// where the root is painted, or `None` when `root` is no region root.
     pub(crate) fn region_member_rects(&self, root: NodeId) -> Option<Vec<(NodeId, BoxRect)>> {

@@ -35,7 +35,7 @@ fn page(on: bool, lanes: bool) -> (Document, DomNode) {
         element(&mut doc, text, class, Some(words));
     }
     doc.add_stylesheet("page.css", CSS).expect("parses");
-    doc.boxes.regions_on = on;
+    doc.boxes.regions_off = !on;
     doc.boxes.lanes_off = !lanes;
     doc.update(VIEWPORT).expect("updates");
     (doc, text)

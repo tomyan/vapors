@@ -26,7 +26,7 @@ const FIX: &str = "a region root's members are built once an update: the guard's
 /// with regions on and record reuse off, so each row is evaluated.
 fn counted(template: &str, rows: usize) -> NestedCounts {
     let doc = Rc::new(RefCell::new(Document::new(FontSystem::bundle_only())));
-    doc.borrow_mut().boxes.regions_on = true;
+    doc.borrow_mut().boxes.regions_off = false;
     doc.borrow_mut().boxes.region_reuse_off = true;
     let body = doc.borrow().body();
     let _kept: Vec<Box<dyn std::any::Any>> = (0..rows)
@@ -109,7 +109,7 @@ fn shrunk_cards(on: bool, cards: usize) -> Document {
     }
     let css = "body { margin: 0 } .row { display: flex; width: 120px } .card { flex: 1 1 auto; padding: 4px }";
     doc.add_stylesheet("page.css", css).expect("parses");
-    doc.boxes.regions_on = on;
+    doc.boxes.regions_off = !on;
     doc.update(VIEWPORT).expect("updates");
     doc
 }

@@ -12,7 +12,6 @@ use crate::painted::Painted;
 /// The regions a paint reads its members through: none standing; taken,
 /// released before a layout changes them; or held, shared with the kept
 /// boxes as they stood at this paint.
-#[cfg(test)]
 #[derive(Default)]
 pub(crate) enum SharedRegions {
     #[default]
@@ -40,14 +39,12 @@ impl Painted {
     /// top border widths.
     /// Lets go of the regions held, so the kept boxes change them in
     /// place; a member read before they are held again panics.
-    #[cfg(test)]
     pub(crate) fn release_regions(&mut self) {
         if matches!(self.regions, SharedRegions::Held(_)) {
             self.regions = SharedRegions::Taken;
         }
     }
 
-    #[cfg(test)]
     fn member_place(&self, node: NodeId) -> Option<(NodeId, BoxRect, [f32; 2])> {
         let regions = match &self.regions {
             SharedRegions::None => return None,
@@ -66,23 +63,13 @@ impl Painted {
             record.members[index].border,
         ))
     }
-
-    /// No region stands outside test builds (`layout/mod.rs` compiles
-    /// `region` only there); retire with that.
-    #[cfg(not(test))]
-    #[expect(clippy::unused_self, reason = "no region stands outside test builds")]
-    fn member_place(&self, _: NodeId) -> Option<(NodeId, BoxRect, [f32; 2])> {
-        None
-    }
 }
 
 /// Where a read from a paint whose regions are taken points.
-#[cfg(test)]
 const TAKEN: &str = "the last paint's regions are released before layout and held again after paint \
     (update.rs, update_paint.rs): read members from the new paint; reproduce with cargo nextest run -p \
     vapors-elements layout::region::snapshot_taken";
 
 /// Where a standing root without a painted rect points.
-#[cfg(test)]
 const UNPAINTED: &str = "a region root's box is painted with its kept maps (kept_maps.rs put); the paint's regions \
     must be the kept boxes' (update_paint.rs); reproduce with cargo nextest run -p vapors-elements layout::region::readers_on";

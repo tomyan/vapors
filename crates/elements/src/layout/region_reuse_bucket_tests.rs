@@ -18,8 +18,8 @@ const BOB: &[(&str, &str)] = &[("line", "Bob")];
 fn cards_sharing_a_lookup_key_but_not_a_fingerprint_are_never_compared() {
     // Given: each card in a row; the roots' boxes are alike, their texts not
     let (off, on) = (
-        page(&[ADA, BOB], true, |_| {}),
-        page(&[ADA, BOB], true, |doc| doc.boxes.regions_on = true),
+        page(&[ADA, BOB], true, |doc| doc.boxes.regions_off = true),
+        page(&[ADA, BOB], true, |doc| doc.boxes.regions_off = false),
     );
 
     // Then
@@ -36,11 +36,11 @@ fn cards_sharing_a_lookup_key_but_not_a_fingerprint_are_never_compared() {
 fn a_forced_fingerprint_collision_is_walked_and_refused() {
     // Given: every fingerprint the same
     let collide = |doc: &mut crate::document::Document| {
-        doc.boxes.regions_on = true;
+        doc.boxes.regions_off = false;
         doc.boxes.region_fingerprints_collide = true;
     };
     let (off, on) = (
-        page(&[ADA, BOB], true, |_| {}),
+        page(&[ADA, BOB], true, |doc| doc.boxes.regions_off = true),
         page(&[ADA, BOB], true, collide),
     );
 
@@ -58,7 +58,7 @@ fn a_forced_fingerprint_collision_is_walked_and_refused() {
 #[test]
 fn equal_cards_still_find_each_other() {
     // Given / When
-    let on = page(&[ADA, ADA], true, |doc| doc.boxes.regions_on = true);
+    let on = page(&[ADA, ADA], true, |doc| doc.boxes.regions_off = false);
 
     // Then
     assert_eq!(on.boxes.region_counts.copies, 1, "{FIX}");

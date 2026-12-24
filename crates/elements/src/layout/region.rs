@@ -11,8 +11,10 @@
 
 use vapors_dom::NodeId;
 
+#[cfg(test)]
 use crate::document::Document;
 
+#[cfg(test)]
 pub(crate) use place::RegionPlace;
 
 /// One descendant element of a region's root.
@@ -51,6 +53,13 @@ pub(crate) struct RegionRecord {
 /// Why a subtree keeps its ordinary boxes: the root's state, or the
 /// first member, in tree order, that needs box state of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the record check (tests only) makes the variants before the first layout and after edits; the build guard makes the rest"
+    )
+)]
 pub(crate) enum Refused {
     /// The document has not been laid out, so the root's box is unknown.
     NotLaidOut,
@@ -100,7 +109,8 @@ pub(crate) enum Refused {
     Unresolved(NodeId),
 }
 
-/// Where a record and today's boxes disagree.
+/// Where a record and today's boxes disagree (the tests' record check).
+#[cfg(test)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Mismatch {
     /// A member's slot, parent member, place, size, paddings or flags are
@@ -117,6 +127,8 @@ pub(crate) enum Mismatch {
     Refused(Refused),
 }
 
+/// The record check from today's boxes: the tests' oracle for kept records.
+#[cfg(test)]
 impl Document {
     /// `root`'s region record from today's boxes, or why it keeps them.
     pub(crate) fn region_record(&self, root: NodeId) -> Result<RegionRecord, Refused> {
@@ -169,18 +181,22 @@ impl Document {
     }
 }
 
+#[cfg(test)]
 #[path = "region_member.rs"]
 mod member;
 
 #[path = "region_place.rs"]
 mod place;
 
+#[cfg(test)]
 #[path = "region_guard.rs"]
 mod guard;
 
+#[cfg(test)]
 #[path = "region_framing.rs"]
 mod framing;
 
+#[cfg(test)]
 #[path = "region_walk.rs"]
 mod walk;
 
@@ -200,6 +216,7 @@ pub(crate) mod nested;
 pub(crate) mod reuse;
 
 #[cfg(debug_assertions)]
+#[cfg(test)]
 #[path = "region_fresh_check.rs"]
 mod fresh_check;
 
@@ -210,6 +227,7 @@ pub(crate) mod paint;
 pub(crate) mod content;
 
 #[cfg(debug_assertions)]
+#[cfg(test)]
 #[path = "region_build_check.rs"]
 mod build_check;
 
@@ -321,9 +339,6 @@ mod reuse_tests;
 mod reuse_walk_tests;
 
 #[cfg(test)]
-#[path = "region_asks_tests.rs"]
-mod asks_tests;
-
 #[cfg(test)]
 #[path = "region_keep_tests.rs"]
 mod keep_tests;

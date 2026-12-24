@@ -20,7 +20,6 @@ pub(crate) fn paint_own(
     out: &mut Painting,
 ) {
     match &boxes[index].content {
-        #[cfg(test)]
         Content::Element(node) if boxes[index].region => {
             paint_element(*node, rects[index], input, out);
             crate::layout::region::paint::members(*node, rects[index], input, out);

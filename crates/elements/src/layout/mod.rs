@@ -67,14 +67,12 @@ mod measure;
 mod owners;
 mod paint_extras;
 mod rebuild;
-#[cfg(test)]
-mod region_marks;
 #[cfg(debug_assertions)]
 mod rebuild_check;
 mod rebuilt;
 mod region_eval;
+mod region_marks;
 // Read only by its tests until the debug build checks regions (E559 P1).
-#[cfg(test)]
 pub(crate) mod region;
 mod replaced;
 mod reshaped;

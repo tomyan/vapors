@@ -27,12 +27,11 @@ pub(crate) struct Source<'a> {
     /// The focused text or number field's marks (E6a, 3-E3c).
     pub(crate) text_marks: Option<(NodeId, crate::text_marks::TextMarks)>,
     /// A hinted subtree the build guard admits is laid out as a region
-    /// (E559 P2, internal: `KeptBoxes::regions_on`).
-    #[cfg(test)]
+    /// (E559 P2): on in every layout but the fresh regions-off
+    /// reference the tests' checks build.
     pub(crate) regions_on: bool,
     /// Each admitted root's members as the build guard built them, for
     /// the root's first ask (`region_nested_keep.rs`).
-    #[cfg(test)]
     pub(crate) guard_built: crate::layout::region::nested::GuardBuilt,
 }
 
@@ -88,7 +87,6 @@ pub(crate) fn build_into(source: &Source<'_>, root: NodeId, scratch: &mut BuildS
 
 /// Builds the boxes under `root` into `scratch` as ordinary boxes, no
 /// subtree laid out as a region: a region's members (`region_build.rs`).
-#[cfg(test)]
 pub(crate) fn build_members(source: &Source<'_>, root: NodeId, scratch: &mut BuildScratch) {
     scratch.taken_empty();
     add_element(source, root, &mut scratch.boxes, (None, false));
@@ -96,13 +94,7 @@ pub(crate) fn build_members(source: &Source<'_>, root: NodeId, scratch: &mut Bui
 
 /// Whether this build lays hinted subtrees out as regions.
 fn regions_on(source: &Source<'_>) -> bool {
-    #[cfg(test)]
-    return source.regions_on;
-    #[cfg(not(test))]
-    {
-        let _ = source;
-        false
-    }
+    source.regions_on
 }
 
 /// Builds `owner`'s box and its children's into `scratch`'s list, which
@@ -140,7 +132,6 @@ fn add_element(
     }
     let index = boxes.len();
     let field_text = push_element_box(source, node, boxes);
-    #[cfg(test)]
     if regions && super::region::build::region_root(source, node) {
         boxes[index].region = true;
         return Some(index);

@@ -43,23 +43,21 @@ pub(crate) struct KeptBoxes {
     /// cache (`Written::laid_out`): what the width-free tests read.
     #[cfg(test)]
     pub(crate) last_laid_out: Vec<usize>,
-    /// Eligible subtrees are laid out as regions, their members without
-    /// boxes of their own (E559 P2, internal only: no public switch).
+    /// Regions off: the tests' reference page, laid out as main lays it
+    /// out (test only; every other layout honours the compiler's hints).
     #[cfg(test)]
-    pub(crate) regions_on: bool,
+    pub(crate) regions_off: bool,
     /// A region root in a subtree alike to an earlier one is evaluated
-    /// rather than given a copy of the earlier root's record (E606-RU,
-    /// internal only: the probe's regions-on arm without reuse).
+    /// rather than given a copy of the earlier root's record (test only:
+    /// the tests that count evaluations per row).
     #[cfg(test)]
     pub(crate) region_reuse_off: bool,
     /// Each region root's record, and each member's root (b2), kept
     /// from the layout that last laid the region out (`region_held.rs`);
     /// shared with the last paint, which reads members' places through it
     /// (`painted_members.rs`), and copied when changed while shared.
-    #[cfg(test)]
     pub(crate) regions: std::rc::Rc<super::region::held::Regions>,
     /// What the region evaluator did in the last update.
-    #[cfg(test)]
     pub(crate) region_counts: super::region::nested::NestedCounts,
     /// Every region root's fingerprint the same (test only): a forced
     /// collision, which the member walk must still refuse.
@@ -67,7 +65,6 @@ pub(crate) struct KeptBoxes {
     pub(crate) region_fingerprints_collide: bool,
     /// The build guard's builds from this update's box build, taken by
     /// its layout (`region_nested_keep.rs`).
-    #[cfg(test)]
     pub(crate) guard_built: rustc_hash::FxHashMap<vapors_dom::NodeId, Vec<super::LayoutBox>>,
 }
 

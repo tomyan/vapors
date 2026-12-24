@@ -28,7 +28,7 @@ const CSS: &str = "body { margin: 0 } .row { display: flex } .card { padding: 4p
 /// One card per entry under body, `div.card` (hinted) holding a
 /// `div.<class>` line per (class, text), regions `on`.
 fn cards(each: &[&[(&str, &str)]], on: bool) -> Document {
-    cards_with(each, |doc| doc.boxes.regions_on = on)
+    cards_with(each, |doc| doc.boxes.regions_off = !on)
 }
 
 /// As `cards`, with `switches` set before the first update.
@@ -88,8 +88,8 @@ fn copies(each: &[&[(&str, &str)]]) -> usize {
 fn two_equal_cards_in_rows_copy_one_record() {
     // Given: a row alike to an earlier one copies its card's record
     let card: &[(&str, &str)] = &[("line", "Ada")];
-    let on = page(&[card, card], true, |doc| doc.boxes.regions_on = true);
-    let off = page(&[card, card], true, |_| {});
+    let on = page(&[card, card], true, |doc| doc.boxes.regions_off = false);
+    let off = page(&[card, card], true, |doc| doc.boxes.regions_off = true);
 
     // Then
     assert_as_off(&off, &on, FIX);
@@ -156,7 +156,7 @@ fn with_reuse_off_equal_cards_are_each_evaluated() {
 
     // When
     let doc = page(&[card, card], true, |doc| {
-        doc.boxes.regions_on = true;
+        doc.boxes.regions_off = false;
         doc.boxes.region_reuse_off = true;
     });
 
@@ -202,7 +202,7 @@ fn cards_whose_member_text_differs_start_no_member_walk() {
         (&[("line", "Ada")], &[("line", "Bob")]);
 
     // When
-    let doc = page(&[first, second], true, |doc| doc.boxes.regions_on = true);
+    let doc = page(&[first, second], true, |doc| doc.boxes.regions_off = false);
 
     // Then: their fingerprints differ, so neither is walked
     assert_eq!(doc.boxes.region_counts.member_walks, 0, "{FIX}");

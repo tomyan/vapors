@@ -11,7 +11,6 @@ use crate::document::Document;
 impl Document {
     /// When `parent` is a region member: whether `node` is a member
     /// below it in the same region. `None` when `parent` is no member.
-    #[cfg(test)]
     pub(crate) fn ax_member_placed_in(&self, node: NodeId, parent: NodeId) -> Option<bool> {
         let regions = &self.boxes.regions;
         let (root, record, target) = regions.member_of(parent)?;
@@ -29,7 +28,6 @@ impl Document {
 
     /// When `node` is a region member: its root's slot, the first slot
     /// it is placed in; a panic naming the fix when the root has none.
-    #[cfg(test)]
     pub(crate) fn ax_member_root_slot(&self, node: NodeId) -> Option<usize> {
         let root = self.boxes.regions.root_of(node)?;
         let slot = self.boxes.slot_of(root);
@@ -39,17 +37,5 @@ impl Document {
                 crate::layout::region::held::LOST
             )
         }))
-    }
-
-    #[cfg(not(test))]
-    #[expect(clippy::unused_self, reason = "no region stands outside test builds")]
-    pub(crate) fn ax_member_placed_in(&self, _: NodeId, _: NodeId) -> Option<bool> {
-        None
-    }
-
-    #[cfg(not(test))]
-    #[expect(clippy::unused_self, reason = "no region stands outside test builds")]
-    pub(crate) fn ax_member_root_slot(&self, _: NodeId) -> Option<usize> {
-        None
     }
 }

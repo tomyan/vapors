@@ -42,7 +42,7 @@ fn rows(rows: usize, on: bool) -> (Document, Vec<DomNode>) {
         "body { margin: 0 } .line { height: 10px } .tall { height: 20px }",
     )
     .expect("parses");
-    doc.boxes.regions_on = on;
+    doc.boxes.regions_off = !on;
     doc.update(VIEWPORT).expect("updates");
     (doc, lines)
 }

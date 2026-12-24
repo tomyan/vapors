@@ -2,13 +2,17 @@
 //! rebuilt from the root's by today's placement additions, and the local
 //! hit among them, given where the root is painted.
 
+#[cfg(test)]
 use vapors_dom::NodeId;
 
-use super::{Refused, RegionRecord};
+#[cfg(test)]
+use super::Refused;
+use super::RegionRecord;
 use crate::layout::BoxRect;
 
 /// Where a region's root is painted, as a caller takes it from the
 /// ordinary boxes the root keeps; every rect here is in the root's frame.
+#[cfg(test)]
 pub(crate) struct RegionPlace<'a> {
     /// The root's border box (`Painted::rects`).
     pub(crate) root: BoxRect,
@@ -69,6 +73,7 @@ impl RegionRecord {
         }
     }
 
+    #[cfg(test)]
     /// Local hit: the topmost of the subtree's own hits under the page
     /// point `point`, the root painted at `place`; that is, the last
     /// member in tree order that is visible, takes the pointer and whose

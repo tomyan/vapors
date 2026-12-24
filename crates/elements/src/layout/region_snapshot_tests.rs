@@ -34,7 +34,7 @@ fn page(on: bool) -> (Document, [DomNode; 3]) {
     let two = element(&mut doc, text, "line", Some("two"));
     let aside = element(&mut doc, body, "aside", None);
     doc.add_stylesheet("page.css", CSS).expect("parses");
-    doc.boxes.regions_on = on;
+    doc.boxes.regions_off = !on;
     doc.update(VIEWPORT).expect("updates");
     (doc, [one, two, aside])
 }

@@ -52,28 +52,6 @@ pub(crate) struct NestedCounts {
     pub(crate) kept_dropped_unasked: usize,
 }
 
-thread_local! {
-    /// Each evaluation's root, run mode and inputs while tracing, for the
-    /// tests that trace which callers ask twice (E606-W3); none noted
-    /// unless `trace_asks` started it, so a measured run notes nothing.
-    static ASKS: std::cell::RefCell<Option<Vec<(NodeId, LayoutInput)>>> = const { std::cell::RefCell::new(None) };
-}
-
-/// Starts noting each evaluation on this thread.
-pub(crate) fn trace_asks() {
-    ASKS.with(|asks| *asks.borrow_mut() = Some(Vec::new()));
-}
-
-/// The evaluations noted since tracing started or the last take.
-pub(crate) fn take_asks() -> Vec<(NodeId, LayoutInput)> {
-    ASKS.with(|asks| {
-        asks.borrow_mut()
-            .as_mut()
-            .map(std::mem::take)
-            .unwrap_or_default()
-    })
-}
-
 /// Lays regions out with a nested box tree over a scratch build.
 pub(crate) struct NestedBoxes<'s> {
     source: &'s Source<'s>,
@@ -216,11 +194,6 @@ impl RegionEval for NestedBoxes<'_> {
         block: Option<&mut BlockContext<'_>>,
         shared: RegionShared<'_>,
     ) -> LayoutOutput {
-        ASKS.with(|asks| {
-            if let Some(noted) = asks.borrow_mut().as_mut() {
-                noted.push((root.0, inputs));
-            }
-        });
         self.counts.evaluations += 1;
         let (boxes, mut parts) = self.taken(root.0);
         let mut lanes = std::mem::take(&mut parts.lanes);

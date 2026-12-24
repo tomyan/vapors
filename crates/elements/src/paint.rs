@@ -69,7 +69,6 @@ pub(crate) struct PaintInput<'a> {
     pub(crate) skip: crate::paint_skip_check::Exactly,
     /// The standing regions, whose roots' parts paint their members
     /// (`layout/region_paint.rs`); none with regions off.
-    #[cfg(test)]
     pub(crate) regions: Option<&'a crate::layout::region::held::Regions>,
 }
 
@@ -109,7 +108,6 @@ impl<'a> PaintInput<'a> {
             frame_refused: Vec::new(),
             refused_ticks: std::cell::RefCell::default(),
             skip: None,
-            #[cfg(test)]
             regions: None,
         }
     }

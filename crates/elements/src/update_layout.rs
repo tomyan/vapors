@@ -61,8 +61,7 @@ impl Document {
         settling: Settling,
     ) -> LaidOutBoxes {
         let size = (viewport.width, viewport.height);
-        #[cfg(test)]
-        if self.boxes.regions_on {
+        if self.regions_honoured() {
             return self.layout_boxes_as_regions(boxes, viewport, settling);
         }
         let kept = self.kept.as_ref().expect("styled keeps the styles");
@@ -78,7 +77,6 @@ impl Document {
         )
     }
 
-    #[cfg(test)]
     fn layout_boxes_as_regions(
         &mut self,
         boxes: Placed,
@@ -96,8 +94,11 @@ impl Document {
             guard_built: Default::default(),
         };
         let mut nested = crate::layout::region::nested::NestedBoxes::new(&source);
-        nested.reuse = !self.boxes.region_reuse_off;
-        nested.fingerprints_collide = self.boxes.region_fingerprints_collide;
+        #[cfg(test)]
+        {
+            nested.reuse = !self.boxes.region_reuse_off;
+            nested.fingerprints_collide = self.boxes.region_fingerprints_collide;
+        }
         nested.hold_guard_builds(std::mem::take(&mut self.boxes.guard_built));
         let texts = (&mut self.fonts, &mut self.texts);
         let size = (viewport.width, viewport.height);
@@ -141,6 +142,24 @@ impl Document {
         true
     }
 
+    /// Whether this update honours the compiler's region hints: always,
+    /// but for the tests' regions-off reference pages
+    /// (`KeptBoxes::regions_off`). The run-time guard still verifies
+    /// every hinted root and falls back to ordinary boxes.
+    #[cfg_attr(
+        not(test),
+        expect(
+            clippy::unused_self,
+            reason = "only the test build reads `regions_off`; outside tests every update honours hints"
+        )
+    )]
+    pub(crate) fn regions_honoured(&self) -> bool {
+        #[cfg(test)]
+        return !self.boxes.regions_off;
+        #[cfg(not(test))]
+        true
+    }
+
     /// Debug builds skip the layout check (`layout/layout_check.rs`)
     /// on this document's updates. Only for a test whose own oracle
     /// compares every update's layout with a full update's; it says why
@@ -165,9 +184,7 @@ impl Document {
             used: &kept.used,
             images: &self.images,
             text_marks,
-            #[cfg(test)]
-            regions_on: self.boxes.regions_on,
-            #[cfg(test)]
+            regions_on: self.regions_honoured(),
             guard_built: Default::default(),
         };
         let layout = Inputs {
@@ -194,20 +211,14 @@ impl Document {
             used: &kept.used,
             images: &self.images,
             text_marks,
-            #[cfg(test)]
-            regions_on: self.boxes.regions_on,
-            #[cfg(test)]
+            regions_on: self.regions_honoured(),
             guard_built: Default::default(),
         };
-        #[cfg(test)]
         let afresh = self.boxes.mark_region_roots(&self.arena);
-        #[cfg(not(test))]
-        let afresh = crate::node_map::NodeSet::default();
         let may_keep = |node| kept.may_keep_layout(node) && !afresh.contains(&node);
         let (boxes, built) = self.boxes.rebuild(&source, root, scale, &may_keep);
-        #[cfg(test)]
         {
-            assert!(
+            debug_assert!(
                 self.boxes.guard_built.is_empty(),
                 "a box build's guard builds were never taken by its layout (update_layout.rs layout_boxes_as_regions); \
                  reproduce: cargo nextest run -p vapors-elements layout::region"
