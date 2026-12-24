@@ -73,6 +73,10 @@ pub(crate) struct LayoutBox {
     /// cache and copied with it. `isolated.rs` reads a replaced box's
     /// old answers by it.
     pub(crate) width_free_stored: bool,
+    /// Whether the last cache probe was answered width-free: the input
+    /// is then new since the cache was cleared, and `tree.rs` records it
+    /// in `asked` as for a miss, so `isolated.rs` replays it.
+    pub(crate) width_free_hit: bool,
     pub(super) baseline_row_site: bool,
     /// Whether an answer since the last cache clear skipped the label subtrees.
     pub(super) baseline_row_reused: bool,
@@ -96,6 +100,7 @@ impl LayoutBox {
             fixed_text: false,
             width_free: false,
             width_free_stored: false,
+            width_free_hit: false,
             baseline_row_site: false,
             baseline_row_reused: false,
             baseline_row: None,

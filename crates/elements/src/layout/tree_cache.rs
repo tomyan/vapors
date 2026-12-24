@@ -74,6 +74,11 @@ fn note_new_way(node: &mut LayoutBox, asked: Asked) {
     node.asked_overflowed = true;
 }
 
+/// The most boxes, text leaves included, the width-free walk visits
+/// under one box. Unbounded, it raised a flat4v one-row edit to 5.8
+/// times main's instructions (a store near the root walked the page).
+const WALK_BUDGET: usize = 32;
+
 impl BoxTree<'_> {
     /// Whether the box at `id` may answer width-free (`width_free.rs`):
     /// it and every box below it but a text leaf pass `box_width_free`,
@@ -82,20 +87,27 @@ impl BoxTree<'_> {
     /// content width, block.rs; a flex column's cross sizes, flexbox.rs).
     /// A text leaf below answers by `measure.rs`, filling its space once
     /// it wraps, which the store refuses.
+    /// A subtree of more than `WALK_BUDGET` boxes is refused, so the
+    /// walk costs a bounded amount per cache probe.
     fn width_free(&self, id: NodeId) -> Option<Free> {
         let root = &self.boxes[usize::from(id)];
-        self.subtree_width_free(root)
+        let mut budget = WALK_BUDGET - 1;
+        self.subtree_width_free(root, &mut budget)
             .then(|| Free::of(&root.style, self.scale))
     }
 
     /// Whether `node` and every box below it but a text leaf pass
-    /// `box_width_free`.
-    fn subtree_width_free(&self, node: &LayoutBox) -> bool {
-        let below = |&child: &usize| {
-            let child = &self.boxes[child];
-            matches!(child.content, Content::Text(_)) || self.subtree_width_free(child)
+    /// `box_width_free`, each child counted against `budget`.
+    fn subtree_width_free(&self, node: &LayoutBox, budget: &mut usize) -> bool {
+        let Some(left) = budget.checked_sub(node.children.len()) else {
+            return false;
         };
-        self.box_width_free(node) && node.children.iter().all(below)
+        *budget = left;
+        let mut below = |&child: &usize| {
+            let child = &self.boxes[child];
+            matches!(child.content, Content::Text(_)) || self.subtree_width_free(child, budget)
+        };
+        self.box_width_free(node) && node.children.iter().all(&mut below)
     }
 
     /// Whether `node` alone may answer width-free: its style eligible,
@@ -120,6 +132,7 @@ impl CacheTree for BoxTree<'_> {
         let free = stored.then(|| self.width_free(id)).flatten();
         let node = self.node_mut(id);
         if let Some(output) = free.and_then(|free| free.lookup(&mut node.cache, inputs)) {
+            node.width_free_hit = true;
             return Some(output);
         }
         let key = super::super::fixed_text::cache_key(

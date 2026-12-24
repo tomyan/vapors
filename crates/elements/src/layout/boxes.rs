@@ -197,7 +197,6 @@ fn push_element_box(
             )
         })
         && super::fixed_text::independent(&own.style);
-    own.width_free = super::width_free::eligible(&own.style);
     let mut extras = PaintExtras {
         image: source.images.of(source.arena, node).cloned(),
         icon: crate::svg_paint::icon(source.arena, source.used, node),
@@ -213,6 +212,7 @@ fn push_element_box(
         ..PaintExtras::default()
     };
     let field_text = super::field_box::fill(source, node, &mut own.style, &mut extras);
+    own.width_free = super::width_free::eligible(&own.style);
     own.extras = extras.boxed();
     field_text
 }
