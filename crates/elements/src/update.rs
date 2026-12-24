@@ -67,9 +67,7 @@ impl Document {
         // was refused after layout (which tessellate before refusing), so
         // a refused update's tessellations are not counted anywhere
         self.shapes.borrow_mut().cache.take_tessellated();
-        self.texts.begin(last.as_ref().map_or(0, |painted| {
-            painted.slabs.texts.live() + painted.unpainted.texts()
-        }));
+        self.texts.begin(last.as_ref().map_or(0, Painted::shown_texts));
         let style = tracing::trace_span!("update phase", phase = "style").entered();
         self.styled(viewport)?;
         drop(style);
@@ -116,6 +114,9 @@ impl Document {
         self.changes.since_update = false;
         self.settle.due = true;
         self.rehover_in(&painted);
+        // the last paint is dropped, so text it alone held is unheld now;
+        // the trim runs before this update returns
+        self.texts.painted(painted.shown_texts());
         self.painted.insert(painted)
     }
 
@@ -191,3 +192,7 @@ impl Document {
 }
 
 pub(crate) use crate::viewport_signals::environment_of as environment;
+
+#[cfg(test)]
+#[path = "update_text_trim_tests.rs"]
+mod text_trim_tests;

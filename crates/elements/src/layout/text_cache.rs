@@ -55,6 +55,7 @@ use super::inline::InlineRun;
 #[cfg(test)]
 use super::measure::text_layout;
 use super::measure::text_shaped;
+use super::text_estimate::{layout_estimate, shaping_estimate};
 use super::text_kept::{Held, Kept, trim_pair};
 pub(crate) use super::text_key::Key;
 use super::text_key::{KeyLike, KeyRef, ShapeKey, ShapeRef};
@@ -77,26 +78,6 @@ impl Held for Laid {
 /// The estimated unheld bytes both maps may keep together, each entry
 /// counted once.
 pub(crate) const TEXT_CAP_BYTES: usize = 64 << 20;
-
-/// An entry's estimated bytes, fixed and per byte of its text: a linear
-/// fit of the heap bytes a counting allocator measured for 200 runs at
-/// each of 4, 16, 64 and 256 bytes, each run one line of five-digit
-/// words and spaces (`00042 00042 …`, cut to length, so `0004` at 4;
-/// ASCII, left to right) in the bench's `DejaVu Sans` at 14 px and scale
-/// 1 (`docs/perf/bounded-text-cache-2026-12-24.md`). Other scripts,
-/// fonts and wrapped text were not measured.
-const SHAPING_BYTES: (usize, usize) = (2_290, 49);
-const LAYOUT_BYTES: (usize, usize) = (1_960, 49);
-
-/// The bytes a shaping of `text` is estimated to hold.
-fn shaping_estimate(text: &str) -> usize {
-    SHAPING_BYTES.0 + SHAPING_BYTES.1 * text.len()
-}
-
-/// The bytes a layout of `text` is estimated to hold.
-fn layout_estimate(text: &str) -> usize {
-    LAYOUT_BYTES.0 + LAYOUT_BYTES.1 * text.len()
-}
 
 /// The layouts kept, and the shaped runs they were broken from.
 #[derive(Clone)]
@@ -262,6 +243,13 @@ impl TextCache {
         self.trim(trim);
     }
 
+    /// This update's paint, showing `shown` texts, is kept: the budget's
+    /// trim for a paint that hides text, if it calls for one.
+    pub(crate) fn painted(&mut self, shown: usize) {
+        let trim = self.budget.painted(shown);
+        self.trim(trim);
+    }
+
     /// How many layouts this update built rather than kept.
     pub(crate) fn built(&self) -> usize {
         self.built
@@ -285,6 +273,10 @@ fn reusable(run: &InlineRun) -> bool {
 #[cfg(test)]
 #[path = "text_cache_bytes.rs"]
 mod bytes;
+
+#[cfg(test)]
+#[path = "text_cache_painted_tests.rs"]
+mod painted_tests;
 
 #[path = "text_budget.rs"]
 mod budget;

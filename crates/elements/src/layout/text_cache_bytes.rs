@@ -5,6 +5,11 @@ use super::TextCache;
 use crate::layout::text_kept::Held;
 
 impl TextCache {
+    /// The unheld bytes capped at `cap` from now on.
+    pub(crate) fn set_cap(&mut self, cap: usize) {
+        self.budget.set_cap(cap);
+    }
+
     /// The bytes both maps are estimated to hold, each entry once.
     pub(crate) fn kept_bytes(&self) -> usize {
         self.layouts.bytes() + self.shapes.bytes()

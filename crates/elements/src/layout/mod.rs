@@ -76,6 +76,7 @@ mod shared_style;
 mod slots;
 pub(crate) use boxes::Source;
 mod text_cache;
+mod text_estimate;
 mod text_kept;
 mod text_key;
 mod tree;

@@ -124,6 +124,35 @@ impl Budget {
         None
     }
 
+    /// The trim to run once this update's paint, showing `shown`, is
+    /// kept. A paint that hides text by the shrink rule (see
+    /// [`Self::hidden`]) before any update has seen the shrink trims
+    /// unheld text to a quarter of the cap at once (16 MiB at the 64 MiB
+    /// cap), so nothing the app allocates after this update comes before
+    /// it; held text is never taken. The next update still sees the
+    /// shrink, and its shrink trim still comes `GRACE` updates later.
+    pub(crate) fn painted(&self, shown: usize) -> Option<Trim> {
+        (self.shrink_seen.is_none() && self.hidden(shown)).then_some(Trim {
+            since: self.update,
+            target: self.cap / 4,
+            then_cap: false,
+        })
+    }
+
+    /// Whether a paint showing `shown` hides text: under half of the
+    /// most shown since the last shrink trim, the rule the next update
+    /// judges a shrink by, so a paint that shows the page again hides
+    /// nothing.
+    fn hidden(&self, shown: usize) -> bool {
+        shown < self.peak_shown.max(shown) / 2
+    }
+
+    /// Allows `cap` unheld bytes from now on, for tests at a small scale.
+    #[cfg(test)]
+    pub(crate) fn set_cap(&mut self, cap: usize) {
+        self.cap = cap;
+    }
+
     /// The cap trim, when the maps holding `bytes` are over the cap.
     pub(crate) fn over_cap(&self, bytes: usize) -> Option<Trim> {
         self.over(bytes).then(|| self.cap_trim())
@@ -150,3 +179,7 @@ impl Budget {
 #[cfg(test)]
 #[path = "text_budget_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "text_budget_painted_tests.rs"]
+mod painted_tests;
