@@ -4,7 +4,7 @@
 use taffy::{Cache, CacheTree, LayoutInput, LayoutOutput, NodeId};
 
 use super::super::asked::Asked;
-use super::super::boxes::LayoutBox;
+use super::super::boxes::{Content, LayoutBox};
 use super::super::width_free::Free;
 use super::BoxTree;
 
@@ -73,19 +73,11 @@ fn note_new_way(node: &mut LayoutBox, asked: Asked) {
     node.asked_overflowed = true;
 }
 
-/// Whether `node` is a block whose width is auto and comes from its
-/// children.
-fn sized_by_children(node: &LayoutBox) -> bool {
-    node.style.display == taffy::Display::Block
-        && node.style.size.width.is_auto()
-        && !node.children.is_empty()
-}
-
 impl BoxTree<'_> {
     /// Whether the box at `id` may answer width-free (`width_free.rs`):
     /// its style eligible, nothing hoisted to it, not a fixed text or
     /// baseline-row site, a flex container with no item that grows, and
-    /// not a block sized by its children, whose margins Taffy resolves
+    /// not a block sized by element children, whose margins Taffy resolves
     /// against the space it offers the block (block.rs,
     /// `determine_content_based_container_width`).
     fn width_free(&self, id: NodeId) -> Option<Free> {
@@ -96,8 +88,17 @@ impl BoxTree<'_> {
             && !node.fixed_text
             && !node.baseline_row_site
             && !(node.style.display == taffy::Display::Flex && node.children.iter().any(grows))
-            && !sized_by_children(node);
+            && !self.sized_by_elements(node);
         free.then(|| Free::of(&node.style, self.scale))
+    }
+
+    /// Whether `node` is a block whose width is auto and comes from its
+    /// children, one of them an element: a text leaf has no margins.
+    fn sized_by_elements(&self, node: &LayoutBox) -> bool {
+        let element = |&child: &usize| !matches!(self.boxes[child].content, Content::Text(_));
+        node.style.display == taffy::Display::Block
+            && node.style.size.width.is_auto()
+            && node.children.iter().any(element)
     }
 }
 
