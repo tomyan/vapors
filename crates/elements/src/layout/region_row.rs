@@ -104,13 +104,13 @@ impl Shape {
     /// The root's layout for `inputs`, or `NotAsked`.
     pub(crate) fn answer(&self, inputs: &LayoutInput) -> Result<Answer, NotAsked> {
         let known = self.row.known(inputs);
-        if inputs.run_mode == RunMode::ComputeSize {
-            if let Some(output) = sized_without_items(known, inputs.axis) {
-                return Ok(Answer {
-                    output,
-                    items: Vec::new(),
-                });
-            }
+        if inputs.run_mode == RunMode::ComputeSize
+            && let Some(output) = sized_without_items(known, inputs.axis)
+        {
+            return Ok(Answer {
+                output,
+                items: Vec::new(),
+            });
         }
         if inputs.available_space.width == AvailableSpace::MinContent && known.width.is_none() {
             return Err(NotAsked);

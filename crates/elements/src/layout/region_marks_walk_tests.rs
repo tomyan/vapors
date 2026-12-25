@@ -97,7 +97,7 @@ fn a_root_is_admitted_when_a_style_change_first_makes_it_a_row() {
 
     // When: the padded row loses its padding
     changed(&mut pages, |doc, roots| {
-        doc.set_attribute(roots[1], "class", "row")
+        doc.set_attribute(roots[1], "class", "row");
     });
 
     // Then: it stands, at once
@@ -120,7 +120,7 @@ fn a_row_inserted_into_a_page_with_no_candidate_is_admitted() {
 
     // When: a hinted row is added
     changed(&mut pages, |doc, roots| {
-        roots.push(hinted(doc, "row", "label", &["new", "row"]))
+        roots.push(hinted(doc, "row", "label", &["new", "row"]));
     });
 
     // Then

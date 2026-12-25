@@ -90,7 +90,7 @@ fn members_after(
 fn nested_tree_members(width: f32) -> Vec<Member> {
     let (mut doc, root) = centred();
     members_after(&mut doc, root, false, |nested, lay_out| {
-        lay_out(nested, width)
+        lay_out(nested, width);
     })
     .0
 }
@@ -109,7 +109,9 @@ fn the_record_is_the_last_layout_runs_whatever_the_order_of_the_runs() {
 
         // When
         let (members, counts) = members_after(&mut doc, root, true, |nested, lay_out| {
-            widths.iter().for_each(|&width| lay_out(nested, width));
+            for &width in &widths {
+                lay_out(nested, width);
+            }
         });
 
         // Then

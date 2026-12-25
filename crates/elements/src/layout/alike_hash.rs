@@ -61,9 +61,8 @@ impl BoxTree<'_> {
     fn hash_regions(&mut self, slots: &[usize], hasher: &mut FxHasher) {
         for &slot in slots {
             let node = &self.boxes[slot];
-            let root = match (node.region, &node.content) {
-                (true, &Content::Element(root)) => root,
-                _ => continue,
+            let (true, &Content::Element(root)) = (node.region, &node.content) else {
+                continue;
             };
             self.region_lookup_hash(root).hash(hasher);
         }

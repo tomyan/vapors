@@ -58,8 +58,8 @@ impl Row {
             && style.justify_content.safety == default.justify_content.safety;
         let gap = length(style.gap.width.into_raw())?;
         let size = Size {
-            width: auto_or_length(style.size.width)?,
-            height: auto_or_length(style.size.height)?,
+            width: auto_or_length(style.size.width).ok()?,
+            height: auto_or_length(style.size.height).ok()?,
         };
         safe.then_some(Self {
             size,
@@ -102,8 +102,8 @@ pub(super) fn item_form(boxes: &[LayoutBox], at: usize) -> Option<ItemForm> {
         return None;
     }
     let size = (
-        auto_or_length(style.size.width)?,
-        auto_or_length(style.size.height)?,
+        auto_or_length(style.size.width).ok()?,
+        auto_or_length(style.size.height).ok()?,
     );
     match (size, own.children.as_slice()) {
         ((Some(main), Some(cross)), []) => Some(ItemForm::Fixed { main, cross }),
@@ -147,13 +147,16 @@ fn undecorated(style: &Style) -> bool {
         && !style.item_is_replaced
 }
 
-/// `dimension` as `Some(None)` when auto, `Some(Some(px))` when a plain
-/// length, `None` for anything else (a percentage, a keyword, a calc).
-fn auto_or_length(dimension: taffy::Dimension) -> Option<Option<f32>> {
+/// A dimension that is neither auto nor a plain length: a percentage, a
+/// keyword, a calc.
+struct NotPlain;
+
+/// `dimension` as `None` when auto and its pixels when a plain length.
+fn auto_or_length(dimension: taffy::Dimension) -> Result<Option<f32>, NotPlain> {
     if dimension.is_auto() {
-        return Some(None);
+        return Ok(None);
     }
-    length(dimension.into_raw()).map(Some)
+    length(dimension.into_raw()).map(Some).ok_or(NotPlain)
 }
 
 /// `raw` in pixels when it is a plain length.

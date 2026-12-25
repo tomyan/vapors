@@ -136,7 +136,7 @@ fn a_root_with_another_child_does_not_repeat() {
                 row,
                 "number",
                 "label",
-                &[&["#1000"][..], &["#1000", "b"]][at],
+                [&["#1000"][..], &["#1000", "b"]][at],
             );
             cell(doc, row, "amount", "label", &["£7.00"]);
         },

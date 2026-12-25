@@ -22,13 +22,16 @@ use vapors_scene::{Item, Rect, Scene};
 
 use crate::clip::BoxClip;
 use crate::kept_box::{BoxFrom, KeptBox};
-use crate::kept_region_shift::Moved;
 use crate::kept_shift_items::{shifted_item, text_item, whole_item};
 use crate::layout::region::held::Regions;
 use crate::layout::{BoxRect, Content, LayoutBox};
 use crate::paint::snapped;
 use crate::painted::Painted;
 use crate::slab::Slabs;
+use region_shift::Moved;
+
+#[path = "kept_region_shift.rs"]
+mod region_shift;
 
 /// How a kept part moves to show its box at a new rect.
 pub(crate) struct Shift {
@@ -85,8 +88,7 @@ impl Shift {
         let edges = |at| [at, crate::clip::content_box(layout_box, at)];
         // `moved` checks the part's items and hits against the record
         let mut shift = Self::of_frame(slot, part, from, (scale, edges), || true)?;
-        let moved =
-            crate::kept_region_shift::moved(part, region, &shift.from, (shift.delta, scale));
+        let moved = region_shift::moved(part, region, &shift.from, (shift.delta, scale));
         shift.region = Some(moved?);
         Some(shift)
     }

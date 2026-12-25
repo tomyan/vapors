@@ -45,8 +45,11 @@ use rustc_hash::FxHashMap;
 use taffy::{CompactLength, NodeId, Position};
 
 use super::alike_hash::Measure;
-use super::boxes::{Content, LayoutBox};
+use super::boxes::LayoutBox;
 use super::tree::BoxTree;
+
+#[path = "alike_region.rs"]
+mod region;
 
 /// The most boxes a subtree is compared with: a subtree of more is laid
 /// out, and the ones in it looked up in their turn. The bound is on what
@@ -220,25 +223,6 @@ impl BoxTree<'_> {
             && self.hoists_its_own(a)
     }
 
-    /// Tells the evaluator of each region root in ours that took the
-    /// answers of the one at its place in theirs (`region_reuse.rs`).
-    fn note_region_copies(&mut self, alike: &Alike) {
-        for (&theirs, &ours) in std::iter::zip(&alike.theirs, &alike.ours) {
-            if !self.boxes[ours].region {
-                continue;
-            }
-            let (Content::Element(a), Content::Element(b)) =
-                (&self.boxes[theirs].content, &self.boxes[ours].content)
-            else {
-                unreachable!("region boxes are elements'");
-            };
-            let (a, b) = (*a, *b);
-            if let Some(eval) = self.regions.as_deref_mut() {
-                eval.copied(a, (b, ours));
-            }
-        }
-    }
-
     fn holds_lane(&self, slot: usize) -> bool {
         self.lanes.block.contains_key(&slot) || self.lanes.flex.contains_key(&slot)
     }
@@ -297,23 +281,6 @@ impl Alike {
 
 /// Whether `node` holds children and no answer: a leaf's answer is
 /// its text's, which the text cache shares already.
-impl BoxTree<'_> {
-    /// Whether the box at `slot` is a region root not yet asked, which
-    /// is looked up though a leaf while records may be reused: its
-    /// evaluation is a subtree's layout (`region_reuse.rs`).
-    fn region_unasked(&self, slot: usize) -> bool {
-        let node = &self.boxes[slot];
-        node.region
-            && self
-                .regions
-                .as_deref()
-                .is_some_and(crate::layout::region_eval::RegionEval::reuses)
-            && node.asked.is_empty()
-            && !node.asked_overflowed
-            && node.cache.is_empty()
-    }
-}
-
 fn unasked(node: &LayoutBox) -> bool {
     !node.children.is_empty()
         && node.asked.is_empty()

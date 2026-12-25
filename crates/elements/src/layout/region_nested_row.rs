@@ -40,6 +40,10 @@ impl NestedBoxes<'_> {
     /// The row program's answer for `root` over `held` (its boxes and
     /// tree parts), counted, its shape kept for the root's later asks;
     /// `held` back when the nested tree is to answer instead.
+    #[expect(
+        clippy::result_large_err,
+        reason = "the Err is the caller's own `held`, moved back to it for the nested tree; a Box would allocate on each such ask"
+    )]
     pub(super) fn row_answer(
         &mut self,
         root: (NodeId, usize),

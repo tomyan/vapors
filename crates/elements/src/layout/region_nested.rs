@@ -85,6 +85,10 @@ pub(crate) struct NestedCounts {
 }
 
 /// Lays regions out with a nested box tree over a scratch build.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "four independent switches of one evaluator: reuse, keep and programs are off in the debug check's fresh layout or in a test, fingerprints_collide is a test's"
+)]
 pub(crate) struct NestedBoxes<'s> {
     source: &'s Source<'s>,
     scratch: BuildScratch,
