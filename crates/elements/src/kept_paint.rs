@@ -45,6 +45,13 @@ impl PaintedFrom {
     }
 }
 
+impl PaintedFrom {
+    /// The lane containers its placement frames (`Placement::lanes_framed`).
+    pub(crate) fn lanes_framed(&self) -> usize {
+        self.placement.lanes_framed()
+    }
+}
+
 /// `kept`, the last update's paint, for this update, with no hit
 /// changed; it holds the text layouts it shows, so the text cache keeps
 /// them. A debug build paints

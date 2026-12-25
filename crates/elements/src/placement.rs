@@ -51,6 +51,17 @@ pub(crate) struct Placement {
     pub(crate) framing: FxHashMap<usize, Result<(), LaneDecline>>,
 }
 
+impl Placement {
+    /// The lane containers whose children are frames of their own
+    /// (`UpdateCounts::lanes_framed`).
+    pub(crate) fn lanes_framed(&self) -> usize {
+        self.framing
+            .values()
+            .filter(|framed| framed.is_ok())
+            .count()
+    }
+}
+
 /// The laid-out boxes, which of them scroll, their lanes and the scale.
 pub(crate) struct LaidOut<'a> {
     pub(crate) boxes: &'a [LayoutBox],

@@ -18,17 +18,14 @@
 //! Release builds take a shortcut on such an update (`keep_quiet`):
 //! they keep the last paint and do only what the full update does on
 //! it beside building, laying out and painting nothing: the text
-//! cache's update and trim, the counts' reset and gauges, and what
-//! `update.rs` `shown` does. Debug builds run the full update instead,
+//! cache's update and trim, the shared styles' sweep, the counts' reset
+//! and gauges, and what `update.rs` `shown` does. Debug builds run the full update instead,
 //! held to doing nothing by `check`, so a change made without a note
 //! fails in whichever test makes it; tests of the shortcut itself force
-//! it (`forcing_the_shortcut`) and compare it with the full update.
-//!
-//! A debug build holds every such update to that (`check`): a write
-//! that changes what an update shows without noting it fails there, in
-//! whichever test makes it. It compares the paint's revision and the
-//! update's counts, so work no count records (the text cache's aging,
-//! the a11y slots touched) is held only through the revision.
+//! it (`forcing_the_shortcut`, debug test builds) and compare it with the
+//! full update. The check compares the paint's revision and the update's
+//! counts, so work no count records (the text cache's aging, the a11y
+//! slots touched) is held only through the revision.
 
 #[cfg(debug_assertions)]
 use crate::UpdateCounts;
@@ -74,10 +71,12 @@ impl Document {
         self.texts.begin(kept.shown_texts());
         kept.hits_changed = HitsChanged::Known(Vec::new());
         kept.frames_worked = 0;
-        let kept_styles = self.kept.as_ref().expect("a paint is kept with its styles");
+        // shared styles a reclaim released go here, as at the full
+        // update's restyle (`restyle_pass.rs`, `reclaim.rs`)
+        let kept_styles = self.kept.as_mut().expect("a paint is kept with its styles");
+        kept_styles.shared.sweep();
         self.counts.styles_live = kept_styles.styles.live();
-        let framing = kept.from.placement.framing.values();
-        self.counts.lanes_framed = framing.filter(|framed| framed.is_ok()).count();
+        self.counts.lanes_framed = kept.from.lanes_framed();
         #[cfg(test)]
         self.boxes.last_laid_out.clear();
         self.keep_runtime_shapes(&mut kept);
@@ -109,13 +108,18 @@ fn forced() -> bool {
 }
 
 /// Runs `body` with every quiet update on this thread taking the
-/// shortcut, as release builds do.
+/// shortcut, as release builds do; the forcing before it comes back
+/// after, `body` panicking or not.
 #[cfg(test)]
 pub(crate) fn forcing_the_shortcut<T>(body: impl FnOnce() -> T) -> T {
-    FORCED.with(|forced| forced.set(true));
-    let result = body();
-    FORCED.with(|forced| forced.set(false));
-    result
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            FORCED.with(|forced| forced.set(self.0));
+        }
+    }
+    let _restore = Restore(FORCED.with(|forced| forced.replace(true)));
+    body()
 }
 
 /// The counts an update that did nothing reports: the gauges of what is
@@ -159,6 +163,12 @@ mod tests;
 #[path = "update_quiet_owed_tests.rs"]
 mod owed_tests;
 
-#[cfg(test)]
+// release test builds take the shortcut on every quiet update, so the
+// twins' full update would too
+#[cfg(all(test, debug_assertions))]
 #[path = "update_quiet_shortcut_tests.rs"]
 mod shortcut_tests;
+
+#[cfg(all(test, debug_assertions))]
+#[path = "update_quiet_shortcut_pages.rs"]
+mod shortcut_pages;

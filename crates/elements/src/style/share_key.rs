@@ -183,6 +183,12 @@ impl<V> Default for Keyed<V> {
 }
 
 impl<V> Keyed<V> {
+    /// The keys kept, for tests.
+    #[cfg(test)]
+    pub(crate) fn len(&self) -> usize {
+        self.by_hash.values().map(Vec::len).sum()
+    }
+
     /// What is kept for `key`, if anything.
     pub(crate) fn get(&self, key: &ShareKeyRef<'_>) -> Option<&V> {
         let held = self.by_hash.get(&key.hash())?;
