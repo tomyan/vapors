@@ -150,15 +150,26 @@ fn start_packed_items_are_kept_while_they_fit_and_laid_out_again_once_they_shrin
     );
 }
 
+/// One item whose text, at 14 px, is about 160 px wide: in a narrower
+/// row it shrinks to fill the row and wraps.
+const ALONE: &str =
+    "body { margin: 0 } .row { display: flex } .item { flex: 0 1 auto; font-size: 14px }";
+
+fn alone_page(doc: &mut Document, body: NodeId) {
+    let row = div(doc, body, "row", None);
+    div(doc, row, "item", Some("a long first item of text"));
+}
+
 #[test]
 fn an_item_kept_wide_then_shrunk_answers_as_fresh_when_its_row_widens_back() {
-    // Given: the row laid out at 600 px, where its items fit, then
-    // narrowed until they shrink and wrap, which lays them out again
-    let mut doc = page(SHRUNK, 600.0, &shrunk_page);
-    doc.update(at(150.0)).expect("updates");
-    // When: widened to where they fit again, asked at the size they
-    // had at 600 px
+    // Given: the row laid out at 600 px, where its item fits, then
+    // narrowed until the item shrinks to fill it, an answer stored only
+    // under its exact key
+    let mut doc = page(ALONE, 600.0, &alone_page);
+    doc.update(at(100.0)).expect("updates");
+    // When: widened to where it fits again, asked at the size it had at
+    // 600 px
     doc.update(at(580.0)).expect("updates");
     // Then: not the 600 px final answer over text laid out shrunk
-    assert_as_fresh(&doc, SHRUNK, 580.0, &shrunk_page, "widened back");
+    assert_as_fresh(&doc, ALONE, 580.0, &alone_page, "widened back");
 }

@@ -159,6 +159,10 @@ impl CacheTree for BoxTree<'_> {
         } else if inputs.run_mode == taffy::RunMode::PerformLayout {
             // A final layout lays the children out again, so an older
             // width-free final answer no longer matches them: drop it.
+            // A measure can lay out grandchildren too (taffy block.rs,
+            // perform_child_layout) and does not drop it; review found
+            // no page where a later width-free final hit then leaves them
+            // as measured, and no test reaches that case.
             node.width_free_cache = None;
         }
         // The exact key as well, so an ask the width-free lookup refuses

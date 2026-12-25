@@ -2,16 +2,19 @@
 //! cache matches its inputs exactly, so a narrowing misses every box
 //! under the resized one, though a box sized by its own content that
 //! fitted its space answers the same at any wider space. Such an answer
-//! is stored under a width-free key: the inputs with the parent size and
-//! the available width taken out. It is read back only while it still
+//! is stored under a width-free key as well as its exact one: the inputs
+//! with the parent size taken out and any definite width made one (a
+//! max-content ask keeps its own key). It is read back only while it still
 //! fits the space offered, and stored so only when it did not fill the
 //! space it was laid out in: content that was constrained, shrunk or
 //! wrapped measures the whole space, and may grow on widening.
 //!
 //! The style half of the proof is `eligible`, at box build; any style
-//! whose answer may read the parent's width is refused. A box's own
-//! cache holds the entry, so every clear of its cache (a text, style or
-//! class change, a rebuilt box) drops it too.
+//! whose answer may read the parent's width is refused; `tree_cache.rs`
+//! applies it to the box and every box below it. The entries sit in the
+//! box's `width_free_cache`, dropped with its exact answers
+//! (`LayoutBox::clear_answers`: a text, style or class change, a rebuilt
+//! box) and whenever a final layout is stored without them.
 
 use taffy::{
     AvailableSpace, Cache, Display, FlexWrap, LayoutInput, LayoutOutput, Overflow, Position,
@@ -21,7 +24,9 @@ use taffy::{
 /// Whether `style` cannot make a box's answer read its parent's width:
 /// no percentage or calc length, nothing anchored to the right or
 /// bottom, no auto margin, no growth, no wrapping, no grid, no aspect
-/// ratio, nothing clipped.
+/// ratio, nothing clipped. The `fit-content` keyword is accepted: it
+/// resolves against the space offered, but to the max-content size
+/// whenever that fits, the only case read back.
 ///
 /// Some of these are defence only. A percentage width or flex-basis, a
 /// growing item and a right anchor are resolved by the parent into the
