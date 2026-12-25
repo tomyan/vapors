@@ -100,19 +100,6 @@ fn a_cell_whose_text_wrapped_when_laid_out_is_laid_out_again_when_its_row_widens
     );
 }
 
-#[test]
-fn a_cell_kept_wide_then_wrapped_is_laid_out_again_when_its_row_widens_back() {
-    // Given: the cell laid out at 300 px, where it fits, then narrowed
-    // until its text wraps, which lays it and its text out again
-    let wrapped = 24.0 + cell(&page(CELL, 300.0, &cell_page)).1 - 10.0;
-    let mut doc = page(CELL, 300.0, &cell_page);
-    doc.update(at(wrapped)).expect("updates");
-    // When: widened to where its text fits again
-    doc.update(at(280.0)).expect("updates");
-    // Then: not the 300 px answer over children laid out wrapped
-    assert_as_fresh(&doc, CELL, 280.0, &cell_page, "widened back");
-}
-
 /// Two items too wide together for a narrow row: they shrink.
 const SHRUNK: &str =
     "body { margin: 0 } .row { display: flex } .item { flex: 0 1 auto; font-size: 14px }";
@@ -161,4 +148,17 @@ fn start_packed_items_are_kept_while_they_fit_and_laid_out_again_once_they_shrin
         relaid(ROW, &row_page, &first_part, 300.0, 60.0),
         "a shrunk item was kept; {FIX}"
     );
+}
+
+#[test]
+fn an_item_kept_wide_then_shrunk_answers_as_fresh_when_its_row_widens_back() {
+    // Given: the row laid out at 600 px, where its items fit, then
+    // narrowed until they shrink and wrap, which lays them out again
+    let mut doc = page(SHRUNK, 600.0, &shrunk_page);
+    doc.update(at(150.0)).expect("updates");
+    // When: widened to where they fit again, asked at the size they
+    // had at 600 px
+    doc.update(at(580.0)).expect("updates");
+    // Then: not the 600 px final answer over text laid out shrunk
+    assert_as_fresh(&doc, SHRUNK, 580.0, &shrunk_page, "widened back");
 }
