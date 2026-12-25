@@ -29,20 +29,22 @@ fn update_both(docs: &mut [Document; 2], width: f32) {
 }
 
 #[test]
-fn a_narrower_page_builds_no_member_box_and_leaves_the_records_standing() {
+fn a_page_too_narrow_for_a_cell_builds_no_member_box_and_leaves_the_records_standing() {
     // Given
     let mut docs = pair(6, number_and_amount);
     update_both(&mut docs, 600.0);
     let standing = Rc::clone(&docs[1].boxes.regions);
 
-    // When
-    update_both(&mut docs, 500.0);
+    // When: the amount cell, 120 px from 300, no longer fits the page,
+    // so its width-free answer is not read back (`width_free.rs`) and
+    // each is asked again; a page it fits asks none
+    update_both(&mut docs, 400.0);
 
     // Then
     let counts = docs[1].boxes.region_counts;
     assert!(
         counts.evaluations >= 6,
-        "the cells are asked again: {counts:?}; {FIX}"
+        "the amount cells are asked again: {counts:?}; {FIX}"
     );
     assert_eq!(
         (counts.unbuilt, counts.programs, counts.member_builds),
@@ -135,7 +137,8 @@ fn one_update_answers_a_root_from_its_shape_and_a_new_root_by_a_copy() {
     update_both(&mut docs, 600.0);
 
     // When: two more rows with the same cells are added and the page
-    // narrows (a root is looked up among those not asked since they were
+    // narrows past the amount cell, whose root is asked again (a root is
+    // looked up among those not asked since they were
     // built, layout/alike.rs, so the third row's take the second's)
     for doc in &mut docs {
         for at in 1..3 {
@@ -144,7 +147,7 @@ fn one_update_answers_a_root_from_its_shape_and_a_new_root_by_a_copy() {
             same(doc, row, at);
         }
     }
-    update_both(&mut docs, 500.0);
+    update_both(&mut docs, 400.0);
 
     // Then: the first row's roots are answered from their shapes while a
     // new row's roots take the answers of the row before (the comparison
@@ -155,4 +158,36 @@ fn one_update_answers_a_root_from_its_shape_and_a_new_root_by_a_copy() {
         "{counts:?}; {FIX}"
     );
     assert_eq!(docs[1].boxes.regions.records().count(), 6, "{FIX}");
+}
+
+/// The widths of a page crossing the amount cell's right edge (420 px)
+/// both ways, then back and forth beside it.
+const ACROSS_THE_EDGE: [f32; 8] = [600.0, 400.0, 600.0, 425.0, 415.0, 425.0, 415.0, 700.0];
+
+#[test]
+fn a_page_resized_across_a_cells_edge_lays_out_as_with_regions_off_and_builds_no_member_box() {
+    // Given
+    let mut docs = pair(4, number_and_amount);
+    let mut asked = 0;
+
+    for (at, width) in ACROSS_THE_EDGE.into_iter().enumerate() {
+        // When: `update_both` holds each page to the one with regions
+        // off, and the debug checks hold each to a fresh layout and paint
+        update_both(&mut docs, width);
+
+        // Then
+        let counts = docs[1].boxes.region_counts;
+        if at > 0 {
+            assert_eq!(
+                (counts.unbuilt, counts.member_builds),
+                (counts.evaluations, 0),
+                "{width} px: {counts:?}; {FIX}"
+            );
+            asked += counts.evaluations;
+        }
+    }
+    assert!(
+        asked >= 4,
+        "a cell that stops fitting is asked again; {FIX}"
+    );
 }

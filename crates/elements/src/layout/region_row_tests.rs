@@ -153,7 +153,9 @@ fn rows_of_several_items_with_each_alignment_lay_out_as_with_regions_off() {
         (counts.evaluations, 0, 0),
         "{counts:?}; {FIX}"
     );
-    assert!(counts.programs >= 6, "{counts:?}; {FIX}");
+    // at 280 px the cells that still fit are answered width-free and
+    // not asked (`width_free.rs`); the 200 px cell from 300 is
+    assert!(counts.programs >= 3, "{counts:?}; {FIX}");
 }
 
 #[test]
