@@ -256,6 +256,10 @@ pub(crate) mod repeat;
 mod repeat_tests;
 
 #[cfg(test)]
+#[path = "region_marks_walk_tests.rs"]
+mod marks_walk_tests;
+
+#[cfg(test)]
 #[path = "region_member_asks_tests.rs"]
 mod member_asks_tests;
 

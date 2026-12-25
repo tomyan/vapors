@@ -19,12 +19,27 @@ impl KeptBoxes {
     /// inside; the roots, whose kept layouts are not to be lent. Where
     /// only rows stand (`region_build.rs` `rows_only`), a refused root
     /// counts only if its own style could be a row's.
+    ///
+    /// `None`, with no mark read, while no region stands and no hinted
+    /// element that could stand was ever built (`region_candidates`):
+    /// then no mark has a root to find. A hinted element comes to count
+    /// only by a change of its own style, which marks its box, so it is
+    /// built, the guard is asked, and it is a candidate from then on.
+    /// The caller keeps no kept layout for a root admitted by a build
+    /// that follows `None` (`update_layout.rs` `rebuilt`).
     #[inline(never)]
     pub(crate) fn mark_region_roots(
         &mut self,
         arena: &Arena,
         used: &crate::style::UsedMap,
-    ) -> NodeSet {
+    ) -> Option<NodeSet> {
+        if self.regions.is_empty() && !self.region_candidates {
+            return None;
+        }
+        #[cfg(test)]
+        {
+            self.region_mark_walks += 1;
+        }
         // Where no region stands, no node is a member: the walk reads
         // no member entry.
         let standing = (!self.regions.is_empty()).then_some(&*self.regions);
@@ -50,7 +65,7 @@ impl KeptBoxes {
         for &root in &roots {
             self.marks.mark(root);
         }
-        roots
+        Some(roots)
     }
 }
 

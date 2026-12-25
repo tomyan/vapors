@@ -25,6 +25,9 @@ use crate::layout::tree::BoxTree;
 pub(crate) struct GuardBuilt(
     RefCell<FxHashMap<NodeId, Vec<LayoutBox>>>,
     RefCell<super::super::repeat::Admitted>,
+    /// Whether the guard was asked of a hinted element this build, past
+    /// its style pre-check (`region_build.rs` `hinted_root`).
+    std::cell::Cell<bool>,
 );
 
 impl GuardBuilt {
@@ -36,6 +39,20 @@ impl GuardBuilt {
     /// held: an empty build, which `hold_guard_builds` reads as none.
     pub(crate) fn hold_repeat(&self, root: NodeId) {
         self.0.borrow_mut().insert(root, Vec::new());
+    }
+
+    /// Notes that a hinted element that could stand was built.
+    pub(crate) fn note_candidate(&self) {
+        self.2.set(true);
+    }
+
+    pub(crate) fn candidate(&self) -> bool {
+        self.2.get()
+    }
+
+    /// Whether `root` was admitted in this build.
+    pub(crate) fn holds(&self, root: NodeId) -> bool {
+        self.0.borrow().contains_key(&root)
     }
 
     pub(crate) fn admitted(&self) -> std::cell::Ref<'_, super::super::repeat::Admitted> {

@@ -98,6 +98,7 @@ fn hinted_root(source: &Source<'_>, node: NodeId) -> Option<bool> {
         refused(node, Some(Refused::NotARow(node)));
         return None;
     }
+    source.guard_built.note_candidate();
     if let Some(row) = super::repeat::repeated(source, node) {
         #[cfg(debug_assertions)]
         assert_guard_agrees(source, node, row);

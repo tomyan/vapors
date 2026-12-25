@@ -152,7 +152,14 @@ impl Document {
             guard_built: crate::layout::region::nested::GuardBuilt::default(),
         };
         let afresh = self.boxes.mark_region_roots(&self.arena, &kept.used);
-        let may_keep = |node| kept.may_keep_layout(node) && !afresh.contains(&node);
+        // a region root evaluated afresh takes no kept layout: one a
+        // mark is in or under, or, where the marks were not walked, any
+        // this build admits
+        let afresh = |node| match &afresh {
+            Some(roots) => roots.contains(&node),
+            None => source.guard_built.holds(node),
+        };
+        let may_keep = |node| kept.may_keep_layout(node) && !afresh(node);
         let (boxes, built) = self.boxes.rebuild(&source, root, scale, &may_keep);
         {
             debug_assert!(
@@ -160,6 +167,7 @@ impl Document {
                 "a box build's guard builds were never taken by its layout (update_layout.rs layout_boxes_as_regions); \
                  reproduce: cargo nextest run -p vapors-elements layout::region"
             );
+            self.boxes.region_candidates |= source.guard_built.candidate();
             self.boxes.guard_built = source.guard_built.take();
         }
         self.counts.boxes_built = built.count();

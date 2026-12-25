@@ -14,7 +14,7 @@ use crate::layout::region::parity::assert_as_off;
 use crate::update::Viewport;
 
 /// Where a failure here points, and how to rerun it.
-const FIX: &str = "outside this crate's tests only a root in the row program's form stands as a region \
+pub(super) const FIX: &str = "outside this crate's tests only a root in the row program's form stands as a region \
     (layout/region_build.rs rows_only, admitted); reproduce: cargo nextest run -p vapors-elements \
     layout::region::selection_tests";
 
@@ -27,13 +27,13 @@ const VIEWPORT: Viewport = Viewport {
 /// A row in the form (`.row`), a flex row with padding (`.padded`), a
 /// block of lines (`.card`), and a row holding an item with a border
 /// (`.row` with an `.edged` item).
-const CSS: &str = "body { margin: 0 } .row { display: flex; align-items: center; height: 30px; gap: 4px } \
+pub(super) const CSS: &str = "body { margin: 0 } .row { display: flex; align-items: center; height: 30px; gap: 4px } \
     .padded { padding: 4px } .card { font-size: 15px } .line { line-height: 20px } \
     .edged { border: 1px solid #234 } .wide { height: 40px }";
 
 /// A hinted element of class `class` under body holding an item of class
 /// `item` for each of `texts`.
-fn hinted(doc: &mut Document, class: &str, item: &str, texts: &[&str]) -> NodeId {
+pub(super) fn hinted(doc: &mut Document, class: &str, item: &str, texts: &[&str]) -> NodeId {
     let body = doc.body();
     let root = element(doc, body, class, None);
     doc.arena
@@ -62,12 +62,12 @@ fn page(regions_off: bool) -> (Document, [NodeId; 4]) {
     (doc, roots)
 }
 
-fn update(doc: &mut Document) {
+pub(super) fn update(doc: &mut Document) {
     doc.update(VIEWPORT).expect("updates");
 }
 
 /// The roots standing as regions in `doc`.
-fn standing(doc: &Document) -> Vec<NodeId> {
+pub(super) fn standing(doc: &Document) -> Vec<NodeId> {
     let mut roots: Vec<NodeId> = doc.boxes.regions.records().map(|r| r.root).collect();
     roots.sort_unstable();
     roots

@@ -68,6 +68,14 @@ pub(crate) struct KeptBoxes {
     /// (`region_row.rs`), kept until the root's box is built again or
     /// its record goes; lent to each layout's evaluator.
     pub(crate) region_rows: crate::node_map::NodeMap<super::region::row::Shape>,
+    /// Whether a hinted element that could stand as a region was ever
+    /// built: the guard was asked of it past its style pre-check
+    /// (`region_build.rs` `hinted_root`). Never cleared.
+    pub(crate) region_candidates: bool,
+    /// How many updates walked from their marks to region roots
+    /// (`region_marks.rs`).
+    #[cfg(test)]
+    pub(crate) region_mark_walks: usize,
     /// What the region evaluator did in the last update.
     pub(crate) region_counts: super::region::nested::NestedCounts,
     /// Every region root's fingerprint the same (test only): a forced
