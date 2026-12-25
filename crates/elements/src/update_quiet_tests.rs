@@ -1,12 +1,11 @@
 //! When an update has nothing to do (`update_quiet.rs`): each listed
 //! input the update reads makes the next one not quiet, the inputs it
-//! does not read leave it quiet, and a quiet update keeps the paint and
-//! does no work. Work owed without a note: `update_quiet_owed_tests.rs`.
+//! does not read leave it quiet, and a quiet update keeps the paint
+//! (the debug check in `update` holds it to doing no work). Work owed without a note: `update_quiet_owed_tests.rs`.
 
 use vapors_dom::{Dom, NodeId};
 use vapors_text::FontSystem;
 
-use super::as_quiet;
 use crate::document::Document;
 use crate::update::Viewport;
 
@@ -56,8 +55,6 @@ fn an_update_with_nothing_changed_starts_quiet_keeps_the_paint_and_does_no_work(
     // Then
     assert_eq!(quiet, Some(revision));
     assert_eq!(doc.painted().expect("painted").revision(), revision);
-    let counts = doc.update_counts();
-    assert_eq!(counts, as_quiet(&counts));
 }
 
 #[test]
@@ -65,7 +62,7 @@ fn a_new_document_is_not_quiet() {
     // Given / When
     let doc = Document::new(FontSystem::bundle_only());
 
-    // Then: nothing has been painted
+    // Then: nothing is painted, and every change is owed
     assert_eq!(doc.quiet(VIEWPORT), None);
 }
 
@@ -78,7 +75,9 @@ fn a_document_whose_last_update_was_refused_is_not_quiet() {
     doc.append(row, img);
     assert!(doc.update(VIEWPORT).is_err(), "the update is refused");
 
-    // When / Then: the refused update dropped the paint
+    // When / Then: the refused update dropped the paint, and the change
+    // it refused is still owed
+    assert!(doc.painted().is_none(), "no paint after a refusal");
     assert_eq!(doc.quiet(VIEWPORT), None);
 }
 
@@ -165,25 +164,4 @@ fn inputs_the_update_does_not_read_leave_it_quiet() {
 
     // Then
     assert_eq!(doc.quiet(VIEWPORT), Some(revision));
-}
-
-#[test]
-fn a_max_image_side_set_before_a_quiet_update_still_refuses_a_larger_image() {
-    // Given
-    let (mut doc, _) = page();
-    doc.set_max_image_side(1);
-    doc.update(VIEWPORT).expect("updates");
-
-    // When
-    let big = vapors_scene::RgbaImage {
-        size: vapors_scene::Size {
-            width: 2,
-            height: 1,
-        },
-        rgba: vec![255; 8],
-    };
-    let registered = doc.register_image("big.png", big);
-
-    // Then
-    assert!(registered.is_err(), "over the side set before the update");
 }

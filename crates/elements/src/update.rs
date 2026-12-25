@@ -105,9 +105,7 @@ impl Document {
         self.shown(painted, viewport);
         let painted = self.painted.as_ref().expect("shown keeps the paint");
         #[cfg(debug_assertions)]
-        if let Some(revision) = quiet {
-            quiet::assert_did_nothing(revision, &self.counts, painted);
-        }
+        quiet::check(quiet, &self.counts, painted);
         Ok(painted)
     }
 

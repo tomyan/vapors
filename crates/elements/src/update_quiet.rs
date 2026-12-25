@@ -13,7 +13,7 @@
 //! around the update from offsets and sizes the update leaves as they
 //! were.
 //!
-//! A debug build holds every such update to that (`assert_did_nothing`):
+//! A debug build holds every such update to that (`check`):
 //! a write that changes what an update shows without noting it fails
 //! there, in whichever test makes it.
 
@@ -63,16 +63,18 @@ fn as_quiet(counts: &UpdateCounts) -> UpdateCounts {
     }
 }
 
-/// Panics, naming what differs, unless an update that started quiet at
-/// `revision` kept the last paint whole and did no work.
-pub(crate) fn assert_did_nothing(revision: u64, counts: &UpdateCounts, painted: &Painted) {
+/// Panics, showing this update's counts beside what a quiet update
+/// reports, unless an update that started quiet (`quiet` holds the
+/// paint's revision then) kept the last paint whole and did no work.
+pub(crate) fn check(quiet: Option<u64>, counts: &UpdateCounts, painted: &Painted) {
+    let Some(revision) = quiet else { return };
     assert_eq!(
         (painted.revision(), *counts),
         (revision, as_quiet(counts)),
         "an update with nothing noted since the last did work or painted anew: a write changed \
-         what the update reads without `note_change` (update.rs), or the viewport test misses \
-         an input (update_quiet.rs); the counts left of each pair are this update's; reproduce \
-         with the failing test, or cargo nextest run -p vapors-elements update::quiet"
+         what the update reads without `note_change` (update.rs), work was owed that \
+         `owes_work` has no term for, or the viewport test misses an input (update_quiet.rs); \
+         the left pair is this update's; reproduce with the failing test, or cargo nextest run -p vapors-elements update::quiet"
     );
 }
 

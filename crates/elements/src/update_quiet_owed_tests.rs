@@ -30,6 +30,8 @@ fn owed() -> Vec<Input> {
                 doc.dirty.element(row);
             },
         ),
+        ("a subtree to restyle", |doc, row| doc.dirty.subtree(row)),
+        ("every element to restyle", |doc, _| doc.dirty.everything()),
     ]
 }
 
