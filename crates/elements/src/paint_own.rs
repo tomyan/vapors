@@ -50,6 +50,11 @@ fn paint_element(node: NodeId, rect: BoxRect, input: &PaintInput<'_>, out: &mut 
 
 /// The element's shadows, then its background and border, unless it is
 /// hidden; a background that became the canvas's is not painted again.
+#[expect(
+    clippy::inline_always,
+    reason = "one painter shared by paint_box and region paint; out of line it cost about 70 instructions a painted box (E674 cg14, E675 job20)"
+)]
+#[inline(always)]
 pub(crate) fn paint_decoration(
     node: NodeId,
     rect: BoxRect,
@@ -108,6 +113,11 @@ fn shadow_item(shadow: &BoxShadow, caster: Rect, radii: [f32; 4], scale: f32) ->
     }
 }
 
+#[expect(
+    clippy::inline_always,
+    reason = "one painter shared by paint_box and region paint; out of line it cost about 70 instructions a painted box (E674 cg14, E675 job20)"
+)]
+#[inline(always)]
 pub(crate) fn paint_text(
     run: &InlineRun,
     rect: BoxRect,
