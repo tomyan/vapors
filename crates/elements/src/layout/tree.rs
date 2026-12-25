@@ -69,7 +69,8 @@ impl BoxTree<'_> {
     }
 
     /// A box's layout for `inputs`, from its cache or laid out; a
-    /// miss notes how the box was asked (`LayoutBox::asked`).
+    /// miss, or a width-free hit, notes how the box was asked
+    /// (`LayoutBox::asked`).
     pub(super) fn lay_out(
         &mut self,
         id: NodeId,
@@ -82,7 +83,7 @@ impl BoxTree<'_> {
         }
         let in_block = block.is_some();
         self.seed_alike(id, in_block);
-        compute_cached_layout(self, id, inputs, |tree, id, inputs| {
+        let output = compute_cached_layout(self, id, inputs, |tree, id, inputs| {
             if let Some(answer) = tree.reuse_baseline_row(id, &inputs) {
                 tree.note_asked(id, Asked::of(inputs, in_block, &answer));
                 return answer;
@@ -102,7 +103,17 @@ impl BoxTree<'_> {
             }
             tree.note_asked(id, Asked::of(inputs, in_block, &output));
             output
-        })
+        });
+        // A width-free hit is noted as asked, so that a replaced box's
+        // replay (`isolated.rs`) puts this ask to its successor too. No
+        // test fails without the note: on every test page a rebuild after
+        // a kept narrowing settles as resized (`width_free_rebuild_tests.rs`),
+        // which never replays it. A page whose rebuilt owner settles in
+        // isolation after a width-free hit would pin it.
+        if std::mem::take(&mut self.node_mut(id).width_free_hit) {
+            self.note_asked(id, Asked::of(inputs, in_block, &output));
+        }
+        output
     }
 
     fn dispatch(
@@ -254,3 +265,5 @@ pub(super) mod cache;
 mod containers;
 #[path = "tree_oof.rs"]
 mod oof;
+#[path = "tree_width_free.rs"]
+mod width_free;

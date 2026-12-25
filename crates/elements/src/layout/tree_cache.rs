@@ -1,7 +1,7 @@
 //! Taffy's cache trait for the box tree, and the note of how each box
 //! was asked (`LayoutBox::asked`), which `isolated.rs` replays.
 
-use taffy::{Cache, CacheTree, LayoutInput, LayoutOutput, NodeId};
+use taffy::{CacheTree, LayoutInput, LayoutOutput, NodeId};
 
 use super::super::asked::Asked;
 use super::super::boxes::LayoutBox;
@@ -20,7 +20,7 @@ impl BoxTree<'_> {
             let layout_box = &mut self.boxes[slot];
             layout_box.baseline_row = None;
             layout_box.baseline_row_reused = false;
-            layout_box.cache.clear();
+            layout_box.clear_answers();
             layout_box.hoisted.clear();
             layout_box.asked.clear();
             layout_box.asked_overflowed = false;
@@ -74,22 +74,19 @@ fn note_new_way(node: &mut LayoutBox, asked: Asked) {
 
 impl CacheTree for BoxTree<'_> {
     fn cache_get(&mut self, id: NodeId, inputs: &LayoutInput) -> Option<LayoutOutput> {
+        if let Some(output) = self.width_free_get(id, inputs) {
+            return Some(output);
+        }
         let node = self.node_mut(id);
-        let key = super::super::fixed_text::cache_key(
-            node.fixed_text && node.hoisted.is_empty(),
-            &node.style,
-            inputs,
-        );
-        node.cache.get(&key)
+        node.cache.get(&exact_key(node, inputs))
     }
 
     fn cache_store(&mut self, id: NodeId, inputs: &LayoutInput, output: LayoutOutput) {
+        self.width_free_store(id, inputs, &output);
+        // The exact key as well, so an ask the width-free lookup refuses
+        // (its rule failing since the store) is answered as without it.
         let node = self.node_mut(id);
-        let key = super::super::fixed_text::cache_key(
-            node.fixed_text && node.hoisted.is_empty(),
-            &node.style,
-            inputs,
-        );
+        let key = exact_key(node, inputs);
         node.cache.store(&key, output);
     }
 
@@ -97,8 +94,17 @@ impl CacheTree for BoxTree<'_> {
         let node = self.node_mut(id);
         node.baseline_row = None;
         node.baseline_row_reused = false;
-        node.cache = Cache::new();
+        node.clear_answers();
         node.asked.clear();
         node.asked_overflowed = false;
     }
+}
+
+/// The key Taffy's cache holds `node`'s answer to `inputs` under.
+fn exact_key(node: &LayoutBox, inputs: &LayoutInput) -> LayoutInput {
+    super::super::fixed_text::cache_key(
+        node.fixed_text && node.hoisted.is_empty(),
+        &node.style,
+        inputs,
+    )
 }

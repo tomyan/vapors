@@ -212,6 +212,7 @@ fn push_element_box(
         ..PaintExtras::default()
     };
     let field_text = super::field_box::fill(source, node, &mut own.style, &mut extras);
+    own.width_free = super::width_free::eligible(&own.style);
     own.extras = extras.boxed();
     field_text
 }

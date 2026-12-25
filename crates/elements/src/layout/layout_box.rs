@@ -9,6 +9,7 @@ use vapors_dom::NodeId;
 use super::asked::Asks;
 use super::inline::InlineRun;
 use super::paint_extras::PaintExtras;
+use super::width_free_answers::WidthFreeAnswers;
 
 /// What a box is.
 #[derive(PartialEq)]
@@ -65,6 +66,22 @@ pub(crate) struct LayoutBox {
     /// (`kept_box.rs`).
     pub(crate) kept: bool,
     pub(crate) fixed_text: bool,
+    /// Whether the box's style lets its answers be kept across a change
+    /// of its parent's width (`width_free.rs` `eligible`).
+    pub(crate) width_free: bool,
+    /// The answers stored under the width-free key (one final layout and
+    /// a few sizes, `width_free_answers.rs`), beside `cache`,
+    /// which holds every answer under its exact key as without them
+    /// (Taffy's cache keeps one final layout, so the two cannot share
+    /// it): made when `tree_width_free.rs` stores the first, which only it
+    /// decides, dropped with `cache` and by a final layout stored
+    /// without them, and copied with `cache`. `isolated.rs`
+    /// reads a replaced box's old answers from both.
+    pub(crate) width_free_answers: Option<Box<WidthFreeAnswers>>,
+    /// Whether the last cache probe was answered width-free: the input
+    /// is then new since the cache was cleared, and `tree.rs` records it
+    /// in `asked` as for a miss, so `isolated.rs` replays it.
+    pub(crate) width_free_hit: bool,
     pub(super) baseline_row_site: bool,
     /// Whether an answer since the last cache clear skipped the label subtrees.
     pub(super) baseline_row_reused: bool,
@@ -86,10 +103,19 @@ impl LayoutBox {
             extras: None,
             kept: false,
             fixed_text: false,
+            width_free: false,
+            width_free_answers: None,
+            width_free_hit: false,
             baseline_row_site: false,
             baseline_row_reused: false,
             baseline_row: None,
         }
+    }
+
+    /// Drops every answer the box holds, under exact and width-free keys.
+    pub(crate) fn clear_answers(&mut self) {
+        self.cache.clear();
+        self.width_free_answers = None;
     }
 
     /// The element of the box in `slot`, this box; none for a text box.

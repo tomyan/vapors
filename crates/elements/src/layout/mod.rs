@@ -74,6 +74,8 @@ mod replaced;
 mod reshaped;
 mod shared_style;
 mod slots;
+mod width_free;
+mod width_free_answers;
 pub(crate) use boxes::Source;
 mod text_cache;
 mod text_estimate;
@@ -257,6 +259,36 @@ mod tests;
 #[cfg(test)]
 #[path = "fixed_text_tests.rs"]
 mod fixed_text_tests;
+
+#[cfg(test)]
+#[path = "width_free_page.rs"]
+mod width_free_page;
+
+#[cfg(test)]
+#[path = "width_free_boundary_tests.rs"]
+mod width_free_boundary_tests;
+#[cfg(test)]
+#[path = "width_free_tests.rs"]
+mod width_free_tests;
+
+#[cfg(test)]
+#[path = "width_free_answers_tests.rs"]
+mod width_free_answers_tests;
+#[cfg(test)]
+#[path = "width_free_edge_tests.rs"]
+mod width_free_edge_tests;
+#[cfg(test)]
+#[path = "width_free_isolated_tests.rs"]
+mod width_free_isolated_tests;
+#[cfg(test)]
+#[path = "width_free_rebuild_tests.rs"]
+mod width_free_rebuild_tests;
+#[cfg(test)]
+#[path = "width_free_refusal_tests.rs"]
+mod width_free_refusal_tests;
+#[cfg(test)]
+#[path = "width_free_subtree_tests.rs"]
+mod width_free_subtree_tests;
 
 #[cfg(test)]
 #[path = "hover_hint_tests.rs"]

@@ -16,7 +16,10 @@
 //!   parents of two heights, so a subtree where any box reads its
 //!   parent's height is not shared (`reads_parent_height`);
 //! - the space available along an axis whose size is given. Taffy lays a
-//!   box out by the given size there, so its answer is the same.
+//!   box out by the given size there, so its answer is the same;
+//! - for a box whose answer is stored width-free, the parent's width and
+//!   the available width while the answer fits (`width_free.rs`), which
+//!   its style and children decide alike for two boxes alike.
 //!
 //! Two text leaves are alike when their runs have one style and no
 //! inline element, and each answers every way the first was asked as
@@ -204,6 +207,7 @@ impl BoxTree<'_> {
     fn seed(&mut self, alike: &Alike, at: usize) {
         let source = &self.boxes[alike.theirs[at]];
         let (cache, layout) = (source.cache.clone(), source.layout);
+        let width_free_answers = source.width_free_answers.clone();
         let asked = source.asked.clone();
         let hoisted: Vec<usize> = source
             .hoisted
@@ -214,6 +218,7 @@ impl BoxTree<'_> {
         self.written.laid_out.push(slot);
         let target = &mut self.boxes[slot];
         (target.cache, target.layout) = (cache, layout);
+        target.width_free_answers = width_free_answers;
         (target.asked, target.hoisted) = (asked, hoisted);
         if !target.children.is_empty() {
             self.written.hoisting.push(slot);

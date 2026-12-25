@@ -90,7 +90,7 @@ fn lay_out_afresh(doc: &mut crate::document::Document, lanes: bool) -> LayoutWor
     let mut placed = std::mem::take(&mut doc.boxes.placed);
     for at in 0..placed.boxes.len() {
         let node = &mut placed.boxes[at];
-        node.cache.clear();
+        node.clear_answers();
         (node.layout, node.asked) = (taffy::Layout::new(), asked::Asks::default());
     }
     let settling = Settling {

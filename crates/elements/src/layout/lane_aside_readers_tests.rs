@@ -53,7 +53,7 @@ fn laid_out_again(tree: &mut BoxTree<'_>, list: usize) -> usize {
     let layout = asks
         .rfind(|input| input.run_mode == RunMode::PerformLayout)
         .expect("the column laid the list out");
-    tree.boxes[list].cache.clear();
+    tree.boxes[list].clear_answers();
     let before = tree.lane_counts.children_asked;
     tree.lay_out(NodeId::from(list), layout, None);
     tree.lane_counts.children_asked - before

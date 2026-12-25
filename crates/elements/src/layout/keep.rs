@@ -39,6 +39,10 @@ pub(crate) struct KeptBoxes {
     /// than a lane's (`layout/lane_page.rs`).
     #[cfg(test)]
     pub(crate) lanes_off: bool,
+    /// The slots the last update laid out rather than read from their
+    /// cache (`Written::laid_out`): what the width-free tests read.
+    #[cfg(test)]
+    pub(crate) last_laid_out: Vec<usize>,
 }
 
 impl KeptBoxes {
@@ -210,6 +214,9 @@ impl Lender<'_> {
             return false;
         }
         boxes[at].cache = before.cache.clone();
+        boxes[at]
+            .width_free_answers
+            .clone_from(&before.width_free_answers);
         boxes[at].layout = before.layout;
         boxes[at].layout.location = (self.located)(at, &before.layout);
         boxes[at].asked.clone_from(&before.asked);

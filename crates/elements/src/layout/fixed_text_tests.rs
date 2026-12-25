@@ -2,8 +2,7 @@
 use taffy::RunMode;
 use vapors_dom::{Dom, StyleKey, Winners};
 
-use super::lane_page::{VIEWPORT, element, page};
-use crate::update::Viewport;
+use super::lane_page::element;
 
 static LABEL: StyleKey = StyleKey {
     site: "fixed_text.wisp:1:1",
@@ -17,42 +16,63 @@ static LABEL: StyleKey = StyleKey {
     winners: Winners::Unanalysed,
 };
 
+/// A label that fails the width-free proof (a percentage padding, which
+/// it resolves against the parent size itself), the
+/// control that must still be laid out again on a parent resize.
+static WIDE: StyleKey = StyleKey {
+    site: "fixed_text.wisp:2:1",
+    scope: None,
+    tag: "div",
+    classes: &["wide"],
+    toggles: &[],
+    style: None,
+    attributes: &[],
+    bound: &[],
+    winners: Winners::Unanalysed,
+};
+
+/// A flex row holding one label made by `make` from `key`, with text.
+fn label_page(
+    make: fn(&mut crate::Document, &'static StyleKey) -> vapors_dom::NodeId,
+    key: &'static StyleKey,
+) -> impl Fn(&mut crate::Document, vapors_dom::NodeId) {
+    move |doc, root| {
+        let row = element(doc, root, "parent", None);
+        let child = make(doc, key);
+        let text = doc.create_text("AB");
+        doc.append(child, text);
+        doc.append(row, child);
+    }
+}
+
 #[test]
-fn only_a_hinted_fixed_text_site_reuses_the_final_answer_when_its_parent_resizes() {
-    // Given
-    let css =
-        ".parent { display:flex; } .label { flex:none; display:flex; width:36px; height:36px; }";
-    for hinted in [false, true] {
-        let mut label = None;
-        let mut doc = page(css, |doc, root| {
-            let row = element(doc, root, "parent", None);
-            let child = if hinted {
-                doc.create_fixed_text_element(&LABEL)
-            } else {
-                doc.create_keyed_element(&LABEL)
-            };
-            let text = doc.create_text("AB");
-            doc.append(child, text);
-            doc.append(row, child);
-            label = Some(child);
-        });
-        let slot = doc.boxes.slot_of(label.unwrap()).unwrap();
-        let finals = |doc: &crate::Document| {
-            doc.boxes.placed.boxes[slot]
-                .asked
-                .iter()
-                .filter(|a| a.input.run_mode == RunMode::PerformLayout)
-                .count()
-        };
-        assert_eq!(finals(&doc), 1);
+fn a_definite_size_label_reuses_its_final_answer_on_a_parent_resize_hinted_or_not() {
+    // Given: a 36 x 36 flex: none label, hinted or not (width-free either way:
+    // layout/width_free.rs), and a control that fails the proof
+    let css = ".parent { display:flex; } .label { flex:none; display:flex; width:36px; height:36px; } \
+        .wide { flex:none; display:flex; padding-left:10%; height:36px; }";
+    let hinted: fn(&mut crate::Document, &'static StyleKey) -> vapors_dom::NodeId =
+        |doc, key| doc.create_fixed_text_element(key);
+    let unhinted: fn(&mut crate::Document, &'static StyleKey) -> vapors_dom::NodeId =
+        |doc, key| doc.create_keyed_element(key);
+    for (what, make, key, relaid) in [
+        ("hinted", hinted, &LABEL, false),
+        ("unhinted", unhinted, &LABEL, false),
+        ("unhinted 10% padding control", unhinted, &WIDE, true),
+    ] {
+        let build = label_page(make, key);
+        let mut doc = super::width_free_page::page(css, 300.0, &build);
+        let label = |doc: &crate::Document| doc.children(doc.children(doc.body())[0])[0];
         // When
-        doc.update(Viewport {
-            width: 225.5,
-            ..VIEWPORT
-        })
-        .unwrap();
-        // Then: distinct final cache misses are recorded with their original requests.
-        assert_eq!(finals(&doc), if hinted { 1 } else { 2 }, "hinted={hinted}");
+        doc.update(super::width_free_page::at(225.5)).unwrap();
+        // Then
+        super::width_free_page::assert_as_fresh(&doc, css, 225.5, &build, what);
+        assert_eq!(
+            super::width_free_page::laid_out(&doc, label(&doc)),
+            relaid,
+            "{what}: laid out again {}",
+            !relaid
+        );
     }
 }
 
