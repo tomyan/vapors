@@ -9,6 +9,7 @@ use vapors_dom::NodeId;
 use super::asked::Asks;
 use super::inline::InlineRun;
 use super::paint_extras::PaintExtras;
+use super::width_free_answers::WidthFreeAnswers;
 
 /// What a box is.
 #[derive(PartialEq)]
@@ -75,7 +76,7 @@ pub(crate) struct LayoutBox {
     /// it): made when `tree_width_free.rs` stores the first, which only it
     /// decides, dropped with `cache` and copied with it. `isolated.rs`
     /// reads a replaced box's old answers from both.
-    pub(crate) width_free_answers: Option<Box<super::width_free_answers::WidthFreeAnswers>>,
+    pub(crate) width_free_answers: Option<Box<WidthFreeAnswers>>,
     /// Whether the last cache probe was answered width-free: the input
     /// is then new since the cache was cleared, and `tree.rs` records it
     /// in `asked` as for a miss, so `isolated.rs` replays it.

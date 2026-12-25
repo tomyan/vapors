@@ -85,7 +85,9 @@ pub(crate) struct WidthFreeAnswers {
 }
 
 impl WidthFreeAnswers {
-    /// The answer held for `input`, as Taffy's cache would give it.
+    /// The answer held for `input`; none for an ask Taffy's cache keys
+    /// apart from the one stored (one kept across a mode change, which
+    /// Taffy's cache clears, answers as the box would again).
     pub(crate) fn get(&self, input: &LayoutInput) -> Option<LayoutOutput> {
         let key = Key::of(input);
         match input.run_mode {

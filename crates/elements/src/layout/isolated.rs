@@ -40,6 +40,7 @@ use super::asked::Answer;
 pub(crate) use super::asked::Asked;
 use super::boxes::LayoutBox;
 use super::tree::BoxTree;
+use super::width_free_answers::WidthFreeAnswers;
 
 /// A rebuilt owner whose subtree changed, and what settling it needs.
 #[derive(Debug)]
@@ -65,7 +66,7 @@ pub(crate) struct Before {
     pub(crate) natural: Option<[f32; 2]>,
     fixed_text: bool,
     /// Its width-free answers (`LayoutBox::width_free_answers`).
-    width_free_answers: Option<Box<super::width_free_answers::WidthFreeAnswers>>,
+    width_free_answers: Option<Box<WidthFreeAnswers>>,
 }
 
 impl Before {
@@ -86,7 +87,7 @@ impl Before {
     /// fits: a width-free hit stores nothing under the exact key.
     fn width_free_answer(
         style: &Style,
-        answers: Option<&super::width_free_answers::WidthFreeAnswers>,
+        answers: Option<&WidthFreeAnswers>,
         asked: &super::asked::Asked,
     ) -> Option<Answer> {
         // the scale sets only the slack, which a store reads and a lookup does not

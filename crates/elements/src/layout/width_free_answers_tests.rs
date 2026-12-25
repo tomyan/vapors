@@ -3,7 +3,8 @@
 //! parent size, and min-content apart from an infinite definite width.
 
 use taffy::{
-    AvailableSpace, LayoutInput, LayoutOutput, Line, RequestedAxis, RunMode, Size, SizingMode,
+    AvailableSpace, CollapsibleMarginSet, LayoutInput, LayoutOutput, Line, RequestedAxis, RunMode,
+    Size, SizingMode,
 };
 
 use super::width_free_answers::WidthFreeAnswers;
@@ -45,7 +46,7 @@ fn asked(change: impl Fn(&mut LayoutInput)) -> LayoutInput {
 /// One way an ask differs from `ask()`, by name.
 type Change = (&'static str, fn(&mut LayoutInput));
 
-const DIFFERENCES: [Change; 6] = [
+const DIFFERENCES: [Change; 7] = [
     ("a known width", |i| i.known_dimensions.width = Some(100.0)),
     ("max-content width", |i| {
         i.available_space.width = AvailableSpace::MaxContent;
@@ -59,10 +60,16 @@ const DIFFERENCES: [Change; 6] = [
     ("content sizing", |i| {
         i.sizing_mode = SizingMode::ContentSize;
     }),
-    ("collapsible margins", |i| {
+    ("a collapsible start margin", |i| {
         i.vertical_margins_are_collapsible = Line {
             start: true,
             end: false,
+        }
+    }),
+    ("a collapsible end margin", |i| {
+        i.vertical_margins_are_collapsible = Line {
+            start: false,
+            end: true,
         }
     }),
 ];
@@ -97,9 +104,18 @@ fn a_final_layout_and_a_size_are_read_back_only_by_their_own_kind_of_ask() {
     answers.store(&ask(), &answer(60.0));
     let layout = asked(|i| i.run_mode = RunMode::PerformLayout);
     answers.store(&layout, &answer(70.0));
-    // When / Then
+    let one_axis = asked(|i| {
+        i.run_mode = RunMode::PerformLayout;
+        i.axis = RequestedAxis::Horizontal;
+    });
+    // When / Then: a layout answers only its own axis
     assert_eq!(read(&answers, &ask()), Some(60.0), "the size; {FIX}");
     assert_eq!(read(&answers, &layout), Some(70.0), "the layout; {FIX}");
+    assert_eq!(
+        read(&answers, &one_axis),
+        None,
+        "a layout on one axis; {FIX}"
+    );
 }
 
 #[test]
@@ -146,26 +162,55 @@ fn a_known_width_is_answered_whatever_width_is_offered_beside_it_but_not_when_in
     assert_eq!(read(&answers, &indefinite), None, "indefinite; {FIX}");
 }
 
+/// A way an answer's margins collapse with its parent's.
+type Collapse = fn(&mut LayoutOutput);
+
 #[test]
 fn a_size_whose_margins_collapse_is_not_held() {
-    // Given
-    let mut answers = WidthFreeAnswers::default();
-    let mut output = answer(60.0);
-    output.margins_can_collapse_through = true;
-    // When
-    answers.store(&ask(), &output);
-    // Then
-    assert_eq!(read(&answers, &ask()), None, "{FIX}");
+    let collapsing: [(&str, Collapse); 3] = [
+        ("collapsing through", |o| {
+            o.margins_can_collapse_through = true;
+        }),
+        ("a top margin", |o| {
+            o.top_margin = CollapsibleMarginSet::from_margin(5.0);
+        }),
+        ("a bottom margin", |o| {
+            o.bottom_margin = CollapsibleMarginSet::from_margin(5.0);
+        }),
+    ];
+    for (what, collapse) in collapsing {
+        // Given
+        let mut answers = WidthFreeAnswers::default();
+        let mut output = answer(60.0);
+        collapse(&mut output);
+        // When
+        answers.store(&ask(), &output);
+        // Then
+        assert_eq!(read(&answers, &ask()), None, "{what}; {FIX}");
+    }
+}
+
+/// `ask()` offering `height` px of height.
+fn tall(height: f32) -> LayoutInput {
+    asked(|i| i.available_space.height = AvailableSpace::Definite(height))
 }
 
 #[test]
-fn a_size_stored_again_replaces_its_own_and_a_third_takes_the_oldest_slot() {
-    // Given: one size stored twice
+fn a_size_stored_again_replaces_its_own() {
+    // Given
     let mut answers = WidthFreeAnswers::default();
-    let tall = |h: f32| asked(move |i| i.available_space.height = AvailableSpace::Definite(h));
     answers.store(&tall(10.0), &answer(10.0));
+    // When
     answers.store(&tall(10.0), &answer(11.0));
-    assert_eq!(read(&answers, &tall(10.0)), Some(11.0), "replaced; {FIX}");
+    // Then
+    assert_eq!(read(&answers, &tall(10.0)), Some(11.0), "{FIX}");
+}
+
+#[test]
+fn a_third_size_takes_the_oldest_slot() {
+    // Given
+    let mut answers = WidthFreeAnswers::default();
+    answers.store(&tall(10.0), &answer(10.0));
     // When: two more
     answers.store(&tall(20.0), &answer(20.0));
     answers.store(&tall(30.0), &answer(30.0));
