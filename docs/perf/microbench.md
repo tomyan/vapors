@@ -426,3 +426,54 @@ Every timing verdict of the five runs was withheld, for the sibling's
 interference (and in one run also clock drift). On this machine the wall
 times are therefore advisory and normally withheld; instruction counts are
 what the command judges.
+
+## Compact regions (E559, 2026-12-25)
+
+With compact regions each order row's number and amount cells are row
+regions: their span and text (4 members a row) are held in the regions'
+records and are not main-tree boxes. The layer 1 pins of the show, of
+narrowing and of `search_vacate` moved with that; each pin's comment
+says which count moved, why, and which test in vapors-elements holds the
+member side (`layout/region_transfer_tests.rs`,
+`layout/region_member_asks_tests.rs`).
+
+Instructions of the five updates, `vapors-microbench <orders> 15` built
+with `cargo build --profile judged -p vapors-perf --bin vapors-microbench`
+at main bf39075b (base) and at d317de36 (tree), 4 alternating rounds,
+least of the rounds' medians. Spread across rounds was at most 0.17%.
+
+| orders | update | base | tree | difference |
+|---|---|---|---|---|
+| 80 | hide | 9,650,778 | 9,457,861 | -2.00% |
+| 80 | show | 13,664,270 | 13,384,467 | -2.05% |
+| 80 | unchanged | 19,792 | 20,628 | +4.22% (+836) |
+| 80 | renamed | 836,407 | 838,686 | +0.27% |
+| 80 | narrowed | 6,792,788 | 6,379,562 | -6.08% |
+| 160 | hide | 14,601,809 | 14,200,194 | -2.75% |
+| 160 | show | 20,979,210 | 20,612,879 | -1.75% |
+| 160 | unchanged | 20,916 | 21,762 | +4.04% (+846) |
+| 160 | renamed | 1,198,301 | 1,200,377 | +0.17% |
+| 160 | narrowed | 12,334,100 | 11,494,972 | -6.80% |
+| 3000 | hide | 211,295,623 | 201,328,919 | -4.72% |
+| 3000 | show | 268,301,668 | 265,467,927 | -1.06% |
+| 3000 | unchanged | 20,949 | 21,802 | +4.07% (+853) |
+| 3000 | renamed | 14,115,178 | 14,118,150 | +0.02% |
+| 3000 | narrowed | 216,462,128 | 200,776,649 | -7.25% |
+
+Two differences are costs:
+
+- **An update with nothing changed does about 850 more instructions**
+  while a region stands: its layout makes the region evaluator and
+  takes and returns the kept shapes. This is over layer 2's 30 bp limit
+  for `unchanged`. A page on which no region stands makes no evaluator
+  (`layout/region_evaluator_skip_tests.rs`).
+- **A show lays out more boxes than main** (`boxes_laid_out` 969 -> 1031
+  at 160 orders, 2,828 -> 5,164 at 3,000), though it does fewer
+  instructions. Main answers a number or amount cell by copying an
+  earlier row's cell whose text measures the same; a region root is
+  copied only when its strings are equal. Follow-up, not done: reuse a
+  root's layout answer across rows whose items measure the same, each
+  row keeping its own text runs (a run is never copied by its
+  dimensions; `region_transfer_tests.rs`
+  `rows_whose_numbers_measure_the_same_each_paint_their_own_string`
+  holds that each row paints its own string).

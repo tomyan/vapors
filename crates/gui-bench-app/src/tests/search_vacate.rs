@@ -13,8 +13,17 @@ const PINS: Pins = Pins {
     filter: "search_vacate",
 };
 
-/// The boxes one order row lays out (its row, cells and texts).
-const BOXES_PER_ORDER: usize = 18;
+/// The main-tree boxes one order row lays out (its row, cells and
+/// texts). 18 on main bf39075b; 14 with compact regions (E559, lead
+/// E678), 2026-12-25: the span and text of the number cell and of the
+/// amount cell are members of those cells' regions, held in records and
+/// not as boxes, so there is no box of theirs to vacate. Their records
+/// are forgotten instead, 4 members a row, counted by the regions'
+/// `members_forgotten`; vacated plus forgotten equals the count with
+/// regions off, held in vapors-elements by
+/// `layout/region_transfer_tests.rs`
+/// (`rows_removed_together_forget_their_members_and_the_sum_is_regions_offs_vacated`).
+const BOXES_PER_ORDER: usize = 14;
 
 /// The dashboard of `rows` orders laid out, then `query` typed.
 fn typed(rows: usize, query: &str) -> Mounted {

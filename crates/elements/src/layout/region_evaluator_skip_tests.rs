@@ -18,7 +18,7 @@ fn an_update_of_a_page_where_no_region_stands_makes_no_evaluator() {
     // When: an update with no change, then one with a text changed
     update(&mut pages[1].0);
     changed(&mut pages, |doc, roots| {
-        retext(doc, roots[0], "a line, changed")
+        retext(doc, roots[0], "a line, changed");
     });
 
     // Then
