@@ -75,7 +75,8 @@ impl Document {
         self.texts.begin(kept.shown_texts());
         kept.hits_changed = HitsChanged::Known(Vec::new());
         kept.frames_worked = 0;
-        self.sweep_and_gauge(&kept);
+        self.sweep_shared_styles();
+        self.counts.lanes_framed = kept.from.lanes_framed();
         #[cfg(test)]
         self.boxes.last_laid_out.clear();
         self.keep_runtime_shapes(&mut kept);
@@ -83,14 +84,13 @@ impl Document {
         self.painted.as_ref().expect("shown keeps the paint")
     }
 
-    /// The shared styles a reclaim released swept, as at the full
-    /// update's restyle (`restyle_pass.rs`, `reclaim.rs`), and the
-    /// gauges the full update sets from the kept styles and `kept`.
-    fn sweep_and_gauge(&mut self, kept: &Painted) {
+    /// Sweeps the shared styles a reclaim released, as the full update's
+    /// restyle does (`restyle_pass.rs`, `reclaim.rs`), and gauges the
+    /// live styles left, as it does.
+    fn sweep_shared_styles(&mut self) {
         let kept_styles = self.kept.as_mut().expect("a paint is kept with its styles");
         kept_styles.shared.sweep();
         self.counts.styles_live = kept_styles.styles.live();
-        self.counts.lanes_framed = kept.from.lanes_framed();
     }
 }
 

@@ -194,16 +194,21 @@ fn a_viewport_differing_only_in_the_sign_of_a_zero_is_not_quiet() {
 
 #[test]
 fn a_viewport_with_a_nan_is_never_quiet() {
-    // Given: a page last updated at a NaN height. The paint compares the
-    // scale by `==` (`PaintedFrom::shows`), so a NaN never matches there;
-    // `same_viewport` holds every field to that compare. A NaN scale
-    // cannot be set up here: text layout asserts on it in debug builds.
+    // Given: a page last updated at a NaN height, with nothing noted or
+    // owed since. This pins `same_viewport`'s `==` half, which is there
+    // because the paint compares the scale by `==` (`PaintedFrom::shows`)
+    // and repaints at a NaN scale; a NaN scale cannot be set up here, as
+    // text layout asserts on it in debug builds.
     let (mut doc, _) = page();
     let nan = Viewport {
         height: f32::NAN,
         ..VIEWPORT
     };
     doc.update(nan).expect("updates");
+    assert!(
+        !doc.changed_since_update() && !doc.owes_work(),
+        "only the viewport can stop it"
+    );
 
     // When / Then
     assert_eq!(doc.quiet(nan), None);
