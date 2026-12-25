@@ -64,6 +64,10 @@ pub(crate) struct KeptBoxes {
     /// shared with the last paint, which reads members' places through it
     /// (`painted_members.rs`), and copied when changed while shared.
     pub(crate) regions: std::rc::Rc<super::region::held::Regions>,
+    /// The row program's shape of each region root it answers for
+    /// (`region_row.rs`), kept until the root's box is built again or
+    /// its record goes; lent to each layout's evaluator.
+    pub(crate) region_rows: crate::node_map::NodeMap<super::region::row::Shape>,
     /// What the region evaluator did in the last update.
     pub(crate) region_counts: super::region::nested::NestedCounts,
     /// Every region root's fingerprint the same (test only): a forced

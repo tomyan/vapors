@@ -222,6 +222,9 @@ impl KeptBoxes {
             "a region laid out by this layout has no region box in it (layout/boxes.rs add_element); {LOST}"
         );
         let gone = self.regions_gone(placed, unseated);
+        for root in &gone {
+            self.region_rows.remove(root);
+        }
         if laid.is_empty() && gone.is_empty() && owed.is_empty() {
             return;
         }

@@ -53,7 +53,14 @@ impl KeptBoxes {
         // update; the test that would retire it is the one
         // `layout_check.rs` names.
         #[cfg(debug_assertions)]
-        super::rebuild_check::check_against_fresh(&kept, source, root, &built.slots);
+        {
+            // the check's fresh build passes every region root to the
+            // build guard, which holds a build of each; only this
+            // update's own builds say which roots were built again
+            let own = source.guard_built.take();
+            super::rebuild_check::check_against_fresh(&kept, source, root, &built.slots);
+            source.guard_built.put_back(own);
+        }
         (kept, built)
     }
 

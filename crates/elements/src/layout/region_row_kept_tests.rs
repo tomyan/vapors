@@ -1,0 +1,122 @@
+//! The row program's kept shapes (`region_nested_row.rs`): a root whose
+//! box was not built again is answered with no member box built, and its
+//! record is left as it stands unless its items move; a root built again
+//! is read again.
+
+use std::rc::Rc;
+
+use vapors_dom::{Dom, NodeId};
+
+use super::row_tests::{FIX, VIEWPORT, cell, number_and_amount, page};
+use crate::document::Document;
+use crate::layout::region::parity::assert_as_off;
+use crate::update::Viewport;
+
+/// The page with regions off and on, both updated at `width`.
+fn pair(rows: usize, cells: impl Fn(&mut Document, NodeId, usize) + Copy) -> [Document; 2] {
+    [true, false].map(|regions_off| {
+        let mut doc = page(rows, cells);
+        doc.boxes.regions_off = regions_off;
+        doc
+    })
+}
+
+fn update_both(docs: &mut [Document; 2], width: f32) {
+    for doc in docs.iter_mut() {
+        doc.update(Viewport { width, ..VIEWPORT }).expect("updates");
+    }
+    assert_as_off(&docs[0], &docs[1], &format!("{width} px wide; {FIX}"));
+}
+
+#[test]
+fn a_narrower_page_builds_no_member_box_and_leaves_the_records_standing() {
+    // Given
+    let mut docs = pair(6, number_and_amount);
+    update_both(&mut docs, 600.0);
+    let standing = Rc::clone(&docs[1].boxes.regions);
+
+    // When
+    update_both(&mut docs, 500.0);
+
+    // Then
+    let counts = docs[1].boxes.region_counts;
+    assert!(counts.evaluations >= 6, "the cells are asked again: {counts:?}; {FIX}");
+    assert_eq!(
+        (counts.unbuilt, counts.programs, counts.member_builds),
+        (counts.evaluations, counts.evaluations, 0),
+        "every ask is answered from a kept shape: {counts:?}; {FIX}"
+    );
+    assert!(
+        Rc::ptr_eq(&standing, &docs[1].boxes.regions),
+        "no record was written again; {FIX}"
+    );
+}
+
+#[test]
+fn a_text_changed_under_a_root_is_read_again_and_kept_for_the_next_update() {
+    // Given
+    let mut docs = pair(3, number_and_amount);
+    update_both(&mut docs, 600.0);
+
+    // When: the first row's number changes, and the page narrows
+    for doc in &mut docs {
+        let row = doc.children(doc.body())[0];
+        let label = doc.children(doc.children(row)[0])[0];
+        let text = doc.children(label)[0];
+        doc.set_text(text, "#a longer number");
+    }
+    update_both(&mut docs, 500.0);
+    let edited = docs[1].boxes.region_counts;
+    update_both(&mut docs, 400.0);
+
+    // Then
+    assert!(
+        edited.programs > edited.unbuilt,
+        "the edited root is read from its boxes: {edited:?}; {FIX}"
+    );
+    let counts = docs[1].boxes.region_counts;
+    assert_eq!(
+        (counts.unbuilt, counts.member_builds),
+        (counts.evaluations, 0),
+        "{counts:?}; {FIX}"
+    );
+    assert_eq!(docs[1].boxes.region_rows.len(), 6, "a shape a root; {FIX}");
+}
+
+#[test]
+fn a_root_whose_width_follows_the_page_has_its_record_written_again() {
+    // Given: a root grown by its flex parent, its text centred in it
+    let cells = |doc: &mut Document, row: NodeId, at: usize| {
+        let bar = crate::layout::lane_page::element(doc, row, "bar", None);
+        cell(doc, bar, "grow", "label", &[&format!("centred {at}")]);
+    };
+    let mut docs = pair(2, cells);
+    update_both(&mut docs, 600.0);
+    let standing = Rc::clone(&docs[1].boxes.regions);
+
+    // When / Then: the comparison with regions off holds at the new width
+    update_both(&mut docs, 500.0);
+    let counts = docs[1].boxes.region_counts;
+    assert!(counts.programs >= 2, "{counts:?}; {FIX}");
+    assert!(
+        !Rc::ptr_eq(&standing, &docs[1].boxes.regions),
+        "the items moved, so the records were written again; {FIX}"
+    );
+}
+
+#[test]
+fn a_removed_rows_shapes_are_dropped() {
+    // Given
+    let mut docs = pair(3, number_and_amount);
+    update_both(&mut docs, 600.0);
+
+    // When
+    for doc in &mut docs {
+        let row = doc.children(doc.body())[1];
+        doc.remove(row);
+    }
+    update_both(&mut docs, 600.0);
+
+    // Then
+    assert_eq!(docs[1].boxes.region_rows.len(), 4, "{FIX}");
+}

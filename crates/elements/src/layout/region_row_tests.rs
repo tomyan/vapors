@@ -13,11 +13,11 @@ use crate::layout::region::parity::assert_as_off;
 use crate::update::Viewport;
 
 /// Where a failure here points, and how to rerun it.
-const FIX: &str = "a region root that is a single-line flex row of text items is answered by the row program \
+pub(super) const FIX: &str = "a region root that is a single-line flex row of text items is answered by the row program \
     (layout/region_row.rs), any other by the nested tree (layout/region_nested.rs); \
     reproduce: cargo nextest run -p vapors-elements layout::region::row_tests";
 
-const VIEWPORT: Viewport = Viewport {
+pub(super) const VIEWPORT: Viewport = Viewport {
     width: 600.0,
     height: 400.0,
     scale: 1.0,
@@ -32,12 +32,13 @@ const CSS: &str = "body { margin: 0 } .row { position: relative; height: 52px } 
     .number { left: 24px } .amount { left: 300px; width: 120px; justify-content: flex-end; font-weight: 600 } \
     .tight { left: 300px; width: 8px } .pair { left: 24px; gap: 12px } .top { align-items: flex-start } \
     .stretch { align-items: stretch } .centre { left: 300px; width: 200px; justify-content: center } \
-    .padded { padding: 2px } .dot { width: 6px; height: 6px }";
+    .padded { padding: 2px } .dot { width: 6px; height: 6px } .bar { display: flex } \
+    .grow { position: static; flex: 1; justify-content: center }";
 
 /// A hinted cell of class `class` under `row`, holding an item of class
 /// `item` for each of `texts`, and a 6 px `.dot` with no text for each
 /// empty one.
-fn cell(doc: &mut Document, row: NodeId, class: &str, item: &str, texts: &[&str]) -> NodeId {
+pub(super) fn cell(doc: &mut Document, row: NodeId, class: &str, item: &str, texts: &[&str]) -> NodeId {
     let cell = element(doc, row, &format!("cell {class}"), None);
     doc.arena
         .get_mut(cell, "hint")
@@ -56,7 +57,7 @@ fn cell(doc: &mut Document, row: NodeId, class: &str, item: &str, texts: &[&str]
 
 /// A page of `rows` rows, each given its cells by `cells` (the page, the
 /// row, the row's index).
-fn page(rows: usize, cells: impl Fn(&mut Document, NodeId, usize)) -> Document {
+pub(super) fn page(rows: usize, cells: impl Fn(&mut Document, NodeId, usize)) -> Document {
     let mut doc = Document::new(FontSystem::bundle_only());
     let body = doc.body();
     for at in 0..rows {
@@ -69,7 +70,7 @@ fn page(rows: usize, cells: impl Fn(&mut Document, NodeId, usize)) -> Document {
 
 /// A number cell and an amount cell, their texts different in every row
 /// so that no root takes an alike root's record.
-fn number_and_amount(doc: &mut Document, row: NodeId, at: usize) {
+pub(super) fn number_and_amount(doc: &mut Document, row: NodeId, at: usize) {
     cell(doc, row, "number", "label", &[&format!("#{}", 1000 + at * 37)]);
     cell(doc, row, "amount", "label", &[&format!("£{}.{:02}", at * 913 + 7, at % 100)]);
 }

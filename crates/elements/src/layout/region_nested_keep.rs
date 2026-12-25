@@ -30,6 +30,12 @@ impl GuardBuilt {
     pub(crate) fn take(&self) -> FxHashMap<NodeId, Vec<LayoutBox>> {
         std::mem::take(&mut *self.0.borrow_mut())
     }
+
+    /// Holds `built` in place of whatever is held, which is dropped.
+    #[cfg(debug_assertions)]
+    pub(crate) fn put_back(&self, built: FxHashMap<NodeId, Vec<LayoutBox>>) {
+        *self.0.borrow_mut() = built;
+    }
 }
 
 /// What a nested tree owns, kept between a root's asks.
@@ -134,9 +140,12 @@ pub(super) struct HeldRoots {
 }
 
 impl NestedBoxes<'_> {
-    /// Holds the build guard's builds for the roots' first asks.
+    /// Holds the build guard's builds for the roots' first asks, and
+    /// drops the row shape kept of each: it was read from the last box.
     pub(crate) fn hold_guard_builds(&mut self, built: FxHashMap<NodeId, Vec<LayoutBox>>) {
         for (root, boxes) in built {
+            // its box was built again: what was read of the last is stale
+            self.rows.remove(&root);
             self.put(root, Held::Built(boxes));
         }
     }

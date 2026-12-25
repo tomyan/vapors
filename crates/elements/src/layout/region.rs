@@ -250,6 +250,10 @@ pub(crate) mod parity;
 mod row_tests;
 
 #[cfg(test)]
+#[path = "region_row_kept_tests.rs"]
+mod row_kept_tests;
+
+#[cfg(test)]
 #[path = "region_edits_tests.rs"]
 mod edits_tests;
 #[cfg(test)]

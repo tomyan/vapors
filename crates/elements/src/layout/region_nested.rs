@@ -57,6 +57,9 @@ pub(crate) struct NestedCounts {
     pub(crate) kept_dropped_unasked: usize,
     /// Asks the row program answered with no nested tree (`region_row.rs`).
     pub(crate) programs: usize,
+    /// Of those, the asks answered from a root's kept shape, no member
+    /// box built (`region_nested_row.rs`).
+    pub(crate) unbuilt: usize,
     /// Asks it left to the nested tree: the root is not a row in its form.
     pub(crate) left_form: usize,
     /// Asks it left to the nested tree: a row in its form, asked a way
@@ -90,6 +93,10 @@ pub(crate) struct NestedBoxes<'s> {
     /// Whether the row program answers the roots in its form; not in the
     /// debug check's fresh layout, whose nested trees it is compared with.
     pub(crate) programs: bool,
+    /// The shape of each root the row program read, kept from update to
+    /// update (`KeptBoxes::region_rows`) until the root's box is built
+    /// again, takes a copy or stops standing.
+    pub(crate) rows: NodeMap<super::row::Shape>,
     held: keep_part::HeldRoots,
 }
 
@@ -108,6 +115,7 @@ impl<'s> NestedBoxes<'s> {
             keep: true,
             fingerprints_collide: false,
             programs: true,
+            rows: NodeMap::default(),
             held: keep_part::HeldRoots::default(),
         }
     }
@@ -210,6 +218,7 @@ impl RegionEval for NestedBoxes<'_> {
 
     fn copied(&mut self, theirs: NodeId, ours: (NodeId, usize)) {
         self.copies.push((theirs, ours));
+        self.rows.remove(&ours.0);
         self.drop_at_copy(ours.0);
     }
 
@@ -221,6 +230,9 @@ impl RegionEval for NestedBoxes<'_> {
         mut shared: RegionShared<'_>,
     ) -> LayoutOutput {
         self.counts.evaluations += 1;
+        if let Some(output) = self.kept_row_answer(root.0, &inputs) {
+            return output;
+        }
         let (boxes, parts) = self.taken(root.0);
         let (boxes, mut parts) = match self.row_answer(root, &inputs, (boxes, parts), &mut shared) {
             Ok(output) => return output,

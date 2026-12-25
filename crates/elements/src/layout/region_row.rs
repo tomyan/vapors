@@ -19,15 +19,10 @@ use crate::layout::layout_box::{Content, LayoutBox};
 use crate::layout::measure::measure_text;
 use crate::layout::region_eval::RegionShared;
 
-/// Why the row program did not answer.
+/// The row program does not answer this ask of a root in its form: a
+/// min-content width, or items wider than the root, which Taffy shrinks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Left {
-    /// The root's or an item's style or content is outside the form.
-    Form,
-    /// The ask is: a min-content width, or items wider than the root,
-    /// which Taffy then shrinks.
-    Ask,
-}
+pub(crate) struct NotAsked;
 
 /// One item of the row as laid out: its box's index among the members'
 /// boxes, its place and size in the root, and its text's box when it
@@ -48,6 +43,7 @@ pub(crate) struct Answer {
 
 /// An item before it is placed: its main size, its own cross size, its
 /// text's box and first baseline, and whether it stretches.
+#[derive(Clone, Copy)]
 struct Sized {
     at: usize,
     main: f32,
@@ -57,44 +53,61 @@ struct Sized {
     stretches: bool,
 }
 
-/// The root's layout for `inputs` when `boxes` (the root's in 0, its
-/// members' after it) are a row in the form; else why not.
-pub(crate) fn answer(
-    boxes: &[LayoutBox],
-    inputs: &LayoutInput,
-    shared: &mut RegionShared<'_>,
-) -> Result<Answer, Left> {
-    let root = &boxes[0];
-    let row = Row::of(root).ok_or(Left::Form)?;
-    let known = row.known(inputs);
-    if inputs.run_mode == RunMode::ComputeSize {
-        if let Some(output) = sized_without_items(known, inputs.axis) {
-            return Ok(Answer {
-                output,
-                items: Vec::new(),
-            });
+/// A root in the form, read once from its members' boxes: what the
+/// program needs to answer any ask of it, for as long as its box is not
+/// built again (a change under a region builds its root's box again,
+/// `region_marks.rs`; a change of scale builds every box, `keep.rs`).
+pub(crate) struct Shape {
+    row: Row,
+    items: Vec<Sized>,
+    /// The root's size at the layout run its standing record was
+    /// written from, when the program wrote it: a layout run at the same
+    /// size places every item where the record has it.
+    pub(crate) recorded: Option<Size<f32>>,
+}
+
+impl Shape {
+    /// The shape of the root in `boxes[0]`, its members' boxes after it,
+    /// when they are a row in the form.
+    pub(crate) fn of(boxes: &[LayoutBox], shared: &mut RegionShared<'_>) -> Option<Self> {
+        let root = &boxes[0];
+        let row = Row::of(root)?;
+        let mut items = Vec::with_capacity(root.children.len());
+        let mut next = 1;
+        for &at in &root.children {
+            let item = sized(boxes, at, row.stretch, shared)?;
+            // the record lists members and runs in slot order: each item's
+            // box follows the last item's, its text straight after it
+            let in_order = at == next && item.text.is_none_or(|(text, _)| text == at + 1);
+            if !in_order {
+                return None;
+            }
+            next = at + 1 + usize::from(item.text.is_some());
+            items.push(item);
         }
+        (next == boxes.len()).then_some(Self {
+            row,
+            items,
+            recorded: None,
+        })
     }
-    if inputs.available_space.width == AvailableSpace::MinContent && known.width.is_none() {
-        return Err(Left::Ask);
-    }
-    let mut items = Vec::with_capacity(root.children.len());
-    let mut next = 1;
-    for &at in &root.children {
-        let item = sized(boxes, at, row.stretch, shared).ok_or(Left::Form)?;
-        // the record lists members and runs in slot order: each item's
-        // box follows the last item's, its text straight after it
-        let in_order = at == next && item.text.is_none_or(|(text, _)| text == at + 1);
-        if !in_order {
-            return Err(Left::Form);
+
+    /// The root's layout for `inputs`, or `NotAsked`.
+    pub(crate) fn answer(&self, inputs: &LayoutInput) -> Result<Answer, NotAsked> {
+        let known = self.row.known(inputs);
+        if inputs.run_mode == RunMode::ComputeSize {
+            if let Some(output) = sized_without_items(known, inputs.axis) {
+                return Ok(Answer {
+                    output,
+                    items: Vec::new(),
+                });
+            }
         }
-        next = at + 1 + usize::from(item.text.is_some());
-        items.push(item);
+        if inputs.available_space.width == AvailableSpace::MinContent && known.width.is_none() {
+            return Err(NotAsked);
+        }
+        self.row.placed(&self.items, known, inputs)
     }
-    if next != boxes.len() {
-        return Err(Left::Form);
-    }
-    row.placed(&items, known, inputs)
 }
 
 /// A size query both of whose answers are known before any item is
@@ -186,7 +199,7 @@ impl Row {
         items: &[Sized],
         known: Size<Option<f32>>,
         inputs: &LayoutInput,
-    ) -> Result<Answer, Left> {
+    ) -> Result<Answer, NotAsked> {
         #[expect(
             clippy::cast_precision_loss,
             reason = "a row holds a handful of items"
@@ -195,7 +208,7 @@ impl Row {
         let content = gaps + items.iter().map(|item| item.main).sum::<f32>();
         let width = known.width.unwrap_or(content);
         if content > width {
-            return Err(Left::Ask);
+            return Err(NotAsked);
         }
         let query = inputs.run_mode == RunMode::ComputeSize;
         if query && inputs.axis == RequestedAxis::Horizontal {

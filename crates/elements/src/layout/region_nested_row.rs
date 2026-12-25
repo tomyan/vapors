@@ -10,14 +10,36 @@ use super::keep_part::TreeParts;
 use super::{NestedBoxes, RegionContent, RegionRecord};
 use crate::layout::layout_box::{Content, LayoutBox};
 use crate::layout::region::content::{Entry, RunRecord};
-use crate::layout::region::row::{self, Item, Left};
+use crate::layout::region::row::{Item, Shape};
 use crate::layout::region::Member;
 use crate::layout::region_eval::RegionShared;
 
 impl NestedBoxes<'_> {
+    /// The row program's answer for `root` from its kept shape, with no
+    /// member box built: any size query, and a layout run at the size
+    /// the standing record was written at, which leaves the record as it
+    /// is. `None` when boxes are needed: no shape is kept, the ask is not
+    /// the program's, or the items would move.
+    pub(super) fn kept_row_answer(
+        &mut self,
+        root: NodeId,
+        inputs: &LayoutInput,
+    ) -> Option<LayoutOutput> {
+        let shape = self.rows.get(&root).filter(|_| self.programs)?;
+        let answer = shape.answer(inputs).ok()?;
+        let moved = inputs.run_mode == RunMode::PerformLayout
+            && shape.recorded != Some(answer.output.size);
+        if moved {
+            return None;
+        }
+        self.counts.programs += 1;
+        self.counts.unbuilt += 1;
+        Some(answer.output)
+    }
+
     /// The row program's answer for `root` over `held` (its boxes and
-    /// tree parts), counted; `held` back when the nested tree is to
-    /// answer instead.
+    /// tree parts), counted, its shape kept for the root's later asks;
+    /// `held` back when the nested tree is to answer instead.
     pub(super) fn row_answer(
         &mut self,
         root: (NodeId, usize),
@@ -25,19 +47,16 @@ impl NestedBoxes<'_> {
         held: (Vec<LayoutBox>, TreeParts),
         shared: &mut RegionShared<'_>,
     ) -> Result<LayoutOutput, (Vec<LayoutBox>, TreeParts)> {
-        if !self.programs {
+        let shape = Shape::of(&held.0, shared).filter(|_| self.programs);
+        let Some(mut shape) = shape else {
+            self.counts.left_form += usize::from(self.programs);
+            self.rows.remove(&root.0);
             return Err(held);
-        }
-        let answer = match row::answer(&held.0, inputs, shared) {
-            Ok(answer) => answer,
-            Err(Left::Form) => {
-                self.counts.left_form += 1;
-                return Err(held);
-            }
-            Err(Left::Ask) => {
-                self.counts.left_ask += 1;
-                return Err(held);
-            }
+        };
+        let Ok(answer) = shape.answer(inputs) else {
+            self.counts.left_ask += 1;
+            self.rows.insert(root.0, shape);
+            return Err(held);
         };
         self.counts.programs += 1;
         let (mut boxes, parts) = held;
@@ -45,12 +64,14 @@ impl NestedBoxes<'_> {
             let (record, content) = self.row_record(root, &answer.items, &mut boxes);
             self.records.insert(root.0, record);
             self.contents.insert(root.0, content);
+            shape.recorded = Some(answer.output.size);
             self.release(boxes);
         } else if self.keep {
             self.keep_sized(root.0, boxes, parts);
         } else {
             self.release(boxes);
         }
+        self.rows.insert(root.0, shape);
         Ok(answer.output)
     }
 

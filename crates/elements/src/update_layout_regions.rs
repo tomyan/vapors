@@ -31,6 +31,7 @@ impl Document {
             nested.reuse = !self.boxes.region_reuse_off;
             nested.fingerprints_collide = self.boxes.region_fingerprints_collide;
         }
+        nested.rows = std::mem::take(&mut self.boxes.region_rows);
         nested.hold_guard_builds(std::mem::take(&mut self.boxes.guard_built));
         let texts = (&mut self.fonts, &mut self.texts);
         let size = (viewport.width, viewport.height);
@@ -46,6 +47,7 @@ impl Document {
         nested.finish_copies();
         nested.finish_held();
         self.boxes.region_counts = nested.counts;
+        self.boxes.region_rows = std::mem::take(&mut nested.rows);
         let records = (
             std::mem::take(&mut nested.records),
             std::mem::take(&mut nested.contents),
