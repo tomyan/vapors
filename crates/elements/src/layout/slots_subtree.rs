@@ -75,11 +75,12 @@ impl Placed {
         }
     }
 
-    /// Takes out the box at `slot` and the subtrees of its children
-    /// other than `kept`'s, which keep their slots and boxes. A kept
-    /// child that is an owner too may be taken already, so its key is
-    /// read from `taken` when its slot has none. Vacate freed boxes in
-    /// place as for an edit, retaining live descendants for lending.
+    /// Takes out the box at `slot` and hands each of its children other
+    /// than `kept`'s, which keep their slots and boxes, to
+    /// `take_removed`, as an edit does: a freed node's boxes are vacated
+    /// in place, and a live box is taken with its subtree, so it can be
+    /// lent. A kept child that is an owner too may be taken already, so
+    /// its key is read from `taken` when its slot has none.
     pub(crate) fn take_shallow(
         &mut self,
         slot: usize,

@@ -205,7 +205,8 @@ fn put_owners(
 }
 
 /// Takes each owner's boxes, at `slots`, out of `placed`: a shallow
-/// owner's own box and the subtrees of the children it does not keep.
+/// owner's own box, with the children it does not keep vacated where
+/// freed and taken where live (`Placed::take_shallow`).
 fn take_owners(
     placed: &mut Placed,
     owners: &[Owner],
