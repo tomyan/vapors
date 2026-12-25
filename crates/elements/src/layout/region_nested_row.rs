@@ -47,10 +47,13 @@ impl NestedBoxes<'_> {
         held: (Vec<LayoutBox>, TreeParts),
         shared: &mut RegionShared<'_>,
     ) -> Result<LayoutOutput, (Vec<LayoutBox>, TreeParts)> {
-        let shape = Shape::of(&held.0, shared).filter(|_| self.programs);
-        let Some(mut shape) = shape else {
+        // a shape kept for this root was read from these members (a root
+        // built again loses its shape, `hold_guard_builds`): this
+        // update's size query, or an earlier update, sized its items
+        let kept = self.rows.remove(&root.0);
+        let shape = kept.or_else(|| self.sized_shape(&held.0, shared));
+        let Some(mut shape) = shape.filter(|_| self.programs) else {
             self.counts.left_form += usize::from(self.programs);
-            self.rows.remove(&root.0);
             return Err(held);
         };
         let Ok(answer) = shape.answer(inputs) else {
@@ -74,6 +77,13 @@ impl NestedBoxes<'_> {
         }
         self.rows.insert(root.0, shape);
         Ok(answer.output)
+    }
+
+    /// The shape of the root in `boxes`, its items sized and counted.
+    fn sized_shape(&mut self, boxes: &[LayoutBox], shared: &mut RegionShared<'_>) -> Option<Shape> {
+        let shape = Shape::of(boxes, shared)?;
+        self.counts.row_items_sized += shape.items();
+        Some(shape)
     }
 
     /// The record of a row laid out by the program: each item a member

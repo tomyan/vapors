@@ -76,6 +76,12 @@ pub(crate) struct NestedCounts {
     /// there, not by the placement walk, so not in
     /// `UpdateCounts::boxes_placed` (`region_nested_row.rs`).
     pub(crate) row_members_recorded: usize,
+    /// Items the row program sized when it read a root's shape: a text
+    /// measured or a fixed size read, once a shape. The members' layout
+    /// work under the program: its answers after that are arithmetic,
+    /// and no member box is asked for a layout, so none is in
+    /// `UpdateCounts::layout_calls` (`region_nested_row.rs`).
+    pub(crate) row_items_sized: usize,
 }
 
 /// Lays regions out with a nested box tree over a scratch build.

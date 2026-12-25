@@ -96,6 +96,11 @@ impl Shape {
         })
     }
 
+    /// How many items were sized to make the shape.
+    pub(crate) fn items(&self) -> usize {
+        self.items.len()
+    }
+
     /// The root's layout for `inputs`, or `NotAsked`.
     pub(crate) fn answer(&self, inputs: &LayoutInput) -> Result<Answer, NotAsked> {
         let known = self.row.known(inputs);
