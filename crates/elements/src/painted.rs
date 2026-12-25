@@ -48,8 +48,9 @@ pub struct Painted {
     /// again after every paint, kept or new (`update.rs`,
     /// `update_paint.rs`).
     pub(crate) regions: crate::painted::members::SharedRegions,
-    /// The elements drawn: with a box and `visibility: visible` (focus,
-    /// 3-E2a).
+    /// The elements with a box and `visibility: visible` (focus, 3-E2a),
+    /// but the members of a region whose root was left unpainted, which
+    /// `is_visible` answers from the record (`painted_members.rs`).
     pub(crate) visible: NodeSet,
     /// Each part's hits in painting order, gathered from the scene view
     /// on the first hit test after paint order is walked, then patched
@@ -269,13 +270,6 @@ impl Painted {
     #[must_use]
     pub fn surface(&self, id: vapors_scene::SurfaceId) -> &str {
         resolved::<String>(self.slabs.surfaces.get(id.0), "surface", id.0)
-    }
-
-    /// Whether the element has a box and is `visibility: visible`, on
-    /// screen or not.
-    #[must_use]
-    pub fn is_visible(&self, node: NodeId) -> bool {
-        self.visible.contains(&node) || self.member_visible(node)
     }
 
     /// The cursor over `point`: the one of the element it hits, the

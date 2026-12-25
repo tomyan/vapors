@@ -150,6 +150,8 @@ impl KeptBoxes {
         let Some(placed) = placed else { return };
         if !unseated.is_none() {
             self.keep_regions(placed, Default::default(), &[], unseated);
+            // keep_regions counts what it forgets and checks
+            self.region_counted = true;
         }
         #[cfg(debug_assertions)]
         self.assert_regions_recorded(placed);

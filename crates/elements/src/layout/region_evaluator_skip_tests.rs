@@ -110,6 +110,15 @@ fn edits_after_updates_with_no_change_are_laid_out_by_an_evaluator_made_then() {
         "{FIX}"
     );
     assert_as_off(off, on, FIX);
+
+    // and an update with no change after it reports none of that work
+    changed(&mut pages, |_, _| {});
+    let on = &pages[1].0;
+    assert_eq!(
+        on.boxes.region_counts,
+        crate::layout::region::nested::NestedCounts::default(),
+        "the last update's counts were left standing; {FIX}"
+    );
 }
 
 #[test]

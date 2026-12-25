@@ -43,6 +43,17 @@ impl Painted {
         }
     }
 
+    /// Whether the element has a box, or is a region's member, and is
+    /// `visibility: visible`, on screen or not.
+    ///
+    /// # Panics
+    /// When read between an update's layout and its paint for a node
+    /// not in the set (`painted_members.rs` `TAKEN`).
+    #[must_use]
+    pub fn is_visible(&self, node: NodeId) -> bool {
+        self.visible.contains(&node) || self.member_visible(node)
+    }
+
     /// Whether `node` is a member, itself `visibility: visible`, of a
     /// region standing at this paint. A painted root's part lists its
     /// visible members; a root left unpainted has no part

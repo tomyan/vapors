@@ -24,7 +24,7 @@ const CSS: &str = "body { margin: 0 } .chip { display: flex; gap: 4px } .round {
     .list { width: 200px; height: 100px; overflow: auto } \
     .card { overflow: hidden; border-radius: 12px; background-color: #fff } \
     .far { position: relative; height: 40px; background-color: #eee; font-size: 10px } \
-    .big { font-size: 30px }";
+    .big { font-size: 30px } .unseen { visibility: hidden }";
 
 /// A page of one hinted root for each of `roots` (its class and its
 /// items' texts), regions off and on.
@@ -204,4 +204,30 @@ fn a_far_root_whose_run_reaches_past_half_the_view_is_painted() {
     let root = *roots.last().expect("rows shown");
     assert!(on.boxes.regions.record(root).is_some(), "{FIX}");
     assert!(!unpainted(&on, root), "{FIX}");
+}
+
+#[test]
+fn a_hidden_member_of_an_unpainted_row_is_not_visible() {
+    // Given: the last new row, left unpainted
+    let _production = production_selection();
+    let ((mut off, _), (mut on, roots)) = (far_rows(true), far_rows(false));
+    let root = *roots.last().expect("rows shown");
+    let label = on.children(root)[0];
+
+    // When: its label is hidden
+    for doc in [&mut off, &mut on] {
+        doc.set_attribute(label, "class", "label unseen");
+        doc.update(FAR_VIEW).expect("updates");
+    }
+
+    // Then: the row is still unpainted, the root stands, and the label
+    // is not visible on either page
+    assert_eq!(
+        (unpainted(&off, root), unpainted(&on, root)),
+        (true, true),
+        "{FIX}"
+    );
+    assert!(on.boxes.regions.record(root).is_some(), "{FIX}");
+    let visible = |doc: &Document| doc.painted().expect("painted").is_visible(label);
+    assert_eq!((visible(&off), visible(&on)), (false, false), "{FIX}");
 }
