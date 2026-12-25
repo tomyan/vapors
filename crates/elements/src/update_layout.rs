@@ -135,13 +135,8 @@ impl Document {
             calcs: &kept.calcs,
             viewport,
         };
-        #[cfg(test)]
-        {
-            let fresh = check_layout_against_fresh(placed, &source, root, layout);
-            self.boxes.regions.assert_as_fresh(&fresh);
-        }
-        #[cfg(not(test))]
-        check_layout_against_fresh(placed, &source, root, layout);
+        let fresh = check_layout_against_fresh(placed, &source, root, layout);
+        self.boxes.regions.assert_as_fresh(&fresh);
     }
 
     /// The boxes built again where marked, the rest kept, and the
@@ -162,7 +157,15 @@ impl Document {
         let afresh = self.boxes.mark_region_roots(&self.arena, &kept.used);
         // a region root evaluated afresh takes no kept layout: one a
         // mark is in or under, or, where the marks were not walked, any
-        // this build admits
+        // this build admits.
+        // Relaxed proof: the `None` arm is defence with no known
+        // reachable case, and no test fails without it. The walk is
+        // skipped only while no hinted element built so far could be a
+        // row, so a root admitted then has a changed style and other
+        // children than its last box, and lending refuses it on both
+        // (`keep.rs` `lend_from`) before asking this. It is kept so that
+        // a change to lending does not hand such a root a block's layout;
+        // a test that reaches it would retire this note.
         let afresh = |node| match &afresh {
             Some(roots) => roots.contains(&node),
             None => source.guard_built.holds(node),

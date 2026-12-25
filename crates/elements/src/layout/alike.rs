@@ -202,8 +202,9 @@ impl BoxTree<'_> {
     /// Whether the box in `ours`, its children aside, answers as the one
     /// in `theirs` whatever its parent's height, and what that one holds
     /// can be copied: no lane, whose children are laid out beside the
-    /// boxes, no note of a baseline row, no region root, whose evaluator
-    /// keeps a record a copy would not make (E559 P2), and no more asks
+    /// boxes, no note of a baseline row, a region root only when the other is
+    /// one too (its members are compared with the contents, and its
+    /// record is copied, `alike_region.rs`), and no more asks
     /// than it records. Contents are compared last: a text's comparison measures.
     fn answers_as(&mut self, theirs: usize, ours: usize) -> bool {
         self.reads_alike(theirs, ours) && self.same_content(theirs, ours)

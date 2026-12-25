@@ -270,6 +270,12 @@ impl RegionEval for NestedBoxes<'_> {
             let (record, content) = self.record(&mut tree, root);
             self.records.insert(root.0, record);
             self.contents.insert(root.0, content);
+            // the record is the nested tree's now, written at no size
+            // of the row program's: a kept shape answers no layout run
+            // from it (`kept_row_answer`) until the program records again
+            if let Some(shape) = self.rows.get_mut(&root.0) {
+                shape.recorded = None;
+            }
         }
         let (boxes, mut parts) = keep_part::TreeParts::taken_back(tree);
         parts.lanes = lanes;

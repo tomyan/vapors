@@ -70,10 +70,9 @@ mod rebuild;
 #[cfg(debug_assertions)]
 mod rebuild_check;
 mod rebuilt;
+pub(crate) mod region;
 mod region_eval;
 mod region_marks;
-// Read only by its tests until the debug build checks regions (E559 P1).
-pub(crate) mod region;
 mod replaced;
 mod reshaped;
 mod shared_style;

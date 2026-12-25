@@ -12,10 +12,6 @@ use super::layout_box::Content;
 use super::tree::BoxTree;
 
 /// What an evaluator borrows from the layout it answers in.
-// Read only by the evaluator in `region`, which only test builds compile
-// until the debug build checks regions (layout/mod.rs); retire the allow
-// when `region` is compiled in every build.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct RegionShared<'s> {
     pub(crate) fonts: &'s mut FontSystem,
     pub(crate) cache: &'s mut super::TextCache,

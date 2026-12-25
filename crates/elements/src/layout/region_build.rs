@@ -8,7 +8,7 @@ use rustc_hash::FxHashMap;
 use vapors_dom::NodeId;
 
 use super::Refused;
-use super::guard_style::{member, root_style};
+use super::guard_style::{member, root_part, root_style};
 use crate::layout::boxes::{Source, build_members};
 use crate::layout::build_scratch::BuildScratch;
 use crate::layout::lane::FRAMED_CHILDREN;
@@ -172,6 +172,7 @@ pub(crate) fn admits(
 ) -> Result<usize, Refused> {
     let used = source.used.get(&root).ok_or(Refused::Unresolved(root))?;
     root_style(root, used)?;
+    root_part(root, used)?;
     build_members(source, root, scratch);
     judge(source, root, &scratch.boxes)
 }

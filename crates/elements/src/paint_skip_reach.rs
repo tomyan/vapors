@@ -32,7 +32,15 @@ pub(crate) fn paints_within(
         Content::Element(node) => {
             let holds_rows =
                 input.stackings.scrolls(slot) || input.placement.framing.contains_key(&slot);
-            !holds_rows && is_plain(layout_box) && reach(&input.used[node]) <= limit
+            // a region root's part paints its members' runs too, whose
+            // glyphs reach as a text box's do
+            let runs_within = !layout_box.region
+                || crate::layout::region::paint::runs_plain_within(
+                    *node,
+                    input,
+                    limit / GLYPH_REACH,
+                );
+            !holds_rows && is_plain(layout_box) && reach(&input.used[node]) <= limit && runs_within
         }
     }
 }

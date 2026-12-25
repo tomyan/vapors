@@ -2,7 +2,7 @@
 //! slice 6, decision B): a member has no box, so no entry in the paint's
 //! maps; its root's record, in the regions this paint shares with the
 //! kept boxes, rebuilds its border box from where the root is painted,
-//! in the root's scroll frame. Outside test builds no region stands.
+//! in the root's scroll frame.
 
 use vapors_dom::NodeId;
 
@@ -35,8 +35,6 @@ impl Painted {
         Some(self.frames.point(self.frame_of(root), origin))
     }
 
-    /// The member's root, border box in the root's frame, and left and
-    /// top border widths.
     /// Lets go of the regions held, so the kept boxes change them in
     /// place; a member read before they are held again panics.
     pub(crate) fn release_regions(&mut self) {
@@ -45,6 +43,8 @@ impl Painted {
         }
     }
 
+    /// The member's root, border box in the root's frame, and left and
+    /// top border widths.
     fn member_place(&self, node: NodeId) -> Option<(NodeId, BoxRect, [f32; 2])> {
         let regions = match &self.regions {
             SharedRegions::None => return None,

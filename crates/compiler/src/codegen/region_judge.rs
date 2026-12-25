@@ -4,7 +4,7 @@
 //! decided at run time among conditional rules is refused (E600-S2b,
 //! the simplest rule first); an element the analysis cannot judge is
 //! named so, never marked. A hint only: the run-time guard
-//! (`elements/src/layout/region_guard.rs`) verifies every mark.
+//! (`elements/src/layout/region_build.rs`) verifies every mark.
 
 use vapors_css::property::PropertyId;
 use vapors_css::property::longhands::{

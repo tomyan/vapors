@@ -1,8 +1,8 @@
 //! Where the a11y mirror finds a region member placed (E559 P2 slice 6):
 //! a member has no box, so no slot in the placement chain; it is placed
 //! in each member above it in its root's record, then in its root, whose
-//! slot continues the chain (`a11y_mirror_bounds.rs`). Outside test
-//! builds no region stands, and both answers are `None`.
+//! slot continues the chain (`a11y_mirror_bounds.rs`). Both
+//! answers are `None` for a node that is no member.
 
 use vapors_dom::NodeId;
 

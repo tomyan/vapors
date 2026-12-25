@@ -98,6 +98,9 @@ impl<'a> Skips<'a> {
             } else {
                 painted.visible.remove(&node);
             }
+            if self.boxes[slot].region {
+                crate::layout::region::paint::note_visible(node, self.input, &mut painted.visible);
+            }
         }
     }
 

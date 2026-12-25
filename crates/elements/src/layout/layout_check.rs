@@ -33,13 +33,6 @@ pub(crate) struct Inputs<'a> {
 /// whose size or location differ.
 /// Returns the fresh layout's region records, made by the evaluator
 /// with nothing shared, for the records' own check.
-#[cfg_attr(
-    not(test),
-    expect(
-        clippy::semicolon_if_nothing_returned,
-        reason = "FreshRegions is () outside tests: the records are compared in tests only (region_fresh_check.rs)"
-    )
-)]
 pub(crate) fn check_layout_against_fresh(
     placed: &Placed,
     source: &Source<'_>,
@@ -53,13 +46,10 @@ pub(crate) fn check_layout_against_fresh(
 }
 
 /// The records a fresh layout's evaluator made, with their contents.
-#[cfg(test)]
 pub(crate) type FreshRegions = Option<(
     crate::node_map::NodeMap<super::region::RegionRecord>,
     crate::node_map::NodeMap<super::region::content::RegionContent>,
 )>;
-#[cfg(not(test))]
-pub(crate) type FreshRegions = ();
 
 #[cfg(test)]
 /// `root`'s boxes built and laid out with no cache and no lane, so a
@@ -104,21 +94,13 @@ fn fresh_layout_and_regions(
     let placed = laid
         .unwrap_or_else(|failed| panic!("a fresh layout failed: {}", failed.0))
         .0;
-    #[cfg(test)]
-    return (
-        placed,
-        nested.map(|mut n| {
-            (
-                std::mem::take(&mut n.records),
-                std::mem::take(&mut n.contents),
-            )
-        }),
-    );
-    #[cfg(not(test))]
-    {
-        drop(nested);
-        (placed, ())
-    }
+    let regions = nested.map(|mut n| {
+        (
+            std::mem::take(&mut n.records),
+            std::mem::take(&mut n.contents),
+        )
+    });
+    (placed, regions)
 }
 
 /// How far a kept box's location or size may sit from the fresh one's,

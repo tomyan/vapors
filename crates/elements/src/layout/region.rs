@@ -5,9 +5,9 @@
 //! are rebuilt by the additions today's placement makes, so they equal
 //! today's exactly (`region_place.rs`). A subtree with any member that
 //! needs its own box state is refused, naming the member and the reason,
-//! and keeps its ordinary boxes. Each rebuild first asks the shared
-//! lane framing rule of every lane in the region where it now is
-//! (`region_framing.rs`), and falls back on any answer.
+//! and keeps its ordinary boxes. The record check (tests only) first
+//! asks the shared lane framing rule of every lane in the region where
+//! it now is (`region_framing.rs`), and falls back on any answer.
 
 use vapors_dom::NodeId;
 
@@ -98,7 +98,6 @@ pub(crate) mod row;
 pub(crate) mod reuse;
 
 #[cfg(debug_assertions)]
-#[cfg(test)]
 #[path = "region_fresh_check.rs"]
 mod fresh_check;
 
@@ -207,6 +206,10 @@ mod evaluator_skip_tests;
 #[cfg(test)]
 #[path = "region_transfer_tests.rs"]
 mod transfer_tests;
+
+#[cfg(test)]
+#[path = "region_review_tests.rs"]
+mod review_tests;
 
 #[cfg(test)]
 #[path = "region_marks_walk_tests.rs"]

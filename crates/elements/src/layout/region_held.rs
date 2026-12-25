@@ -112,7 +112,7 @@ impl Regions {
         self.records.get(&root)
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, debug_assertions))]
     /// The standing regions' records.
     pub(crate) fn records(&self) -> impl Iterator<Item = &RegionRecord> {
         self.records.values()
@@ -234,7 +234,7 @@ impl KeptBoxes {
             assert!(
                 self.regions.record(root).is_some(),
                 "region root {root:?} was laid out with no record: its layout was answered without the region \
-                 evaluator (layout/alike.rs copies refuse region boxes); reproduce with cargo nextest run -p \
+                 evaluator, or its copy was never noted (layout/alike_region.rs note_region_copies); reproduce with cargo nextest run -p \
                  vapors-elements layout::region"
             );
         }
@@ -244,7 +244,13 @@ impl KeptBoxes {
     /// region root.
     fn regions_gone(&mut self, placed: &Placed, unseated: &Unseated) -> Vec<NodeId> {
         let checked: Vec<NodeId> = match unseated {
-            Unseated::Every => self.regions.records.keys().copied().collect(),
+            Unseated::Every => {
+                let shapes = self
+                    .region_rows
+                    .keys()
+                    .filter(|root| !self.regions.records.contains_key(root));
+                self.regions.records.keys().chain(shapes).copied().collect()
+            }
             Unseated::Only { built, freed } => {
                 let built = built
                     .iter()
