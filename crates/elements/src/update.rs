@@ -227,6 +227,11 @@ pub(crate) use crate::viewport_signals::environment_of as environment;
 #[path = "update_quiet.rs"]
 mod quiet;
 
+// for the tests of what the shortcut leaves in region state
+// (`layout/region_quiet_tests.rs`)
+#[cfg(test)]
+pub(crate) use quiet::forcing_the_shortcut;
+
 #[cfg(test)]
 #[path = "update_text_trim_tests.rs"]
 mod text_trim_tests;

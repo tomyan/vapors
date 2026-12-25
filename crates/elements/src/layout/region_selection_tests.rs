@@ -18,7 +18,7 @@ pub(super) const FIX: &str = "outside this crate's tests only a root in the row 
     (layout/region_build.rs rows_only, admitted); reproduce: cargo nextest run -p vapors-elements \
     layout::region::selection_tests";
 
-const VIEWPORT: Viewport = Viewport {
+pub(super) const VIEWPORT: Viewport = Viewport {
     width: 600.0,
     height: 400.0,
     scale: 1.0,

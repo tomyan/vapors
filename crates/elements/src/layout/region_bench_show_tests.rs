@@ -236,6 +236,18 @@ fn the_show_guard_fails_when_a_repeat_with_no_copy_builds_its_members() {
 }
 
 #[test]
+fn an_update_with_no_change_after_the_show_does_no_work() {
+    // Given: every order shown
+    let _production = production_selection();
+    let [_, mut on] = pages();
+    on.show();
+
+    // When / Then: debug builds hold the update to doing nothing
+    // (`update_quiet.rs` `check` panics otherwise)
+    on.update();
+}
+
+#[test]
 fn rows_hidden_after_the_show_forget_each_member_once() {
     // Given: every order shown
     let _production = production_selection();

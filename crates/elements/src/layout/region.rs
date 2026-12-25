@@ -216,6 +216,10 @@ mod review_tests;
 mod bench_show_tests;
 
 #[cfg(test)]
+#[path = "region_quiet_tests.rs"]
+mod quiet_tests;
+
+#[cfg(test)]
 #[path = "region_marks_walk_tests.rs"]
 mod marks_walk_tests;
 

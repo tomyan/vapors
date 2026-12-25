@@ -93,7 +93,7 @@ fn a_root_with_rounded_corners_does_not_stand_and_hits_as_with_regions_off() {
 /// label, updated; then a row put in after every fourth and updated
 /// again: the new rows far from the view are left unpainted
 /// (`paint_skip.rs`; their 10 px text reaches less than half the view). The page and the hinted roots of the new rows.
-fn far_rows(regions_off: bool) -> (Document, Vec<NodeId>) {
+pub(super) fn far_rows(regions_off: bool) -> (Document, Vec<NodeId>) {
     far_rows_of(regions_off, "far")
 }
 
@@ -135,7 +135,7 @@ fn hinted_in(doc: &mut Document, row: NodeId, text: &str) -> NodeId {
     root
 }
 
-const FAR_VIEW: Viewport = Viewport {
+pub(super) const FAR_VIEW: Viewport = Viewport {
     width: 200.0,
     height: 200.0,
     scale: 1.0,
