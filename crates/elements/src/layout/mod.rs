@@ -264,6 +264,9 @@ mod fixed_text_tests;
 mod width_free_page;
 
 #[cfg(test)]
+#[path = "width_free_boundary_tests.rs"]
+mod width_free_boundary_tests;
+#[cfg(test)]
 #[path = "width_free_tests.rs"]
 mod width_free_tests;
 

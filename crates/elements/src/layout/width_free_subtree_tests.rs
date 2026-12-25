@@ -69,6 +69,24 @@ fn a_descendant_restyled_to_read_the_offered_width_ends_its_ancestors_reuse() {
 }
 
 #[test]
+fn a_descendant_restyled_to_read_the_offered_width_is_not_answered_from_an_older_exact_entry() {
+    // Given: the column laid out at 400 px, then kept through a
+    // narrowing to 300 px, its answers stored under their exact keys
+    // as well as width-free
+    let mut doc = page(COLUMN, 400.0, &column_page("c"));
+    doc.update(at(300.0)).expect("updates");
+    // When: the grandchild takes a % margin, and the row widens back to
+    // 400 px, a width the column has an exact answer for from before
+    let c = the_c(&doc);
+    doc.set_attribute(c, "class", "c pct");
+    doc.update(at(300.0)).expect("updates");
+    assert_as_fresh(&doc, COLUMN, 300.0, &column_page("c pct"), "restyled");
+    doc.update(at(400.0)).expect("updates");
+    // Then
+    assert_as_fresh(&doc, COLUMN, 400.0, &column_page("c pct"), "widened");
+}
+
+#[test]
 fn a_descendant_restyled_to_stop_reading_the_offered_width_answers_as_fresh() {
     // Given: a grandchild with a % margin
     let mut doc = page(COLUMN, 400.0, &column_page("c pct"));
