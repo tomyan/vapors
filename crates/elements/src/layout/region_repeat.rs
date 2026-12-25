@@ -10,7 +10,9 @@
 //! kind (tag, attributes, properties, the compiler's fixed-text and
 //! baseline-row marks), each text's string and the shape of the subtree
 //! (`region_build.rs` `admits`, `region_style.rs`, `region_row_form.rs`,
-//! `boxes.rs`). A debug build runs the guard on every root that
+//! `boxes.rs`). The focused field's marks (`source.text_marks`) are by
+//! node and not compared: a text field is never a member (`Painter`)
+//! nor an admitted root (no members). A debug build runs the guard on every root that
 //! repeats and panics when its verdict is not the one taken.
 //!
 //! A root that repeats holds no guard build. At layout it takes the
@@ -37,9 +39,11 @@ fn shape_hash(source: &Source<'_>, root: NodeId) -> u64 {
     use std::hash::{Hash, Hasher};
     fn walk(source: &Source<'_>, node: NodeId, hasher: &mut rustc_hash::FxHasher) {
         match &source.arena.get(node, "repeat").kind {
+            Kind::Text(_) if omitted(Input::Text) => 0u8.hash(hasher),
             Kind::Text(text) => (0u8, text).hash(hasher),
             Kind::Element(element) => {
-                (1u8, &*element.tag).hash(hasher);
+                let tag = (!omitted(Input::Kind)).then_some(&*element.tag);
+                (1u8, tag).hash(hasher);
                 for child in source.arena.each_child(node) {
                     walk(source, child, hasher);
                 }
@@ -128,8 +132,8 @@ thread_local! {
     static OMITTED: std::cell::Cell<Option<Input>> = const { std::cell::Cell::new(None) };
 }
 
-/// Whether `input` is left out of the comparison: never outside the
-/// test that proves the debug cross-check catches an input left out.
+/// Whether `input` is left out of the comparison and the hash: never
+/// outside the tests that prove the debug cross-check catches an input left out.
 fn omitted(input: Input) -> bool {
     #[cfg(test)]
     return OMITTED.get() == Some(input);

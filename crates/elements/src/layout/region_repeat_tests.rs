@@ -196,3 +196,99 @@ fn a_debug_build_catches_a_style_left_out_of_the_comparison() {
     // When / Then: the guard, run on each repeat, answers otherwise
     laid_out(2, same, pad_the_second_rows_labels);
 }
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "took the verdict of an earlier root")]
+fn a_debug_build_catches_a_text_left_out_of_the_comparison() {
+    // Given: the second row's label holds only a space, which is no run,
+    // so its cell is no row in the form; with texts not compared it
+    // repeats the first row's cell
+    let _omitted = omitting(Input::Text);
+
+    // When / Then
+    laid_out(
+        2,
+        |doc, row, at| {
+            cell(doc, row, "number", "label", &[["#1000", " "][at]]);
+        },
+        |_| {},
+    );
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "took the verdict of an earlier root")]
+fn a_debug_build_catches_an_elements_kind_left_out_of_the_comparison() {
+    // Given: the second row's label is a compiler-marked baseline row,
+    // which the row form refuses (`region_row_form.rs` `item_form`); its
+    // style and text are the first's
+    let _omitted = omitting(Input::Kind);
+
+    // When / Then
+    laid_out(2, same, mark_the_second_rows_label);
+}
+
+/// The second row's number label marked a baseline row by the compiler.
+fn mark_the_second_rows_label(doc: &mut Document) {
+    let row = doc.children(doc.body())[1];
+    let label = doc.children(doc.children(row)[0])[0];
+    let label = doc.arena.get_mut(label, "mark").element_mut();
+    label.expect("an element").baseline_row_site = true;
+}
+
+/// One cell a row, of 16 labels with a text before each: a space in the
+/// first row, which is no run, and `x` in the second, which is a run
+/// each, so the second cell holds 32 boxes and the guard refuses it
+/// (`lane.rs` `FRAMED_CHILDREN`).
+fn sixteen_labels(doc: &mut Document, row: NodeId, at: usize) {
+    let cell = cell(doc, row, "number", "label", &["a"; 16]);
+    for label in doc.children(cell) {
+        let between = doc.create_text([" ", "x"][at]);
+        doc.insert_before(cell, between, Some(label));
+    }
+}
+
+#[test]
+fn a_root_whose_texts_make_more_boxes_does_not_repeat() {
+    // Given / When
+    let counts = laid_out(2, sixteen_labels, |_| {});
+
+    // Then
+    assert_eq!(counts.repeats, 0, "{counts:?}; {FIX}");
+}
+
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "took the verdict of an earlier root")]
+fn a_debug_build_catches_a_text_that_adds_boxes_left_out_of_the_comparison() {
+    // Given
+    let _omitted = omitting(Input::Text);
+
+    // When / Then: the first cell is admitted, the second refused
+    laid_out(2, sixteen_labels, |_| {});
+}
+
+#[test]
+fn a_root_whose_label_is_only_a_space_does_not_repeat() {
+    // Given / When
+    let counts = laid_out(
+        2,
+        |doc, row, at| {
+            cell(doc, row, "number", "label", &[["#1000", " "][at]]);
+        },
+        |_| {},
+    );
+
+    // Then
+    assert_eq!(counts.repeats, 0, "{counts:?}; {FIX}");
+}
+
+#[test]
+fn a_root_whose_member_is_a_marked_baseline_row_does_not_repeat() {
+    // Given / When
+    let counts = laid_out(2, same, mark_the_second_rows_label);
+
+    // Then: only the second row's amount cell repeats
+    assert_eq!(counts.repeats, 1, "{counts:?}; {FIX}");
+}
