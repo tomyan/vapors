@@ -45,7 +45,7 @@ impl Document {
         let changes = self.changes;
         let same_view = changes
             .shown_for
-            .is_some_and(|shown| same_bits(shown, viewport));
+            .is_some_and(|shown| same_viewport(shown, viewport));
         let still = !changes.since_update && same_view;
         (still && !self.owes_work()).then(|| painted.revision())
     }
@@ -67,32 +67,43 @@ impl Document {
     /// The quiet update's shortcut: `kept`, the last paint, kept whole
     /// as the full update keeps it (`kept_paint.rs` `keep`), with the
     /// text cache's update and trim, the shared styles' sweep and the
-    /// counts' gauges as the full update leaves them; `layout_calls` stays 0, as nothing is asked.
+    /// counts' gauges as the full update leaves them; `layout_calls`
+    /// stays 0, as nothing is asked.
     pub(super) fn keep_quiet(&mut self, mut kept: Painted, viewport: Viewport) -> &Painted {
         // tessellations made outside this update are not its own
         self.shapes.borrow_mut().cache.take_tessellated();
         self.texts.begin(kept.shown_texts());
         kept.hits_changed = HitsChanged::Known(Vec::new());
         kept.frames_worked = 0;
-        // shared styles a reclaim released go here, as at the full
-        // update's restyle (`restyle_pass.rs`, `reclaim.rs`)
-        let kept_styles = self.kept.as_mut().expect("a paint is kept with its styles");
-        kept_styles.shared.sweep();
-        self.counts.styles_live = kept_styles.styles.live();
-        self.counts.lanes_framed = kept.from.lanes_framed();
+        self.sweep_and_gauge(&kept);
         #[cfg(test)]
         self.boxes.last_laid_out.clear();
         self.keep_runtime_shapes(&mut kept);
         self.shown(kept, viewport);
         self.painted.as_ref().expect("shown keeps the paint")
     }
+
+    /// The shared styles a reclaim released swept, as at the full
+    /// update's restyle (`restyle_pass.rs`, `reclaim.rs`), and the
+    /// gauges the full update sets from the kept styles and `kept`.
+    fn sweep_and_gauge(&mut self, kept: &Painted) {
+        let kept_styles = self.kept.as_mut().expect("a paint is kept with its styles");
+        kept_styles.shared.sweep();
+        self.counts.styles_live = kept_styles.styles.live();
+        self.counts.lanes_framed = kept.from.lanes_framed();
+    }
 }
 
-/// Whether `a` and `b` are the same viewport bit for bit, as the restyle
-/// compares them (`restyle.rs` `Kept::stale_at`): 0.0 and -0.0 differ.
-fn same_bits(a: Viewport, b: Viewport) -> bool {
+/// Whether `a` and `b` are the same viewport to every compare the full
+/// update makes of one: by bits, as the box rebuild compares the scale
+/// (`layout/rebuild.rs`), so 0.0 and -0.0 differ; and by `==`, as the
+/// paint compares the scale (`PaintedFrom::shows`), so a NaN differs
+/// from itself and is never quiet. Width and height are held to the
+/// same compares, which may send an update the full path would have
+/// found quiet to it, never the other way.
+fn same_viewport(a: Viewport, b: Viewport) -> bool {
     let bits = |v: Viewport| [v.width, v.height, v.scale].map(f32::to_bits);
-    bits(a) == bits(b)
+    a == b && bits(a) == bits(b)
 }
 
 /// Whether a quiet update takes the shortcut: always in release builds;

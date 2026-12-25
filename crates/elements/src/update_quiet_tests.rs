@@ -174,8 +174,8 @@ fn inputs_the_update_does_not_read_leave_it_quiet() {
 
 #[test]
 fn a_viewport_differing_only_in_the_sign_of_a_zero_is_not_quiet() {
-    // Given: a page last updated 0 wide, which the restyle compares by
-    // bits (`Kept::stale_at`)
+    // Given: a page last updated 0 wide; the viewport is compared by
+    // bits, as the box rebuild compares the scale (`same_viewport`)
     let (mut doc, _) = page();
     let zero = Viewport {
         width: 0.0,
@@ -190,4 +190,21 @@ fn a_viewport_differing_only_in_the_sign_of_a_zero_is_not_quiet() {
         ..VIEWPORT
     };
     assert_eq!(doc.quiet(negative), None);
+}
+
+#[test]
+fn a_viewport_with_a_nan_is_never_quiet() {
+    // Given: a page last updated at a NaN height. The paint compares the
+    // scale by `==` (`PaintedFrom::shows`), so a NaN never matches there;
+    // `same_viewport` holds every field to that compare. A NaN scale
+    // cannot be set up here: text layout asserts on it in debug builds.
+    let (mut doc, _) = page();
+    let nan = Viewport {
+        height: f32::NAN,
+        ..VIEWPORT
+    };
+    doc.update(nan).expect("updates");
+
+    // When / Then
+    assert_eq!(doc.quiet(nan), None);
 }
