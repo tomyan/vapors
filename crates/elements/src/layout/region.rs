@@ -143,6 +143,9 @@ pub(crate) mod build;
 #[path = "region_nested.rs"]
 pub(crate) mod nested;
 
+#[path = "region_row.rs"]
+pub(crate) mod row;
+
 #[path = "region_reuse.rs"]
 pub(crate) mod reuse;
 
@@ -241,6 +244,10 @@ mod snapshot_taken_tests;
 #[cfg(test)]
 #[path = "region_parity.rs"]
 pub(crate) mod parity;
+
+#[cfg(test)]
+#[path = "region_row_tests.rs"]
+mod row_tests;
 
 #[cfg(test)]
 #[path = "region_edits_tests.rs"]

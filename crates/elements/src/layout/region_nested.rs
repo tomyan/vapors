@@ -55,6 +55,13 @@ pub(crate) struct NestedCounts {
     /// Builds and trees dropped at the end of the layout, never asked
     /// for a final layout (a root that took a copy, for one).
     pub(crate) kept_dropped_unasked: usize,
+    /// Asks the row program answered with no nested tree (`region_row.rs`).
+    pub(crate) programs: usize,
+    /// Asks it left to the nested tree: the root is not a row in its form.
+    pub(crate) left_form: usize,
+    /// Asks it left to the nested tree: a row in its form, asked a way
+    /// it does not answer.
+    pub(crate) left_ask: usize,
 }
 
 /// Lays regions out with a nested box tree over a scratch build.
@@ -80,6 +87,9 @@ pub(crate) struct NestedBoxes<'s> {
     pub(crate) keep: bool,
     /// Every fingerprint the same: a forced collision (test only).
     pub(crate) fingerprints_collide: bool,
+    /// Whether the row program answers the roots in its form; not in the
+    /// debug check's fresh layout, whose nested trees it is compared with.
+    pub(crate) programs: bool,
     held: keep_part::HeldRoots,
 }
 
@@ -97,6 +107,7 @@ impl<'s> NestedBoxes<'s> {
             fingerprints: rustc_hash::FxHashMap::default(),
             keep: true,
             fingerprints_collide: false,
+            programs: true,
             held: keep_part::HeldRoots::default(),
         }
     }
@@ -111,6 +122,12 @@ impl<'s> NestedBoxes<'s> {
         self.counts.member_builds += 1;
         self.counts.boxes_visited += self.scratch.boxes.len();
         std::mem::take(&mut self.scratch.boxes)
+    }
+
+    /// Takes `boxes` back as the scratch list's storage, emptied.
+    fn release(&mut self, mut boxes: Vec<LayoutBox>) {
+        boxes.clear();
+        self.scratch.boxes = boxes;
     }
 
     /// Each element box's member record and each text box's run, in
@@ -201,10 +218,14 @@ impl RegionEval for NestedBoxes<'_> {
         root: (NodeId, usize),
         inputs: LayoutInput,
         block: Option<&mut BlockContext<'_>>,
-        shared: RegionShared<'_>,
+        mut shared: RegionShared<'_>,
     ) -> LayoutOutput {
         self.counts.evaluations += 1;
-        let (boxes, mut parts) = self.taken(root.0);
+        let (boxes, parts) = self.taken(root.0);
+        let (boxes, mut parts) = match self.row_answer(root, &inputs, (boxes, parts), &mut shared) {
+            Ok(output) => return output,
+            Err(left) => left,
+        };
         let mut lanes = std::mem::take(&mut parts.lanes);
         let mut tree = parts.tree(boxes, shared, &mut lanes);
         let output = tree.lay_out(TaffyId::from(0usize), inputs, block);
@@ -214,13 +235,12 @@ impl RegionEval for NestedBoxes<'_> {
             self.records.insert(root.0, record);
             self.contents.insert(root.0, content);
         }
-        let (mut boxes, mut parts) = keep_part::TreeParts::taken_back(tree);
+        let (boxes, mut parts) = keep_part::TreeParts::taken_back(tree);
         parts.lanes = lanes;
         if last {
             self.counts.nested_lookups += parts.alike.lookups;
             self.counts.nested_lanes += parts.lane_counts.lanes;
-            boxes.clear();
-            self.scratch.boxes = boxes;
+            self.release(boxes);
         } else {
             self.keep_sized(root.0, boxes, parts);
         }
@@ -246,6 +266,9 @@ fn run_record(tree: &mut BoxTree<'_>, slot: usize, parent: Option<usize>) -> Run
 
 #[path = "region_nested_reuse.rs"]
 mod reuse_part;
+
+#[path = "region_nested_row.rs"]
+mod row_part;
 
 #[path = "region_nested_keep.rs"]
 mod keep_part;

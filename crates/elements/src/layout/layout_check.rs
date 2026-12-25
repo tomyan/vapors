@@ -214,11 +214,13 @@ mod within_tests;
 
 /// The fresh layout's region evaluator, in every build (a region root
 /// needs one to be laid out), independent of the update's: every ask
-/// built, nothing kept.
+/// built, nothing kept, every region laid out by a nested tree (the row
+/// program's answers are compared with it).
 fn fresh_evaluator<'s>(source: &'s Source<'s>) -> Option<super::region::nested::NestedBoxes<'s>> {
     source.regions_on.then(|| {
         let mut nested = super::region::nested::NestedBoxes::new(source);
         nested.keep = false;
+        nested.programs = false;
         nested
     })
 }
