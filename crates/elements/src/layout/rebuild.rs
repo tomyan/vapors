@@ -205,7 +205,8 @@ fn put_owners(
 }
 
 /// Takes each owner's boxes, at `slots`, out of `placed`: a shallow
-/// owner's own box and the subtrees of the children it does not keep.
+/// owner's own box, with the children it does not keep vacated where
+/// freed and taken where live (`Placed::take_shallow`).
 fn take_owners(
     placed: &mut Placed,
     owners: &[Owner],
@@ -215,7 +216,7 @@ fn take_owners(
     let mut taken = Taken::default();
     for (owner, &slot) in owners.iter().zip(slots) {
         match &owner.build {
-            Build::Shallow(kept, _) => placed.take_shallow(slot, kept, &mut taken),
+            Build::Shallow(kept, _) => placed.take_shallow(slot, (kept, arena), &mut taken),
             Build::Edited(edits) => placed.take_edited(slot, (edits, arena), &mut taken),
             Build::Full => placed.take_subtree(slot, &mut taken),
         }
