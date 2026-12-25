@@ -43,6 +43,7 @@ mod pages;
 mod progress_fill;
 mod resize_counts;
 mod search_hint;
+mod search_vacate;
 mod support;
 mod switch_keys;
 mod switch_knob;
