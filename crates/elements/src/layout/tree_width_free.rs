@@ -37,10 +37,10 @@ impl BoxTree<'_> {
     /// children out again, so a final layout stored otherwise drops an
     /// older width-free final answer, which no longer matches them. A
     /// measure that lays out grandchildren does not drop it: Taffy does
-    /// so for a float or a hidden child (block.rs perform_child_layout;
+    /// so for a float or a hidden child (block.rs `perform_child_layout`;
     /// floats are off, `eligible` refuses `display: none`) and for
     /// baseline-aligned flex items (flexbox.rs
-    /// calculate_children_base_lines; `box_width_free` refuses them).
+    /// `calculate_children_base_lines`; `box_width_free` refuses them).
     pub(super) fn width_free_store(
         &mut self,
         id: NodeId,
@@ -104,7 +104,7 @@ impl BoxTree<'_> {
     /// Whether flex container `node`'s items follow the width it is
     /// offered: one grows into it, or they align by baseline, which
     /// Taffy lays them out for at every measure as well as every final
-    /// layout (flexbox.rs calculate_children_base_lines), so a measure
+    /// layout (flexbox.rs `calculate_children_base_lines`), so a measure
     /// at another width can leave them as a kept final answer did not.
     fn items_follow(&self, node: &LayoutBox) -> bool {
         let baseline = taffy::AlignItems::BASELINE;

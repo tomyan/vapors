@@ -134,7 +134,7 @@ fn a_box_is_width_free_only_while_its_subtree_is_within_the_walk_budget() {
 /// A flex box whose one item has a 10 px basis under its text: Taffy
 /// sizes it from the basis under a definite width and from the text's
 /// min-content under a max-content one (flexbox.rs,
-/// determine_container_main_size), inside a column that is asked both
+/// `determine_container_main_size`), inside a column that is asked both
 /// ways when its parent becomes a flex row.
 const BASIS: &str = "body { margin: 0 } .w.row { display: flex } \
     .c { display: flex; flex-direction: column; align-items: flex-start } \
