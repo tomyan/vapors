@@ -157,6 +157,10 @@ impl CacheTree for BoxTree<'_> {
             node.width_free_cache
                 .get_or_insert_default()
                 .store(&super::super::width_free::key(inputs), output.clone());
+        } else if inputs.run_mode == taffy::RunMode::PerformLayout {
+            // A final layout lays the children out again, so an older
+            // width-free final answer no longer matches them: drop it.
+            node.width_free_cache = None;
         }
         // The exact key as well, so an ask the width-free lookup refuses
         // (its rule failing since the store) is answered as without it.
