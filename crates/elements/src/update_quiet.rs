@@ -15,14 +15,25 @@
 //! `@media` reads and which marks nothing: a style it leaves stale is a
 //! gap older than this check (docs/plans/resize-keeps-styles.md).
 //!
+//! Release builds take a shortcut on such an update (`keep_quiet`):
+//! they keep the last paint and do only what the full update does on
+//! it beside building, laying out and painting nothing: the text
+//! cache's update and trim, the counts' reset and gauges, and what
+//! `update.rs` `shown` does. Debug builds run the full update instead,
+//! held to doing nothing by `check`, so a change made without a note
+//! fails in whichever test makes it; tests of the shortcut itself force
+//! it (`forcing_the_shortcut`) and compare it with the full update.
+//!
 //! A debug build holds every such update to that (`check`): a write
 //! that changes what an update shows without noting it fails there, in
 //! whichever test makes it. It compares the paint's revision and the
 //! update's counts, so work no count records (the text cache's aging,
 //! the a11y slots touched) is held only through the revision.
 
+#[cfg(debug_assertions)]
 use crate::UpdateCounts;
 use crate::document::Document;
+use crate::kept_hits::HitsChanged;
 use crate::painted::Painted;
 use crate::update::Viewport;
 
@@ -42,13 +53,69 @@ impl Document {
     /// Whether the next update owes work whatever was noted: nodes to
     /// check again (`listen` and `declare_events` mark them, and change
     /// only what is refused, so they note nothing), boxes marked, styles
-    /// dirty, or no boxes kept to build on.
+    /// dirty, no boxes kept to build on, or a sheet's refusal to report
+    /// (one refused by its hash adds nothing and notes nothing,
+    /// `Sheets::add_compiled`).
     fn owes_work(&self) -> bool {
         !self.checks.none_owed()
             || !self.boxes.marks.is_empty()
             || !self.dirty.is_empty()
             || !self.boxes.holds_boxes()
+            || !self.sheets.refused().is_empty()
     }
+
+    /// The quiet update's shortcut: `kept`, the last paint, kept whole
+    /// as the full update keeps it (`kept_paint.rs` `keep`), with the
+    /// text cache's update and trim and the counts' gauges as the full
+    /// update leaves them; `layout_calls` stays 0, as nothing is asked.
+    pub(super) fn keep_quiet(&mut self, mut kept: Painted, viewport: Viewport) -> &Painted {
+        // tessellations made outside this update are not its own
+        self.shapes.borrow_mut().cache.take_tessellated();
+        self.texts.begin(kept.shown_texts());
+        kept.hits_changed = HitsChanged::Known(Vec::new());
+        kept.frames_worked = 0;
+        let kept_styles = self.kept.as_ref().expect("a paint is kept with its styles");
+        self.counts.styles_live = kept_styles.styles.live();
+        let framing = kept.from.placement.framing.values();
+        self.counts.lanes_framed = framing.filter(|framed| framed.is_ok()).count();
+        #[cfg(test)]
+        self.boxes.last_laid_out.clear();
+        self.keep_runtime_shapes(&mut kept);
+        self.shown(kept, viewport);
+        self.painted.as_ref().expect("shown keeps the paint")
+    }
+}
+
+/// Whether a quiet update takes the shortcut: always in release builds;
+/// in debug builds, which check the full update instead, only where a
+/// test forces it.
+pub(super) fn takes_shortcut() -> bool {
+    cfg!(not(debug_assertions)) || forced()
+}
+
+#[cfg(test)]
+thread_local! {
+    static FORCED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+fn forced() -> bool {
+    FORCED.with(std::cell::Cell::get)
+}
+
+#[cfg(not(test))]
+fn forced() -> bool {
+    false
+}
+
+/// Runs `body` with every quiet update on this thread taking the
+/// shortcut, as release builds do.
+#[cfg(test)]
+pub(crate) fn forcing_the_shortcut<T>(body: impl FnOnce() -> T) -> T {
+    FORCED.with(|forced| forced.set(true));
+    let result = body();
+    FORCED.with(|forced| forced.set(false));
+    result
 }
 
 /// The counts an update that did nothing reports: the gauges of what is
@@ -56,6 +123,7 @@ impl Document {
 /// kept framed, `lanes_framed`), and the layout asks Taffy answers
 /// from its caches (`layout_calls` counts cache hits; `boxes_laid_out`,
 /// the boxes laid out, stays 0).
+#[cfg(debug_assertions)]
 fn as_quiet(counts: &UpdateCounts) -> UpdateCounts {
     UpdateCounts {
         styles_live: counts.styles_live,
@@ -70,6 +138,7 @@ fn as_quiet(counts: &UpdateCounts) -> UpdateCounts {
 /// Panics, showing this update's counts beside what a quiet update
 /// reports, unless an update that started quiet (`quiet` holds the
 /// paint's revision then) kept the last paint whole and did no work.
+#[cfg(debug_assertions)]
 pub(crate) fn check(quiet: Option<u64>, counts: &UpdateCounts, painted: &Painted) {
     let Some(revision) = quiet else { return };
     assert_eq!(
@@ -89,3 +158,7 @@ mod tests;
 #[cfg(test)]
 #[path = "update_quiet_owed_tests.rs"]
 mod owed_tests;
+
+#[cfg(test)]
+#[path = "update_quiet_shortcut_tests.rs"]
+mod shortcut_tests;

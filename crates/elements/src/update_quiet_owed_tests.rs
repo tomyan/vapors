@@ -65,6 +65,25 @@ fn a_page_showing_nothing_is_never_quiet() {
 }
 
 #[test]
+fn a_sheet_refused_by_its_hash_after_the_last_update_is_reported_by_the_next() {
+    // Given: a sheet whose text does not hash as it claims, which adds
+    // nothing and notes nothing
+    let (mut doc, _) = page();
+    let sheet = vapors_dom::CompiledSheet::for_tests_hashed("bad", ".row { color: red; }", 1);
+    doc.add_style(sheet);
+    assert!(!doc.changed_since_update(), "nothing noted");
+
+    // When
+    let quiet = doc.quiet(VIEWPORT);
+    let updated = super::forcing_the_shortcut(|| doc.update(VIEWPORT).is_ok());
+
+    // Then: not quiet, and the update refuses, as the full update does
+    assert_eq!(quiet, None);
+    assert!(!updated, "the refusal is reported");
+}
+
+#[test]
+#[cfg(debug_assertions)]
 #[should_panic(expected = "an update with nothing noted since the last did work")]
 fn a_debug_build_catches_a_change_made_without_a_note() {
     // Given: the thumbs' opacity, which paint reads, changed with no

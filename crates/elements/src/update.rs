@@ -60,13 +60,15 @@ impl Document {
     /// the styles layout reads.
     pub fn update(&mut self, viewport: Viewport) -> Result<&Painted, Vec<ElementError>> {
         // read before the last paint is taken: it needs one
-        #[cfg(debug_assertions)]
         let quiet = self.quiet(viewport);
         let mut last = self.painted.take();
         self.counts = crate::UpdateCounts::default();
         let refused = self.take_hit_refusals();
         if !refused.is_empty() {
             return Err(refused);
+        }
+        if quiet.is_some() && quiet::takes_shortcut() {
+            return Ok(self.keep_quiet(last.expect("a quiet update holds a paint"), viewport));
         }
         // tessellations made outside this update are not its own: an
         // acquire between updates, or the shape checks of an update that
@@ -207,8 +209,6 @@ impl Document {
 
 pub(crate) use crate::viewport_signals::environment_of as environment;
 
-// release builds do not check a quiet update (`update_quiet.rs`)
-#[cfg(debug_assertions)]
 #[path = "update_quiet.rs"]
 mod quiet;
 
