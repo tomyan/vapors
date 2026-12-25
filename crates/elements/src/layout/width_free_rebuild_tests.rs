@@ -5,7 +5,7 @@
 
 use vapors_dom::{Dom, NodeId};
 
-use super::width_free_page::{assert_as_fresh, at, div, laid_out, page};
+use super::width_free_page::{assert_as_fresh, at, div, holds_width_free, laid_out, page};
 use crate::document::Document;
 
 /// Auto-width blocks in a start-aligned flex column: each measured for
@@ -88,16 +88,20 @@ fn a_grandchild_swapped_for_one_reading_the_width_answers_as_fresh_after_a_narro
 
 #[test]
 fn a_block_whose_rebuilt_child_now_reads_the_width_is_laid_out_again_on_a_widening() {
-    // Given: two blocks, one in the other, stored width-free at 400 px
+    // Given: two blocks, one in the other, stored width-free at 400 px;
+    // a `.z` joins the inner one, which answers as before at every ask,
+    // so the outer one keeps its width-free answers
     let mut doc = page(NESTED, 400.0, &nested_page(2, "c", None));
-    // When: a `.z` joins the inner one, which answers as before at every
-    // ask, so the outer one keeps its width-free answers
     let inner = block(&doc, 2);
     div(&mut doc, inner, "z", None);
     doc.update(at(400.0)).expect("updates");
-    assert!(!laid_out(&doc, block(&doc, 1)), "the outer block kept");
-    // Then: on a widening only the rule, checked again, refuses them
+    let outer = block(&doc, 1);
+    assert!(!laid_out(&doc, outer), "the outer block kept");
+    assert!(holds_width_free(&doc, outer), "its width-free answers kept");
+    // When: the page widens, where only the rule, checked again,
+    // refuses them
     doc.update(at(600.0)).expect("updates");
+    // Then
     let fresh = nested_page(2, "c", Some("z"));
     assert_as_fresh(&doc, NESTED, 600.0, &fresh, "after the insert");
 }

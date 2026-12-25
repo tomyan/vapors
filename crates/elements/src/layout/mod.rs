@@ -75,6 +75,7 @@ mod reshaped;
 mod shared_style;
 mod slots;
 mod width_free;
+mod width_free_answers;
 pub(crate) use boxes::Source;
 mod text_cache;
 mod text_estimate;
@@ -270,6 +271,9 @@ mod width_free_boundary_tests;
 #[path = "width_free_tests.rs"]
 mod width_free_tests;
 
+#[cfg(test)]
+#[path = "width_free_answers_tests.rs"]
+mod width_free_answers_tests;
 #[cfg(test)]
 #[path = "width_free_edge_tests.rs"]
 mod width_free_edge_tests;

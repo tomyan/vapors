@@ -215,8 +215,8 @@ impl Lender<'_> {
         }
         boxes[at].cache = before.cache.clone();
         boxes[at]
-            .width_free_cache
-            .clone_from(&before.width_free_cache);
+            .width_free_answers
+            .clone_from(&before.width_free_answers);
         boxes[at].layout = before.layout;
         boxes[at].layout.location = (self.located)(at, &before.layout);
         boxes[at].asked.clone_from(&before.asked);

@@ -24,10 +24,10 @@ impl BoxTree<'_> {
         id: NodeId,
         inputs: &LayoutInput,
     ) -> Option<LayoutOutput> {
-        self.node(id).width_free_cache.as_ref()?;
+        self.node(id).width_free_answers.as_ref()?;
         let free = self.width_free(id)?;
         let node = self.node_mut(id);
-        let output = free.lookup(node.width_free_cache.as_deref_mut()?, inputs)?;
+        let output = free.lookup(node.width_free_answers.as_deref()?, inputs)?;
         node.width_free_hit = true;
         Some(output)
     }
@@ -37,9 +37,8 @@ impl BoxTree<'_> {
     /// children out again, so a final layout stored otherwise drops an
     /// older width-free final answer, which no longer matches them. A
     /// measure that lays out grandchildren does not drop it: Taffy does
-    /// so for a float or a hidden child (block.rs `perform_child_layout`;
-    /// floats are off, `eligible` refuses `display: none`) and for
-    /// baseline-aligned flex items (flexbox.rs
+    /// so only for a float (block.rs `perform_child_layout`; floats are
+    /// off) and for baseline-aligned flex items (flexbox.rs
     /// `calculate_children_base_lines`; `box_width_free` refuses them).
     pub(super) fn width_free_store(
         &mut self,
@@ -50,10 +49,10 @@ impl BoxTree<'_> {
         let free = self.width_free(id);
         let node = self.node_mut(id);
         if free.is_some_and(|free| free.unconstrained(inputs, output)) {
-            let cache = node.width_free_cache.get_or_insert_default();
-            cache.store(&width_free::key(inputs), output.clone());
+            let answers = node.width_free_answers.get_or_insert_default();
+            answers.store(&width_free::key(inputs), output);
         } else if inputs.run_mode == taffy::RunMode::PerformLayout {
-            node.width_free_cache = None;
+            node.width_free_answers = None;
         }
     }
 
@@ -92,26 +91,27 @@ impl BoxTree<'_> {
 
     /// Whether `node` alone may answer width-free: its style eligible,
     /// nothing hoisted to it, not a fixed text or baseline-row site, and
-    /// not a flex container whose items follow the width it is offered.
+    /// not a flex container whose items grow or align by baseline.
     fn box_width_free(&self, node: &LayoutBox) -> bool {
         node.width_free
             && node.hoisted.is_empty()
             && !node.fixed_text
             && !node.baseline_row_site
-            && !(node.style.display == taffy::Display::Flex && self.items_follow(node))
+            && !(node.style.display == taffy::Display::Flex
+                && self.items_grow_or_align_by_baseline(node))
     }
 
-    /// Whether flex container `node`'s items follow the width it is
-    /// offered: one grows into it, or they align by baseline, which
-    /// Taffy lays them out for at every measure as well as every final
-    /// layout (flexbox.rs `calculate_children_base_lines`), so a measure
-    /// at another width can leave them as a kept final answer did not.
-    fn items_follow(&self, node: &LayoutBox) -> bool {
+    /// Whether one of flex container `node`'s items grows into the width
+    /// it is offered, or they align by baseline: Taffy lays those out at
+    /// every measure as well as every final layout (flexbox.rs
+    /// `calculate_children_base_lines`), so a measure at another width
+    /// could leave them otherwise than a kept final answer did.
+    fn items_grow_or_align_by_baseline(&self, node: &LayoutBox) -> bool {
         let baseline = taffy::AlignItems::BASELINE;
-        let follows = |&child: &usize| {
+        let grows_or_aligns = |&child: &usize| {
             let style = &self.boxes[child].style;
             style.flex_grow != 0.0 || style.align_self == Some(baseline)
         };
-        node.style.align_items == baseline || node.children.iter().any(follows)
+        node.style.align_items == baseline || node.children.iter().any(grows_or_aligns)
     }
 }

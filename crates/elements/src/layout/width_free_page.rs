@@ -46,6 +46,12 @@ pub(super) fn laid_out(doc: &Document, node: NodeId) -> bool {
     doc.boxes.last_laid_out.contains(&slot)
 }
 
+/// Whether the box of `node` holds width-free answers.
+pub(super) fn holds_width_free(doc: &Document, node: NodeId) -> bool {
+    let layout_box = doc.boxes.element(node).expect("a box");
+    layout_box.width_free_answers.is_some()
+}
+
 /// Panics naming the first way `doc` differs from the same page built
 /// and laid out once at `width` without width-free answers
 /// (`width_free::without`), so a wrong answer the rule gives every time

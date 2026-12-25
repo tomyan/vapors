@@ -68,13 +68,14 @@ pub(crate) struct LayoutBox {
     /// Whether the box's style lets its answers be kept across a change
     /// of its parent's width (`width_free.rs` `eligible`).
     pub(crate) width_free: bool,
-    /// The answers stored under the width-free key, beside `cache`,
+    /// The answers stored under the width-free key (one final layout and
+    /// a few sizes, `width_free_answers.rs`), beside `cache`,
     /// which holds every answer under its exact key as without them
     /// (Taffy's cache keeps one final layout, so the two cannot share
     /// it): made when `tree_width_free.rs` stores the first, which only it
     /// decides, dropped with `cache` and copied with it. `isolated.rs`
     /// reads a replaced box's old answers from both.
-    pub(crate) width_free_cache: Option<Box<Cache>>,
+    pub(crate) width_free_answers: Option<Box<super::width_free_answers::WidthFreeAnswers>>,
     /// Whether the last cache probe was answered width-free: the input
     /// is then new since the cache was cleared, and `tree.rs` records it
     /// in `asked` as for a miss, so `isolated.rs` replays it.
@@ -101,7 +102,7 @@ impl LayoutBox {
             kept: false,
             fixed_text: false,
             width_free: false,
-            width_free_cache: None,
+            width_free_answers: None,
             width_free_hit: false,
             baseline_row_site: false,
             baseline_row_reused: false,
@@ -112,7 +113,7 @@ impl LayoutBox {
     /// Drops every answer the box holds, under exact and width-free keys.
     pub(crate) fn clear_answers(&mut self) {
         self.cache.clear();
-        self.width_free_cache = None;
+        self.width_free_answers = None;
     }
 
     /// The element of the box in `slot`, this box; none for a text box.

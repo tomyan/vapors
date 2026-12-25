@@ -12,14 +12,16 @@
 //! The style half of the proof is `eligible`, at box build; any style
 //! whose answer may read the parent's width is refused; `tree_width_free.rs`
 //! applies it to the box and every box below it. The entries sit in the
-//! box's `width_free_cache`, dropped with its exact answers
+//! box's `width_free_answers`, dropped with its exact answers
 //! (`LayoutBox::clear_answers`: a text, style or class change, a rebuilt
 //! box) and whenever a final layout is stored without them.
 
 use taffy::{
-    AvailableSpace, Cache, Display, FlexWrap, LayoutInput, LayoutOutput, Overflow, Position,
-    RunMode, Size, Style,
+    AvailableSpace, Display, FlexWrap, LayoutInput, LayoutOutput, Overflow, Position, RunMode,
+    Size, Style,
 };
+
+use super::width_free_answers::WidthFreeAnswers;
 
 /// Whether `style` cannot make a box's answer read its parent's width:
 /// no percentage or calc length, nothing anchored to the right or
@@ -127,11 +129,15 @@ impl Free {
         room(input).is_some_and(|room| output.size.width + self.margins < room)
     }
 
-    /// The answer `cache` holds for `input` under the width-free key, if
-    /// it fits.
-    pub(super) fn lookup(self, cache: &mut Cache, input: &LayoutInput) -> Option<LayoutOutput> {
+    /// The answer `answers` holds for `input` under the width-free key,
+    /// if it fits.
+    pub(super) fn lookup(
+        self,
+        answers: &WidthFreeAnswers,
+        input: &LayoutInput,
+    ) -> Option<LayoutOutput> {
         room(input)?;
-        cache
+        answers
             .get(&key(input))
             .filter(|output| self.fits(input, output))
     }

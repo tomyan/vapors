@@ -1,6 +1,7 @@
 //! The width-free cache key and its boundaries: which answers are
 //! stored under it and which asks read them back.
 
+use super::width_free_answers::WidthFreeAnswers;
 use super::width_free_page::FIX;
 
 /// A width-free rule for a box without margins at scale 1, and an
@@ -50,8 +51,8 @@ fn only_an_answer_that_left_more_than_the_fit_slack_of_its_room_is_stored_width_
 fn a_width_free_answer_is_read_back_only_while_it_is_narrower_than_the_room() {
     // Given: an answer 60 px wide stored width-free
     let (free, at_100) = rule_and_input(100.0);
-    let mut cache = taffy::Cache::new();
-    cache.store(&super::width_free::key(&at_100), answer(60.0));
+    let mut answers = WidthFreeAnswers::default();
+    answers.store(&super::width_free::key(&at_100), &answer(60.0));
     // When / Then
     for (room, read) in [
         (60.0, false),
@@ -62,7 +63,7 @@ fn a_width_free_answer_is_read_back_only_while_it_is_narrower_than_the_room() {
     ] {
         let (_, input) = rule_and_input(room);
         assert_eq!(
-            free.lookup(&mut cache, &input).is_some(),
+            free.lookup(&answers, &input).is_some(),
             read,
             "a 60 px answer in {room} px; {FIX}"
         );
@@ -87,14 +88,11 @@ fn a_max_content_answer_and_a_definite_one_are_read_back_only_by_their_own_kind_
     // or their bases (flexbox.rs determine_container_main_size)
     let (free, at_200) = rule_and_input(200.0);
     let max_content = at_max_content(at_200);
-    let mut cache = taffy::Cache::new();
-    cache.store(&super::width_free::key(&max_content), answer(35.0));
-    cache.store(&super::width_free::key(&at_200), answer(10.0));
+    let mut answers = WidthFreeAnswers::default();
+    answers.store(&super::width_free::key(&max_content), &answer(35.0));
+    answers.store(&super::width_free::key(&at_200), &answer(10.0));
     // When
-    let read = |input| {
-        free.lookup(&mut cache.clone(), &input)
-            .map(|o| o.size.width)
-    };
+    let read = |input| free.lookup(&answers, &input).map(|o| o.size.width);
     // Then
     assert_eq!(read(max_content), Some(35.0), "max-content ask; {FIX}");
     assert_eq!(read(at_200), Some(10.0), "definite ask; {FIX}");
