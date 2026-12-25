@@ -70,23 +70,26 @@ pub(crate) fn may_be_row(used: &crate::style::UsedMap, node: NodeId) -> bool {
     used.is_some_and(|used| super::row::root_in_form(&used.layout))
 }
 
-/// Whether `node` is hinted and its subtree admitted with one member or more.
-pub(crate) fn region_root(source: &Source<'_>, node: NodeId) -> bool {
+/// Whether `node` is hinted and its subtree admitted with one member or
+/// more; and then whether it is a row in the row program's form
+/// (`region_row_form.rs`), the roots whose answers are proven free of
+/// their parent's width (`boxes.rs` `add_element`).
+pub(crate) fn region_root(source: &Source<'_>, node: NodeId) -> Option<bool> {
     let hinted = source
         .arena
         .get(node, "region hint")
         .element()
         .is_some_and(|e| e.region_hint);
     if !hinted {
-        return false;
+        return None;
     }
     let mut scratch = BuildScratch::new();
     let why = match admitted(source, node, &mut scratch) {
-        Ok(members) if members > 0 => {
+        Ok((members, row)) if members > 0 => {
             source
                 .guard_built
                 .hold(node, std::mem::take(&mut scratch.boxes));
-            return true;
+            return Some(row);
         }
         Ok(_) => None,
         Err(refused) => Some(refused),
@@ -95,28 +98,26 @@ pub(crate) fn region_root(source: &Source<'_>, node: NodeId) -> bool {
     REFUSED.with(|refused| refused.borrow_mut().push((node, why)));
     #[cfg(not(test))]
     let _ = why;
-    false
+    None
 }
 
-/// [`admits`], held to the row form where only rows stand: by the
-/// root's style before its members are built, by their boxes after.
+/// [`admits`] and whether the root is a row in the form; held to the
+/// row form where only rows stand: by the root's style before its
+/// members are built, by their boxes after.
 fn admitted(
     source: &Source<'_>,
     root: NodeId,
     scratch: &mut BuildScratch,
-) -> Result<usize, Refused> {
-    if !rows_only() {
-        return admits(source, root, scratch);
-    }
-    if !may_be_row(source.used, root) {
+) -> Result<(usize, bool), Refused> {
+    if rows_only() && !may_be_row(source.used, root) {
         return Err(Refused::NotARow(root));
     }
     let members = admits(source, root, scratch)?;
-    if super::row::in_form(&scratch.boxes) {
-        Ok(members)
-    } else {
-        Err(Refused::NotARow(root))
+    let row = super::row::in_form(&scratch.boxes);
+    if rows_only() && !row {
+        return Err(Refused::NotARow(root));
     }
+    Ok((members, row))
 }
 
 /// How many members `root`'s subtree holds when it may be a region;

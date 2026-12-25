@@ -132,8 +132,16 @@ fn add_element(
     }
     let index = boxes.len();
     let field_text = push_element_box(source, node, boxes);
-    if regions && super::region::build::region_root(source, node) {
+    let root = regions.then(|| super::region::build::region_root(source, node));
+    if let Some(Some(row)) = root {
         boxes[index].region = true;
+        // The width-free walk (`tree_width_free.rs`) sees no member of a
+        // region, whose root is a leaf. A row in the form holds nothing
+        // that reads the root's parent's width (no growth, percentage,
+        // wrap or baseline alignment: `region_row_form.rs`), so its
+        // root's own style decides. No other form is proven so: its
+        // root keeps no width-free answer.
+        boxes[index].width_free &= row;
         return Some(index);
     }
     let mut run = Collector::new(style.text, style.visible);

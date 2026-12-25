@@ -191,3 +191,39 @@ fn a_page_resized_across_a_cells_edge_lays_out_as_with_regions_off_and_builds_no
         "a cell that stops fitting is asked again; {FIX}"
     );
 }
+
+#[test]
+fn a_freed_root_with_a_shape_and_no_record_loses_its_shape_round_after_round() {
+    // Given
+    let mut docs = pair(2, number_and_amount);
+    update_both(&mut docs, 600.0);
+
+    for round in 0..12 {
+        // When: a row is added and laid out; its cells' records are
+        // dropped, leaving each a shape with no record (as a root asked a
+        // size and never laid out has); the row is removed
+        for doc in &mut docs {
+            let body = doc.body();
+            let row = crate::layout::lane_page::element(doc, body, "row", None);
+            number_and_amount(doc, row, 2 + round);
+        }
+        update_both(&mut docs, 600.0);
+        for (at, doc) in docs.iter_mut().enumerate() {
+            let row = doc.children(doc.body())[2];
+            if at == 1 {
+                for cell in doc.children(row) {
+                    Rc::make_mut(&mut doc.boxes.regions).drop_record(cell);
+                }
+            }
+            doc.remove(row);
+        }
+        update_both(&mut docs, 600.0);
+
+        // Then
+        assert_eq!(
+            docs[1].boxes.region_rows.len(),
+            4,
+            "round {round}: a shape a standing root; {FIX}"
+        );
+    }
+}

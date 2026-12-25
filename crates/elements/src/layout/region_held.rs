@@ -272,7 +272,11 @@ impl KeptBoxes {
                 let built = built
                     .iter()
                     .filter_map(|&slot| placed.boxes[slot].element_in(0));
-                let kept = |root: &NodeId| self.regions.records.contains_key(root);
+                // a root with a row shape and no record (asked a size,
+                // never laid out) is checked too, so its shape goes
+                let kept = |root: &NodeId| {
+                    self.regions.records.contains_key(root) || self.region_rows.contains_key(root)
+                };
                 built.chain(freed.iter().copied()).filter(kept).collect()
             }
         };

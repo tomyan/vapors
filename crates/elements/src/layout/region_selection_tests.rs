@@ -187,3 +187,27 @@ fn a_change_of_an_item_that_makes_a_root_a_row_is_seen() {
     assert_eq!(standing(&on), [roots[0], roots[3]], "{FIX}");
     assert_as_off(&off, &on, FIX);
 }
+
+#[test]
+fn only_a_row_roots_box_may_keep_a_width_free_answer() {
+    // Given: every form the judge admits stands (this crate's tests' own
+    // selection); each root's own style is width-free
+    let (mut on, roots) = page(false);
+
+    // When
+    update(&mut on);
+
+    // Then: the row in the form may; the padded row, the card and the
+    // row with an edged item, whose members the walk does not see, may not
+    let width_free = |root: NodeId| {
+        let boxes = &on.boxes.placed.boxes;
+        let is_root = |b: &&crate::layout::LayoutBox| matches!(b.content, crate::layout::Content::Element(node) if node == root);
+        let own = boxes.iter().find(is_root).expect("the root's box");
+        (own.region, own.width_free)
+    };
+    assert_eq!(
+        roots.map(width_free),
+        [(true, true), (true, false), (true, false), (true, false)],
+        "{FIX}"
+    );
+}
