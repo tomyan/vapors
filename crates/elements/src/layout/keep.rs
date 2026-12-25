@@ -52,6 +52,13 @@ impl KeptBoxes {
         self.placed.slot_lists()
     }
 
+    /// Whether boxes are kept for the next update to build on: none when
+    /// nothing is shown (html `display: none`), and then every update
+    /// builds afresh (`rebuild.rs`).
+    pub(crate) fn holds_boxes(&self) -> bool {
+        !self.placed.boxes.is_empty()
+    }
+
     /// The slot `node`'s element box holds, if it has one.
     pub(crate) fn slot_of(&self, node: NodeId) -> Option<usize> {
         self.placed.slots.of(super::Key::Element(node))
