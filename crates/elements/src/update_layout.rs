@@ -72,7 +72,10 @@ impl Document {
                 "a region box with no standing record and no guard build is laid out with no evaluator \
                  (layout/keep.rs regions_possible); reproduce: cargo nextest run -p vapors-elements layout::region"
             );
-            self.boxes.region_counts = crate::layout::region::nested::NestedCounts::default();
+            if self.boxes.region_counted {
+                self.boxes.region_counts = crate::layout::region::nested::NestedCounts::default();
+                self.boxes.region_counted = false;
+            }
         }
         let kept = self.kept.as_ref().expect("styled keeps the styles");
         let texts = (&mut self.fonts, &mut self.texts);

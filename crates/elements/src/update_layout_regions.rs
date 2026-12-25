@@ -52,10 +52,9 @@ impl Document {
         );
         let placed = laid.as_ref().ok().map(|(placed, _)| placed);
         if lazy.is_made() {
-            let nested = lazy.into_made();
+            let nested = lazy.take_made();
             self.boxes.keep_laid(nested, placed, unseated);
         } else {
-            drop(lazy);
             self.boxes.keep_unasked(placed, unseated);
         }
         laid
@@ -127,6 +126,7 @@ impl KeptBoxes {
         nested.finish_copies();
         nested.finish_held();
         self.region_counts = nested.counts;
+        self.region_counted = true;
         self.region_rows = std::mem::take(&mut nested.rows);
         let laid = (
             std::mem::take(&mut nested.records),
@@ -142,7 +142,11 @@ impl KeptBoxes {
     /// the kept shapes were never taken, and only the records and shapes
     /// of roots whose boxes were built again or freed are dropped.
     fn keep_unasked(&mut self, placed: Option<&Placed>, unseated: &Unseated) {
-        self.region_counts = crate::layout::region::nested::NestedCounts::default();
+        if self.region_counted {
+            // the last layout's counts; already none after an unasked one
+            self.region_counts = crate::layout::region::nested::NestedCounts::default();
+            self.region_counted = false;
+        }
         let Some(placed) = placed else { return };
         if !unseated.is_none() {
             self.keep_regions(placed, Default::default(), &[], unseated);

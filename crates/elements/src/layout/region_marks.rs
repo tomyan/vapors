@@ -38,7 +38,7 @@ impl KeptBoxes {
     /// built, the guard is asked, and it is a candidate from then on.
     /// The caller keeps no kept layout for a root admitted by a build
     /// that follows `None` (`update_layout.rs` `rebuilt`).
-    #[inline(never)]
+    #[inline]
     pub(crate) fn mark_region_roots(
         &mut self,
         arena: &Arena,
@@ -51,6 +51,14 @@ impl KeptBoxes {
             // nothing to walk from (an update with nothing changed)
             return Some(NodeSet::default());
         }
+        Some(self.walk_marks_to_roots(arena, used))
+    }
+
+    /// The walk of `mark_region_roots`, out of line of the two exits
+    /// above, which every update with nothing marked takes (E674, lead
+    /// E683).
+    #[inline(never)]
+    fn walk_marks_to_roots(&mut self, arena: &Arena, used: &crate::style::UsedMap) -> NodeSet {
         #[cfg(test)]
         {
             self.region_mark_walks += 1;
@@ -80,7 +88,7 @@ impl KeptBoxes {
         for &root in &roots {
             self.marks.mark(root);
         }
-        Some(roots)
+        roots
     }
 }
 

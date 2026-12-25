@@ -44,12 +44,13 @@ impl<'s, F: FnOnce() -> NestedBoxes<'s>> Lazy<'s, F> {
         self.made.is_some()
     }
 
-    /// The evaluator layout used.
+    /// The evaluator layout used, taken out in place: with none made
+    /// nothing of the evaluator's size is moved (lead E683).
     ///
     /// # Panics
     /// When none was made (`is_made`).
-    pub(crate) fn into_made(self) -> NestedBoxes<'s> {
-        self.made.expect("asked only after `is_made`")
+    pub(crate) fn take_made(&mut self) -> NestedBoxes<'s> {
+        self.made.take().expect("asked only after `is_made`")
     }
 }
 
