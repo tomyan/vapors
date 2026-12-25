@@ -218,7 +218,7 @@ fn the_benchs_show_does_each_members_work_once_and_the_main_tree_loses_only_that
 }
 
 #[test]
-#[should_panic(expected = "member work")]
+#[should_panic(expected = "built at an ask or repeated")]
 fn the_show_guard_fails_when_a_repeat_with_no_copy_builds_its_members() {
     // Given: texts left out of the repeat key, so the shown rows' cells
     // repeat a kept row's though their strings differ, and record reuse,

@@ -63,8 +63,9 @@ const HIDE: [(usize, Work); 2] = [
 //   unchanged at 55.
 // These pins read only the main tree's counts, so they cannot fail on
 // member work. In vapors-elements, layout/region_bench_show_tests.rs
-// holds the member side on this template with these numbers and amounts
-// (not on this page: no keyed list, no dashboard, 48 rows): each of the
+// holds the member side on this template with these numbers and amounts,
+// the amounts without their thousands separator (not on this page: no
+// keyed list, no dashboard, 48 rows): each of the
 // three main-tree counts plus its member count equals the count with
 // regions off, no member is built at an ask (member_builds,
 // boxes_visited), and the asks and items sized (evaluations,

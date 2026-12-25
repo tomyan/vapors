@@ -43,6 +43,24 @@ impl Painted {
         }
     }
 
+    /// Whether `node` is a member, itself `visibility: visible`, of a
+    /// region standing at this paint. A painted root's part lists its
+    /// visible members; a root left unpainted has no part
+    /// (`paint_skip.rs`), and a member has no slot to be noted or freed
+    /// by, so its answer is read from the record, which goes with the
+    /// root's box.
+    pub(crate) fn member_visible(&self, node: NodeId) -> bool {
+        let regions = match &self.regions {
+            SharedRegions::None => return false,
+            SharedRegions::Taken => {
+                panic!("{node:?} read while this paint's regions are taken; {TAKEN}")
+            }
+            SharedRegions::Held(regions) => regions,
+        };
+        let member = regions.member_of(node);
+        member.is_some_and(|(_, record, index)| record.members[index].visible)
+    }
+
     /// The member's root, border box in the root's frame, and left and
     /// top border widths.
     fn member_place(&self, node: NodeId) -> Option<(NodeId, BoxRect, [f32; 2])> {

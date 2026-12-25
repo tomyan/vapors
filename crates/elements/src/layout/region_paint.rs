@@ -81,23 +81,6 @@ fn standing<'a>(
     (record, content)
 }
 
-/// Puts each member of the region rooted at `root`, left unpainted,
-/// among `visible` or takes it out, as painting the root's part would
-/// (`paint_skip.rs` `note_visible`).
-pub(crate) fn note_visible(
-    root: NodeId,
-    input: &PaintInput<'_>,
-    visible: &mut crate::node_map::NodeSet,
-) {
-    for member in &standing(root, input).0.members {
-        if input.used[&member.node].visible {
-            visible.insert(member.node);
-        } else {
-            visible.remove(&member.node);
-        }
-    }
-}
-
 /// Whether each run of the region rooted at `root` is plain text of a
 /// font size at most `size`: what `paint_skip_reach.rs` asks of a text
 /// box before leaving it unpainted.

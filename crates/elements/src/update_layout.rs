@@ -161,14 +161,14 @@ impl Document {
         // a region root evaluated afresh takes no kept layout: one a
         // mark is in or under, or, where the marks were not walked, any
         // this build admits.
-        // Relaxed proof: the `None` arm is defence with no known
-        // reachable case, and no test fails without it. The walk is
-        // skipped only while no hinted element built so far could be a
-        // row, so a root admitted then has a changed style and other
-        // children than its last box, and lending refuses it on both
-        // (`keep.rs` `lend_from`) before asking this. It is kept so that
-        // a change to lending does not hand such a root a block's layout;
-        // a test that reaches it would retire this note.
+        // Relaxed proof: the `None` arm is asked, but no case is known
+        // where its answer changes a layout, and no test fails without
+        // it. A root admitted after a skipped walk is a region box with
+        // no child boxes where its last box had at least one, and
+        // lending refuses a box whose children differ (`keep.rs`
+        // `lend_from`) whatever this answers. It is kept so that a
+        // change to lending does not hand such a root a block's layout;
+        // a test whose layout depends on it would retire this note.
         let afresh = |node| match &afresh {
             Some(roots) => roots.contains(&node),
             None => source.guard_built.holds(node),

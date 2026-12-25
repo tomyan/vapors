@@ -275,7 +275,7 @@ impl Painted {
     /// screen or not.
     #[must_use]
     pub fn is_visible(&self, node: NodeId) -> bool {
-        self.visible.contains(&node)
+        self.visible.contains(&node) || self.member_visible(node)
     }
 
     /// The cursor over `point`: the one of the element it hits, the

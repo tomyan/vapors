@@ -47,7 +47,8 @@ pub(crate) enum Refused {
     Outline(NodeId),
     /// A member casts a box shadow, ink past its border box.
     Shadow(NodeId),
-    /// A member has rounded corners, which hit testing shapes per box.
+    /// The root or a member has rounded corners, which hit testing
+    /// shapes per box.
     Rounded(NodeId),
     /// A member is positioned with `z-index: auto`: it paints and hits
     /// in the enclosing stacking context's layers, after content that
