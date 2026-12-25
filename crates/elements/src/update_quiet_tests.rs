@@ -1,7 +1,8 @@
 //! When an update has nothing to do (`update_quiet.rs`): each listed
 //! input the update reads makes the next one not quiet, the inputs it
 //! does not read leave it quiet, and a quiet update keeps the paint
-//! (the debug check in `update` holds it to doing no work). Work owed without a note: `update_quiet_owed_tests.rs`.
+//! (the debug check in `update` holds it to doing no work). Work owed
+//! without a note: `update_quiet_owed_tests.rs`.
 
 use vapors_dom::{Dom, NodeId};
 use vapors_text::FontSystem;
@@ -112,7 +113,7 @@ fn inputs() -> Vec<Input> {
 }
 
 #[test]
-fn each_listed_input_the_update_reads_makes_the_next_update_not_quiet() {
+fn each_listed_input_the_update_reads_is_noted_and_makes_the_next_update_not_quiet() {
     for (input, change) in inputs() {
         // Given
         let (mut doc, row) = page();
@@ -121,7 +122,9 @@ fn each_listed_input_the_update_reads_makes_the_next_update_not_quiet() {
         // When
         change(&mut doc, row);
 
-        // Then
+        // Then: noted, as most inputs also leave work owed, which alone
+        // would make the update not quiet
+        assert!(doc.changed_since_update(), "{input}: noted");
         assert_eq!(doc.quiet(VIEWPORT), None, "{input}");
     }
 }
@@ -162,6 +165,9 @@ fn inputs_the_update_does_not_read_leave_it_quiet() {
     doc.set_max_image_side(1);
     doc.set_thumb_opacity(1.0);
 
-    // Then
+    // Then: quiet, and the update, held by the debug check to doing
+    // nothing, keeps the paint
     assert_eq!(doc.quiet(VIEWPORT), Some(revision));
+    doc.update(VIEWPORT).expect("updates");
+    assert_eq!(doc.painted().expect("painted").revision(), revision);
 }

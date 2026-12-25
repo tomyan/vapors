@@ -1,5 +1,5 @@
 //! An update with nothing to do: nothing was noted since the last
-//! successful update (`Changes::since_update`, set by every write the
+//! successful update (`Changes::since_update`, set by the writes the
 //! next update reads, `update.rs` `note_change`), it is asked for the
 //! same viewport, and no work is owed (no node to check, box marked or
 //! style dirty, and boxes kept to build on). Such an update builds,
@@ -11,11 +11,15 @@
 //! registered later are checked against (`images.rs` `register`); the
 //! `scroll` and `resize` events owed, which `update_frame.rs` fires
 //! around the update from offsets and sizes the update leaves as they
-//! were.
+//! were. Nor does it read the primary input (`set_primary_input`), which
+//! `@media` reads and which marks nothing: a style it leaves stale is a
+//! gap older than this check (docs/plans/resize-keeps-styles.md).
 //!
-//! A debug build holds every such update to that (`check`):
-//! a write that changes what an update shows without noting it fails
-//! there, in whichever test makes it.
+//! A debug build holds every such update to that (`check`): a write
+//! that changes what an update shows without noting it fails there, in
+//! whichever test makes it. It compares the paint's revision and the
+//! update's counts, so work no count records (the text cache's aging,
+//! the a11y slots touched) is held only through the revision.
 
 use crate::UpdateCounts;
 use crate::document::Document;
