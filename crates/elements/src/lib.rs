@@ -111,6 +111,7 @@ mod kept_order_splice;
 mod kept_paint;
 mod kept_paint_check;
 mod kept_part;
+mod kept_region_shift;
 mod kept_scene_check;
 mod kept_shift;
 mod kept_shift_items;

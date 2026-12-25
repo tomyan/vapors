@@ -47,7 +47,7 @@ pub(crate) fn to_paint(
     for slot in shown {
         let clip = (order.clips.own(slot), order.clips.frame(slot));
         let from = BoxFrom::of((boxes, rects), clip, slot);
-        match read(slot, from, boxes, painted, scale) {
+        match read(slot, from, boxes, painted, (scale, input.regions)) {
             Read::Kept => painted.parts_visited_kept += 1,
             Read::Shifted(shift) => shifts.push(shift),
             Read::Again(from) if skips.skip(slot, &from, painted) => {}
@@ -60,7 +60,13 @@ pub(crate) fn to_paint(
 
 /// Whether slot `slot`'s kept part, if its box was kept, shows `from`,
 /// shifts to it, or is painted again.
-fn read(slot: usize, from: BoxFrom, boxes: &[LayoutBox], painted: &Painted, scale: f32) -> Read {
+fn read(
+    slot: usize,
+    from: BoxFrom,
+    boxes: &[LayoutBox],
+    painted: &Painted,
+    at: (f32, Option<&crate::layout::region::held::Regions>),
+) -> Read {
     let part = painted.kept_boxes.get(slot).and_then(Option::as_ref);
     let Some(part) = part.filter(|_| boxes[slot].kept) else {
         return Read::Again(from);
@@ -68,7 +74,7 @@ fn read(slot: usize, from: BoxFrom, boxes: &[LayoutBox], painted: &Painted, scal
     if part.from == from {
         return Read::Kept;
     }
-    match Shift::of_box(slot, part, &boxes[slot], from, scale) {
+    match Shift::of_box((slot, part), &boxes[slot], from, at) {
         Some(shift) => Read::Shifted(shift),
         None => Read::Again(from),
     }

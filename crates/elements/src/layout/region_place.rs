@@ -36,7 +36,7 @@ impl RegionRecord {
     /// Each member's border box, in tree order, rebuilt from the root's
     /// `root` by the additions today's placement makes: a parent's corner
     /// plus the member's location, so each equals today's rect exactly.
-    pub(super) fn rects(&self, root: BoxRect) -> Vec<BoxRect> {
+    pub(crate) fn rects(&self, root: BoxRect) -> Vec<BoxRect> {
         let mut rects: Vec<BoxRect> = Vec::with_capacity(self.members.len());
         for member in &self.members {
             let parent = member.parent.map_or(root, |at| rects[at]);

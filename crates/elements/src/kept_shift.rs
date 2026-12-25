@@ -22,7 +22,9 @@ use vapors_scene::{Item, Rect, Scene};
 
 use crate::clip::BoxClip;
 use crate::kept_box::{BoxFrom, KeptBox};
+use crate::kept_region_shift::Moved;
 use crate::kept_shift_items::{shifted_item, text_item, whole_item};
+use crate::layout::region::held::Regions;
 use crate::layout::{BoxRect, Content, LayoutBox};
 use crate::paint::snapped;
 use crate::painted::Painted;
@@ -36,6 +38,9 @@ pub(crate) struct Shift {
     delta: [f32; 2],
     /// The new clip in device pixels, as paint sets it on each item.
     clip: Option<vapors_scene::Clip>,
+    /// A region root's part: what its text and hits are made from
+    /// (`kept_region_shift.rs`).
+    region: Option<Moved>,
 }
 
 impl Shift {
@@ -43,18 +48,32 @@ impl Shift {
     /// none for a checked checkbox or a switch, whose mark or knob is
     /// placed from its box by a fraction of its size that `snaps_by`
     /// does not check.
+    ///
+    /// A region root's part holds its members' paint, which `regions`'
+    /// record of it places (`kept_region_shift.rs`).
     pub(crate) fn of_box(
-        slot: usize,
-        part: &KeptBox,
+        (slot, part): (usize, &KeptBox),
         layout_box: &LayoutBox,
         from: BoxFrom,
-        scale: f32,
+        (scale, regions): (f32, Option<&Regions>),
     ) -> Option<Self> {
         if layout_box.checked() == Some(true) || layout_box.switch() {
             return None;
         }
         let edges = |at| [at, crate::clip::content_box(layout_box, at)];
-        Self::of(slot, (part, &layout_box.content), from, (scale, edges))
+        let Content::Element(node) = layout_box.content else {
+            return Self::of(slot, (part, &layout_box.content), from, (scale, edges));
+        };
+        if !layout_box.region {
+            return Self::of(slot, (part, &layout_box.content), from, (scale, edges));
+        }
+        let regions = regions?;
+        let region = (regions.record(node)?, regions.content(node)?);
+        let mut shift = Self::of_frame(slot, part, from, (scale, edges))?;
+        let moved =
+            crate::kept_region_shift::moved(part, region, &shift.from, (shift.delta, scale));
+        shift.region = Some(moved?);
+        Some(shift)
     }
 
     /// The shift of `part`, slot `slot` holding `content`, to show
@@ -63,6 +82,19 @@ impl Shift {
     pub(crate) fn of(
         slot: usize,
         (part, content): (&KeptBox, &Content),
+        from: BoxFrom,
+        at: (f32, impl Fn(BoxRect) -> [BoxRect; 2]),
+    ) -> Option<Self> {
+        let shiftable = hits_shiftable(part, content) && items_shiftable(part, content);
+        Self::of_frame(slot, part, from, at).filter(|_| shiftable)
+    }
+
+    /// The shift of `part` to show `from`, when its box moved whole
+    /// device pixels under one square clip and kept its size, padding
+    /// and frame; what its items and hits are is the caller's to check.
+    fn of_frame(
+        slot: usize,
+        part: &KeptBox,
         from: BoxFrom,
         (scale, edges): (f32, impl Fn(BoxRect) -> [BoxRect; 2]),
     ) -> Option<Self> {
@@ -74,12 +106,10 @@ impl Shift {
         }
         let delta = whole_delta(part.from.rect, from.rect, scale)?;
         let (old, new) = (edges(part.from.rect), edges(from.rect));
-        let shiftable = snaps_by(old, new, delta, scale)
+        let shiftable = snaps_by(&old, &new, delta, scale)
             && part.from.padding == from.padding
             && part.from.frame == from.frame
             && part.own.positions_only_in_scene_and_hits()
-            && hits_shiftable(part, content)
-            && items_shiftable(part, content)
             && under_one_clip(part, square_device_clip(part.from.clip, scale));
         let clip = square_device_clip(from.clip, scale);
         shiftable.then_some(Self {
@@ -87,17 +117,22 @@ impl Shift {
             from,
             delta,
             clip,
+            region: None,
         })
     }
 
     /// Moves `kept`'s items and own hit, sets its clip, and notes what
     /// it now shows.
     pub(crate) fn apply_to(self, kept: &mut KeptBox, slabs: &Slabs, scale: f32) {
-        self.shift_scene(&mut kept.own.scene, slabs, scale);
+        let mut texts = self.region.iter().flat_map(|moved| &moved.texts).copied();
+        self.shift_scene(&mut kept.own.scene, slabs, scale, &mut texts);
         if let Some(outline) = kept.outline_mut() {
-            self.shift_scene(outline, slabs, scale);
+            self.shift_scene(outline, slabs, scale, &mut texts);
         }
-        if let Some((_, hit)) = kept.own.hits.first_mut() {
+        if let Some(moved) = &self.region {
+            let nodes = kept.own.hits.iter().map(|(node, _)| *node);
+            kept.own.hits = nodes.zip(moved.hits.iter().copied()).collect();
+        } else if let Some((_, hit)) = kept.own.hits.first_mut() {
             *hit = crate::clip::within(
                 self.from.clip.map(crate::clip::BoxClip::square_rect),
                 self.from.rect,
@@ -106,12 +141,22 @@ impl Shift {
         kept.from = self.from;
     }
 
-    /// Moves `scene`'s items and sets their clip.
-    fn shift_scene(&self, scene: &mut Scene, slabs: &Slabs, scale: f32) {
-        let rect = self.from.rect;
+    /// Moves `scene`'s items and sets their clip; a text item is made
+    /// from the next of `runs`, a region's runs' places, or from the
+    /// part's rect when it is a text box's.
+    fn shift_scene(
+        &self,
+        scene: &mut Scene,
+        slabs: &Slabs,
+        scale: f32,
+        runs: &mut impl Iterator<Item = BoxRect>,
+    ) {
         for item in scene.items_mut() {
             *item = match *item {
-                Item::Text { text, .. } => text_item(text, rect, slabs, scale),
+                Item::Text { text, .. } => {
+                    let rect = runs.next().unwrap_or(self.from.rect);
+                    text_item(text, rect, slabs, scale)
+                }
                 moved @ (Item::Shadow(_)
                 | Item::Quad(_)
                 | Item::Image { .. }
@@ -179,8 +224,8 @@ fn axis_delta(old: f32, new: f32, scale: f32) -> Option<f32> {
 /// Half-up rounding moves with a whole delta, but a float sum can
 /// round differently after a move, so a move whose edges round
 /// differently is painted again.
-fn snaps_by(old: [BoxRect; 2], new: [BoxRect; 2], delta: [f32; 2], scale: f32) -> bool {
-    old.iter().zip(&new).all(|(old, new)| {
+pub(crate) fn snaps_by(old: &[BoxRect], new: &[BoxRect], delta: [f32; 2], scale: f32) -> bool {
+    old.iter().zip(new).all(|(old, new)| {
         let old = snapped(*old, scale);
         let moved = Rect::new(
             old.left + delta[0],
