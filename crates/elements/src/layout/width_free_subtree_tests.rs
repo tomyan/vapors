@@ -1,6 +1,6 @@
 //! Width-free answers through a subtree: a box is width-free only when
 //! every box below it is, so no descendant can resolve a length against
-//! the space the box is offered, whatever lays it out (`tree_cache.rs`).
+//! the space the box is offered, whatever lays it out (`tree_width_free.rs`).
 
 use vapors_dom::{Dom, NodeId};
 
@@ -99,77 +99,6 @@ fn a_descendant_restyled_to_stop_reading_the_offered_width_answers_as_fresh() {
     assert_as_fresh(&doc, COLUMN, 200.0, &column_page("c"), "after the restyle");
 }
 
-/// Auto-width blocks in a start-aligned flex column: each measured for
-/// its content against the width it is offered. `.d` answers 50 px at
-/// 400 px, as `.c` does, and 40 px at 300.
-const NESTED: &str = "body { margin: 0 } .p { display: flex; flex-direction: column; align-items: flex-start } \
-    .c { width: 50px; height: 10px } .d { width: 10px; height: 10px; margin-left: 10% }";
-
-/// `.p` holding `levels` auto-width blocks, one in another, the
-/// innermost holding `.{inner}`.
-fn nested_page(levels: usize, inner: &'static str) -> impl Fn(&mut Document, NodeId) {
-    move |doc, body| {
-        let mut parent = div(doc, body, "p", None);
-        for _ in 0..levels {
-            parent = div(doc, parent, "b", None);
-        }
-        div(doc, parent, inner, None);
-    }
-}
-
-/// The innermost `.b`, its `.c` swapped for a `.d`.
-fn swap_inner(doc: &mut Document, levels: usize) {
-    let mut parent = doc.children(doc.body())[0];
-    for _ in 0..levels {
-        parent = doc.children(parent)[0];
-    }
-    let old = doc.children(parent)[0];
-    doc.remove(old);
-    div(doc, parent, "d", None);
-}
-
-/// A child swapped under a box is settled as resized (owners (0, 1, 0)
-/// observed), which clears the ancestors' caches, so neither test below
-/// reaches the replay of a width-free hit (`tree.rs` records it in
-/// `asked`) or the lookup's re-check of the rule (`tree_cache.rs`):
-/// both guard against a change that settles such a swap in isolation.
-#[test]
-fn a_child_swapped_after_a_kept_narrowing_answers_as_fresh() {
-    // Given: a block kept through a narrowing
-    let mut doc = page(NESTED, 400.0, &nested_page(1, "c"));
-    doc.update(at(300.0)).expect("updates");
-    // When: its child is swapped for one that answers the same only at 400 px
-    swap_inner(&mut doc, 1);
-    doc.update(at(300.0)).expect("updates");
-    // Then
-    assert_as_fresh(
-        &doc,
-        NESTED,
-        300.0,
-        &nested_page(1, "d"),
-        "rebuilt after a narrowing",
-    );
-}
-
-#[test]
-fn a_grandchild_swapped_for_one_reading_the_width_answers_as_fresh_after_a_narrowing() {
-    // Given: two blocks, one in the other, stored width-free at 400 px
-    let mut doc = page(NESTED, 400.0, &nested_page(2, "c"));
-    // When: the inner one's child is swapped for one answering the same
-    // at 400 px, which keeps the outer one's cache, then the page narrows
-    swap_inner(&mut doc, 2);
-    doc.update(at(400.0)).expect("updates");
-    doc.update(at(300.0)).expect("updates");
-    // Then
-    assert_as_fresh(
-        &doc,
-        NESTED,
-        300.0,
-        &nested_page(2, "d"),
-        "an ancestor after the swap",
-    );
-}
-
 /// An absolutely placed cell at a fixed left holding `parts` words.
 const PARTS: &str = "body { margin: 0 } .row { position: relative; height: 40px } \
     .cell { position: absolute; left: 24px; top: 0; display: flex; font-size: 10px }";
@@ -196,7 +125,7 @@ fn a_box_is_width_free_only_while_its_subtree_is_within_the_walk_budget() {
         assert_eq!(
             !laid_out(&doc, cell),
             kept,
-            "{parts} parts: kept {kept} expected (tree_cache.rs WALK_BUDGET)"
+            "{parts} parts: kept {kept} expected (tree_width_free.rs WALK_BUDGET)"
         );
         assert_as_fresh(&doc, PARTS, 500.0, &parts_page(parts), "parts");
     }

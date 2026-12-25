@@ -71,7 +71,7 @@ pub(crate) struct LayoutBox {
     /// The answers stored under the width-free key, beside `cache`,
     /// which holds every answer under its exact key as without them
     /// (Taffy's cache keeps one final layout, so the two cannot share
-    /// it): made when `tree_cache.rs` stores the first, which only it
+    /// it): made when `tree_width_free.rs` stores the first, which only it
     /// decides, dropped with `cache` and copied with it. `isolated.rs`
     /// reads a replaced box's old answers from both.
     pub(crate) width_free_cache: Option<Box<Cache>>,

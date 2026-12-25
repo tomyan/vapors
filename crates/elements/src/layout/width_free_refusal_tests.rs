@@ -67,6 +67,42 @@ fn a_box_its_parent_resizes_or_moves_on_a_narrowing_is_laid_out_again() {
     }
 }
 
+/// A row holding a flex box `.x` of two short texts `.s`, styled by
+/// `rule` after the base: laid out at 300 px, then at 200 px.
+fn items_narrowed(rule: &str) -> bool {
+    let css = format!(
+        "body {{ margin: 0 }} .row {{ display: flex; height: 40px }} \
+        .x {{ display: flex; font-size: 14px }} .big {{ font-size: 20px }} {rule}"
+    );
+    let build = |doc: &mut Document, body: NodeId| {
+        let row = div(doc, body, "row", None);
+        let x = div(doc, row, "x", None);
+        div(doc, x, "s", Some("Ada"));
+        div(doc, x, "s big", Some("Grace"));
+    };
+    let mut doc = page(&css, 300.0, &build);
+    doc.update(at(200.0)).expect("updates");
+    assert_as_fresh(&doc, &css, 200.0, &build, rule);
+    laid_out(&doc, doc.children(doc.children(doc.body())[0])[0])
+}
+
+#[test]
+fn a_flex_box_whose_items_align_by_baseline_is_laid_out_again_on_a_narrowing() {
+    // Given / When / Then: Taffy lays baseline-aligned items out at every
+    // measure (flexbox.rs calculate_children_base_lines), so
+    // `box_width_free` refuses their container; the plain row is the control
+    assert!(
+        !items_narrowed(""),
+        "a plain row of items was laid out again; {FIX}"
+    );
+    for rule in [
+        ".x { align-items: baseline }",
+        ".s { align-self: baseline }",
+    ] {
+        assert!(items_narrowed(rule), "kept under {rule}; {FIX}");
+    }
+}
+
 /// The fixed-left cell page of `width_free_tests.rs`.
 const CELL: &str = "body { margin: 0 } .row { position: relative; height: 40px } \
     .cell { position: absolute; left: 24px; top: 0; height: 40px; display: flex; align-items: center; font-size: 14px } \

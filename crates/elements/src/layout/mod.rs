@@ -277,6 +277,9 @@ mod width_free_edge_tests;
 #[path = "width_free_isolated_tests.rs"]
 mod width_free_isolated_tests;
 #[cfg(test)]
+#[path = "width_free_rebuild_tests.rs"]
+mod width_free_rebuild_tests;
+#[cfg(test)]
 #[path = "width_free_refusal_tests.rs"]
 mod width_free_refusal_tests;
 #[cfg(test)]

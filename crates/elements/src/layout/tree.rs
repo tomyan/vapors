@@ -258,3 +258,5 @@ pub(super) mod cache;
 mod containers;
 #[path = "tree_oof.rs"]
 mod oof;
+#[path = "tree_width_free.rs"]
+mod width_free;

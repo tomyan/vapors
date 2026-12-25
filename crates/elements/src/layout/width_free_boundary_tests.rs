@@ -99,3 +99,19 @@ fn a_max_content_answer_and_a_definite_one_are_read_back_only_by_their_own_kind_
     assert_eq!(read(max_content), Some(35.0), "max-content ask; {FIX}");
     assert_eq!(read(at_200), Some(10.0), "definite ask; {FIX}");
 }
+
+#[test]
+#[should_panic(expected = "a min-content or hidden ask has no width-free key")]
+fn a_min_content_ask_has_no_width_free_key() {
+    // Given: a min-content ask, which Taffy keys as a definite infinite width
+    let (_, at_200) = rule_and_input(200.0);
+    let min_content = taffy::LayoutInput {
+        available_space: taffy::Size {
+            width: taffy::AvailableSpace::MinContent,
+            ..at_200.available_space
+        },
+        ..at_200
+    };
+    // When / Then
+    let _ = super::width_free::key(&min_content);
+}

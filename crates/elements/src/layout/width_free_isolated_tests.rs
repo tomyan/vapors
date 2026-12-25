@@ -1,6 +1,6 @@
 //! A rebuilt box whose old answers are width-free is settled in
 //! isolation (`isolated.rs`): its old answer is read under the
-//! width-free key, as `tree_cache.rs` stored it.
+//! width-free key, as `tree_width_free.rs` stored it.
 
 use vapors_dom::{Dom, NodeId};
 

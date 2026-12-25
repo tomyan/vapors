@@ -10,7 +10,7 @@
 //! wrapped measures the whole space, and may grow on widening.
 //!
 //! The style half of the proof is `eligible`, at box build; any style
-//! whose answer may read the parent's width is refused; `tree_cache.rs`
+//! whose answer may read the parent's width is refused; `tree_width_free.rs`
 //! applies it to the box and every box below it. The entries sit in the
 //! box's `width_free_cache`, dropped with its exact answers
 //! (`LayoutBox::clear_answers`: a text, style or class change, a rebuilt
@@ -109,7 +109,9 @@ impl Free {
         let length = |v: taffy::LengthPercentageAuto| v.into_raw().value();
         Self {
             margins: length(style.margin.left) + length(style.margin.right),
-            // the text fit slack (measure.rs measured_width)
+            // the text fit slack (measure.rs measured_width), as
+            // defence: a text leaf within it measures the width offered
+            // exactly, which `unconstrained`'s `<` refuses already
             slack: 1.0 / (64.0 * scale),
         }
     }
@@ -154,7 +156,17 @@ fn room(input: &LayoutInput) -> Option<f32> {
 /// and from their content under max-content, flexbox.rs
 /// `determine_container_main_size`). An ask that is itself definite and
 /// infinite fits any answer, so it shares the key consistently.
+///
+/// # Panics
+///
+/// On an ask `room` refuses: Taffy keys a definite infinite width as it
+/// keys min-content (cache.rs `available_space_cache_key`), so a
+/// min-content ask would read definite answers.
 pub(super) fn key(input: &LayoutInput) -> LayoutInput {
+    assert!(
+        room(input).is_some(),
+        "width_free::key: a min-content or hidden ask has no width-free key; check room() first"
+    );
     let width = match input.available_space.width {
         AvailableSpace::Definite(_) => AvailableSpace::Definite(f32::INFINITY),
         kind => kind,
