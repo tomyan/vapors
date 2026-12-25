@@ -47,6 +47,10 @@ impl KeptBoxes {
         if self.regions.is_empty() && !self.region_candidates {
             return None;
         }
+        if self.marks.no_nodes() {
+            // nothing to walk from (an update with nothing changed)
+            return Some(NodeSet::default());
+        }
         #[cfg(test)]
         {
             self.region_mark_walks += 1;

@@ -88,6 +88,9 @@ pub(crate) mod build;
 #[path = "region_nested.rs"]
 pub(crate) mod nested;
 
+#[path = "region_lazy.rs"]
+pub(crate) mod lazy;
+
 #[path = "region_row.rs"]
 pub(crate) mod row;
 

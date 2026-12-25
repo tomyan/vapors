@@ -158,6 +158,11 @@ pub(crate) enum Unseated {
 }
 
 impl Unseated {
+    /// Whether no box was built or freed: no record can be unseated.
+    pub(crate) fn is_none(&self) -> bool {
+        matches!(self, Self::Only { built, freed } if built.is_empty() && freed.is_empty())
+    }
+
     /// What `built` could unseat.
     pub(crate) fn of(built: &crate::layout::Rebuilt) -> Self {
         if built.every {

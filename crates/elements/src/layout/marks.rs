@@ -50,6 +50,11 @@ impl Marks {
         !self.all && self.nodes.is_empty() && self.children.is_empty()
     }
 
+    /// Whether no node is marked, by either mark.
+    pub(crate) fn no_nodes(&self) -> bool {
+        self.nodes.is_empty() && self.children.is_empty()
+    }
+
     /// The marked nodes, either mark, freed and detached ones included.
     pub(crate) fn nodes(&self) -> impl Iterator<Item = NodeId> + '_ {
         self.nodes.iter().chain(&self.children).copied()

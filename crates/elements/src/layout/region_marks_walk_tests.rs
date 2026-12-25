@@ -100,9 +100,15 @@ fn a_root_is_admitted_when_a_style_change_first_makes_it_a_row() {
         doc.set_attribute(roots[1], "class", "row");
     });
 
-    // Then: it stands, at once
+    // Then: it stands, at once, laid out by the row program this update
+    // and not from its box's kept layout as a block
     let [(off, _), (on, roots)] = &pages;
     assert_eq!(standing(on), [roots[1]], "{FIX}");
+    assert_eq!(
+        (on.boxes.region_mark_walks, on.boxes.region_counts.programs),
+        (0, 1),
+        "{FIX}"
+    );
     assert_as_off(off, on, FIX);
 
     // When / Then: a text under it then changes

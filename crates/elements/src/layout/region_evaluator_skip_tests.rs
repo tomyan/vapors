@@ -1,12 +1,14 @@
-//! A layout makes a region evaluator only when a region could be laid
-//! out: one stands, or this update's box build admitted one (lead E677).
-//! Otherwise the boxes are laid out as with regions off.
+//! A layout makes a region evaluator only when a region root is asked or
+//! this update's box build admitted one (leads E677, E680): none on a
+//! page where no region stands, and none for an update that asks no
+//! standing root.
 
 use vapors_dom::Dom;
 
 use super::marks_walk_tests::{changed, pages, retext};
 use super::selection_tests::{FIX, standing, update};
 use crate::layout::region::build::production_selection;
+use crate::layout::region::nested::NestedCounts;
 use crate::layout::region::parity::assert_as_off;
 
 #[test]
@@ -47,7 +49,7 @@ fn an_update_that_admits_the_first_region_makes_an_evaluator() {
 }
 
 #[test]
-fn an_update_with_no_change_keeps_a_standing_region() {
+fn an_update_with_no_change_makes_no_evaluator_though_a_region_stands() {
     // Given: a row standing
     let _production = production_selection();
     let mut pages = pages(&[("card", "line"), ("row", "label")]);
@@ -57,10 +59,56 @@ fn an_update_with_no_change_keeps_a_standing_region() {
     changed(&mut pages, |_, _| {});
     changed(&mut pages, |_, _| {});
 
-    // Then: each made an evaluator, and the row stands
+    // Then: no root was asked, so none was made; the row stands with its
+    // shape, and the update reports no region work
     let [(off, _), (on, roots)] = &pages;
-    assert_eq!(on.boxes.region_evaluators, before + 2, "{FIX}");
+    assert_eq!(on.boxes.region_evaluators, before, "{FIX}");
     assert_eq!(standing(on), [roots[1]], "{FIX}");
+    assert_eq!(on.boxes.region_rows.len(), 1, "{FIX}");
+    assert_eq!(on.boxes.region_counts, NestedCounts::default(), "{FIX}");
+    assert_as_off(off, on, FIX);
+}
+
+#[test]
+fn edits_after_updates_with_no_change_are_laid_out_by_an_evaluator_made_then() {
+    // Given: a row standing, then an update with no change
+    let _production = production_selection();
+    let mut pages = pages(&[("card", "line"), ("row", "label")]);
+    changed(&mut pages, |_, _| {});
+    let before = pages[1].0.boxes.region_evaluators;
+
+    // When / Then: a text under the row changes: its root is built
+    // again, so the evaluator is made and sizes its items anew
+    changed(&mut pages, |doc, roots| retext(doc, roots[1], "changed"));
+    let [(off, _), (on, roots)] = &pages;
+    assert_eq!(on.boxes.region_evaluators, before + 1, "{FIX}");
+    assert_eq!(on.boxes.region_counts.row_items_sized, 2, "{FIX}");
+    assert_eq!(standing(on), [roots[1]], "{FIX}");
+    assert_as_off(off, on, FIX);
+
+    // When / Then: a text outside any region changes: no root is asked
+    changed(&mut pages, |doc, roots| {
+        retext(doc, roots[0], "a line, changed");
+    });
+    let [(off, _), (on, roots)] = &pages;
+    assert_eq!(on.boxes.region_evaluators, before + 1, "{FIX}");
+    assert_eq!(standing(on), [roots[1]], "{FIX}");
+    assert_as_off(off, on, FIX);
+
+    // When / Then: the row is removed: its record and shape go, counted,
+    // with no evaluator made
+    changed(&mut pages, |doc, roots| {
+        let row = roots.pop().expect("the row");
+        doc.remove(row);
+    });
+    let [(off, _), (on, _)] = &pages;
+    assert_eq!(on.boxes.region_evaluators, before + 1, "{FIX}");
+    assert_eq!(on.boxes.region_counts.members_forgotten, 4, "{FIX}");
+    assert_eq!(
+        (standing(on).len(), on.boxes.region_rows.len()),
+        (0, 0),
+        "{FIX}"
+    );
     assert_as_off(off, on, FIX);
 }
 
