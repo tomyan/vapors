@@ -32,6 +32,7 @@ pub(crate) fn members(root: NodeId, rect: BoxRect, input: &mut PaintInput<'_>, o
     let content = regions
         .content(root)
         .unwrap_or_else(|| panic!("root {root:?}: {FIX}"));
+    out.members += content.order.len();
     let rects = record.rects(rect);
     let parent_rect = |parent: Option<usize>| parent.map_or(rect, |at| rects[at]);
     for &entry in &content.order {

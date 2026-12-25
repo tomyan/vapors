@@ -88,6 +88,8 @@ pub struct Painted {
     pub(crate) kept_batches: std::cell::RefCell<Option<crate::kept_batches::KeptBatches>>,
     /// Boxes painted by this update, for `UpdateCounts`.
     pub(crate) boxes_drawn: usize,
+    /// Region members and runs drawn in their roots' parts.
+    pub(crate) members_drawn: usize,
     /// Boxes this update shifted in place (`kept_shift.rs`), for `UpdateCounts`.
     pub(crate) boxes_shifted: usize,
     /// This update's splice was followed by patching the drawing steps,
@@ -163,6 +165,7 @@ impl Painted {
             extents: crate::frame_extents::Extents::default(),
             kept_batches: std::cell::RefCell::new(None),
             boxes_drawn: 0,
+            members_drawn: 0,
             boxes_shifted: 0,
             splice_patched: false,
             parts_visited_kept: 0,

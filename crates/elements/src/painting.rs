@@ -27,4 +27,7 @@ pub(crate) struct Painting {
     /// fitted, in CSS px, when any is above 0: a point in a cut-off
     /// corner misses it, as Chromium hits a box by its rounded border box.
     pub(crate) own_radii: Option<(NodeId, [f32; 4])>,
+    /// The members and runs of a region painted in its root's part
+    /// (`layout/region_paint.rs`): boxes `boxes_drawn` does not count.
+    pub(crate) members: usize,
 }

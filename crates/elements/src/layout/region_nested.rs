@@ -82,6 +82,9 @@ pub(crate) struct NestedCounts {
     /// and no member box is asked for a layout, so none is in
     /// `UpdateCounts::layout_calls` (`region_nested_row.rs`).
     pub(crate) row_items_sized: usize,
+    /// The members and runs of the records dropped because their root's
+    /// box is no longer a region root's (`region_held.rs` `keep_regions`).
+    pub(crate) members_forgotten: usize,
 }
 
 /// Lays regions out with a nested box tree over a scratch build.

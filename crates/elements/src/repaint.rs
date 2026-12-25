@@ -82,6 +82,7 @@ impl<'a> Repaint<'a> {
             &mut self.scratch.scene,
         );
         paint_box(self.boxes, self.rects, slot, input, &mut self.scratch);
+        painted.members_drawn += take(&mut self.scratch.members);
         let own = Part::take(&mut self.scratch);
         clip_to(
             clip,

@@ -202,6 +202,10 @@ mod repeat_tests;
 mod evaluator_skip_tests;
 
 #[cfg(test)]
+#[path = "region_transfer_tests.rs"]
+mod transfer_tests;
+
+#[cfg(test)]
 #[path = "region_marks_walk_tests.rs"]
 mod marks_walk_tests;
 

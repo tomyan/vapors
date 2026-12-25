@@ -27,10 +27,14 @@ pub(crate) struct Regions {
     contents: NodeMap<RegionContent>,
 }
 
+#[cfg(test)]
+#[path = "region_held_alter.rs"]
+mod alter;
+
 impl Regions {
     /// Enters `root`'s record and content in place of any it had.
     fn enter(&mut self, root: NodeId, record: RegionRecord, content: RegionContent) {
-        self.forget(root);
+        let _replaced = self.forget(root);
         self.contents.insert(root, content);
         record.members.iter().for_each(|member| {
             self.roots.insert(member.node, root);
@@ -60,14 +64,17 @@ impl Regions {
 }
 
 impl Regions {
-    /// `root`'s members' entries removed.
-    fn forget(&mut self, root: NodeId) {
-        self.contents.remove(&root);
-        if let Some(record) = self.records.remove(&root) {
-            record.members.iter().for_each(|member| {
-                self.roots.remove(&member.node);
-            });
-        }
+    /// `root`'s members' entries removed; how many members and runs its
+    /// record and content held.
+    fn forget(&mut self, root: NodeId) -> usize {
+        let runs = self.contents.remove(&root).map_or(0, |c| c.runs.len());
+        let Some(record) = self.records.remove(&root) else {
+            return runs;
+        };
+        record.members.iter().for_each(|member| {
+            self.roots.remove(&member.node);
+        });
+        record.members.len() + runs
     }
 
     /// Whether no region stands.
@@ -98,41 +105,6 @@ impl Regions {
             panic!("member {node:?} is not in its root {root:?}'s record; {LOST}")
         });
         Some((root, record, index))
-    }
-
-    #[cfg(test)]
-    /// How many member -> root entries are held.
-    pub(crate) fn roots_held(&self) -> usize {
-        self.roots.len()
-    }
-
-    #[cfg(test)]
-    /// `root`'s record, to alter for the debug checks' tests.
-    pub(crate) fn record_mut(&mut self, root: NodeId) -> &mut RegionRecord {
-        self.records.get_mut(&root).expect("a record")
-    }
-
-    #[cfg(test)]
-    /// `root`'s record dropped with its entries, its box still a region
-    /// root's: a lost record, for the debug check's tests.
-    pub(crate) fn drop_record(&mut self, root: NodeId) {
-        self.forget(root);
-    }
-
-    #[cfg(test)]
-    /// The last member dropped from `root`'s record, with its entry: a
-    /// stale record, for the debug check's tests.
-    pub(crate) fn drop_last_member(&mut self, root: NodeId) {
-        let record = self.records.get_mut(&root).expect("a record");
-        let member = record.members.pop().expect("a member");
-        self.roots.remove(&member.node);
-    }
-
-    #[cfg(test)]
-    /// An entry naming `root` for `member`, which no record holds there:
-    /// a stray entry, for the debug check's tests.
-    pub(crate) fn add_stray_entry(&mut self, member: NodeId, root: NodeId) {
-        self.roots.insert(member, root);
     }
 
     /// `root`'s record, when a region stands there.
@@ -232,7 +204,7 @@ impl KeptBoxes {
         }
         let regions = std::rc::Rc::make_mut(&mut self.regions);
         for root in gone {
-            regions.forget(root);
+            self.region_counts.members_forgotten += regions.forget(root);
         }
         for (root, record) in laid {
             let content = contents.remove(&root).unwrap_or_else(|| {
