@@ -16,13 +16,27 @@ use crate::node_map::NodeSet;
 
 impl KeptBoxes {
     /// Marks the root of each region, standing or refused, a mark is
-    /// inside; the roots, whose kept layouts are not to be lent.
-    pub(crate) fn mark_region_roots(&mut self, arena: &Arena) -> NodeSet {
-        let roots: NodeSet = self
+    /// inside; the roots, whose kept layouts are not to be lent. Where
+    /// only rows stand (`region_build.rs` `rows_only`), a refused root
+    /// counts only if its own style could be a row's.
+    pub(crate) fn mark_region_roots(
+        &mut self,
+        arena: &Arena,
+        used: &crate::style::UsedMap,
+    ) -> NodeSet {
+        let mut roots: NodeSet = self
             .marks
             .nodes()
             .filter_map(|node| region_root(&self.regions, arena, node))
             .collect();
+        if super::region::build::rows_only() {
+            // a hinted element that neither stands nor could be a row is
+            // no root: a change under it is built as main builds it
+            let regions = &self.regions;
+            roots.retain(|root| {
+                regions.record(*root).is_some() || super::region::build::may_be_row(used, *root)
+            });
+        }
         for &root in &roots {
             self.marks.mark(root);
         }

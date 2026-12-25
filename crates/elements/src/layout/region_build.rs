@@ -28,6 +28,48 @@ pub(crate) fn take_refused() -> Vec<(NodeId, Option<Refused>)> {
     REFUSED.with(|refused| std::mem::take(&mut *refused.borrow_mut()))
 }
 
+/// Whether only roots in the row program's form stand as regions
+/// (`region_row.rs`): every build outside this crate's tests. A root of
+/// any other form is laid out as main lays it out, by ordinary boxes.
+///
+/// Relaxed in this crate's tests, which admit every form the judge
+/// admits unless a test asks for [`production_selection`]: the tests of
+/// the nested evaluator, records, paint and hits lay out regions of
+/// other forms (lead E664). It is retired when another form ships, or
+/// with the nested evaluator.
+pub(crate) fn rows_only() -> bool {
+    #[cfg(test)]
+    return ROWS_ONLY.get();
+    #[cfg(not(test))]
+    true
+}
+
+#[cfg(test)]
+thread_local! {
+    static ROWS_ONLY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Production's selection on this thread until the returned value drops.
+#[cfg(test)]
+pub(crate) fn production_selection() -> impl Drop {
+    struct Restore;
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            ROWS_ONLY.set(false);
+        }
+    }
+    ROWS_ONLY.set(true);
+    Restore
+}
+
+/// Whether `node`'s own used style could be a row's in the form: asked
+/// before any member box is built, so a hinted root of another form
+/// costs a style read.
+pub(crate) fn may_be_row(used: &crate::style::UsedMap, node: NodeId) -> bool {
+    let used = used.get(&node);
+    used.is_some_and(|used| super::row::root_in_form(&used.layout))
+}
+
 /// Whether `node` is hinted and its subtree admitted with one member or more.
 pub(crate) fn region_root(source: &Source<'_>, node: NodeId) -> bool {
     let hinted = source
@@ -39,7 +81,7 @@ pub(crate) fn region_root(source: &Source<'_>, node: NodeId) -> bool {
         return false;
     }
     let mut scratch = BuildScratch::new();
-    let why = match admits(source, node, &mut scratch) {
+    let why = match admitted(source, node, &mut scratch) {
         Ok(members) if members > 0 => {
             source
                 .guard_built
@@ -54,6 +96,27 @@ pub(crate) fn region_root(source: &Source<'_>, node: NodeId) -> bool {
     #[cfg(not(test))]
     let _ = why;
     false
+}
+
+/// [`admits`], held to the row form where only rows stand: by the
+/// root's style before its members are built, by their boxes after.
+fn admitted(
+    source: &Source<'_>,
+    root: NodeId,
+    scratch: &mut BuildScratch,
+) -> Result<usize, Refused> {
+    if !rows_only() {
+        return admits(source, root, scratch);
+    }
+    if !may_be_row(source.used, root) {
+        return Err(Refused::NotARow(root));
+    }
+    let members = admits(source, root, scratch)?;
+    if super::row::in_form(&scratch.boxes) {
+        Ok(members)
+    } else {
+        Err(Refused::NotARow(root))
+    }
 }
 
 /// How many members `root`'s subtree holds when it may be a region;

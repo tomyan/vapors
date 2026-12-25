@@ -104,6 +104,9 @@ pub(crate) enum Refused {
     Framed(NodeId),
     /// A member's used style or place is not known.
     Unresolved(NodeId),
+    /// The root is not a row in the row program's form
+    /// (`region_row_form.rs`): the only regions production lays out.
+    NotARow(NodeId),
 }
 
 #[cfg(test)]
@@ -244,6 +247,10 @@ mod snapshot_taken_tests;
 #[cfg(test)]
 #[path = "region_parity.rs"]
 pub(crate) mod parity;
+
+#[cfg(test)]
+#[path = "region_selection_tests.rs"]
+mod selection_tests;
 
 #[cfg(test)]
 #[path = "region_row_tests.rs"]

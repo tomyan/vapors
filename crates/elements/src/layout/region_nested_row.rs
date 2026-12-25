@@ -9,9 +9,9 @@ use vapors_dom::NodeId;
 use super::keep_part::TreeParts;
 use super::{NestedBoxes, RegionContent, RegionRecord};
 use crate::layout::layout_box::{Content, LayoutBox};
+use crate::layout::region::Member;
 use crate::layout::region::content::{Entry, RunRecord};
 use crate::layout::region::row::{Item, Shape};
-use crate::layout::region::Member;
 use crate::layout::region_eval::RegionShared;
 
 impl NestedBoxes<'_> {
@@ -27,8 +27,8 @@ impl NestedBoxes<'_> {
     ) -> Option<LayoutOutput> {
         let shape = self.rows.get(&root).filter(|_| self.programs)?;
         let answer = shape.answer(inputs).ok()?;
-        let moved = inputs.run_mode == RunMode::PerformLayout
-            && shape.recorded != Some(answer.output.size);
+        let moved =
+            inputs.run_mode == RunMode::PerformLayout && shape.recorded != Some(answer.output.size);
         if moved {
             return None;
         }
@@ -84,7 +84,8 @@ impl NestedBoxes<'_> {
         items: &[Item],
         boxes: &mut [LayoutBox],
     ) -> (RegionRecord, RegionContent) {
-        let (mut members, mut content) = (Vec::with_capacity(items.len()), RegionContent::default());
+        let (mut members, mut content) =
+            (Vec::with_capacity(items.len()), RegionContent::default());
         for (at, item) in items.iter().enumerate() {
             let Content::Element(node) = boxes[item.at].content else {
                 unreachable!("a row's item is an element's box (region_row.rs sized)");

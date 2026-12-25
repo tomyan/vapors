@@ -40,7 +40,10 @@ fn a_narrower_page_builds_no_member_box_and_leaves_the_records_standing() {
 
     // Then
     let counts = docs[1].boxes.region_counts;
-    assert!(counts.evaluations >= 6, "the cells are asked again: {counts:?}; {FIX}");
+    assert!(
+        counts.evaluations >= 6,
+        "the cells are asked again: {counts:?}; {FIX}"
+    );
     assert_eq!(
         (counts.unbuilt, counts.programs, counts.member_builds),
         (counts.evaluations, counts.evaluations, 0),

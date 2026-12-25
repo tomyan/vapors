@@ -89,14 +89,22 @@ fn members_after(
 /// The members a nested tree places at `width`.
 fn nested_tree_members(width: f32) -> Vec<Member> {
     let (mut doc, root) = centred();
-    members_after(&mut doc, root, false, |nested, lay_out| lay_out(nested, width)).0
+    members_after(&mut doc, root, false, |nested, lay_out| {
+        lay_out(nested, width)
+    })
+    .0
 }
 
 #[test]
 fn the_record_is_the_last_layout_runs_whatever_the_order_of_the_runs() {
     // Given: each order of a run at the standing record's width and one
     // at another, and the same width twice
-    for widths in [[200.0, 300.0], [300.0, 200.0], [300.0, 300.0], [200.0, 200.0]] {
+    for widths in [
+        [200.0, 300.0],
+        [300.0, 200.0],
+        [300.0, 300.0],
+        [200.0, 200.0],
+    ] {
         let (mut doc, root) = centred();
 
         // When

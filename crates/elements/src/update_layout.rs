@@ -151,7 +151,7 @@ impl Document {
             regions_on: self.regions_honoured(),
             guard_built: crate::layout::region::nested::GuardBuilt::default(),
         };
-        let afresh = self.boxes.mark_region_roots(&self.arena);
+        let afresh = self.boxes.mark_region_roots(&self.arena, &kept.used);
         let may_keep = |node| kept.may_keep_layout(node) && !afresh.contains(&node);
         let (boxes, built) = self.boxes.rebuild(&source, root, scale, &may_keep);
         {

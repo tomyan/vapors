@@ -10,14 +10,18 @@
 //! each program answer is compared with it (`region_fresh_check.rs`).
 
 use taffy::{
-    AlignContentKeyword, AlignItemsKeyword, AvailableSpace, Baselines, Display, FlexDirection,
-    FlexWrap, LayoutInput, LayoutOutput, OofPositioningArea, Point, Rect, RequestedAxis, RunMode,
-    Size, SizingMode, Style,
+    AlignContentKeyword, AlignItemsKeyword, AvailableSpace, Baselines, LayoutInput, LayoutOutput,
+    OofPositioningArea, Point, Rect, RequestedAxis, RunMode, Size, SizingMode,
 };
 
 use crate::layout::layout_box::{Content, LayoutBox};
 use crate::layout::measure::measure_text;
 use crate::layout::region_eval::RegionShared;
+
+#[path = "region_row_form.rs"]
+mod form;
+use form::{ItemForm, Row, item_form};
+pub(crate) use form::{in_form, root_in_form};
 
 /// The row program does not answer this ask of a root in its form: a
 /// min-content width, or items wider than the root, which Taffy shrinks.
@@ -122,61 +126,7 @@ fn sized_without_items(known: Size<Option<f32>>, axis: RequestedAxis) -> Option<
     }
 }
 
-/// What the form reads of the root's style.
-struct Row {
-    size: Size<Option<f32>>,
-    gap: f32,
-    stretch: bool,
-    cross: AlignItemsKeyword,
-    justify: AlignContentKeyword,
-}
-
 impl Row {
-    fn of(root: &LayoutBox) -> Option<Self> {
-        let style = &*root.style;
-        let plain = style.display == Display::Flex
-            && style.flex_direction == FlexDirection::Row
-            && style.flex_wrap == FlexWrap::NoWrap
-            && undecorated(style)
-            && root.hoisted.is_empty()
-            && !root.children.is_empty();
-        if !plain {
-            return None;
-        }
-        let cross = match style.align_items.keyword {
-            AlignItemsKeyword::Normal | AlignItemsKeyword::Stretch => AlignItemsKeyword::Stretch,
-            keyword @ (AlignItemsKeyword::Start
-            | AlignItemsKeyword::FlexStart
-            | AlignItemsKeyword::End
-            | AlignItemsKeyword::FlexEnd
-            | AlignItemsKeyword::Center) => keyword,
-            _ => return None,
-        };
-        let justify = match style.justify_content.keyword {
-            AlignContentKeyword::Normal
-            | AlignContentKeyword::Start
-            | AlignContentKeyword::FlexStart => AlignContentKeyword::Start,
-            AlignContentKeyword::End | AlignContentKeyword::FlexEnd => AlignContentKeyword::End,
-            AlignContentKeyword::Center => AlignContentKeyword::Center,
-            _ => return None,
-        };
-        let default: Style = Style::DEFAULT;
-        let safe = style.align_items.safety == default.align_items.safety
-            && style.justify_content.safety == default.justify_content.safety;
-        let gap = length(style.gap.width.into_raw())?;
-        let size = Size {
-            width: auto_or_length(style.size.width)?,
-            height: auto_or_length(style.size.height)?,
-        };
-        safe.then_some(Self {
-            size,
-            gap,
-            stretch: cross == AlignItemsKeyword::Stretch,
-            cross,
-            justify,
-        })
-    }
-
     /// The root's known size: what it is asked with, else its style's
     /// when the ask takes it (`styled_based_known_dimensions`).
     fn known(&self, inputs: &LayoutInput) -> Size<Option<f32>> {
@@ -200,10 +150,7 @@ impl Row {
         known: Size<Option<f32>>,
         inputs: &LayoutInput,
     ) -> Result<Answer, NotAsked> {
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "a row holds a handful of items"
-        )]
+        #[expect(clippy::cast_precision_loss, reason = "a row holds a handful of items")]
         let gaps = self.gap * (items.len() - 1) as f32;
         let content = gaps + items.iter().map(|item| item.main).sum::<f32>();
         let width = known.width.unwrap_or(content);
@@ -248,7 +195,9 @@ impl Row {
                 width: item.main,
                 height,
             };
-            let own = item.text.map_or(Size::ZERO, |(_, [width, height])| Size { width, height });
+            let own = item
+                .text
+                .map_or(Size::ZERO, |(_, [width, height])| Size { width, height });
             overflow = overflow.union(reach(Point { x, y }, item_size, own));
             placed.push(Item {
                 at: item.at,
@@ -261,8 +210,11 @@ impl Row {
         let first = &items[0];
         let top = placed[0].location[1];
         let baseline = top + first.baseline.unwrap_or(placed[0].size[1]);
-        let mut output =
-            LayoutOutput::from_sizes_and_baselines(size, overflow, Baselines::from_first(Some(baseline)));
+        let mut output = LayoutOutput::from_sizes_and_baselines(
+            size,
+            overflow,
+            Baselines::from_first(Some(baseline)),
+        );
         output.oof_positioning_area = Some(OofPositioningArea {
             size,
             offset: Point::ZERO,
@@ -314,41 +266,16 @@ fn reach(location: Point<f32>, size: Size<f32>, own: Size<f32>) -> Rect<f32> {
     }
 }
 
-/// The item in `boxes[at]` sized, when it is in the form: a box of a
-/// definite size with nothing in it, or an auto-sized block holding one
-/// text, sized by the text's max-content measure.
+/// The item in `boxes[at]` sized, when it is in the form: a text item
+/// by its text's max-content measure.
 fn sized(
     boxes: &[LayoutBox],
     at: usize,
     stretch: bool,
     shared: &mut RegionShared<'_>,
 ) -> Option<Sized> {
-    let own = &boxes[at];
-    let style = &*own.style;
-    let default: Style = Style::DEFAULT;
-    let plain = matches!(own.content, Content::Element(_))
-        && matches!(style.display, Display::Block | Display::Flex)
-        && undecorated(style)
-        && own.hoisted.is_empty()
-        && own.natural.is_none()
-        && own.extras.is_none()
-        && !own.fixed_text
-        && !own.baseline_row_site
-        && style.position == default.position
-        && style.inset == default.inset
-        && style.margin == default.margin
-        && style.flex_grow == 0.0
-        && style.flex_basis == default.flex_basis
-        && style.align_self.is_none();
-    if !plain {
-        return None;
-    }
-    let size = (
-        auto_or_length(style.size.width)?,
-        auto_or_length(style.size.height)?,
-    );
-    match (size, own.children.as_slice()) {
-        ((Some(main), Some(cross)), []) => Some(Sized {
+    match item_form(boxes, at)? {
+        ItemForm::Fixed { main, cross } => Some(Sized {
             at,
             main,
             cross,
@@ -356,7 +283,7 @@ fn sized(
             baseline: None,
             stretches: false,
         }),
-        ((None, None), &[text]) if style.display == Display::Block => {
+        ItemForm::Text(text) => {
             let Content::Text(run) = &boxes[text].content else {
                 return None;
             };
@@ -379,36 +306,5 @@ fn sized(
                 stretches: stretch,
             })
         }
-        _ => None,
     }
-}
-
-/// Whether `style` has no padding, border, limits, ratio, clip or
-/// containment, and sizes itself as the default does.
-fn undecorated(style: &Style) -> bool {
-    let default: Style = Style::DEFAULT;
-    style.padding == default.padding
-        && style.border == default.border
-        && style.min_size == default.min_size
-        && style.max_size == default.max_size
-        && style.aspect_ratio.is_none()
-        && style.overflow == default.overflow
-        && style.contain == default.contain
-        && style.direction == default.direction
-        && !style.item_is_table
-        && !style.item_is_replaced
-}
-
-/// `dimension` as `Some(None)` when auto, `Some(Some(px))` when a plain
-/// length, `None` for anything else (a percentage, a keyword, a calc).
-fn auto_or_length(dimension: taffy::Dimension) -> Option<Option<f32>> {
-    if dimension.is_auto() {
-        return Some(None);
-    }
-    length(dimension.into_raw()).map(Some)
-}
-
-/// `raw` in pixels when it is a plain length.
-fn length(raw: taffy::CompactLength) -> Option<f32> {
-    (raw.tag() == taffy::CompactLength::LENGTH_TAG).then(|| raw.value())
 }

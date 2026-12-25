@@ -38,7 +38,13 @@ const CSS: &str = "body { margin: 0 } .row { position: relative; height: 52px } 
 /// A hinted cell of class `class` under `row`, holding an item of class
 /// `item` for each of `texts`, and a 6 px `.dot` with no text for each
 /// empty one.
-pub(super) fn cell(doc: &mut Document, row: NodeId, class: &str, item: &str, texts: &[&str]) -> NodeId {
+pub(super) fn cell(
+    doc: &mut Document,
+    row: NodeId,
+    class: &str,
+    item: &str,
+    texts: &[&str],
+) -> NodeId {
     let cell = element(doc, row, &format!("cell {class}"), None);
     doc.arena
         .get_mut(cell, "hint")
@@ -71,8 +77,20 @@ pub(super) fn page(rows: usize, cells: impl Fn(&mut Document, NodeId, usize)) ->
 /// A number cell and an amount cell, their texts different in every row
 /// so that no root takes an alike root's record.
 pub(super) fn number_and_amount(doc: &mut Document, row: NodeId, at: usize) {
-    cell(doc, row, "number", "label", &[&format!("#{}", 1000 + at * 37)]);
-    cell(doc, row, "amount", "label", &[&format!("£{}.{:02}", at * 913 + 7, at % 100)]);
+    cell(
+        doc,
+        row,
+        "number",
+        "label",
+        &[&format!("#{}", 1000 + at * 37)],
+    );
+    cell(
+        doc,
+        row,
+        "amount",
+        "label",
+        &[&format!("£{}.{:02}", at * 913 + 7, at % 100)],
+    );
 }
 
 /// The page with regions off and on, updated at each of `widths`, the
@@ -118,7 +136,13 @@ fn rows_of_several_items_with_each_alignment_lay_out_as_with_regions_off() {
     // the top and stretched; a row centred along its main axis
     let (counts, records) = counts_as_off(3, &[600.0, 280.0], |doc, row, at| {
         let class = ["pair", "pair top", "pair stretch"][at];
-        cell(doc, row, class, "label", &["first", "", "second and longer"]);
+        cell(
+            doc,
+            row,
+            class,
+            "label",
+            &["first", "", "second and longer"],
+        );
         cell(doc, row, "centre", "label", &["in the middle"]);
     });
 
@@ -148,10 +172,15 @@ fn a_sized_item_with_no_text_is_placed_by_the_row_program() {
 #[test]
 fn a_row_narrower_than_its_text_is_left_to_the_nested_tree() {
     // Given / When: an 8 px cell, whose item Taffy shrinks
-    let (counts, records) =
-        counts_as_off(2, &[600.0], |doc, row, at| {
-            cell(doc, row, "tight", "label", &[&format!("too wide for the cell {at}")]);
-        });
+    let (counts, records) = counts_as_off(2, &[600.0], |doc, row, at| {
+        cell(
+            doc,
+            row,
+            "tight",
+            "label",
+            &[&format!("too wide for the cell {at}")],
+        );
+    });
 
     // Then
     assert_eq!(records, 2, "{FIX}");
@@ -163,7 +192,13 @@ fn a_row_narrower_than_its_text_is_left_to_the_nested_tree() {
 fn an_item_with_padding_is_left_to_the_nested_tree() {
     // Given / When
     let (counts, records) = counts_as_off(2, &[600.0], |doc, row, at| {
-        cell(doc, row, "number", "label padded", &[&format!("padded {at}")]);
+        cell(
+            doc,
+            row,
+            "number",
+            "label padded",
+            &[&format!("padded {at}")],
+        );
     });
 
     // Then
