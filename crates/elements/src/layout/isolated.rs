@@ -83,20 +83,21 @@ impl Before {
         }
     }
 
-    /// The old answer to `asked` stored under the width-free key, if it
-    /// fits: a width-free hit stores nothing under the exact key.
+    /// The old final layout for `asked` stored under the width-free key,
+    /// if it fits: a width-free hit stores nothing under the exact key.
+    /// None for a size query, whose old answer is the one `asked`
+    /// recorded (`Answer::of`), whatever either cache holds.
     fn width_free_answer(
         style: &Style,
         answers: Option<&WidthFreeAnswers>,
         asked: &super::asked::Asked,
     ) -> Option<Answer> {
+        if asked.input.run_mode != RunMode::PerformLayout {
+            return None;
+        }
         // the scale sets only the slack, which a store reads and a lookup does not
         let free = super::width_free::Free::of(style, 1.0);
-        let output = free.lookup(answers?, &asked.input)?;
-        match asked.input.run_mode {
-            RunMode::PerformLayout => Some(Answer::Layout(output)),
-            RunMode::ComputeSize | RunMode::PerformHiddenLayout => asked.answered.map(Answer::Size),
-        }
+        free.lookup(answers?, &asked.input).map(Answer::Layout)
     }
 }
 

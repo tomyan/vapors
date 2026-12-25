@@ -74,7 +74,8 @@ pub(crate) struct LayoutBox {
     /// which holds every answer under its exact key as without them
     /// (Taffy's cache keeps one final layout, so the two cannot share
     /// it): made when `tree_width_free.rs` stores the first, which only it
-    /// decides, dropped with `cache` and copied with it. `isolated.rs`
+    /// decides, dropped with `cache` and by a final layout stored
+    /// without them, and copied with `cache`. `isolated.rs`
     /// reads a replaced box's old answers from both.
     pub(crate) width_free_answers: Option<Box<WidthFreeAnswers>>,
     /// Whether the last cache probe was answered width-free: the input

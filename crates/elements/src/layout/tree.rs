@@ -69,7 +69,8 @@ impl BoxTree<'_> {
     }
 
     /// A box's layout for `inputs`, from its cache or laid out; a
-    /// miss notes how the box was asked (`LayoutBox::asked`).
+    /// miss, or a width-free hit, notes how the box was asked
+    /// (`LayoutBox::asked`).
     pub(super) fn lay_out(
         &mut self,
         id: NodeId,
