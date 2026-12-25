@@ -1,7 +1,7 @@
 //! Taffy's cache trait for the box tree, and the note of how each box
 //! was asked (`LayoutBox::asked`), which `isolated.rs` replays.
 
-use taffy::{Cache, CacheTree, LayoutInput, LayoutOutput, NodeId};
+use taffy::{CacheTree, LayoutInput, LayoutOutput, NodeId};
 
 use super::super::asked::Asked;
 use super::super::boxes::{Content, LayoutBox};
@@ -21,8 +21,7 @@ impl BoxTree<'_> {
             let layout_box = &mut self.boxes[slot];
             layout_box.baseline_row = None;
             layout_box.baseline_row_reused = false;
-            layout_box.cache.clear();
-            layout_box.width_free_cache = None;
+            layout_box.clear_answers();
             layout_box.hoisted.clear();
             layout_box.asked.clear();
             layout_box.asked_overflowed = false;
@@ -176,8 +175,7 @@ impl CacheTree for BoxTree<'_> {
         let node = self.node_mut(id);
         node.baseline_row = None;
         node.baseline_row_reused = false;
-        node.cache = Cache::new();
-        node.width_free_cache = None;
+        node.clear_answers();
         node.asked.clear();
         node.asked_overflowed = false;
     }

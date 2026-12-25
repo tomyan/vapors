@@ -99,7 +99,7 @@ fn a_box_answering_a_recorded_size_query_otherwise_has_the_record_disowned_and_c
     let mut texts = Texts::new();
     let (mut placed, _) = texts.lay_out(column_with_margins(Display::Flex), Vec::new());
     tamper(&mut placed);
-    placed.boxes[0].cache.clear();
+    placed.boxes[0].clear_answers();
 
     // When: the row answers as it did, which is not what it recorded
     let (mut placed, work) = texts.lay_out(placed, Vec::new());
@@ -156,9 +156,9 @@ fn a_box_asked_more_ways_than_it_records_is_not_compared_until_its_cache_is_clea
 
     // Then: not compared; a cleared cache records again
     assert_eq!(work.settled.uncompared, 1, "{:?}", work.settled);
-    placed.boxes[ROW].cache.clear();
+    placed.boxes[ROW].clear_answers();
     placed.boxes[ROW].asked_overflowed = false;
-    placed.boxes[0].cache.clear();
+    placed.boxes[0].clear_answers();
     let (placed, _) = texts.lay_out(placed, Vec::new());
     let ways = placed.boxes[ROW].asked.len();
     assert!((1..=ASKED_LIMIT).contains(&ways), "{ways} ways recorded");

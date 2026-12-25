@@ -139,7 +139,7 @@ pub(super) fn style_of<'a>(tree: &'a mut BoxTree<'_>, slot: usize) -> &'a mut ta
 fn place_again(tree: &mut BoxTree<'_>, slot: usize, direct: bool) -> Outcome {
     for at in 0..tree.boxes.len() {
         let node = &mut tree.boxes[at];
-        node.cache.clear();
+        node.clear_answers();
         (node.layout, node.asked) = (Layout::new(), Asks::default());
     }
     let id = NodeId::from(slot);

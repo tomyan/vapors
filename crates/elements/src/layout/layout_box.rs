@@ -109,6 +109,12 @@ impl LayoutBox {
         }
     }
 
+    /// Drops every answer the box holds, under exact and width-free keys.
+    pub(crate) fn clear_answers(&mut self) {
+        self.cache.clear();
+        self.width_free_cache = None;
+    }
+
     /// The element of the box in `slot`, this box; none for a text box.
     /// Panics on a vacant slot, which no walk from the root reaches.
     pub(crate) fn element_in(&self, slot: usize) -> Option<NodeId> {
