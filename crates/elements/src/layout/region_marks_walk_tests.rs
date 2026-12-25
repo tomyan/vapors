@@ -16,7 +16,7 @@ use crate::layout::region::parity::assert_as_off;
 
 /// A page of one hinted root for each of `roots` (its class, its items'
 /// class), each holding two items, with regions off and on, updated.
-fn pages(roots: &[(&str, &str)]) -> [(Document, Vec<NodeId>); 2] {
+pub(super) fn pages(roots: &[(&str, &str)]) -> [(Document, Vec<NodeId>); 2] {
     [true, false].map(|regions_off| {
         let mut doc = Document::new(FontSystem::bundle_only());
         doc.boxes.regions_off = regions_off;
@@ -31,7 +31,7 @@ fn pages(roots: &[(&str, &str)]) -> [(Document, Vec<NodeId>); 2] {
 }
 
 /// `change` made to both pages, each then updated.
-fn changed(
+pub(super) fn changed(
     pages: &mut [(Document, Vec<NodeId>); 2],
     change: impl Fn(&mut Document, &mut Vec<NodeId>),
 ) {
@@ -42,7 +42,7 @@ fn changed(
 }
 
 /// The first text of `root`'s first item set to `text`.
-fn retext(doc: &mut Document, root: NodeId, text: &str) {
+pub(super) fn retext(doc: &mut Document, root: NodeId, text: &str) {
     let item = doc.children(root)[0];
     let node = doc.children(item)[0];
     doc.set_text(node, text);

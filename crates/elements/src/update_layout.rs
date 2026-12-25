@@ -64,7 +64,15 @@ impl Document {
     ) -> LaidOutBoxes {
         let size = (viewport.width, viewport.height);
         if self.regions_honoured() {
-            return self.layout_boxes_as_regions(boxes, viewport, settling, unseated);
+            if self.boxes.regions_possible() {
+                return self.layout_boxes_as_regions(boxes, viewport, settling, unseated);
+            }
+            debug_assert!(
+                boxes.boxes.iter().all(|b| !b.region),
+                "a region box with no standing record and no guard build is laid out with no evaluator \
+                 (layout/keep.rs regions_possible); reproduce: cargo nextest run -p vapors-elements layout::region"
+            );
+            self.boxes.region_counts = crate::layout::region::nested::NestedCounts::default();
         }
         let kept = self.kept.as_ref().expect("styled keeps the styles");
         let texts = (&mut self.fonts, &mut self.texts);

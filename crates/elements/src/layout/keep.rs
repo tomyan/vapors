@@ -76,6 +76,10 @@ pub(crate) struct KeptBoxes {
     /// (`region_marks.rs`).
     #[cfg(test)]
     pub(crate) region_mark_walks: usize,
+    /// How many layouts made a region evaluator
+    /// (`update_layout_regions.rs`).
+    #[cfg(test)]
+    pub(crate) region_evaluators: usize,
     /// What the region evaluator did in the last update.
     pub(crate) region_counts: super::region::nested::NestedCounts,
     /// Every region root's fingerprint the same (test only): a forced

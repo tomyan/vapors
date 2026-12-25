@@ -15,6 +15,17 @@ use crate::arena::Arena;
 use crate::node_map::NodeSet;
 
 impl KeptBoxes {
+    /// Whether this update's layout could meet a region root: a record
+    /// stands (a root kept from an earlier update has one,
+    /// `assert_regions_recorded`), or this update's box build admitted a
+    /// root (its guard build, or its repeat's empty one, is held), or a
+    /// root asked only its size keeps a shape for `keep_regions` to drop.
+    /// When none, no box is a region's and the boxes are laid out with no
+    /// evaluator, as with regions off.
+    pub(crate) fn regions_possible(&self) -> bool {
+        !(self.regions.is_empty() && self.guard_built.is_empty() && self.region_rows.is_empty())
+    }
+
     /// Marks the root of each region, standing or refused, a mark is
     /// inside; the roots, whose kept layouts are not to be lent. Where
     /// only rows stand (`region_build.rs` `rows_only`), a refused root

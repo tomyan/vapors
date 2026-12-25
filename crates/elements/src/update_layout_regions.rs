@@ -16,6 +16,10 @@ impl Document {
         settling: Settling,
         unseated: &crate::layout::region::held::Unseated,
     ) -> LaidOutBoxes {
+        #[cfg(test)]
+        {
+            self.boxes.region_evaluators += 1;
+        }
         let text_marks = self.focused_text_marks(viewport.scale);
         let kept = self.kept.as_ref().expect("styled keeps the styles");
         let source = crate::layout::Source {

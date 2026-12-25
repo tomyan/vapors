@@ -198,6 +198,10 @@ pub(crate) mod repeat;
 mod repeat_tests;
 
 #[cfg(test)]
+#[path = "region_evaluator_skip_tests.rs"]
+mod evaluator_skip_tests;
+
+#[cfg(test)]
 #[path = "region_marks_walk_tests.rs"]
 mod marks_walk_tests;
 
