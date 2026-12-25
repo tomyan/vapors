@@ -254,6 +254,10 @@ mod row_tests;
 mod row_kept_tests;
 
 #[cfg(test)]
+#[path = "region_row_runs_tests.rs"]
+mod row_runs_tests;
+
+#[cfg(test)]
 #[path = "region_edits_tests.rs"]
 mod edits_tests;
 #[cfg(test)]

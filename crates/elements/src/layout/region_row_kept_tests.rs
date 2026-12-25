@@ -120,3 +120,36 @@ fn a_removed_rows_shapes_are_dropped() {
     // Then
     assert_eq!(docs[1].boxes.region_rows.len(), 4, "{FIX}");
 }
+
+#[test]
+fn one_update_answers_a_root_from_its_shape_and_a_new_root_by_a_copy() {
+    // Given: one row laid out, its roots' shapes kept
+    let same = |doc: &mut Document, row: NodeId, _: usize| {
+        cell(doc, row, "number", "label", &["#1000"]);
+        cell(doc, row, "amount", "label", &["£7.00"]);
+    };
+    let mut docs = pair(1, same);
+    update_both(&mut docs, 600.0);
+
+    // When: two more rows with the same cells are added and the page
+    // narrows (a root is looked up among those not asked since they were
+    // built, layout/alike.rs, so the third row's take the second's)
+    for doc in &mut docs {
+        for at in 1..3 {
+            let body = doc.body();
+            let row = crate::layout::lane_page::element(doc, body, "row", None);
+            same(doc, row, at);
+        }
+    }
+    update_both(&mut docs, 500.0);
+
+    // Then: the first row's roots are answered from their shapes while a
+    // new row's roots take the answers of the row before (the comparison
+    // with regions off, made by `update_both`, covers where each ends up)
+    let counts = docs[1].boxes.region_counts;
+    assert!(
+        counts.unbuilt >= 1 && counts.dropped_at_copy >= 1,
+        "{counts:?}; {FIX}"
+    );
+    assert_eq!(docs[1].boxes.regions.records().count(), 6, "{FIX}");
+}
