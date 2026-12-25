@@ -22,7 +22,7 @@ impl BoxTree<'_> {
             layout_box.baseline_row = None;
             layout_box.baseline_row_reused = false;
             layout_box.cache.clear();
-            layout_box.width_free_stored = false;
+            layout_box.width_free_cache = None;
             layout_box.hoisted.clear();
             layout_box.asked.clear();
             layout_box.asked_overflowed = false;
@@ -128,13 +128,17 @@ impl BoxTree<'_> {
 
 impl CacheTree for BoxTree<'_> {
     fn cache_get(&mut self, id: NodeId, inputs: &LayoutInput) -> Option<LayoutOutput> {
-        let stored = self.node(id).width_free_stored;
+        let stored = self.node(id).width_free_cache.is_some();
         // The rule again, as a second guard: a descendant restyled since
         // the store already clears this cache (`isolated.rs` Differs), so
         // no test fails without it.
         let free = stored.then(|| self.width_free(id)).flatten();
         let node = self.node_mut(id);
-        if let Some(output) = free.and_then(|free| free.lookup(&mut node.cache, inputs)) {
+        let width_free = node.width_free_cache.as_deref_mut();
+        let hit = free
+            .zip(width_free)
+            .and_then(|(free, cache)| free.lookup(cache, inputs));
+        if let Some(output) = hit {
             node.width_free_hit = true;
             return Some(output);
         }
@@ -150,11 +154,12 @@ impl CacheTree for BoxTree<'_> {
         let free = self.width_free(id);
         let node = self.node_mut(id);
         if free.is_some_and(|free| free.unconstrained(inputs, &output)) {
-            node.cache
-                .store(&super::super::width_free::key(inputs), output);
-            node.width_free_stored = true;
-            return;
+            node.width_free_cache
+                .get_or_insert_default()
+                .store(&super::super::width_free::key(inputs), output.clone());
         }
+        // The exact key as well, so an ask the width-free lookup refuses
+        // (its rule failing since the store) is answered as without it.
         let key = super::super::fixed_text::cache_key(
             node.fixed_text && node.hoisted.is_empty(),
             &node.style,
@@ -168,7 +173,7 @@ impl CacheTree for BoxTree<'_> {
         node.baseline_row = None;
         node.baseline_row_reused = false;
         node.cache = Cache::new();
-        node.width_free_stored = false;
+        node.width_free_cache = None;
         node.asked.clear();
         node.asked_overflowed = false;
     }

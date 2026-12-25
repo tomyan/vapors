@@ -64,9 +64,8 @@ pub(crate) struct Before {
     pub(crate) style: std::rc::Rc<Style>,
     pub(crate) natural: Option<[f32; 2]>,
     fixed_text: bool,
-    /// Whether its cache holds width-free answers, as `tree_cache.rs`
-    /// stored them (`LayoutBox::width_free_stored`).
-    width_free: bool,
+    /// Its width-free answers (`LayoutBox::width_free_cache`).
+    width_free_cache: Option<Box<Cache>>,
 }
 
 impl Before {
@@ -74,13 +73,29 @@ impl Before {
     pub(crate) fn of(old: LayoutBox) -> Self {
         Self {
             fixed_text: old.fixed_text && old.hoisted.is_empty(),
-            width_free: old.width_free_stored,
+            width_free_cache: old.width_free_cache,
             cache: old.cache,
             layout: old.layout,
             asked: old.asked,
             style: old.style,
             natural: old.natural,
         }
+    }
+
+    /// The old answer to `asked` stored under the width-free key, if it
+    /// fits: a width-free hit stores nothing under the exact key.
+    fn width_free_answer(
+        style: &Style,
+        cache: Option<&mut Cache>,
+        asked: &super::asked::Asked,
+    ) -> Option<Answer> {
+        // the scale sets only the slack, which a store reads and a lookup does not
+        let free = super::width_free::Free::of(style, 1.0);
+        let cache = cache?;
+        free.lookup(cache, &asked.input)?;
+        let mut cached = *asked;
+        cached.input = super::width_free::key(&asked.input);
+        Answer::of(&cached, cache)
     }
 }
 
@@ -172,12 +187,10 @@ impl BoxTree<'_> {
             let mut cached = *asked;
             cached.input =
                 super::fixed_text::cache_key(before.fixed_text, &before.style, &asked.input);
-            // the scale sets only the slack, which a store reads and a lookup does not
-            let free = super::width_free::Free::of(&before.style, 1.0);
-            if before.width_free && free.lookup(&mut before.cache, &asked.input).is_some() {
-                cached.input = super::width_free::key(&asked.input);
-            }
-            let Some(old) = Answer::of(&cached, &mut before.cache) else {
+            let width_free = before.width_free_cache.as_deref_mut();
+            let old = Answer::of(&cached, &mut before.cache)
+                .or_else(|| Before::width_free_answer(&before.style, width_free, asked));
+            let Some(old) = old else {
                 return Isolation::Unknown;
             };
             let new = self.ask(id, asked);

@@ -207,7 +207,7 @@ impl BoxTree<'_> {
     fn seed(&mut self, alike: &Alike, at: usize) {
         let source = &self.boxes[alike.theirs[at]];
         let (cache, layout) = (source.cache.clone(), source.layout);
-        let width_free_stored = source.width_free_stored;
+        let width_free_cache = source.width_free_cache.clone();
         let asked = source.asked.clone();
         let hoisted: Vec<usize> = source
             .hoisted
@@ -218,7 +218,7 @@ impl BoxTree<'_> {
         self.written.laid_out.push(slot);
         let target = &mut self.boxes[slot];
         (target.cache, target.layout) = (cache, layout);
-        target.width_free_stored = width_free_stored;
+        target.width_free_cache = width_free_cache;
         (target.asked, target.hoisted) = (asked, hoisted);
         if !target.children.is_empty() {
             self.written.hoisting.push(slot);
