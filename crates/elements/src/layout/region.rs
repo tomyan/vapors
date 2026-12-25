@@ -249,6 +249,10 @@ mod snapshot_taken_tests;
 pub(crate) mod parity;
 
 #[cfg(test)]
+#[path = "region_member_work_tests.rs"]
+mod member_work_tests;
+
+#[cfg(test)]
 #[path = "region_shift_tests.rs"]
 mod shift_tests;
 

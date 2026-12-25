@@ -62,6 +62,7 @@ impl NestedBoxes<'_> {
         let (mut boxes, parts) = held;
         if inputs.run_mode == RunMode::PerformLayout {
             let (record, content) = self.row_record(root, &answer.items, &mut boxes);
+            self.counts.row_members_recorded += record.members.len() + content.runs.len();
             self.records.insert(root.0, record);
             self.contents.insert(root.0, content);
             shape.recorded = Some(answer.output.size);

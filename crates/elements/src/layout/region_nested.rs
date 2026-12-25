@@ -65,6 +65,14 @@ pub(crate) struct NestedCounts {
     /// Asks it left to the nested tree: a row in its form, asked a way
     /// it does not answer.
     pub(crate) left_ask: usize,
+    /// Boxes of members and their texts the build guard built, taken
+    /// by this layout: built outside the main tree, so not in
+    /// `UpdateCounts::boxes_built` (`region_nested_keep.rs`).
+    pub(crate) guard_member_boxes: usize,
+    /// Members and runs the row program wrote into records: placed
+    /// there, not by the placement walk, so not in
+    /// `UpdateCounts::boxes_placed` (`region_nested_row.rs`).
+    pub(crate) row_members_recorded: usize,
 }
 
 /// Lays regions out with a nested box tree over a scratch build.

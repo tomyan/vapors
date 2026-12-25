@@ -146,6 +146,7 @@ impl NestedBoxes<'_> {
         for (root, boxes) in built {
             // its box was built again: what was read of the last is stale
             self.rows.remove(&root);
+            self.counts.guard_member_boxes += boxes.len() - 1;
             self.put(root, Held::Built(boxes));
         }
     }
