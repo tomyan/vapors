@@ -182,11 +182,59 @@ fn adjacent_removals_vacate_freed_boxes_during_a_shallow_rebuild() {
     }
     let counts = list.update();
 
-    // Then
+    // Then: the list rebuilt shallow, its box taken and the five rows'
+    // fifteen vacated
     assert_eq!(
         counts.children_edit_decline,
-        Some(vapors_elements::EditDecline::TextBeside)
+        Some(vapors_elements::EditDecline::TextBeside),
+        "the list was not rebuilt shallow; {RERUN}"
     );
-    assert_eq!((counts.boxes_taken, counts.boxes_vacated), (1, 15));
+    assert_eq!(
+        (counts.boxes_taken, counts.boxes_vacated),
+        (1, 15),
+        "(taken, vacated) are not the list's box and the rows' fifteen; {RERUN}"
+    );
     assert_matches_full(&list.doc, VIEW(), "five adjacent rows removed");
+}
+
+#[test]
+fn a_new_row_in_a_freed_rows_node_slot_is_built_fresh_during_a_shallow_rebuild() {
+    // Given
+    let list = list(20, ROWS);
+
+    // When: rows 9 and 10 removed (beside each other, so the edit is
+    // declined), then a new row made, whose element takes a freed row's
+    // arena slot at the next generation, put in their place
+    let (freed, new) = {
+        let mut doc = list.doc.borrow_mut();
+        doc.remove(list.rows[9]);
+        doc.remove(list.rows[10]);
+        let new = row(&mut doc, "new");
+        doc.insert_before(list.parent, new, Some(list.rows[11]));
+        ([list.rows[9], list.rows[10]], new)
+    };
+    let counts = list.update();
+
+    // Then: the list rebuilt shallow; the new row shares a freed row's
+    // index; the two rows' six boxes vacated
+    assert_eq!(
+        counts.children_edit_decline,
+        Some(vapors_elements::EditDecline::TextBeside),
+        "the list was not rebuilt shallow; {RERUN}"
+    );
+    assert!(
+        freed
+            .iter()
+            .any(|old| old.0 & 0xffff_ffff == new.0 & 0xffff_ffff && *old != new),
+        "the new row took no freed row's arena slot; {RERUN}"
+    );
+    assert_eq!(
+        counts.boxes_vacated, 6,
+        "the two rows' boxes were not vacated; {RERUN}"
+    );
+    assert_matches_full(
+        &list.doc,
+        VIEW(),
+        "a row replaced in its node slot, built shallow",
+    );
 }

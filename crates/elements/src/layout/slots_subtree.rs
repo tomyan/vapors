@@ -9,6 +9,7 @@ use vapors_dom::NodeId;
 use super::super::build_scratch::BuildScratch;
 use super::super::owners::KeptChildren;
 use super::{Key, LayoutBox, Placed, keys_into, misplaced};
+use crate::arena::Arena;
 
 /// The boxes taken out of the rebuilt subtrees, with their keys, by
 /// slot, and the slot each taken key held.
@@ -84,7 +85,7 @@ impl Placed {
     pub(crate) fn take_shallow(
         &mut self,
         slot: usize,
-        (kept, arena): (&KeptChildren, &crate::arena::Arena),
+        (kept, arena): (&KeptChildren, &Arena),
         taken: &mut Taken,
     ) {
         for child in self.take_box(slot, taken) {
