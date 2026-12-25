@@ -43,7 +43,10 @@ impl Document {
     pub(crate) fn quiet(&self, viewport: Viewport) -> Option<u64> {
         let painted = self.painted.as_ref()?;
         let changes = self.changes;
-        let still = !changes.since_update && changes.shown_for == Some(viewport);
+        let same_view = changes
+            .shown_for
+            .is_some_and(|shown| same_bits(shown, viewport));
+        let still = !changes.since_update && same_view;
         (still && !self.owes_work()).then(|| painted.revision())
     }
 
@@ -63,8 +66,8 @@ impl Document {
 
     /// The quiet update's shortcut: `kept`, the last paint, kept whole
     /// as the full update keeps it (`kept_paint.rs` `keep`), with the
-    /// text cache's update and trim and the counts' gauges as the full
-    /// update leaves them; `layout_calls` stays 0, as nothing is asked.
+    /// text cache's update and trim, the shared styles' sweep and the
+    /// counts' gauges as the full update leaves them; `layout_calls` stays 0, as nothing is asked.
     pub(super) fn keep_quiet(&mut self, mut kept: Painted, viewport: Viewport) -> &Painted {
         // tessellations made outside this update are not its own
         self.shapes.borrow_mut().cache.take_tessellated();
@@ -83,6 +86,13 @@ impl Document {
         self.shown(kept, viewport);
         self.painted.as_ref().expect("shown keeps the paint")
     }
+}
+
+/// Whether `a` and `b` are the same viewport bit for bit, as the restyle
+/// compares them (`restyle.rs` `Kept::stale_at`): 0.0 and -0.0 differ.
+fn same_bits(a: Viewport, b: Viewport) -> bool {
+    let bits = |v: Viewport| [v.width, v.height, v.scale].map(f32::to_bits);
+    bits(a) == bits(b)
 }
 
 /// Whether a quiet update takes the shortcut: always in release builds;
@@ -163,8 +173,10 @@ mod tests;
 #[path = "update_quiet_owed_tests.rs"]
 mod owed_tests;
 
-// release test builds take the shortcut on every quiet update, so the
-// twins' full update would too
+// Relaxed: release test builds take the shortcut on every quiet update,
+// so the twins' full update would too, and the twins run in debug test
+// builds only. A test-only switch that forces the full update in release
+// would retire this.
 #[cfg(all(test, debug_assertions))]
 #[path = "update_quiet_shortcut_tests.rs"]
 mod shortcut_tests;

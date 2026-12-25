@@ -171,3 +171,23 @@ fn inputs_the_update_does_not_read_leave_it_quiet() {
     doc.update(VIEWPORT).expect("updates");
     assert_eq!(doc.painted().expect("painted").revision(), revision);
 }
+
+#[test]
+fn a_viewport_differing_only_in_the_sign_of_a_zero_is_not_quiet() {
+    // Given: a page last updated 0 wide, which the restyle compares by
+    // bits (`Kept::stale_at`)
+    let (mut doc, _) = page();
+    let zero = Viewport {
+        width: 0.0,
+        ..VIEWPORT
+    };
+    doc.update(zero).expect("updates");
+
+    // When / Then
+    assert!(doc.quiet(zero).is_some(), "quiet at the same viewport");
+    let negative = Viewport {
+        width: -0.0,
+        ..VIEWPORT
+    };
+    assert_eq!(doc.quiet(negative), None);
+}
