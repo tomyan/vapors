@@ -74,6 +74,7 @@ pub(crate) fn may_be_row(used: &crate::style::UsedMap, node: NodeId) -> bool {
 /// more; and then whether it is a row in the row program's form
 /// (`region_row_form.rs`), the roots whose answers are proven free of
 /// their parent's width (`boxes.rs` `add_element`).
+#[inline]
 pub(crate) fn region_root(source: &Source<'_>, node: NodeId) -> Option<bool> {
     let hinted = source
         .arena
@@ -81,6 +82,20 @@ pub(crate) fn region_root(source: &Source<'_>, node: NodeId) -> Option<bool> {
         .element()
         .is_some_and(|e| e.region_hint);
     if !hinted {
+        return None;
+    }
+    hinted_root(source, node)
+}
+
+/// [`region_root`] for a hinted element.
+// Kept out of line: called from every box's ordinary path, which must
+// not grow by this region-only code (E674).
+#[inline(never)]
+fn hinted_root(source: &Source<'_>, node: NodeId) -> Option<bool> {
+    // before the repeat lookup, which hashes the subtree: a hinted root
+    // of another form costs a style read
+    if rows_only() && !may_be_row(source.used, node) {
+        refused(node, Some(Refused::NotARow(node)));
         return None;
     }
     if let Some(row) = super::repeat::repeated(source, node) {
@@ -101,11 +116,16 @@ pub(crate) fn region_root(source: &Source<'_>, node: NodeId) -> Option<bool> {
         Ok(_) => None,
         Err(refused) => Some(refused),
     };
+    refused(node, why);
+    None
+}
+
+/// Notes, for the tests, why `node` is no region root.
+fn refused(node: NodeId, why: Option<Refused>) {
     #[cfg(test)]
     REFUSED.with(|refused| refused.borrow_mut().push((node, why)));
     #[cfg(not(test))]
-    let _ = why;
-    None
+    let _ = (node, why);
 }
 
 /// Panics unless the guard, run in full on `root`, admits it with the

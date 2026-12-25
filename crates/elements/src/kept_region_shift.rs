@@ -28,6 +28,16 @@ pub(crate) struct Moved {
     pub(crate) hits: Vec<BoxRect>,
 }
 
+impl Moved {
+    /// Makes `kept`'s hits again at their new rects.
+    // Kept out of line of every shifted box's path (E674).
+    #[inline(never)]
+    pub(crate) fn set_hits(&self, kept: &mut KeptBox) {
+        let nodes = kept.own.hits.iter().map(|(node, _)| *node);
+        kept.own.hits = nodes.zip(self.hits.iter().copied()).collect();
+    }
+}
+
 /// A region at its root's old and new rects.
 struct Places<'a> {
     record: &'a RegionRecord,
@@ -39,6 +49,8 @@ struct Places<'a> {
 /// How `part`, the kept paint of the region `record` and `content`
 /// stand for, moves from what it shows to `to`; `None` when a shift by
 /// `delta` device pixels is not exactly a new paint.
+// Kept out of line of every shifted box's path (E674).
+#[inline(never)]
 pub(crate) fn moved(
     part: &KeptBox,
     (record, content): (&RegionRecord, &RegionContent),

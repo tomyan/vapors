@@ -8,6 +8,7 @@ use crate::layout::{Placed, Settling, lay_out};
 use crate::update::Viewport;
 
 impl Document {
+    #[inline(never)]
     pub(super) fn layout_boxes_as_regions(
         &mut self,
         boxes: Placed,

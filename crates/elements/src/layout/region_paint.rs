@@ -19,6 +19,9 @@ const FIX: &str = "a region root's box was painted with no standing record: keep
 /// Paints the members of the region rooted at `root`, painted at `rect`:
 /// each member's hit, cursor and decoration, and each run's text, in tree
 /// order.
+// Kept out of line: called from every box's ordinary path, which must
+// not grow by this region-only code (E674).
+#[inline(never)]
 pub(crate) fn members(root: NodeId, rect: BoxRect, input: &mut PaintInput<'_>, out: &mut Painting) {
     let regions = input
         .regions

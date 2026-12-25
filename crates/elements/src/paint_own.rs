@@ -20,11 +20,15 @@ pub(crate) fn paint_own(
     out: &mut Painting,
 ) {
     match &boxes[index].content {
-        Content::Element(node) if boxes[index].region => {
+        // one call of `paint_element`: with a second, in a region's own
+        // arm, it and the painters it calls were no longer inlined, 300
+        // instructions a painted box (E674, cg14)
+        Content::Element(node) => {
             paint_element(*node, rects[index], input, out);
-            crate::layout::region::paint::members(*node, rects[index], input, out);
+            if boxes[index].region {
+                crate::layout::region::paint::members(*node, rects[index], input, out);
+            }
         }
-        Content::Element(node) => paint_element(*node, rects[index], input, out),
         Content::Text(run) => paint_text(run, rects[index], input, out),
         Content::Vacant => unreachable!("a vacant slot is no box's child"),
     }

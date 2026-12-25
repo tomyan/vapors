@@ -75,6 +75,8 @@ impl BoxTree<'_> {
     }
 
     /// The region root in `id` laid out by the evaluator.
+    // Kept out of line of every box's layout dispatch (E674).
+    #[inline(never)]
     pub(super) fn region_layout(
         &mut self,
         id: NodeId,

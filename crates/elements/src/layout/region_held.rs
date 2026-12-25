@@ -70,7 +70,6 @@ impl Regions {
         }
     }
 
-    #[cfg(test)]
     /// Whether no region stands.
     pub(crate) fn is_empty(&self) -> bool {
         self.records.is_empty()

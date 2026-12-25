@@ -67,9 +67,24 @@ impl Shift {
         if !layout_box.region {
             return Self::of(slot, (part, &layout_box.content), from, (scale, edges));
         }
+        Self::of_region((slot, part), (layout_box, node), from, (scale, regions))
+    }
+
+    /// [`Shift::of_box`] for the region root `node`'s part.
+    // Kept out of line: `of_box` runs for every moved box, and must not
+    // grow by this region-only code (E674).
+    #[inline(never)]
+    fn of_region(
+        (slot, part): (usize, &KeptBox),
+        (layout_box, node): (&LayoutBox, vapors_dom::NodeId),
+        from: BoxFrom,
+        (scale, regions): (f32, Option<&Regions>),
+    ) -> Option<Self> {
         let regions = regions?;
         let region = (regions.record(node)?, regions.content(node)?);
-        let mut shift = Self::of_frame(slot, part, from, (scale, edges))?;
+        let edges = |at| [at, crate::clip::content_box(layout_box, at)];
+        // `moved` checks the part's items and hits against the record
+        let mut shift = Self::of_frame(slot, part, from, (scale, edges), || true)?;
         let moved =
             crate::kept_region_shift::moved(part, region, &shift.from, (shift.delta, scale));
         shift.region = Some(moved?);
@@ -85,18 +100,22 @@ impl Shift {
         from: BoxFrom,
         at: (f32, impl Fn(BoxRect) -> [BoxRect; 2]),
     ) -> Option<Self> {
-        let shiftable = hits_shiftable(part, content) && items_shiftable(part, content);
-        Self::of_frame(slot, part, from, at).filter(|_| shiftable)
+        // asked after the frame's cheaper checks, which refuse most
+        // boxes whose size changed: the items are walked only then
+        let contents = || hits_shiftable(part, content) && items_shiftable(part, content);
+        Self::of_frame(slot, part, from, at, contents)
     }
 
     /// The shift of `part` to show `from`, when its box moved whole
     /// device pixels under one square clip and kept its size, padding
-    /// and frame; what its items and hits are is the caller's to check.
+    /// and frame, and `contents` then says its items and hits can be
+    /// shifted.
     fn of_frame(
         slot: usize,
         part: &KeptBox,
         from: BoxFrom,
         (scale, edges): (f32, impl Fn(BoxRect) -> [BoxRect; 2]),
+        contents: impl FnOnce() -> bool,
     ) -> Option<Self> {
         // A part under a rounded clip is painted again, not shifted: its
         // clip's radii are its rounding box's, which a shift does not read.
@@ -110,6 +129,7 @@ impl Shift {
             && part.from.padding == from.padding
             && part.from.frame == from.frame
             && part.own.positions_only_in_scene_and_hits()
+            && contents()
             && under_one_clip(part, square_device_clip(part.from.clip, scale));
         let clip = square_device_clip(from.clip, scale);
         shiftable.then_some(Self {
@@ -130,8 +150,7 @@ impl Shift {
             self.shift_scene(outline, slabs, scale, &mut texts);
         }
         if let Some(moved) = &self.region {
-            let nodes = kept.own.hits.iter().map(|(node, _)| *node);
-            kept.own.hits = nodes.zip(moved.hits.iter().copied()).collect();
+            moved.set_hits(kept);
         } else if let Some((_, hit)) = kept.own.hits.first_mut() {
             *hit = crate::clip::within(
                 self.from.clip.map(crate::clip::BoxClip::square_rect),

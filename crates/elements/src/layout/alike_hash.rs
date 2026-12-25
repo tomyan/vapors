@@ -33,7 +33,7 @@ impl BoxTree<'_> {
         slots.clear();
         slots.push(top);
         let mut hasher = FxHasher::default();
-        let mut at = 0;
+        let (mut at, mut regions) = (0, false);
         while let Some(&slot) = slots.get(at) {
             if slots.len() + self.boxes[slot].children.len() > MOST_BOXES {
                 return None;
@@ -44,16 +44,29 @@ impl BoxTree<'_> {
             let node = &self.boxes[slot];
             hash_box(node, self.scale, measure, &mut hasher);
             slots.extend_from_slice(&node.children);
-            let region = match (node.region, &node.content) {
-                (true, &Content::Element(root)) => Some(root),
-                _ => None,
-            };
-            if let Some(root) = region {
-                self.region_lookup_hash(root).hash(&mut hasher);
-            }
+            regions |= node.region;
             at += 1;
         }
+        if regions {
+            self.hash_regions(slots, &mut hasher);
+        }
         Some(hasher.finish())
+    }
+
+    /// Adds each region root's lookup hash among `slots` to `hasher`.
+    // Apart from `subtree`'s loop, which every box hashed passes: with
+    // the evaluator's call in it the loop cost 13 instructions a box
+    // more on pages with no region (E674, cg14).
+    #[inline(never)]
+    fn hash_regions(&mut self, slots: &[usize], hasher: &mut FxHasher) {
+        for &slot in slots {
+            let node = &self.boxes[slot];
+            let root = match (node.region, &node.content) {
+                (true, &Content::Element(root)) => root,
+                _ => continue,
+            };
+            self.region_lookup_hash(root).hash(hasher);
+        }
     }
 }
 

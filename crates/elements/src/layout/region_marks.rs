@@ -19,23 +19,33 @@ impl KeptBoxes {
     /// inside; the roots, whose kept layouts are not to be lent. Where
     /// only rows stand (`region_build.rs` `rows_only`), a refused root
     /// counts only if its own style could be a row's.
+    #[inline(never)]
     pub(crate) fn mark_region_roots(
         &mut self,
         arena: &Arena,
         used: &crate::style::UsedMap,
     ) -> NodeSet {
-        let mut roots: NodeSet = self
-            .marks
-            .nodes()
-            .filter_map(|node| region_root(&self.regions, arena, node))
-            .collect();
-        if super::region::build::rows_only() {
-            // a hinted element that neither stands nor could be a row is
-            // no root: a change under it is built as main builds it
-            let regions = &self.regions;
-            roots.retain(|root| {
-                regions.record(*root).is_some() || super::region::build::may_be_row(used, *root)
-            });
+        // Where no region stands, no node is a member: the walk reads
+        // no member entry.
+        let standing = (!self.regions.is_empty()).then_some(&*self.regions);
+        let rows_only = super::region::build::rows_only();
+        // a hinted element that neither stands nor could be a row is no
+        // root: a change under it is built as main builds it
+        let counts = |root: NodeId| {
+            !rows_only
+                || standing.is_some_and(|regions| regions.record(root).is_some())
+                || super::region::build::may_be_row(used, root)
+        };
+        // marks under one root often come together: the root just
+        // seen is not looked up again, and a root is judged once
+        let (mut roots, mut last) = (NodeSet::default(), None);
+        for node in self.marks.nodes() {
+            let root = region_root(standing, arena, node);
+            if root.is_none() || root == last {
+                continue;
+            }
+            last = root;
+            roots.extend(root.filter(|root| !roots.contains(root) && counts(*root)));
         }
         for &root in &roots {
             self.marks.mark(root);
@@ -50,10 +60,10 @@ impl KeptBoxes {
 /// (the guard refused it last build) is a root too, so the guard is
 /// asked again (slice 7).
 /// The walk goes to the document root when `node` is in no region.
-fn region_root(regions: &Regions, arena: &Arena, node: NodeId) -> Option<NodeId> {
+fn region_root(standing: Option<&Regions>, arena: &Arena, node: NodeId) -> Option<NodeId> {
     let mut at = Some(node).filter(|&node| arena.contains(node));
     while let Some(node) = at {
-        if let Some(root) = regions.root_of(node) {
+        if let Some(root) = standing.and_then(|regions| regions.root_of(node)) {
             return Some(root);
         }
         let entry = arena.get(node, "region root");

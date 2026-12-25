@@ -261,7 +261,7 @@ impl RegionEval for NestedBoxes<'_> {
         let (boxes, mut parts) = keep_part::TreeParts::taken_back(tree);
         parts.lanes = lanes;
         if last {
-            self.counts.nested_lookups += parts.alike.lookups;
+            self.counts.nested_lookups += parts.alike.lookups as usize;
             self.counts.nested_lanes += parts.lane_counts.lanes;
             self.release(boxes);
         } else {

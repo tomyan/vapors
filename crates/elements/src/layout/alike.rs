@@ -91,16 +91,28 @@ pub(crate) struct Alike {
     /// (`alike_text.rs` `unbroken`).
     measures: FxHashMap<usize, Measure>,
     /// How many subtrees under a lane that frames by its count were
-    /// looked up this layout, up to past [`BULK_LOOKUPS`].
-    in_lists: usize,
+    /// looked up this layout, up to past [`BULK_LOOKUPS`] (it stops
+    /// counting at `u16::MAX`).
+    in_lists: u16,
     /// How many boxes were given what another holds.
     pub(super) copied: usize,
     /// How many subtrees were looked up.
-    pub(crate) lookups: usize,
+    pub(crate) lookups: u32,
     /// No lookups at all: a nested tree's, which holds one region's
     /// members, so a lookup there rarely finds anything (E606-R13).
     off: bool,
 }
+
+// `seed_alike` moves its `Alike` out of the tree and back on every box's
+// first ask. Up to 128 bytes that is copied in line; at 144, with
+// `lookups` and `off` added as words, each move was a `memcpy` call:
+// 63,003 more calls and 1.8M instructions on a first layout of 33,002
+// boxes (E674, Callgrind, ~/.cache/e559-arch/cg14). The narrow counts
+// above keep it at 128.
+const _: () = assert!(
+    std::mem::size_of::<Alike>() <= 128,
+    "layout/alike.rs: Alike is over 128 bytes, so seed_alike's move of it calls memcpy; narrow or move a field"
+);
 
 impl Alike {
     /// A nested tree's: it looks nothing up.
@@ -117,8 +129,8 @@ impl Alike {
     /// under a lane that frames by its count (`in_list`), past
     /// [`BULK_LOOKUPS`] such lookups.
     fn in_bulk(&mut self, in_list: bool) -> bool {
-        self.in_lists += usize::from(in_list);
-        in_list && self.in_lists > BULK_LOOKUPS
+        self.in_lists = self.in_lists.saturating_add(u16::from(in_list));
+        in_list && usize::from(self.in_lists) > BULK_LOOKUPS
     }
 }
 
