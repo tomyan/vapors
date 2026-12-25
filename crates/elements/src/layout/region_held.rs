@@ -248,6 +248,7 @@ impl KeptBoxes {
 
     /// Panics naming the first region box in `placed` with no standing
     /// record: a root whose layout was answered without its evaluator.
+    #[cfg(any(test, debug_assertions))]
     pub(crate) fn assert_regions_recorded(&self, placed: &Placed) {
         for layout_box in placed.boxes.iter().filter(|b| b.region) {
             let root = layout_box
