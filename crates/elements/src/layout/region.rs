@@ -212,6 +212,10 @@ mod transfer_tests;
 mod review_tests;
 
 #[cfg(test)]
+#[path = "region_bench_show_tests.rs"]
+mod bench_show_tests;
+
+#[cfg(test)]
 #[path = "region_marks_walk_tests.rs"]
 mod marks_walk_tests;
 

@@ -434,8 +434,10 @@ regions: their span and text (4 members a row) are held in the regions'
 records and are not main-tree boxes. The layer 1 pins of the show, of
 narrowing and of `search_vacate` moved with that; each pin's comment
 says which count moved, why, and which test in vapors-elements holds the
-member side (`layout/region_transfer_tests.rs`,
-`layout/region_member_asks_tests.rs`).
+member side (`layout/region_bench_show_tests.rs` on the order row's
+template, `layout/region_member_asks_tests.rs`). Those pins read only
+the main tree's counts and cannot fail on member work on the bench page
+itself.
 
 Instructions of the five updates, `vapors-microbench <orders> 15` built
 with `cargo build --profile judged -p vapors-perf --bin vapors-microbench`

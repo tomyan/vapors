@@ -19,10 +19,11 @@ const PINS: Pins = Pins {
 /// amount cell are members of those cells' regions, held in records and
 /// not as boxes, so there is no box of theirs to vacate. Their records
 /// are forgotten instead, 4 members a row, counted by the regions'
-/// `members_forgotten`; vacated plus forgotten equals the count with
-/// regions off, held in vapors-elements by
-/// `layout/region_transfer_tests.rs`
-/// (`rows_removed_together_forget_their_members_and_the_sum_is_regions_offs_vacated`).
+/// `members_forgotten`. This pin reads only the main tree's count; that
+/// vacated plus forgotten equals the count with regions off is held in
+/// vapors-elements, on this row's template and not on this page, by
+/// `layout/region_bench_show_tests.rs`
+/// (`rows_hidden_after_the_show_forget_each_member_once`).
 const BOXES_PER_ORDER: usize = 14;
 
 /// The dashboard of `rows` orders laid out, then `query` typed.

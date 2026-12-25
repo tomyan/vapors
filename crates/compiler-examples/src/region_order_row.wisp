@@ -1,9 +1,16 @@
 <script>
-// A copy of gui-bench-app's ui/order_row.wisp with literal data in place of
-// the dashboard's: its style and template are the bench's, held equal
-// by vapors-compiler's region_select_bench tests (E559 P2).
+// A copy of gui-bench-app's ui/order_row.wisp: its style and template are
+// the bench's, held equal by vapors-compiler's region_select_bench tests
+// (E559 P2). The number and amount are the dashboard's for order `index`
+// (docs/gui-bench/spec/dashboard.rs order, cents), without its thousands
+// separator, so rows of different orders hold different strings as the
+// bench's do; the rest is literal.
+#[prop]
+let index: usize = 0;
 let amount_at_end = false;
-let (number, name, initials, amount) = ("#1001".to_string(), "Ada Lovelace".to_string(), "AL".to_string(), "$12.00".to_string());
+let cents = (index as u64 * 7919) % 500_000 + 1_000;
+let (number, amount) = (format!("#{}", 10200 + index), format!("${}.{:02}", cents / 100, cents % 100));
+let (name, initials) = ("Ada Lovelace".to_string(), "AL".to_string());
 let fill_width = 60.0_f32;
 let (avatar_back, pill_back, pill_fore) = (vapors_dom::Rgba { r: 79, g: 70, b: 229, a: 255 }, vapors_dom::Rgba { r: 79, g: 70, b: 229, a: 255 }, vapors_dom::Rgba { r: 79, g: 70, b: 229, a: 255 });
 let label = "Paid".to_string();

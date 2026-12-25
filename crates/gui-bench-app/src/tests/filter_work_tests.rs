@@ -61,11 +61,14 @@ const HIDE: [(usize, Work); 2] = [
 // - boxes_painted 92 -> 72 (4 a row of the 5 rows painted): each root's
 //   part paints them, counted by members_drawn; scene_items_built is
 //   unchanged at 55.
-// For each of those three, the main tree's count plus the member count
-// equals the count with regions off, held in vapors-elements by
-// layout/region_transfer_tests.rs
-// (rows_added_build_place_and_paint_their_members_and_each_sum_is_regions_offs),
-// which fails on work added to either side.
+// These pins read only the main tree's counts, so they cannot fail on
+// member work. In vapors-elements, layout/region_bench_show_tests.rs
+// holds the member side on this template with these numbers and amounts
+// (not on this page: no keyed list, no dashboard, 48 rows): each of the
+// three main-tree counts plus its member count equals the count with
+// regions off, no member is built at an ask (member_builds,
+// boxes_visited), and the asks and items sized (evaluations,
+// row_items_sized) are 3 and 2 a row shown.
 // - layout_calls 1019 -> 955 and 1850 -> 1794, boxes_laid_out 567 -> 560
 //   and 969 -> 1031: no sum holds these. The members are not asked; each
 //   root is asked in their place and its one text item sized once
