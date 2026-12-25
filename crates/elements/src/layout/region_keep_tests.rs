@@ -72,15 +72,18 @@ fn order_rows_hold_each_root_until_its_final_layout() {
     // Given / When: 3 rows, c-number asked twice, c-amount once
     let counts = counted("orders", 3);
 
-    // Then
+    // Then: the first row's two roots are served by the guard's builds;
+    // the two rows after repeat them, hold no guard build
+    // (`region_repeat.rs`), and are built once each at their first ask
     assert_eq!(counts.evaluations, 9, "{FIX}");
     assert_eq!(
-        counts.member_builds, 0,
-        "the evaluator built members again; {FIX}"
+        (counts.repeats, counts.member_builds),
+        (4, 4),
+        "a root's members are built once: {counts:?}; {FIX}"
     );
-    assert_eq!(counts.guard_builds_used, 6, "{FIX}");
+    assert_eq!(counts.guard_builds_used, 2, "{FIX}");
     assert_eq!(
-        counts.held_roots_peak, 6,
+        counts.held_roots_peak, 2,
         "every guard build held at the layout's start; {FIX}"
     );
     assert!(counts.held_bytes_peak > 0, "{FIX}");
@@ -127,15 +130,18 @@ fn a_card_measured_wider_than_it_is_laid_out_lays_out_as_with_regions_off() {
 }
 
 #[test]
-fn a_copied_card_drops_its_guard_build_when_its_copy_is_noted() {
-    // Given / When: the second card takes the first's record (reuse on)
+fn a_copied_card_that_repeats_the_first_holds_no_guard_build_to_drop() {
+    // Given / When: the second card repeats the first (`region_repeat.rs`)
+    // and takes its record (reuse on)
     let (off, on) = (shrunk_cards(false, 2), shrunk_cards(true, 2));
 
-    // Then
+    // Then: a copied root that is no repeat drops its build when its
+    // copy is noted (`region_repeat_tests.rs`, the root with another
+    // attribute)
     assert_as_off(&off, &on, FIX);
     let counts = on.boxes.region_counts;
     assert_eq!(counts.copies, 1, "{FIX}");
-    assert_eq!(counts.dropped_at_copy, 1, "{FIX}");
+    assert_eq!((counts.repeats, counts.dropped_at_copy), (1, 0), "{FIX}");
     assert_eq!(
         counts.kept_dropped_unasked, 0,
         "dropped when copied, not at the end; {FIX}"

@@ -80,7 +80,7 @@ fn rows_evaluated_build_their_members_for_the_guard_and_record_them_by_the_row_p
 }
 
 #[test]
-fn rows_copied_build_their_members_for_the_guard_and_record_none() {
+fn rows_copied_build_no_member_after_the_first_row_and_record_none() {
     // Given / When: 6 rows of the same cells: later rows take the
     // answers of an earlier one
     let same = |doc: &mut Document, row: NodeId, _: usize| number_and_amount(doc, row, 0);
@@ -93,16 +93,24 @@ fn rows_copied_build_their_members_for_the_guard_and_record_none() {
         on.boxes.region_counts,
     );
 
-    // Then: the raw difference is the same, and every member box is
-    // still built for the guard; a copied root's are then dropped
-    // unused, and its record is a copy, not written by the row program
+    // Then: the raw difference is the same; the guard builds the first
+    // row's members only, the rows after repeat it (`region_repeat.rs`)
+    // and their members are not built at all; a copied root's record is
+    // a copy, not written by the row program
     assert_eq!(raw_off.boxes_built - raw_on.boxes_built, members, "{FIX}");
-    assert_eq!(counts.guard_member_boxes, members, "{counts:?}; {FIX}");
+    assert_eq!(
+        (
+            counts.guard_member_boxes,
+            counts.repeats,
+            counts.member_builds
+        ),
+        (4, 10, 0),
+        "{counts:?}; {FIX}"
+    );
     assert!(counts.copies > 0, "{counts:?}; {FIX}");
     assert_eq!(
         counts.row_members_recorded + counts.copies * 2,
         members,
         "a copied root's two members are not recorded by the program: {counts:?}; {FIX}"
     );
-    assert_eq!(counts.dropped_at_copy, counts.copies, "{counts:?}; {FIX}");
 }

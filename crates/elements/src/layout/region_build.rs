@@ -83,12 +83,19 @@ pub(crate) fn region_root(source: &Source<'_>, node: NodeId) -> Option<bool> {
     if !hinted {
         return None;
     }
+    if let Some(row) = super::repeat::repeated(source, node) {
+        #[cfg(debug_assertions)]
+        assert_guard_agrees(source, node, row);
+        source.guard_built.hold_repeat(node);
+        return Some(row);
+    }
     let mut scratch = BuildScratch::new();
     let why = match admitted(source, node, &mut scratch) {
         Ok((members, row)) if members > 0 => {
             source
                 .guard_built
                 .hold(node, std::mem::take(&mut scratch.boxes));
+            super::repeat::admit(source, node, row);
             return Some(row);
         }
         Ok(_) => None,
@@ -99,6 +106,20 @@ pub(crate) fn region_root(source: &Source<'_>, node: NodeId) -> Option<bool> {
     #[cfg(not(test))]
     let _ = why;
     None
+}
+
+/// Panics unless the guard, run in full on `root`, admits it with the
+/// verdict `row` that it took from the root it repeats.
+#[cfg(debug_assertions)]
+fn assert_guard_agrees(source: &Source<'_>, root: NodeId, row: bool) {
+    let guard = admitted(source, root, &mut BuildScratch::new());
+    let agrees = matches!(guard, Ok((members, guard_row)) if members > 0 && guard_row == row);
+    assert!(
+        agrees,
+        "root {root:?} took the verdict of an earlier root (a row in the form: {row}) but the guard answers \
+         {guard:?}: region_repeat.rs same_node does not compare something the guard reads; add it there; \
+         reproduce: cargo nextest run -p vapors-elements layout::region::repeat_tests"
+    );
 }
 
 /// [`admits`] and whether the root is a row in the form; held to the

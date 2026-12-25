@@ -248,6 +248,13 @@ mod snapshot_taken_tests;
 #[path = "region_parity.rs"]
 pub(crate) mod parity;
 
+#[path = "region_repeat.rs"]
+pub(crate) mod repeat;
+
+#[cfg(test)]
+#[path = "region_repeat_tests.rs"]
+mod repeat_tests;
+
 #[cfg(test)]
 #[path = "region_member_work_tests.rs"]
 mod member_work_tests;

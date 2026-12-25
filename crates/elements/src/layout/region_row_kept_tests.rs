@@ -154,7 +154,7 @@ fn one_update_answers_a_root_from_its_shape_and_a_new_root_by_a_copy() {
     // with regions off, made by `update_both`, covers where each ends up)
     let counts = docs[1].boxes.region_counts;
     assert!(
-        counts.unbuilt >= 1 && counts.dropped_at_copy >= 1,
+        counts.unbuilt >= 1 && counts.copies >= 1,
         "{counts:?}; {FIX}"
     );
     assert_eq!(docs[1].boxes.regions.records().count(), 6, "{FIX}");

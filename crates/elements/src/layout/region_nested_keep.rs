@@ -18,13 +18,32 @@ use crate::layout::layout_box::LayoutBox;
 use crate::layout::region_eval::RegionShared;
 use crate::layout::tree::BoxTree;
 
-/// The build guard's builds, by admitted root, from box build to layout.
+/// The build guard's builds, by admitted root, from box build to layout;
+/// and the roots it admitted this build, for a later root that repeats
+/// one (`region_repeat.rs`).
 #[derive(Default)]
-pub(crate) struct GuardBuilt(RefCell<FxHashMap<NodeId, Vec<LayoutBox>>>);
+pub(crate) struct GuardBuilt(
+    RefCell<FxHashMap<NodeId, Vec<LayoutBox>>>,
+    RefCell<super::super::repeat::Admitted>,
+);
 
 impl GuardBuilt {
     pub(crate) fn hold(&self, root: NodeId, boxes: Vec<LayoutBox>) {
         self.0.borrow_mut().insert(root, boxes);
+    }
+
+    /// Notes `root`, built again and admitted as a repeat, with no build
+    /// held: an empty build, which `hold_guard_builds` reads as none.
+    pub(crate) fn hold_repeat(&self, root: NodeId) {
+        self.0.borrow_mut().insert(root, Vec::new());
+    }
+
+    pub(crate) fn admitted(&self) -> std::cell::Ref<'_, super::super::repeat::Admitted> {
+        self.1.borrow()
+    }
+
+    pub(crate) fn admitted_mut(&self) -> std::cell::RefMut<'_, super::super::repeat::Admitted> {
+        self.1.borrow_mut()
     }
 
     pub(crate) fn take(&self) -> FxHashMap<NodeId, Vec<LayoutBox>> {
@@ -146,6 +165,11 @@ impl NestedBoxes<'_> {
         for (root, boxes) in built {
             // its box was built again: what was read of the last is stale
             self.rows.remove(&root);
+            if boxes.is_empty() {
+                // a repeat (`GuardBuilt::hold_repeat`): no build to hold
+                self.counts.repeats += 1;
+                continue;
+            }
             self.counts.guard_member_boxes += boxes.len() - 1;
             self.put(root, Held::Built(boxes));
         }
