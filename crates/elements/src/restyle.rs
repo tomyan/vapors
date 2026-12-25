@@ -36,6 +36,8 @@ pub(crate) struct Dirty {
 
 impl Dirty {
     /// Whether nothing is to be restyled.
+    // only the debug check of a quiet update reads it (`update_quiet.rs`)
+    #[cfg(debug_assertions)]
     pub(crate) fn is_empty(&self) -> bool {
         !self.all && self.roots.is_empty() && self.elements.is_empty()
     }

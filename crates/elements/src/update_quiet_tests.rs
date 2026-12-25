@@ -1,8 +1,7 @@
-//! When an update has nothing to do (`update_quiet.rs`): every input the
-//! update reads makes the next one not quiet, the inputs it does not
-//! read leave it quiet, and a quiet update keeps the paint and does no
-//! work. A debug build's check of that fails on a change made without a
-//! note.
+//! When an update has nothing to do (`update_quiet.rs`): each listed
+//! input the update reads makes the next one not quiet, the inputs it
+//! does not read leave it quiet, and a quiet update keeps the paint and
+//! does no work. Work owed without a note: `update_quiet_owed_tests.rs`.
 
 use vapors_dom::{Dom, NodeId};
 use vapors_text::FontSystem;
@@ -11,14 +10,14 @@ use super::as_quiet;
 use crate::document::Document;
 use crate::update::Viewport;
 
-const VIEWPORT: Viewport = Viewport {
+pub(super) const VIEWPORT: Viewport = Viewport {
     width: 400.0,
     height: 300.0,
     scale: 1.0,
 };
 
 /// A page of one styled row of text, updated once; the row.
-fn page() -> (Document, NodeId) {
+pub(super) fn page() -> (Document, NodeId) {
     let mut doc = Document::new(FontSystem::bundle_only());
     doc.add_stylesheet("t.css", ".row { font-size: 10px; color: #123456; }")
         .expect("parses");
@@ -84,7 +83,7 @@ fn a_document_whose_last_update_was_refused_is_not_quiet() {
 }
 
 /// An input an update reads, named, and how to change it on the page.
-type Input = (&'static str, fn(&mut Document, NodeId));
+pub(super) type Input = (&'static str, fn(&mut Document, NodeId));
 
 /// Each input an update reads, made with nothing else changed.
 fn inputs() -> Vec<Input> {
@@ -114,7 +113,7 @@ fn inputs() -> Vec<Input> {
 }
 
 #[test]
-fn every_input_the_update_reads_makes_the_next_update_not_quiet() {
+fn each_listed_input_the_update_reads_makes_the_next_update_not_quiet() {
     for (input, change) in inputs() {
         // Given
         let (mut doc, row) = page();
@@ -166,7 +165,16 @@ fn inputs_the_update_does_not_read_leave_it_quiet() {
 
     // Then
     assert_eq!(doc.quiet(VIEWPORT), Some(revision));
+}
+
+#[test]
+fn a_max_image_side_set_before_a_quiet_update_still_refuses_a_larger_image() {
+    // Given
+    let (mut doc, _) = page();
+    doc.set_max_image_side(1);
     doc.update(VIEWPORT).expect("updates");
+
+    // When
     let big = vapors_scene::RgbaImage {
         size: vapors_scene::Size {
             width: 2,
@@ -174,59 +182,8 @@ fn inputs_the_update_does_not_read_leave_it_quiet() {
         },
         rgba: vec![255; 8],
     };
-    doc.register_image("big.png", big)
-        .expect_err("over the side set before the update");
-}
+    let registered = doc.register_image("big.png", big);
 
-#[test]
-fn work_owed_with_nothing_noted_makes_the_next_update_not_quiet() {
-    let owed: [Input; 3] = [
-        ("every box marked", |doc, _| {
-            doc.boxes.marks.all = true;
-        }),
-        ("a new event declared", |doc, _| {
-            doc.declare_events(&["e684"]);
-        }),
-        ("a node to check again", |doc, row| {
-            doc.checks.marked.insert(row);
-        }),
-    ];
-    for (input, owe) in owed {
-        // Given
-        let (mut doc, row) = page();
-
-        // When
-        owe(&mut doc, row);
-
-        // Then
-        assert!(!doc.changed_since_update(), "{input}: nothing noted");
-        assert_eq!(doc.quiet(VIEWPORT), None, "{input}");
-    }
-}
-
-#[test]
-fn a_page_showing_nothing_is_never_quiet() {
-    // Given: html hidden, so no box is kept and every update builds
-    // and paints afresh
-    let (mut doc, _) = page();
-    doc.add_stylesheet("h.css", "html { display: none; }")
-        .expect("parses");
-    doc.update(VIEWPORT).expect("updates");
-
-    // When / Then
-    assert!(!doc.changed_since_update());
-    assert_eq!(doc.quiet(VIEWPORT), None);
-}
-
-#[test]
-#[cfg(debug_assertions)]
-#[should_panic(expected = "an update with nothing noted since the last did work")]
-fn a_debug_build_catches_a_change_made_without_a_note() {
-    // Given: the thumbs' opacity, which paint reads, changed with no
-    // note, as a setter that forgot `note_change` would
-    let (mut doc, _) = page();
-    doc.thumb_alpha = 0;
-
-    // When / Then: the update paints again
-    let _ = doc.update(VIEWPORT);
+    // Then
+    assert!(registered.is_err(), "over the side set before the update");
 }

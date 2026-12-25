@@ -49,10 +49,9 @@ impl Document {
 
 /// The counts an update that did nothing reports: the gauges of what is
 /// held (`styles_live`, `shapes_live`, `shape_slots`, and the lanes
-/// kept framed, `lanes_framed`), the layout asks answered from caches
-/// (`layout_calls`; none laid out), and the hover test
-/// owed when a watched scene's hits moved while the pointer was away
-/// (`events_hit.rs` `rehover_in`), which changes nothing shown.
+/// kept framed, `lanes_framed`), and the layout asks Taffy answers
+/// from its caches (`layout_calls` counts cache hits; `boxes_laid_out`,
+/// the boxes laid out, stays 0).
 fn as_quiet(counts: &UpdateCounts) -> UpdateCounts {
     UpdateCounts {
         styles_live: counts.styles_live,
@@ -60,7 +59,6 @@ fn as_quiet(counts: &UpdateCounts) -> UpdateCounts {
         shape_slots: counts.shape_slots,
         lanes_framed: counts.lanes_framed,
         layout_calls: counts.layout_calls,
-        hovers_tested: counts.hovers_tested,
         ..UpdateCounts::default()
     }
 }
@@ -81,3 +79,7 @@ pub(crate) fn assert_did_nothing(revision: u64, counts: &UpdateCounts, painted: 
 #[cfg(test)]
 #[path = "update_quiet_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "update_quiet_owed_tests.rs"]
+mod owed_tests;

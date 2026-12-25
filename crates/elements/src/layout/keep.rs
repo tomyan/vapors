@@ -55,6 +55,8 @@ impl KeptBoxes {
     /// Whether boxes are kept for the next update to build on: none when
     /// nothing is shown (html `display: none`), and then every update
     /// builds afresh (`rebuild.rs`).
+    // only the debug check of a quiet update reads it (`update_quiet.rs`)
+    #[cfg(debug_assertions)]
     pub(crate) fn holds_boxes(&self) -> bool {
         !self.placed.boxes.is_empty()
     }

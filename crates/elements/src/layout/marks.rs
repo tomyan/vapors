@@ -44,9 +44,12 @@ impl Marks {
         self.children.insert(node);
     }
 
-    /// Whether nothing is marked.
+    /// Whether nothing is marked. The edits are not looked at: each is
+    /// recorded with a children mark (`child_edits.rs`).
+    // only the debug check of a quiet update reads it (`update_quiet.rs`)
+    #[cfg(debug_assertions)]
     pub(crate) fn is_empty(&self) -> bool {
-        !self.all && self.nodes.is_empty() && self.children.is_empty() && self.edits.is_empty()
+        !self.all && self.nodes.is_empty() && self.children.is_empty()
     }
 
     /// The marked nodes, either mark, freed and detached ones included.

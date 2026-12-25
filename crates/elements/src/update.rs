@@ -209,6 +209,8 @@ impl Document {
 
 pub(crate) use crate::viewport_signals::environment_of as environment;
 
+// release builds do not check a quiet update (`update_quiet.rs`)
+#[cfg(debug_assertions)]
 #[path = "update_quiet.rs"]
 mod quiet;
 
