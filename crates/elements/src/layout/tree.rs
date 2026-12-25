@@ -103,6 +103,12 @@ impl BoxTree<'_> {
             tree.note_asked(id, Asked::of(inputs, in_block, &output));
             output
         });
+        // A width-free hit is noted as asked, so that a replaced box's
+        // replay (`isolated.rs`) puts this ask to its successor too. No
+        // test fails without the note: on every test page a rebuild after
+        // a kept narrowing settles as resized (`width_free_rebuild_tests.rs`),
+        // which never replays it. A page whose rebuilt owner settles in
+        // isolation after a width-free hit would pin it.
         if std::mem::take(&mut self.node_mut(id).width_free_hit) {
             self.note_asked(id, Asked::of(inputs, in_block, &output));
         }

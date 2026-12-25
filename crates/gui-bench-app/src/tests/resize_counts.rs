@@ -145,7 +145,7 @@ fn a_width_change_asks_each_order_row_once() {
     // lays out 6 boxes, where it laid out 10 with its five cells and
     // what is in them: the cells whose every box below is width-free
     // answer from their width-free cache entries (elements
-    // layout/width_free.rs, tree_cache.rs).
+    // layout/width_free.rs, tree_width_free.rs).
     let asked = many.lane_children_asked - few.lane_children_asked;
     let laid_out = many.boxes_laid_out - few.boxes_laid_out;
     assert_eq!(
