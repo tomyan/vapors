@@ -168,6 +168,9 @@ mod paint_skip_list;
 #[cfg(test)]
 mod paint_skip_page;
 mod paint_skip_reach;
+// Used by its tests alone until the layout defers rows by it.
+#[cfg(test)]
+mod row_bound;
 mod painted;
 mod painted_batches;
 mod painted_positions;

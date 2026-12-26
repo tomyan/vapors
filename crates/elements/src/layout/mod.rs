@@ -93,7 +93,11 @@ use vapors_text::FontSystem;
 
 pub(crate) use boxes::{Content, LayoutBox};
 pub(crate) use calcs::Calcs;
-pub(crate) use inline::{InlineRun, InlineSpan, ShapeHash};
+pub(crate) use inline::{Collector, InlineRun, InlineSpan, ShapeHash};
+#[cfg(test)]
+mod row_shadow;
+#[cfg(test)]
+pub(crate) use row_shadow::RowActual;
 pub(crate) use keep::KeptBoxes;
 pub(crate) use lane_block_answer::narrow;
 pub(crate) use lane_layout::LaneCounts;
