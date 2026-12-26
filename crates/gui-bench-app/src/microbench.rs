@@ -98,8 +98,8 @@ impl Prepared {
         let mounted = self.mounted;
         match self.scenario {
             Scenario::Hide | Scenario::Show => click_refunded(&mounted),
-            // red: no search edit yet (E662), so the checks below must fail
-            Scenario::SearchType | Scenario::SearchClear => refresh(&mounted),
+            Scenario::SearchType => edit_search(&mounted, "", "z"),
+            Scenario::SearchClear => edit_search(&mounted, "z", ""),
             Scenario::Unchanged => refresh(&mounted),
             Scenario::Renamed => {
                 rename_middle_row(&mounted);
@@ -119,6 +119,13 @@ impl Prepared {
     pub(crate) fn act_kept(self) -> (Work, Mounted) {
         let done = self.act();
         (done.work(), done.mounted)
+    }
+
+    /// The freed nodes and used-style ids the document still holds, for
+    /// the unit tests' check that a setup drained them.
+    #[cfg(test)]
+    pub(crate) fn document_held(&self) -> usize {
+        self.mounted.document.borrow().held_count()
     }
 }
 

@@ -32,7 +32,8 @@ fn search_work_matches_fresh_layout() {
     }
 }
 
-// Measured on f844babe with these scenarios. No customer matches z.
+// First pinned on main 0aef54a6, the same counts #756 measured on
+// f844babe. No customer matches z.
 const SEARCH_TYPE: Work = Work {
     rows_shown: 0,
     elements_restyled: 0,
@@ -48,21 +49,30 @@ const SEARCH_TYPE: Work = Work {
     boxes_shifted: 0,
     scene_items_built: 12,
 };
+// First pinned on main 0aef54a6. Against #756's values, measured on
+// f844babe: boxes_built and boxes_placed are 320 and 640 lower (4 a row
+// put in), boxes_painted 76 and layout_calls 60 lower at both sizes, and
+// boxes_laid_out 181 and 421 higher. For the same order rows, #771
+// (compact regions) lowered SHOW's boxes_built, boxes_placed,
+// boxes_painted and layout_calls, and raised its boxes_laid_out at 160
+// orders (filter_work_tests.rs). The commits between f844babe and
+// 24d8116a were not measured separately. A one-off GPU comparison at
+// 0aef54a6 found the clear's frame equal to a full draw at 80 orders.
 const SEARCH_CLEAR: [(usize, Work); 2] = [
     (
         FEW,
         Work {
             rows_shown: 80,
             elements_restyled: 1040,
-            boxes_built: 1443,
-            layout_calls: 3712,
-            boxes_laid_out: 1916,
+            boxes_built: 1123,
+            layout_calls: 3652,
+            boxes_laid_out: 2097,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 1,
-            boxes_placed: 1461,
-            boxes_painted: 356,
+            boxes_placed: 1141,
+            boxes_painted: 280,
             boxes_shifted: 0,
             scene_items_built: 204,
         },
@@ -72,15 +82,15 @@ const SEARCH_CLEAR: [(usize, Work); 2] = [
         Work {
             rows_shown: 160,
             elements_restyled: 2080,
-            boxes_built: 2883,
-            layout_calls: 6583,
-            boxes_laid_out: 3028,
+            boxes_built: 2243,
+            layout_calls: 6523,
+            boxes_laid_out: 3449,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 1,
-            boxes_placed: 2901,
-            boxes_painted: 356,
+            boxes_placed: 2261,
+            boxes_painted: 280,
             boxes_shifted: 0,
             scene_items_built: 204,
         },
@@ -124,5 +134,6 @@ fn clear_starts_after_the_previous_disposals() {
     let prepared = scenario.prepare(FEW);
     // Then
     assert_eq!(vapors_signals::held_count(), 0);
+    assert_eq!(prepared.document_held(), 0);
     drop(prepared);
 }

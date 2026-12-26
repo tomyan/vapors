@@ -38,6 +38,13 @@ drains both queues before the edit, assuming idle time between keys.
 Compare each direction separately. The work pins cover layout and paint.
 They cannot detect extra work inside a single DOM removal or style lookup.
 
+The pins are in `crates/gui-bench-app/src/tests/search_work.rs`, first
+pinned on main 0aef54a6. `SEARCH_TYPE` equals the counts #756 measured on
+f844babe; the comment above `SEARCH_CLEAR` lists which counts differ from
+#756's values and why. The clear's paint counts fell against those
+values; a one-off GPU comparison at 0aef54a6 found the clear's frame
+equal to a full draw at 80 orders, as the pixel rule below asks.
+
 ## Summary (action 174, closed 2026-12-18)
 
 Usage:
