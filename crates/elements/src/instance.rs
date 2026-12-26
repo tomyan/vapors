@@ -115,6 +115,7 @@ impl Document {
     #[doc(hidden)]
     #[must_use]
     pub fn e712_asks_taken() -> Vec<(String, usize)> {
+        crate::layout::region::nested::PASS.with(|pass| pass.set(0));
         let asks = crate::layout::region::nested::ASKS
             .with(|asks| std::mem::take(&mut *asks.borrow_mut()));
         asks.into_iter().collect()

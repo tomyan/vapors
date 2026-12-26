@@ -18,6 +18,8 @@ impl Document {
         settling: Settling,
         unseated: &Unseated,
     ) -> LaidOutBoxes {
+        #[cfg(feature = "e712-node-free")]
+        crate::layout::region::nested::PASS.with(|pass| pass.set(pass.get() + 1));
         let text_marks = self.focused_text_marks(viewport.scale);
         let kept = self.kept.as_ref().expect("styled keeps the styles");
         let (arena, images, kept_boxes) = (&self.arena, &self.images, &mut self.boxes);

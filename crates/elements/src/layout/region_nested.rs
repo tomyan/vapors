@@ -285,7 +285,7 @@ impl RegionEval for NestedBoxes<'_> {
             return output;
         }
         if let Some((asked, output)) = self.node_free_runs.get(&root.0) {
-            if *asked == inputs {
+            if same_run(asked, &inputs) {
                 return output.clone();
             }
         }
@@ -357,6 +357,26 @@ impl NestedBoxes<'_> {
         );
         (!content.get() && !calc.get()).then_some(output)
     }
+}
+
+/// Whether a node-free root's run under `asked` answers `inputs` too:
+/// the same inputs but perhaps the parent's height, with both sides of
+/// the root known. Its size is then the known size, its padding and
+/// border resolve against the parent's width, and its members are laid
+/// out against its own size, so the parent's height reaches nothing in
+/// the run. (On a node-built row the root runs again and its children
+/// answer from their caches, whose keys hold the row's size.)
+fn same_run(asked: &LayoutInput, inputs: &LayoutInput) -> bool {
+    let known = inputs.known_dimensions;
+    let parent_width = |input: &LayoutInput| input.parent_size.width;
+    let rest = |input: &LayoutInput| LayoutInput {
+        parent_size: taffy::Size::NONE,
+        ..*input
+    };
+    known.width.is_some()
+        && known.height.is_some()
+        && parent_width(asked) == parent_width(inputs)
+        && rest(asked) == rest(inputs)
 }
 
 #[cfg(feature = "e712-node-free")]
