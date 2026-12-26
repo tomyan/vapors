@@ -47,13 +47,13 @@ pub use effect::Effect;
 pub use error::{Error, Kind, NodeInfo};
 pub use executor::set_wake_hook;
 pub use flush::batch;
+pub use live::{LiveCounts, live_counts};
 pub use memo::Memo;
 #[doc(hidden)]
 pub use owned::owner_entries_scanned;
 pub use owner::{Owner, on_cleanup, unowned};
 pub use read_signal::ReadSignal;
 pub use reclaim::{held_count, hold_disposed, reclaim};
-pub use live::{LiveCounts, live_counts};
 pub use run::{Ran, run_ready};
 pub use signal::Signal;
 pub use task::{Deadline, Task, spawn};
