@@ -71,7 +71,7 @@ fn a_node_free_rows_template_elements_take_the_used_styles_their_nodes_take() {
 /// The scene as `Debug` shows it, each `TextId` (an index into the
 /// painted text table, numbered in cache order) replaced by what it
 /// names: the layout's text and its glyphs' ids and places.
-fn scene_of(mounted: &Mounted) -> String {
+pub(super) fn scene_of(mounted: &Mounted) -> String {
     let doc = mounted.document.borrow();
     let painted = doc.painted().expect("laid out");
     let shown = format!("{:?}", painted.scene().to_scene());

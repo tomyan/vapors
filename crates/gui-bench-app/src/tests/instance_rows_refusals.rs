@@ -1,8 +1,9 @@
-//! The E712 proof mode's refusals (E716 review P2 and P3) that stand
-//! until the query answers: a query that would answer for a node-free
-//! row's descendants panics naming the query and the row's root, never
-//! answers empty or with the root in a descendant's place. P1,
-//! `inner_html`, answers since reserved ids (`instance_rows_queries.rs`).
+//! The E712 proof mode's refusals (E716 review P2) that stand until the
+//! accessibility mirror answers: attaching it over node-free rows, or
+//! mounting one while it is attached, panics naming the call and the
+//! root. P1 (`inner_html`) and P3 (hit, cursor, targets) answer since
+//! reserved ids (`instance_rows_queries.rs`, `instance_rows_pointer.rs`);
+//! a hit on a row's own box still names the row.
 use crate::app::{Mounted, mount_with};
 use crate::headless::{by_class, refresh};
 use vapors_elements::{Document, Point};
@@ -45,39 +46,6 @@ fn attaching_the_accessibility_mirror_over_node_free_rows_refuses() {
 
     // When
     let _ = mounted.document.borrow_mut().ax_mirror_attach("a test");
-}
-
-#[test]
-#[should_panic(expected = "Document::hit reached")]
-fn a_hit_on_a_node_free_rows_descendant_refuses() {
-    // Given
-    let at = centre_of("order-number");
-    let mounted = node_free();
-
-    // When
-    let _ = mounted.document.borrow().hit(at);
-}
-
-#[test]
-#[should_panic(expected = "Document::cursor reached")]
-fn the_cursor_over_a_node_free_rows_descendant_refuses() {
-    // Given
-    let at = centre_of("order-number");
-    let mounted = node_free();
-
-    // When
-    let _ = mounted.document.borrow().cursor(at);
-}
-
-#[test]
-#[should_panic(expected = "Document::hit reached")]
-fn a_pointer_event_on_a_node_free_rows_descendant_refuses() {
-    // Given
-    let at = centre_of("order-number");
-    let mounted = node_free();
-
-    // When: its target would be the descendant
-    Document::tapped(&mounted.document, at);
 }
 
 #[test]
