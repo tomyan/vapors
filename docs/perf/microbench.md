@@ -41,9 +41,13 @@ They cannot detect extra work inside a single DOM removal or style lookup.
 The pins are in `crates/gui-bench-app/src/tests/search_work.rs`, first
 pinned on main 0aef54a6. `SEARCH_TYPE` equals the counts #756 measured on
 f844babe; the comment above `SEARCH_CLEAR` lists which counts differ from
-#756's values and why. The clear's paint counts fell against those
-values; a one-off GPU comparison at 0aef54a6 found the clear's frame
-equal to a full draw at 80 orders, as the pixel rule below asks.
+#756's values. Only 0aef54a6 was measured: the falls in boxes built,
+placed and painted and in layout calls are inferred to come from #771's
+compact regions, and the rise in boxes laid out is unexplained (#771's
+copying of region roots is a candidate, not measured). Because the
+clear's paint counts are lower than #756's, a one-off GPU comparison at
+0aef54a6 checked the clear's frame against a full draw at 80 orders, as
+the pixel rule below asks; they were equal.
 
 ## Summary (action 174, closed 2026-12-18)
 
@@ -162,10 +166,12 @@ and why.
 
 ### Pinned values, as first pinned
 
-The current pins are the `HIDE`/`SHOW` and `UNCHANGED`/`RENAMED`/`NARROWED`
-constants; this table is a snapshot from when each was first pinned (click
-filter at af767492, layout reuse at 781b98c1, both 2026-12-18). Every pin
-held unchanged on c938e511 (#750, absolute boxes placed directly).
+The current pins are the `HIDE`/`SHOW`, `UNCHANGED`/`RENAMED`/`NARROWED`
+and `SEARCH_TYPE`/`SEARCH_CLEAR` constants (the search pins are described
+in "Search (action 178)" above, not in this table); this table is a
+snapshot from when each was first pinned (click filter at af767492,
+layout reuse at 781b98c1, both 2026-12-18). Every click-filter and
+layout-reuse pin held unchanged on c938e511 (#750, absolute boxes placed directly).
 
 | scenario | rows | restyled | built | layout calls | laid out | edited | declined | splices | walks | placed | painted | shifted | items |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|

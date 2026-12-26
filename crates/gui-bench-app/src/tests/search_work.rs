@@ -50,13 +50,18 @@ const SEARCH_TYPE: Work = Work {
     scene_items_built: 12,
 };
 // First pinned on main 0aef54a6. Against #756's values, measured on
-// f844babe: boxes_built and boxes_placed are 320 and 640 lower (4 a row
-// put in), boxes_painted 76 and layout_calls 60 lower at both sizes, and
-// boxes_laid_out 181 and 421 higher. For the same order rows, #771
-// (compact regions) lowered SHOW's boxes_built, boxes_placed,
-// boxes_painted and layout_calls, and raised its boxes_laid_out at 160
-// orders (filter_work_tests.rs). The commits between f844babe and
-// 24d8116a were not measured separately. A one-off GPU comparison at
+// f844babe: boxes_built and boxes_placed are 320 and 640 lower,
+// boxes_painted 76 and layout_calls 60 lower at both sizes, and
+// boxes_laid_out 181 and 421 higher. Only 0aef54a6 was measured, so
+// causes are inferred. #771 (compact regions) took 4 boxes a row out of
+// SHOW's boxes_built and boxes_placed for the same order rows, as here,
+// and lowered its boxes_painted (92 -> 72, 4 a painted row) and
+// layout_calls (filter_work_tests.rs). Its boxes_laid_out moved -7 at 80
+// orders and +62 at 160 there, so this scenario's boxes_laid_out rise is
+// unexplained. A candidate, not measured: #771 copies a region root's
+// answer only between rows whose strings are equal, so more roots are
+// laid out than main laid out cells. The 15 merges #757 to #771 landed
+// after f844babe and were not measured apart. A one-off GPU comparison at
 // 0aef54a6 found the clear's frame equal to a full draw at 80 orders.
 const SEARCH_CLEAR: [(usize, Work); 2] = [
     (
@@ -119,11 +124,11 @@ fn type_holds_removed_rows_until_after_measurement() {
     // Given
     let prepared = Scenario::SearchType.prepare(FEW);
     // When
-    let done = prepared.act();
-    // Then
+    let _done = prepared.act();
+    // Then: held while `_done` keeps the app; their release when it drops
+    // is pinned in vapors-app
+    // (dropping_the_app_drops_held_disposals_and_stops_holding)
     assert_eq!(vapors_signals::held_count(), FEW);
-    drop(done);
-    assert_eq!(vapors_signals::held_count(), 0);
 }
 
 #[test]

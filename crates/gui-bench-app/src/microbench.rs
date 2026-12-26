@@ -1,7 +1,8 @@
 //! The microbench's scenarios (`docs/perf/microbench.md`): one update of
 //! the dashboard each, prepared apart from that update so a caller can
 //! count or time the update alone. The unit tests pin each scenario's
-//! [`Work`] (`tests/filter_work.rs`, `tests/layout_work.rs`), and
+//! [`Work`] (`tests/filter_work.rs`, `tests/layout_work.rs`,
+//! `tests/search_work.rs`), and
 //! vapors-perf's `vapors-microbench` counts its instructions and times it.
 use crate::app::Mounted;
 use crate::headless::{by_class, centre_of, click, refresh, refresh_at, with_rows};
@@ -167,8 +168,16 @@ fn prepare_search(mounted: &Mounted, scenario: Scenario) -> vapors_app::Elements
     if scenario == Scenario::SearchClear {
         edit_search(mounted, "", "z");
         // Model an idle interval between keys. Drain the same queues as drawn and tasks_woken.
-        assert!(!vapors_signals::reclaim(usize::MAX));
-        assert!(!mounted.document.borrow_mut().reclaim(usize::MAX));
+        assert!(
+            !vapors_signals::reclaim(usize::MAX),
+            "draining the signals' disposals held new ones; fix prepare_search's drain \
+             (cargo nextest run -p vapors-gui-bench-app search_work)"
+        );
+        assert!(
+            !mounted.document.borrow_mut().reclaim(usize::MAX),
+            "draining the document's freed nodes held new ones; fix prepare_search's drain \
+             (cargo nextest run -p vapors-gui-bench-app search_work)"
+        );
     }
     app
 }
