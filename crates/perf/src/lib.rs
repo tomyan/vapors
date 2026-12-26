@@ -54,6 +54,7 @@ pub mod one_scene_driven;
 pub mod racer;
 pub mod racer_driven;
 pub mod racer_input;
+pub mod regions_templates;
 pub mod report;
 pub mod row_change;
 pub mod rows;

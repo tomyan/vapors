@@ -78,6 +78,7 @@ pub(crate) fn compare_each(
         under_many: 0,
         alike: crate::layout::alike::Alike::default(),
         shells: crate::layout::block_shell::Shells::default(),
+        regions: None,
     };
     let mut compared = Compared::default();
     for slot in 0..tree.boxes.len() {

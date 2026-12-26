@@ -95,6 +95,14 @@ impl Attributes {
         }
     }
 
+    /// Whether `self` holds what `other` holds: the same names with
+    /// texts that read alike.
+    pub(crate) fn same(&self, other: &Self) -> bool {
+        self.held.len() == other.held.len()
+            && std::iter::zip(&self.held, &other.held)
+                .all(|(ours, theirs)| same_name(&ours.0, &theirs.0) && ours.1.same(&theirs.1))
+    }
+
     /// Whether `self`, a copy made `without(name)`, holds what `other`
     /// holds apart from `name`: the same names with texts that read
     /// alike. Elements of one key that were not written to share their

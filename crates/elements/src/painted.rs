@@ -42,8 +42,15 @@ pub struct Painted {
     pub(crate) frames: crate::frames::Frames,
     /// Each element's padding box's top-left, for pointer offsets.
     pub(crate) paddings: NodeMap<[f32; 2]>,
-    /// The elements drawn: with a box and `visibility: visible` (focus,
-    /// 3-E2a).
+    /// The regions standing at this paint, shared with the kept boxes:
+    /// a member's place is read through its root's record
+    /// (`painted_members.rs`). Released before the next layout and held
+    /// again after every paint, kept or new (`update.rs`,
+    /// `update_paint.rs`).
+    pub(crate) regions: crate::painted::members::SharedRegions,
+    /// The elements with a box and `visibility: visible` (focus, 3-E2a),
+    /// but the members of a region whose root was left unpainted, which
+    /// `is_visible` answers from the record (`painted_members.rs`).
     pub(crate) visible: NodeSet,
     /// Each part's hits in painting order, gathered from the scene view
     /// on the first hit test after paint order is walked, then patched
@@ -82,6 +89,8 @@ pub struct Painted {
     pub(crate) kept_batches: std::cell::RefCell<Option<crate::kept_batches::KeptBatches>>,
     /// Boxes painted by this update, for `UpdateCounts`.
     pub(crate) boxes_drawn: usize,
+    /// Region members and runs drawn in their roots' parts.
+    pub(crate) members_drawn: usize,
     /// Boxes this update shifted in place (`kept_shift.rs`), for `UpdateCounts`.
     pub(crate) boxes_shifted: usize,
     /// This update's splice was followed by patching the drawing steps,
@@ -141,6 +150,7 @@ impl Painted {
             node_frames: NodeMap::default(),
             frames: crate::frames::Frames::page(scale),
             paddings: NodeMap::default(),
+            regions: crate::painted::members::SharedRegions::None,
             visible: NodeSet::default(),
             hits: std::cell::OnceCell::new(),
             hits_changed: crate::kept_hits::HitsChanged::Unknown,
@@ -156,6 +166,7 @@ impl Painted {
             extents: crate::frame_extents::Extents::default(),
             kept_batches: std::cell::RefCell::new(None),
             boxes_drawn: 0,
+            members_drawn: 0,
             boxes_shifted: 0,
             splice_patched: false,
             parts_visited_kept: 0,
@@ -261,13 +272,6 @@ impl Painted {
         resolved::<String>(self.slabs.surfaces.get(id.0), "surface", id.0)
     }
 
-    /// Whether the element has a box and is `visibility: visible`, on
-    /// screen or not.
-    #[must_use]
-    pub fn is_visible(&self, node: NodeId) -> bool {
-        self.visible.contains(&node)
-    }
-
     /// The cursor over `point`: the one of the element it hits, the
     /// default arrow where it hits none. Boxes only: over a `gpu-surface`
     /// with a watched scene this is the surface's cursor, and
@@ -305,3 +309,6 @@ fn resolved<'a, T>(value: Option<&'a T>, kind: &str, id: u32) -> &'a T {
         )
     })
 }
+
+#[path = "painted_members.rs"]
+pub(crate) mod members;

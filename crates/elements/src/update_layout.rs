@@ -14,6 +14,10 @@ use crate::placement::{Changes, LaidOut, Placed as Placing, Placement};
 use crate::placement_check::Before;
 use crate::update::Viewport;
 
+/// What laying the boxes out gives: them and what layout did, or the failure.
+type LaidOutBoxes =
+    Result<(Placed, crate::layout::LayoutWork), Box<(String, crate::layout::LayoutWork)>>;
+
 impl Document {
     /// The boxes, built again where marked and laid out for
     /// `viewport`, the slots built and freed, and the slots layout
@@ -23,16 +27,13 @@ impl Document {
         viewport: Viewport,
     ) -> Result<(Placed, Rebuilt, Written), Vec<ElementError>> {
         let (boxes, mut built) = self.rebuilt(viewport.scale);
-        let lanes = self.lanes_on();
-        let kept = self.kept.as_ref().expect("styled keeps the styles");
-        let size = (viewport.width, viewport.height);
-        let texts = (&mut self.fonts, &mut self.texts);
         let settling = Settling {
             changed: std::mem::take(&mut built.changed),
             built: built.slots.clone(),
-            lanes,
+            lanes: self.lanes_on(),
         };
-        let laid_out = lay_out(boxes, texts, viewport.scale, size, &kept.calcs, settling);
+        let unseated = crate::layout::region::held::Unseated::of(&built);
+        let laid_out = self.layout_boxes(boxes, viewport, settling, &unseated);
         let work = match &laid_out {
             Ok((_, work)) => work,
             Err(failed) => &failed.1,
@@ -50,6 +51,40 @@ impl Document {
             self.check_layout(&slotted, viewport);
         }
         Ok((slotted, built, work.written))
+    }
+
+    /// `boxes` laid out for `viewport`; with regions on, each region
+    /// root's members by the nested evaluator, their records kept.
+    fn layout_boxes(
+        &mut self,
+        boxes: Placed,
+        viewport: Viewport,
+        settling: Settling,
+        unseated: &crate::layout::region::held::Unseated,
+    ) -> LaidOutBoxes {
+        let size = (viewport.width, viewport.height);
+        if self.regions_honoured() {
+            if self.boxes.regions_possible() {
+                return self.layout_boxes_as_regions(boxes, viewport, settling, unseated);
+            }
+            debug_assert!(
+                boxes.boxes.iter().all(|b| !b.region),
+                "a region box with no standing record and no guard build is laid out with no evaluator \
+                 (layout/region_marks.rs regions_possible); reproduce: cargo nextest run -p vapors-elements layout::region"
+            );
+            self.boxes.reset_region_counts();
+        }
+        let kept = self.kept.as_ref().expect("styled keeps the styles");
+        let texts = (&mut self.fonts, &mut self.texts);
+        lay_out(
+            boxes,
+            texts,
+            viewport.scale,
+            size,
+            &kept.calcs,
+            settling,
+            None,
+        )
     }
 
     /// Whether this update lays containers out by lane: always, but
@@ -92,13 +127,16 @@ impl Document {
             used: &kept.used,
             images: &self.images,
             text_marks,
+            regions_on: self.regions_honoured(),
+            guard_built: crate::layout::region::nested::GuardBuilt::default(),
         };
         let layout = Inputs {
             fonts: &mut self.fonts,
             calcs: &kept.calcs,
             viewport,
         };
-        check_layout_against_fresh(placed, &source, root, layout);
+        let fresh = check_layout_against_fresh(placed, &source, root, layout);
+        self.boxes.regions.assert_as_fresh(&fresh);
     }
 
     /// The boxes built again where marked, the rest kept, and the
@@ -113,9 +151,36 @@ impl Document {
             used: &kept.used,
             images: &self.images,
             text_marks,
+            regions_on: self.regions_honoured(),
+            guard_built: crate::layout::region::nested::GuardBuilt::default(),
         };
-        let may_keep = |node| kept.may_keep_layout(node);
+        let afresh = self.boxes.mark_region_roots(&self.arena, &kept.used);
+        // a region root evaluated afresh takes no kept layout: one a
+        // mark is in or under, or, where the marks were not walked, any
+        // this build admits.
+        // Relaxed proof: the `None` arm is asked, but no case is known
+        // where its answer changes a layout, and no test fails without
+        // it. A root admitted after a skipped walk is a region box with
+        // no child boxes where its last box had at least one, and
+        // lending refuses a box whose children differ (`keep.rs`
+        // `lend_from`) whatever this answers. It is kept so that a
+        // change to lending does not hand such a root a block's layout;
+        // a test whose layout depends on it would retire this note.
+        let afresh = |node| match &afresh {
+            Some(roots) => roots.contains(&node),
+            None => source.guard_built.holds(node),
+        };
+        let may_keep = |node| kept.may_keep_layout(node) && !afresh(node);
         let (boxes, built) = self.boxes.rebuild(&source, root, scale, &may_keep);
+        {
+            debug_assert!(
+                self.boxes.guard_built.is_empty(),
+                "a box build's guard builds were never taken by its layout (update_layout.rs layout_boxes_as_regions); \
+                 reproduce: cargo nextest run -p vapors-elements layout::region"
+            );
+            self.boxes.region_candidates |= source.guard_built.candidate();
+            self.boxes.guard_built = source.guard_built.take();
+        }
         self.counts.boxes_built = built.count();
         self.counts.children_edited = built.edits.edited;
         self.counts.boxes_lend_visited = built.lend_visits;
@@ -232,3 +297,6 @@ impl Document {
         }
     }
 }
+
+#[path = "update_layout_regions.rs"]
+mod regions;

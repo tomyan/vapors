@@ -139,6 +139,17 @@ pub trait Dom: Listeners {
         let _ = node;
     }
 
+    /// Marks an element just created from its key as a region root the
+    /// styles analysis found: its template subtree is elements and text
+    /// whose every longhand the region guard reads is fixed eligible. A
+    /// hint only: the layout backend verifies the region before using it.
+    /// Hidden and lint-gated (`[imports.__hint_region_root]`): only
+    /// generated code calls it. The default ignores it.
+    #[doc(hidden)]
+    fn __hint_region_root(&mut self, node: NodeId) {
+        let _ = node;
+    }
+
     /// Turns each named `class:` directive of a keyed element on or
     /// off, and sets its `class` to [`StyleKey::class_attribute`].
     /// Refuses a name the key does not list, and an element created

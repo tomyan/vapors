@@ -42,6 +42,11 @@ path = "src/memory_main.rs"
 name = "vapors-microbench"
 path = "src/microbench_main.rs"
 
+# Counting allocator, so a binary of its own (global_allocator_confined.rs)
+[[bin]]
+name = "vapors-regions-measure"
+path = "src/regions_measure_main.rs"
+
 [dev-dependencies]
 tempfile.workspace = true
 

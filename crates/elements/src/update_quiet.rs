@@ -19,7 +19,10 @@
 //! they keep the last paint and do only what the full update does on
 //! it beside building, laying out and painting nothing: the text
 //! cache's update and trim, the shared styles' sweep, the counts' reset
-//! and gauges, and what `update.rs` `shown` does. Debug builds run the full update instead,
+//! and gauges (the region counts and the members drawn among them), and
+//! what `update.rs` `shown` does. It returns before the last paint's
+//! regions are released (`update.rs` `update`), so that paint goes on
+//! answering for region members. Debug builds run the full update instead,
 //! held to doing nothing by `check`, so a change made without a note
 //! fails in whichever test makes it; tests of the shortcut itself force
 //! it (`forcing_the_shortcut`, debug test builds) and compare it with the
@@ -75,6 +78,15 @@ impl Document {
         self.texts.begin(kept.shown_texts());
         kept.hits_changed = HitsChanged::Known(Vec::new());
         kept.frames_worked = 0;
+        debug_assert!(
+            !matches!(kept.regions, crate::painted::members::SharedRegions::Taken),
+            "the shortcut keeps a paint whose regions were released: it returns before `release_regions` \
+             (update.rs update); reproduce: cargo nextest run -p vapors-elements layout::region::quiet_tests"
+        );
+        // no member is drawn, as where the full update keeps the paint
+        // (`kept_paint.rs` `keep`)
+        kept.members_drawn = 0;
+        self.boxes.reset_region_counts();
         self.sweep_shared_styles();
         self.counts.lanes_framed = kept.from.lanes_framed();
         #[cfg(test)]

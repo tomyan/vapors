@@ -241,7 +241,7 @@ fn stacking_of(layout_box: &LayoutBox, used: &UsedMap) -> Option<Stacking> {
 }
 
 /// An element's stacking, from its used style.
-fn stacking_of_style(used: &Used) -> Stacking {
+pub(crate) fn stacking_of_style(used: &Used) -> Stacking {
     Stacking {
         // a z-index is kept only where it applies: on a static box, a
         // flex or grid item, which then stacks as if positioned

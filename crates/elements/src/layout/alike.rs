@@ -48,6 +48,9 @@ use super::alike_hash::Measure;
 use super::boxes::LayoutBox;
 use super::tree::BoxTree;
 
+#[path = "alike_region.rs"]
+mod region;
+
 /// The most boxes a subtree is compared with: a subtree of more is laid
 /// out, and the ones in it looked up in their turn. The bound is on what
 /// a lookup that finds nothing costs. A row of the bench's orders is 18.
@@ -91,10 +94,37 @@ pub(crate) struct Alike {
     /// (`alike_text.rs` `unbroken`).
     measures: FxHashMap<usize, Measure>,
     /// How many subtrees under a lane that frames by its count were
-    /// looked up this layout, up to past [`BULK_LOOKUPS`].
-    in_lists: usize,
+    /// looked up this layout, up to past [`BULK_LOOKUPS`] (it stops
+    /// counting at `u16::MAX`).
+    in_lists: u16,
     /// How many boxes were given what another holds.
     pub(super) copied: usize,
+    /// How many subtrees were looked up.
+    pub(crate) lookups: u32,
+    /// No lookups at all: a nested tree's, which holds one region's
+    /// members, so a lookup there rarely finds anything (E606-R13).
+    off: bool,
+}
+
+// `seed_alike` moves its `Alike` out of the tree and back on every box's
+// first ask. Up to 128 bytes that is copied in line; at 144, with
+// `lookups` and `off` added as words, each move was a `memcpy` call:
+// 63,003 more calls and 1.8M instructions on a first layout of 33,002
+// boxes (E674, Callgrind). The narrow counts
+// above keep it at 128.
+const _: () = assert!(
+    std::mem::size_of::<Alike>() <= 128,
+    "layout/alike.rs: Alike is over 128 bytes, so seed_alike's move of it calls memcpy; narrow or move a field"
+);
+
+impl Alike {
+    /// A nested tree's: it looks nothing up.
+    pub(crate) fn off() -> Self {
+        Self {
+            off: true,
+            ..Self::default()
+        }
+    }
 }
 
 impl Alike {
@@ -102,8 +132,8 @@ impl Alike {
     /// under a lane that frames by its count (`in_list`), past
     /// [`BULK_LOOKUPS`] such lookups.
     fn in_bulk(&mut self, in_list: bool) -> bool {
-        self.in_lists += usize::from(in_list);
-        in_list && self.in_lists > BULK_LOOKUPS
+        self.in_lists = self.in_lists.saturating_add(u16::from(in_list));
+        in_list && usize::from(self.in_lists) > BULK_LOOKUPS
     }
 }
 
@@ -112,7 +142,10 @@ impl BoxTree<'_> {
     /// it was built or cleared, what a box alike already answered.
     pub(super) fn seed_alike(&mut self, id: NodeId, in_block: bool) {
         let slot = usize::from(id);
-        if !self.lanes_enabled || !unasked(&self.boxes[slot]) {
+        if self.alike.off
+            || !self.lanes_enabled
+            || !(unasked(&self.boxes[slot]) || self.region_unasked(slot))
+        {
             return;
         }
         let mut alike = std::mem::take(&mut self.alike);
@@ -120,6 +153,7 @@ impl BoxTree<'_> {
             for at in 0..alike.ours.len() {
                 self.seed(&alike, at);
             }
+            self.note_region_copies(&alike);
             alike.copied += alike.ours.len();
         }
         self.alike = alike;
@@ -132,6 +166,7 @@ impl BoxTree<'_> {
     /// box's style and no string (`hash_box`), so subtrees of one shape
     /// can lose sharing that way.
     fn finds_alike(&mut self, slot: usize, in_block: bool, alike: &mut Alike) -> bool {
+        alike.lookups += 1;
         let bulk = alike.in_bulk(self.under_many > 0);
         let Alike {
             firsts,
@@ -167,8 +202,10 @@ impl BoxTree<'_> {
     /// Whether the box in `ours`, its children aside, answers as the one
     /// in `theirs` whatever its parent's height, and what that one holds
     /// can be copied: no lane, whose children are laid out beside the
-    /// boxes, no note of a baseline row, and no more asks than it
-    /// records. Contents are compared last: a text's comparison measures.
+    /// boxes, no note of a baseline row, a region root only when the other is
+    /// one too (its members are compared with the contents, and its
+    /// record is copied, `alike_region.rs`), and no more asks
+    /// than it records. Contents are compared last: a text's comparison measures.
     fn answers_as(&mut self, theirs: usize, ours: usize) -> bool {
         self.reads_alike(theirs, ours) && self.same_content(theirs, ours)
     }
@@ -183,6 +220,7 @@ impl BoxTree<'_> {
             && a.fixed_text == b.fixed_text
             && !(a.asked_overflowed || a.baseline_row_site || b.baseline_row_site)
             && !(self.holds_lane(theirs) || self.holds_lane(ours))
+            && a.region == b.region
             && self.hoists_its_own(a)
     }
 

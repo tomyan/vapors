@@ -7,6 +7,7 @@
 mod clip_chain;
 mod clip_chain_updates;
 mod compiled_mount_order;
+mod compiled_region_rows;
 mod compiled_sharing;
 mod compiled_sheet_once;
 mod compiled_winners;

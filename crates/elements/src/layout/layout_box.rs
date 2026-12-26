@@ -86,6 +86,9 @@ pub(crate) struct LayoutBox {
     /// Whether an answer since the last cache clear skipped the label subtrees.
     pub(super) baseline_row_reused: bool,
     pub(super) baseline_row: Option<Box<super::baseline_row::Proof>>,
+    /// A region's root: a leaf whose members' boxes are built and laid
+    /// out by the region evaluator on each layout (`region_eval.rs`).
+    pub(crate) region: bool,
 }
 
 impl LayoutBox {
@@ -109,6 +112,7 @@ impl LayoutBox {
             baseline_row_site: false,
             baseline_row_reused: false,
             baseline_row: None,
+            region: false,
         }
     }
 

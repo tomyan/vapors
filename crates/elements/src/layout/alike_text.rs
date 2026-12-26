@@ -25,7 +25,11 @@ impl BoxTree<'_> {
             (Content::Text(a), Content::Text(b)) => {
                 measured_alike(a, b) && self.answers_each_ask(theirs, ours)
             }
-            (Content::Element(_), Content::Element(_)) => true,
+            // a region root's box is a leaf: its members are compared at
+            // their source (`region_reuse.rs`)
+            (&Content::Element(a), &Content::Element(b)) => {
+                !self.boxes[theirs].region || self.regions_alike(a, b)
+            }
             _ => false,
         }
     }

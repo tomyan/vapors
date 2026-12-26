@@ -84,6 +84,17 @@ impl<T> FromIterator<T> for SlotList<T> {
 }
 
 impl<T> SlotList<T> {
+    /// `list` as it is, its capacity kept: a scratch list lent for one
+    /// layout and taken back (`region_eval.rs`).
+    pub(crate) fn lent(list: Vec<T>) -> Self {
+        Self(list)
+    }
+
+    /// The list, given back with its capacity.
+    pub(crate) fn taken_back(self) -> Vec<T> {
+        self.0
+    }
+
     /// `len` entries, the new ones `value`, grown by a quarter.
     pub(crate) fn resize(&mut self, len: usize, value: T)
     where

@@ -31,19 +31,39 @@ pub(crate) struct Inputs<'a> {
 /// Lays out a fresh build of `root`'s boxes, with a fresh text cache,
 /// and walks it from the root beside `placed`; panics at the first box
 /// whose size or location differ.
+/// Returns the fresh layout's region records, made by the evaluator
+/// with nothing shared, for the records' own check.
 pub(crate) fn check_layout_against_fresh(
     placed: &Placed,
     source: &Source<'_>,
     root: NodeId,
     layout: Inputs<'_>,
-) {
-    walk(&fresh_layout(source, root, layout), placed);
+) -> FreshRegions {
+    let (fresh, regions) = fresh_layout_and_regions(source, root, layout);
+    walk(&fresh, placed);
     placed.lanes.borrow().assert_starts_written();
+    regions
 }
 
+/// The records a fresh layout's evaluator made, with their contents.
+pub(crate) type FreshRegions = Option<(
+    crate::node_map::NodeMap<super::region::RegionRecord>,
+    crate::node_map::NodeMap<super::region::content::RegionContent>,
+)>;
+
+#[cfg(test)]
 /// `root`'s boxes built and laid out with no cache and no lane, so a
 /// lane's layout is compared with Taffy's block layout.
-fn fresh_layout(source: &Source<'_>, root: NodeId, layout: Inputs<'_>) -> Placed {
+pub(super) fn fresh_layout(source: &Source<'_>, root: NodeId, layout: Inputs<'_>) -> Placed {
+    fresh_layout_and_regions(source, root, layout).0
+}
+
+/// As `fresh_layout`, with the records its evaluator made.
+fn fresh_layout_and_regions(
+    source: &Source<'_>,
+    root: NodeId,
+    layout: Inputs<'_>,
+) -> (Placed, FreshRegions) {
     let fresh = Placed {
         boxes: build(source, root).into(),
         slots: Slots::default(),
@@ -58,9 +78,29 @@ fn fresh_layout(source: &Source<'_>, root: NodeId, layout: Inputs<'_>) -> Placed
         built: Vec::new(),
         lanes: false,
     };
-    let laid = lay_out(fresh, texts, viewport.scale, size, layout.calcs, settling);
-    laid.unwrap_or_else(|failed| panic!("a fresh layout failed: {}", failed.0))
-        .0
+    let mut nested = fresh_evaluator(source);
+    let regions = nested
+        .as_mut()
+        .map(|n| n as &mut dyn super::region_eval::RegionEval);
+    let laid = lay_out(
+        fresh,
+        texts,
+        viewport.scale,
+        size,
+        layout.calcs,
+        settling,
+        regions,
+    );
+    let placed = laid
+        .unwrap_or_else(|failed| panic!("a fresh layout failed: {}", failed.0))
+        .0;
+    let regions = nested.map(|mut n| {
+        (
+            std::mem::take(&mut n.records),
+            std::mem::take(&mut n.contents),
+        )
+    });
+    (placed, regions)
 }
 
 /// How far a kept box's location or size may sit from the fresh one's,
@@ -153,3 +193,16 @@ fn stale(placed: &Placed, slot: usize, (new, kept): (&Layout, &Layout)) -> ! {
 #[cfg(test)]
 #[path = "layout_check_within_tests.rs"]
 mod within_tests;
+
+/// The fresh layout's region evaluator, in every build (a region root
+/// needs one to be laid out), independent of the update's: every ask
+/// built, nothing kept, every region laid out by a nested tree (the row
+/// program's answers are compared with it).
+fn fresh_evaluator<'s>(source: &'s Source<'s>) -> Option<super::region::nested::NestedBoxes<'s>> {
+    source.regions_on.then(|| {
+        let mut nested = super::region::nested::NestedBoxes::new(source);
+        nested.keep = false;
+        nested.programs = false;
+        nested
+    })
+}

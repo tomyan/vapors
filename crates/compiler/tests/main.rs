@@ -45,6 +45,7 @@ mod codegen_names;
 mod codegen_page_scope;
 mod codegen_read_props;
 mod codegen_refusals;
+mod codegen_region_marks;
 mod codegen_required_props;
 mod codegen_snapshot;
 mod codegen_snippet_refusals;

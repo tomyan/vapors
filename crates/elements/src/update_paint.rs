@@ -42,13 +42,17 @@ impl Document {
         changed: &ChangedSlots,
     ) -> (Painted, crate::paint_refusals::Refused) {
         let track_hover_fills = self.hovered_fill_site().is_some();
+        let regions_honoured = self.regions_honoured();
         let page = (self.root(), self.body());
         let used = &self.kept.as_ref().expect("styled keeps the styles").used;
         let text = (&mut self.fonts, &mut self.texts);
         let places = (&self.scroll, lanes, &*self.shapes);
         let mut input = PaintInput::new((used, stackings), page, text, places, from);
         input.track_hover_fills = track_hover_fills;
-        let painted = match last {
+        if regions_honoured {
+            input.regions = Some(&*self.boxes.regions);
+        }
+        let mut painted = match last {
             Some(kept) if kept.from.shows(from, changed) => {
                 keep(kept, boxes, &from.placement.rects, &mut input)
             }
@@ -58,6 +62,11 @@ impl Document {
                 painted
             }
         };
+        if regions_honoured {
+            painted.regions = crate::painted::members::SharedRegions::Held(std::rc::Rc::clone(
+                &self.boxes.regions,
+            ));
+        }
         let scrolls = |slot| stackings.scrolls(slot);
         let lanes = lanes.borrow();
         crate::frames_check::assert_frames_follow_placement(

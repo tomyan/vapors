@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 
 /// The files allowed to set the global allocator, from `crates/`.
 /// This file names it too, to look for it.
-const ALLOWED: [&str; 3] = [
+const ALLOWED: [&str; 4] = [
     "perf/src/memory_main.rs",
+    "perf/src/regions_measure_main.rs",
     "perf/tests/gpu_element_memory.rs",
     "perf/tests/global_allocator_confined.rs",
 ];

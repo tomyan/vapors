@@ -69,6 +69,8 @@ pub(crate) fn keep(
     }
     kept.hits_changed = crate::kept_hits::HitsChanged::Known(Vec::new());
     kept.frames_worked = 0;
+    // no member is drawn by an update that keeps the paint
+    kept.members_drawn = 0;
     kept
 }
 

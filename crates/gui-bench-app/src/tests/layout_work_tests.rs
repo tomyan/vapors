@@ -89,6 +89,16 @@ const RENAMED: [(usize, Work); 2] = [
         },
     ),
 ];
+// NARROWED's layout_calls repinned with compact regions (E559, lead
+// E678), 2026-12-25: 2419 -> 2099 and 4579 -> 3939 against main
+// bf39075b, 4 a row. Each row's amount cell stops fitting and is laid
+// out again on both. Main asks its span and text again while laying it
+// out (answered from their caches); as a region root it is answered from
+// its kept shape with no member asked, no item sized and no member box
+// built. Work not done, not moved: held in vapors-elements by
+// layout/region_member_asks_tests.rs
+// (a_narrowing_that_asks_kept_roots_again_sizes_no_item), 4 a row there
+// too. Every other count is unchanged.
 const NARROWED: [(usize, Work); 2] = [
     (
         FEW,
@@ -96,7 +106,7 @@ const NARROWED: [(usize, Work); 2] = [
             rows_shown: 80,
             elements_restyled: 0,
             boxes_built: 0,
-            layout_calls: 2419,
+            layout_calls: 2099,
             boxes_laid_out: 518,
             children_edited: 0,
             children_edits_declined: 0,
@@ -114,7 +124,7 @@ const NARROWED: [(usize, Work); 2] = [
             rows_shown: 160,
             elements_restyled: 0,
             boxes_built: 0,
-            layout_calls: 4579,
+            layout_calls: 3939,
             boxes_laid_out: 998,
             children_edited: 0,
             children_edits_declined: 0,

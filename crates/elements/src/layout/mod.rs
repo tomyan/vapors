@@ -70,6 +70,9 @@ mod rebuild;
 #[cfg(debug_assertions)]
 mod rebuild_check;
 mod rebuilt;
+pub(crate) mod region;
+mod region_eval;
+mod region_marks;
 mod replaced;
 mod reshaped;
 mod shared_style;
@@ -139,6 +142,7 @@ pub(crate) fn lay_out(
     size: (f32, f32),
     calcs: &Calcs,
     settling: Settling,
+    regions: Option<&mut dyn region_eval::RegionEval>,
 ) -> Result<(Placed, LayoutWork), Box<(String, LayoutWork)>> {
     let (fonts, cache) = texts;
     let shared = std::rc::Rc::clone(&placed.lanes);
@@ -161,6 +165,8 @@ pub(crate) fn lay_out(
         under_many: 0,
         alike: alike::Alike::default(),
         shells: block_shell::Shells::default(),
+        // the evaluator's object lifetime shortened to this layout's
+        regions: regions.map(|eval| eval as &mut dyn region_eval::RegionEval),
     };
     let available = Size {
         width: AvailableSpace::Definite(size.0),

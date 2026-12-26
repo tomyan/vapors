@@ -57,6 +57,9 @@ pub(crate) struct BoxTree<'f> {
     /// The block containers of only absolute children laid out this
     /// layout, by shell (`block_shell.rs`).
     pub(crate) shells: super::block_shell::Shells,
+    /// Lays out the region roots' members (`region_eval.rs`); none where
+    /// no box is a region root.
+    pub(crate) regions: Option<&'f mut dyn super::region_eval::RegionEval>,
 }
 
 impl BoxTree<'_> {
@@ -123,6 +126,9 @@ impl BoxTree<'_> {
         block: Option<&mut BlockContext<'_>>,
     ) -> LayoutOutput {
         self.written.laid_out.push(usize::from(id));
+        if self.node(id).region {
+            return self.region_layout(id, inputs, block);
+        }
         let has_children = !self.node(id).children.is_empty();
         match (self.node(id).style.display, has_children) {
             (Display::None, _) => compute_hidden_layout(self, id),

@@ -26,6 +26,13 @@ pub(crate) struct Source<'a> {
     pub(crate) images: &'a crate::images::Images,
     /// The focused text or number field's marks (E6a, 3-E3c).
     pub(crate) text_marks: Option<(NodeId, crate::text_marks::TextMarks)>,
+    /// A hinted subtree the build guard admits is laid out as a region
+    /// (E559 P2): on in every layout but the fresh regions-off
+    /// reference the tests' checks build.
+    pub(crate) regions_on: bool,
+    /// Each admitted root's members as the build guard built them, for
+    /// the root's first ask (`region_nested_keep.rs`).
+    pub(crate) guard_built: crate::layout::region::nested::GuardBuilt,
 }
 
 impl Source<'_> {
@@ -75,7 +82,19 @@ pub(crate) fn build(source: &Source<'_>, root: NodeId) -> Vec<LayoutBox> {
 /// box 0 is the root's.
 pub(crate) fn build_into(source: &Source<'_>, root: NodeId, scratch: &mut BuildScratch) {
     scratch.taken_empty();
-    add_element(source, root, &mut scratch.boxes, None);
+    add_element(source, root, &mut scratch.boxes, (None, regions_on(source)));
+}
+
+/// Builds the boxes under `root` into `scratch` as ordinary boxes, no
+/// subtree laid out as a region: a region's members (`region_build.rs`).
+pub(crate) fn build_members(source: &Source<'_>, root: NodeId, scratch: &mut BuildScratch) {
+    scratch.taken_empty();
+    add_element(source, root, &mut scratch.boxes, (None, false));
+}
+
+/// Whether this build lays hinted subtrees out as regions.
+fn regions_on(source: &Source<'_>) -> bool {
+    source.regions_on
 }
 
 /// Builds `owner`'s box and its children's into `scratch`'s list, which
@@ -89,7 +108,7 @@ pub(crate) fn build_shallow(
 ) -> FxHashMap<usize, usize> {
     scratch.taken_empty();
     let boxes = &mut scratch.boxes;
-    add_element(source, owner, boxes, Some(kept));
+    add_element(source, owner, boxes, (Some(kept), regions_on(source)));
     let placeholder = |&index: &usize| match boxes[index].content {
         Content::Element(node) => Some((index, *kept.get(&node)?)),
         _ => None,
@@ -105,7 +124,7 @@ fn add_element(
     source: &Source<'_>,
     node: NodeId,
     boxes: &mut Vec<LayoutBox>,
-    kept: Option<&KeptChildren>,
+    (kept, regions): (Option<&KeptChildren>, bool),
 ) -> Option<usize> {
     let style = source.used_style(node);
     if style.layout.display == Display::None {
@@ -113,6 +132,18 @@ fn add_element(
     }
     let index = boxes.len();
     let field_text = push_element_box(source, node, boxes);
+    let root = regions.then(|| super::region::build::region_root(source, node));
+    if let Some(Some(row)) = root {
+        boxes[index].region = true;
+        // The width-free walk (`tree_width_free.rs`) sees no member of a
+        // region, whose root is a leaf. A row in the form holds nothing
+        // that reads the root's parent's width (no growth, percentage,
+        // wrap or baseline alignment: `region_row_form.rs`), so its
+        // root's own style decides. No other form is proven so: its
+        // root keeps no width-free answer.
+        boxes[index].width_free &= row;
+        return Some(index);
+    }
     let mut run = Collector::new(style.text, style.visible);
     // a number or text field's text is its run; a blank one keeps its
     // line with a no-break space, which paints nothing (3-E3c, E6a)
@@ -135,7 +166,7 @@ fn add_element(
                 add_run(ended, index, boxes);
                 let child_box = match kept {
                     Some(kept) if kept.contains_key(&child) => Some(placeholder(child, boxes)),
-                    _ => add_element(source, child, boxes, None),
+                    _ => add_element(source, child, boxes, (None, regions)),
                 };
                 if let Some(child_box) = child_box {
                     boxes[index].children.push(child_box);

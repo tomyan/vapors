@@ -50,6 +50,10 @@ impl Dom for InPlace {
         // not counted: it follows a creation in either order (`style_key.rs`)
         Dom::hint_hover_fill(&mut self.doc, node);
     }
+    fn __hint_region_root(&mut self, node: NodeId) {
+        // not counted, as the hover hint: it follows a creation
+        Dom::__hint_region_root(&mut self.doc, node);
+    }
     fn toggle_classes(&mut self, node: NodeId, toggles: &[(&str, bool)]) {
         Dom::toggle_classes(self.doc_mut(), node, toggles);
     }

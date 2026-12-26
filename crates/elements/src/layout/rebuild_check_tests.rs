@@ -36,6 +36,8 @@ fn check(doc: &Document) {
         used: &doc.kept.as_ref().expect("updated").used,
         images: &doc.images,
         text_marks: None,
+        regions_on: false,
+        guard_built: crate::layout::region::nested::GuardBuilt::default(),
     };
     check_against_fresh(&doc.boxes.placed, &source, doc.root(), &[]);
 }

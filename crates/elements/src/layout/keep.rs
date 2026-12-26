@@ -24,6 +24,13 @@ use crate::text_marks::TextMarks;
 
 /// The boxes laid out by the last update, in their slots, at its scale.
 #[derive(Default)]
+#[cfg_attr(
+    test,
+    expect(
+        clippy::struct_excessive_bools,
+        reason = "the bools past the first are test-only seams (lanes, regions, reuse, a forced collision), each set alone by the tests that need it"
+    )
+)]
 pub(crate) struct KeptBoxes {
     pub(super) scale: f32,
     pub(super) placed: Placed,
@@ -43,6 +50,49 @@ pub(crate) struct KeptBoxes {
     /// cache (`Written::laid_out`): what the width-free tests read.
     #[cfg(test)]
     pub(crate) last_laid_out: Vec<usize>,
+    /// Regions off: the tests' reference page, laid out as main lays it
+    /// out (test only; every other layout honours the compiler's hints).
+    #[cfg(test)]
+    pub(crate) regions_off: bool,
+    /// A region root in a subtree alike to an earlier one is evaluated
+    /// rather than given a copy of the earlier root's record (test only:
+    /// the tests that count evaluations per row).
+    #[cfg(test)]
+    pub(crate) region_reuse_off: bool,
+    /// Each region root's record, and each member's root (b2), kept
+    /// from the layout that last laid the region out (`region_held.rs`);
+    /// shared with the last paint, which reads members' places through it
+    /// (`painted_members.rs`), and copied when changed while shared.
+    pub(crate) regions: std::rc::Rc<super::region::held::Regions>,
+    /// The row program's shape of each region root it answers for
+    /// (`region_row.rs`), kept until the root's box is built again or
+    /// its record goes; lent to each layout's evaluator.
+    pub(crate) region_rows: crate::node_map::NodeMap<super::region::row::Shape>,
+    /// Whether a hinted element that could stand as a region was ever
+    /// built: the guard was asked of it past its style pre-check
+    /// (`region_build.rs` `hinted_root`). Never cleared.
+    pub(crate) region_candidates: bool,
+    /// How many updates walked from their marks to region roots
+    /// (`region_marks.rs`).
+    #[cfg(test)]
+    pub(crate) region_mark_walks: usize,
+    /// How many layouts made a region evaluator
+    /// (`update_layout_regions.rs`).
+    #[cfg(test)]
+    pub(crate) region_evaluators: usize,
+    /// What the region evaluator did in the last update.
+    pub(crate) region_counts: super::region::nested::NestedCounts,
+    /// Whether `region_counts` holds an evaluator's counts, to be reset
+    /// by the next update that makes none (`update_layout_regions.rs`
+    /// `reset_region_counts`).
+    pub(crate) region_counted: bool,
+    /// Every region root's fingerprint the same (test only): a forced
+    /// collision, which the member walk must still refuse.
+    #[cfg(test)]
+    pub(crate) region_fingerprints_collide: bool,
+    /// The build guard's builds from this update's box build, taken by
+    /// its layout (`region_nested_keep.rs`).
+    pub(crate) guard_built: rustc_hash::FxHashMap<vapors_dom::NodeId, Vec<super::LayoutBox>>,
 }
 
 impl KeptBoxes {

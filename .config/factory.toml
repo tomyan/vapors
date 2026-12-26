@@ -206,6 +206,17 @@ app = "vapors-app host"
 "crates/compiler/tests/codegen_style_only.rs" = "pins the emitted registration"
 "crates/compiler/tests/build_global.rs" = "pins the emitted registration"
 
+# `Dom::__hint_region_root`, the hidden hint the compiler emits for a
+# region root the styles analysis found (E559 P2, private; its production
+# surface is an open question): named by the code that defines, emits and
+# takes it, and by the tests that pin it.
+[imports.__hint_region_root]
+"crates/dom/src/lib.rs" = "defines it"
+"crates/compiler/src/codegen/style_key.rs" = "emits it"
+"crates/elements/src/dom_impl.rs" = "takes it"
+"crates/elements/tests/support/in_place_dom.rs" = "forwards it"
+"crates/compiler/tests/codegen_region_marks.rs" = "pins the emitted hint"
+
 # The merge queue (`cargo xtask queue`, a systemd user timer): vapors
 # merges when GitHub's checks are all green and a review clear holds
 # (xtask/src/queue.rs). It rebases and updates in its own worktree,

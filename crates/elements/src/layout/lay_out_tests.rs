@@ -17,6 +17,7 @@ fn an_empty_box_tree_lays_out_nothing() {
         (200.0, 100.0),
         &calcs,
         Settling::of(Vec::new()),
+        None,
     );
 
     // Then
@@ -101,7 +102,15 @@ fn lay_out_afresh(doc: &mut crate::document::Document, lanes: bool) -> LayoutWor
     let kept = doc.kept.as_ref().expect("updated");
     let size = (VIEWPORT.width, VIEWPORT.height);
     let texts = (&mut doc.fonts, &mut doc.texts);
-    lay_out(placed, texts, VIEWPORT.scale, size, &kept.calcs, settling)
-        .unwrap_or_else(|failed| panic!("refused: {}", failed.0))
-        .1
+    lay_out(
+        placed,
+        texts,
+        VIEWPORT.scale,
+        size,
+        &kept.calcs,
+        settling,
+        None,
+    )
+    .unwrap_or_else(|failed| panic!("refused: {}", failed.0))
+    .1
 }

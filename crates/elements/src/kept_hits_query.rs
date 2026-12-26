@@ -36,7 +36,7 @@ impl KeptHits {
     /// its element's rounded border box, when it is that element's own
     /// hit, and the rounded clips it is under meet the point's 1x1 px hit
     /// square (`clip_rounded::meets_pixel`, as Chromium).
-    fn holds_at(
+    pub(super) fn holds_at(
         &self,
         &(label, (frame, (node, rect))): &(Label, FramedHit),
         point: [f32; 2],
@@ -48,6 +48,17 @@ impl KeptHits {
         if !self.in_own_shape((label, frame, node), point, frames) {
             return false;
         }
+        self.label_rounding_holds((label, frame), point, (frames, rounding))
+    }
+
+    /// Whether the rounded clip over the hits at `label` in `frame`, if
+    /// any, holds `point`.
+    pub(super) fn label_rounding_holds(
+        &self,
+        (label, frame): (Label, usize),
+        point: [f32; 2],
+        (frames, rounding): (&Frames, Rounding<'_>),
+    ) -> bool {
         let Some(&slot) = self.rounded.get(&label) else {
             return true;
         };
