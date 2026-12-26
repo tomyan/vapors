@@ -314,19 +314,31 @@ impl RegionEval for NestedBoxes<'_> {
 }
 
 impl NestedBoxes<'_> {
-    /// A node-free root asked only its size with both sides known: that
-    /// size, as Taffy answers a leaf (`compute_leaf_layout`), with no
-    /// nested tree (E712 proof mode; other regions are asked in full).
+    /// A node-free root asked only its size, when its style and the ask
+    /// decide it: Taffy's leaf answer (`compute_leaf_layout`), which asks
+    /// for no content then, with no nested tree. Any ask that needs the
+    /// content, or resolves a calc, goes to the nested tree (E712 proof
+    /// mode; other regions are asked in full).
     fn node_free_size(&self, root: NodeId, inputs: &LayoutInput) -> Option<LayoutOutput> {
-        let (RunMode::ComputeSize, Some(width), Some(height)) = (
-            inputs.run_mode,
-            inputs.known_dimensions.width,
-            inputs.known_dimensions.height,
-        ) else {
+        if inputs.run_mode != RunMode::ComputeSize {
             return None;
-        };
+        }
         crate::layout::boxes::instance::node_free(self.source, root)?;
-        Some(LayoutOutput::from_outer_size(taffy::Size { width, height }))
+        let style = &self.source.used.get(&root)?.layout;
+        let (content, calc) = (std::cell::Cell::new(false), std::cell::Cell::new(false));
+        let output = taffy::compute_leaf_layout(
+            *inputs,
+            &**style,
+            |_, _| {
+                calc.set(true);
+                0.0
+            },
+            |_, _| {
+                content.set(true);
+                taffy::Size::ZERO
+            },
+        );
+        (!content.get() && !calc.get()).then_some(output)
     }
 }
 

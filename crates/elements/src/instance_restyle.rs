@@ -16,7 +16,7 @@ use crate::document::Document;
 use crate::error::ElementError;
 use crate::instance::{Instance, InstanceStyles};
 use crate::instance_view::{StyleView, TemplateRef, view_elements};
-use crate::style::{Context, Counted, ElementStyles, ShareKeyRef, Used, used};
+use crate::style::{Context, Counted, ElementStyles, ShareKeyRef, Used, UsedKey, used};
 use crate::update::environment;
 
 /// A template element's parent styles: computed and used.
@@ -206,17 +206,18 @@ impl Document {
     /// (`restyle_used.rs` `context`): no template tag is a field,
     /// surface or the root.
     fn template_used(
-        &self,
+        &mut self,
         style: &Rc<Counted>,
         (parent, parent_used): &Parent,
         viewport: Viewport,
     ) -> Result<Rc<Used>, ElementError> {
         let kept = self.kept.as_ref().expect("restyle sets it");
+        let blockifies = crate::restyle_used::blockifies;
         let context = Context {
             initial: &kept.initial,
             flex_item: parent_used
                 .as_ref()
-                .is_some_and(|p| crate::restyle_used::blockifies(p.layout.display)),
+                .is_some_and(|p| blockifies(p.layout.display)),
             in_inline: parent_used.as_ref().is_some_and(|p| p.inline),
             to_viewport: false,
             scale: viewport.scale,
@@ -225,14 +226,27 @@ impl Document {
             surface: false,
             range: false,
         };
+        // shared by the node path's table and key (`restyle_used.rs`
+        // `find_used`): a template element's derivation reads nothing
+        // else
+        let key = UsedKey::new(style, parent_used.as_ref(), &context);
+        if let Some(taken) = kept.shared.used.take(&key) {
+            return Ok(taken);
+        }
         let styles = ElementStyles {
             own: style,
             parent: parent.as_deref().map(|p| &**p),
         };
-        used(styles, &context).map(Rc::new).map_err(|refusals| {
+        let derived = used(styles, &context).map(Rc::new).map_err(|refusals| {
             ElementError::Refused(format!(
                 "a node-free instance's element refuses its style: {refusals:?}; its node-by-node mount would show the refusal"
             ))
-        })
+        })?;
+        let kept = self.kept.as_mut().expect("restyle sets it");
+        let pinned = (Rc::clone(style), parent_used.clone());
+        kept.shared
+            .used
+            .insert(key, Rc::clone(&derived), pinned.0, pinned.1);
+        Ok(derived)
     }
 }
