@@ -109,6 +109,17 @@ impl Document {
             .count()
     }
 
+    /// The kinds of ask the region evaluator met since the last call,
+    /// counted (the proof mode's diagnosis).
+    #[cfg(feature = "e712-node-free")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn e712_asks_taken() -> Vec<(String, usize)> {
+        let asks = crate::layout::region::nested::ASKS
+            .with(|asks| std::mem::take(&mut *asks.borrow_mut()));
+        asks.into_iter().collect()
+    }
+
     /// The nodes in the document, counted without walking it.
     #[cfg(feature = "e712-node-free")]
     #[doc(hidden)]

@@ -195,6 +195,10 @@ fn e712_work() {
                 "step {cycle} {step} edit {edit_ms:.3} update {update_ms:.3} drain {drain_ms:.3} calls {calls} {}",
                 alive(&mounted)
             );
+            #[cfg(feature = "e712-node-free")]
+            for (ask, count) in vapors_elements::Document::e712_asks_taken() {
+                eprintln!("  asks {step}: {count} {ask}");
+            }
         }
     }
     vapors_signals::hold_disposed(false);

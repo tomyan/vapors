@@ -274,6 +274,8 @@ impl RegionEval for NestedBoxes<'_> {
         mut shared: RegionShared<'_>,
     ) -> LayoutOutput {
         self.counts.evaluations += 1;
+        #[cfg(feature = "e712-node-free")]
+        note_ask(&inputs);
         if let Some(output) = self.node_free_size(root.0, &inputs) {
             return output;
         }
@@ -342,6 +344,34 @@ impl NestedBoxes<'_> {
         );
         (!content.get() && !calc.get()).then_some(output)
     }
+}
+
+#[cfg(feature = "e712-node-free")]
+thread_local! {
+    /// Each kind of ask the evaluator met, counted (E712 proof mode's
+    /// diagnosis; taken by `Document::e712_asks_taken`).
+    pub(crate) static ASKS: std::cell::RefCell<std::collections::BTreeMap<String, usize>> =
+        std::cell::RefCell::default();
+}
+
+#[cfg(feature = "e712-node-free")]
+fn note_ask(inputs: &LayoutInput) {
+    let kind = |space: taffy::AvailableSpace| match space {
+        taffy::AvailableSpace::Definite(_) => "definite",
+        taffy::AvailableSpace::MinContent => "min",
+        taffy::AvailableSpace::MaxContent => "max",
+    };
+    let ask = format!(
+        "{:?} {:?} known w {} h {} avail w {} h {} axis {:?}",
+        inputs.run_mode,
+        inputs.sizing_mode,
+        inputs.known_dimensions.width.is_some(),
+        inputs.known_dimensions.height.is_some(),
+        kind(inputs.available_space.width),
+        kind(inputs.available_space.height),
+        inputs.axis,
+    );
+    ASKS.with(|asks| *asks.borrow_mut().entry(ask).or_default() += 1);
 }
 
 /// The text box in `slot`'s run, moved out, under the member `parent`.
