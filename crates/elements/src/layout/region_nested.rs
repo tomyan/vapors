@@ -365,6 +365,8 @@ thread_local! {
     /// diagnosis; taken by `Document::e712_asks_taken`).
     pub(crate) static ASKS: std::cell::RefCell<std::collections::BTreeMap<String, usize>> =
         std::cell::RefCell::default();
+    /// The layout passes since the asks were last taken.
+    pub(crate) static PASS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(feature = "e712-node-free")]
@@ -374,14 +376,15 @@ fn note_ask(inputs: &LayoutInput) {
         taffy::AvailableSpace::MinContent => "min",
         taffy::AvailableSpace::MaxContent => "max",
     };
+    let pass = PASS.with(std::cell::Cell::get);
     let ask = format!(
-        "{:?} {:?} known w {} h {} avail w {} h {} axis {:?}",
+        "pass {pass} {:?} {:?} known {:?} avail w {} h {} parent {:?} axis {:?}",
         inputs.run_mode,
         inputs.sizing_mode,
-        inputs.known_dimensions.width.is_some(),
-        inputs.known_dimensions.height.is_some(),
+        inputs.known_dimensions,
         kind(inputs.available_space.width),
         kind(inputs.available_space.height),
+        inputs.parent_size,
         inputs.axis,
     );
     ASKS.with(|asks| *asks.borrow_mut().entry(ask).or_default() += 1);
