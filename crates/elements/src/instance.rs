@@ -30,7 +30,7 @@ pub(crate) struct Instance {
 
 /// A node-free instance's template elements' computed and used styles,
 /// by template index; `None` for a text node.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub(crate) struct InstanceStyles {
     computed: Vec<Option<Rc<Counted>>>,
     used: Vec<Option<Rc<Used>>>,
@@ -180,6 +180,7 @@ impl Document {
                     template,
                     record,
                     node_free: true,
+                    styles: InstanceStyles::default(),
                 },
             );
             return root;
@@ -205,6 +206,7 @@ impl Document {
                 template,
                 record,
                 node_free: false,
+                styles: InstanceStyles::default(),
             },
         );
         root

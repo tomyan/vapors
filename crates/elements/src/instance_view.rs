@@ -35,7 +35,7 @@ pub(crate) fn view_elements(
     record: &Record,
     mut keyed: impl FnMut(&'static vapors_dom::StyleKey) -> Attributes,
 ) -> Result<Vec<Option<ViewElement>>, String> {
-    let element = |element: &TemplateElement| view_element(keyed(element.key), element, record);
+    let mut element = |element: &TemplateElement| view_element(keyed(element.key), element, record);
     (template.nodes.iter())
         .map(|node| match &node.kind {
             TemplateKind::Element(found) => element(found).map(Some),

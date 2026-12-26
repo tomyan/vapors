@@ -67,9 +67,9 @@ pub use scene_used::SceneUsed;
 pub(crate) use scene_used::{SceneContext, scene_used};
 pub(crate) use scrollbar::Scrollbar;
 pub(crate) use share::Shared;
-pub(crate) use share_key::ShareKeyRef;
 #[cfg(test)]
 pub(crate) use share_key::keys_owned;
+pub(crate) use share_key::{ShareKey, ShareKeyRef};
 pub(crate) use styles::{Counted, Styles};
 pub(crate) use svg_paint_style::SvgPaint;
 pub(crate) use text_style::Face;

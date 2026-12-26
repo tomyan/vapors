@@ -8,7 +8,8 @@
 
 use std::rc::Rc;
 
-use vapors_dom::NodeId;
+use vapors_dom::instance::TemplateKind;
+use vapors_dom::{NodeId, StyleKey};
 
 use crate::Viewport;
 use crate::document::Document;
@@ -20,6 +21,26 @@ use crate::update::environment;
 
 /// A template element's parent styles: computed and used.
 type Parent = (Option<Rc<Counted>>, Option<Rc<Used>>);
+
+/// How a key's elements are styled (`plan_key`).
+enum Plan {
+    /// No compiled winners: the full cascade.
+    Full,
+    Compiled {
+        rules: Rc<vapors_css::cascade::CompiledRules>,
+        shares: bool,
+    },
+}
+
+/// A template element's style as `view_style` found it.
+enum Found {
+    Shared(Rc<Counted>),
+    Unshared(Rc<Counted>),
+    /// Computed for the share table under this key.
+    Computed(Rc<Counted>, crate::style::ShareKey),
+    /// The compiled winners' style is not the full cascade's.
+    Disagrees,
+}
 
 impl Document {
     /// Styles the template elements of the node-free instance rooted at
@@ -59,15 +80,16 @@ impl Document {
         let root_parent: Parent = (kept.styles.rc(root).cloned(), kept.used.get(&root).cloned());
         let mut styles = InstanceStyles::sized(instance.template.nodes.len());
         for (index, node) in instance.template.nodes.iter().enumerate().skip(1) {
-            if elements[index].is_none() {
+            let TemplateKind::Element(element) = &node.kind else {
                 continue;
-            }
+            };
             let parent = usize::from(node.parent.expect("a template node under the root"));
             let parent = if parent == 0 {
                 root_parent.clone()
             } else {
                 styles.parent(parent)
             };
+            let plan = self.plan_key(element.key)?;
             let view = TemplateRef {
                 arena: &self.arena,
                 root,
@@ -76,92 +98,95 @@ impl Document {
                 elements: &elements,
                 index: u16::try_from(index).expect("a template's nodes fit u16"),
             };
-            let style = self.template_style(view, parent.0.clone(), viewport)?;
+            let found = self.view_style(view, &plan, parent.0.as_ref(), viewport)?;
+            let style = self.keep_view_style(element.key, found, parent.0.clone())?;
             let derived = self.template_used(&style, &parent, viewport)?;
             styles.set(index, style, derived);
         }
         Ok(styles)
     }
 
-    /// One template element's computed style: the share table's, or
-    /// computed and put there.
-    fn template_style(
-        &mut self,
-        view: TemplateRef<'_>,
-        parent: Option<Rc<Counted>>,
-        viewport: Viewport,
-    ) -> Result<Rc<Counted>, ElementError> {
-        let key = view.key();
+    /// What `key` asks of its elements' styling: its compiled rules, and
+    /// whether its elements share, decided once per `Kept` as a node's
+    /// key is.
+    fn plan_key(&mut self, key: &'static StyleKey) -> Result<Plan, ElementError> {
         let Some(winners) = key.winners.compiled() else {
-            return self.full_view_style(view, parent.as_deref(), viewport);
+            return Ok(Plan::Full);
         };
-        if !self.shareable(key)? {
-            return self.compiled_view_style(view, winners, parent.as_deref(), viewport);
-        }
-        let element = view.element();
-        let share_key = ShareKeyRef {
-            key: std::ptr::from_ref(key) as usize,
-            parent: parent.as_ref().map_or(0, |p| Rc::as_ptr(p) as usize),
-            states: vapors_css::tree::States::NONE,
-            toggles: element.toggles,
-            bound: &element.bound,
-            attributes: &element.attributes,
-            selected: self.sheets.selected_attributes(),
-        };
-        let kept = self.kept.as_ref().expect("restyle sets it");
-        if let Some(style) = kept.shared.take(&share_key) {
-            return Ok(style);
-        }
-        let share_key = share_key.owned();
-        let style = self.compiled_view_style(view, winners, parent.as_deref(), viewport)?;
-        let kept = self.kept.as_mut().expect("restyle sets it");
-        kept.shared.insert(share_key, Rc::clone(&style), parent);
-        Ok(style)
+        let shares = self.shareable(key)?;
+        let (rules, _) = self.compiled_key(key, winners)?;
+        Ok(Plan::Compiled { rules, shares })
     }
 
-    /// The compiled winners' style, the first of each key held against
-    /// the full cascade's: a difference refuses the key, as a node's
-    /// does (`restyle_compiled.rs` `verify`).
-    fn compiled_view_style(
-        &mut self,
+    /// One template element's style: the share table's, or computed by
+    /// the plan, the compiled winners held against the full cascade.
+    fn view_style(
+        &self,
         view: TemplateRef<'_>,
-        winners: &vapors_dom::KeyWinners,
-        parent: Option<&Counted>,
+        plan: &Plan,
+        parent: Option<&Rc<Counted>>,
         viewport: Viewport,
-    ) -> Result<Rc<Counted>, ElementError> {
-        let key = view.key();
-        let (rules, _) = self.compiled_key(key, winners)?;
+    ) -> Result<Found, ElementError> {
         let env = environment(viewport);
         let element = StyleView::Template(view);
-        let style =
-            (self.sheets).compute_compiled_view(&element, parent.map(|p| &**p), (&env, &rules))?;
-        let full = self
-            .sheets
-            .compute_view(&element, parent.map(|p| &**p), &env)?;
-        if style != full {
-            let why = format!(
-                "the compiled winners of <{}> at {} differ from the cascade's for a node-free instance's element",
-                key.tag, key.site
-            );
-            self.refuse_key(key, &why);
-            return Err(ElementError::Refused(why));
-        }
+        let parent_style = parent.map(|p| &***p);
         let kept = self.kept.as_ref().expect("restyle sets it");
-        Ok(kept.styles.alloc(style))
+        let Plan::Compiled { rules, shares } = plan else {
+            let full = self.sheets.compute_view(&element, parent_style, &env)?;
+            return Ok(Found::Unshared(kept.styles.alloc(full)));
+        };
+        let share_key = shares.then(|| {
+            let held = view.element();
+            ShareKeyRef {
+                key: std::ptr::from_ref(view.key()) as usize,
+                parent: parent.map_or(0, |p| Rc::as_ptr(p) as usize),
+                states: vapors_css::tree::States::NONE,
+                toggles: held.toggles,
+                bound: &held.bound,
+                attributes: &held.attributes,
+                selected: self.sheets.selected_attributes(),
+            }
+        });
+        if let Some(style) = share_key.as_ref().and_then(|k| kept.shared.take(k)) {
+            return Ok(Found::Shared(style));
+        }
+        let style = (self.sheets).compute_compiled_view(&element, parent_style, (&env, rules))?;
+        let full = self.sheets.compute_view(&element, parent_style, &env)?;
+        if style != full {
+            return Ok(Found::Disagrees);
+        }
+        let style = kept.styles.alloc(style);
+        Ok(match share_key {
+            Some(key) => Found::Computed(style, key.owned()),
+            None => Found::Unshared(style),
+        })
     }
 
-    fn full_view_style(
+    /// The style found, kept in the share table when computed for it; a
+    /// disagreement refuses the key, as a node's does
+    /// (`restyle_compiled.rs` `verify`).
+    fn keep_view_style(
         &mut self,
-        view: TemplateRef<'_>,
-        parent: Option<&Counted>,
-        viewport: Viewport,
+        key: &'static StyleKey,
+        found: Found,
+        parent: Option<Rc<Counted>>,
     ) -> Result<Rc<Counted>, ElementError> {
-        let env = environment(viewport);
-        let style =
-            self.sheets
-                .compute_view(&StyleView::Template(view), parent.map(|p| &**p), &env)?;
-        let kept = self.kept.as_ref().expect("restyle sets it");
-        Ok(kept.styles.alloc(style))
+        match found {
+            Found::Shared(style) | Found::Unshared(style) => Ok(style),
+            Found::Computed(style, share_key) => {
+                let kept = self.kept.as_mut().expect("restyle sets it");
+                kept.shared.insert(share_key, Rc::clone(&style), parent);
+                Ok(style)
+            }
+            Found::Disagrees => {
+                let why = format!(
+                    "the compiled winners of <{}> at {} differ from the cascade's for a node-free instance's element",
+                    key.tag, key.site
+                );
+                self.refuse_key(key, &why);
+                Err(ElementError::Refused(why))
+            }
+        }
     }
 
     /// A template element's used style, derived as a plain element's is
