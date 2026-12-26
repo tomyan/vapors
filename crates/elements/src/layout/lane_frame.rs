@@ -2,10 +2,12 @@
 //! (`docs/plans/splice-layout.md`, section 11.1): a lane frame's shift
 //! past its scroll frame is the container's content origin, the lane's
 //! top and the child's start, and a frame's shift is whole device
-//! pixels, so every one of those must be whole at the scale. A child
-//! may hold scroll containers: their frames keep only their own part
-//! and compose with the lane frame on read (`frames_relative.rs`). A
-//! child that is itself a scroll container is not framed
+//! pixels, so every one of those must be whole at the scale. A block
+//! child's start reads the margins its descendants collapse through it
+//! too (`LaneKind::whole_along`). A child may hold scroll containers:
+//! their frames keep only their own part and compose with the lane
+//! frame on read (`frames_relative.rs`). A child that is itself a
+//! scroll container is not framed
 //! (`LaneFrameScrollingChild`): its lane frame and its scroll frame
 //! would both be named by its slot. Relaxed until lane frames have a
 //! key space of their own (`docs/plans/splice-layout.md` section 11.1,
@@ -31,16 +33,12 @@ pub(crate) struct FrameFacts {
 }
 
 impl FrameFacts {
-    /// Notes the child in `slot`, laid out as `layout` at `scale`, a
-    /// scroll container itself or not.
-    pub(super) fn note(&mut self, slot: usize, layout: &Layout, scale: f32, scrolls: bool) {
+    /// Notes the child in `slot`: whether all it adds between the
+    /// starts around it is whole device pixels (`LaneKind::whole_along`),
+    /// and whether it is a scroll container itself.
+    pub(super) fn note(&mut self, slot: usize, whole_along: bool, scrolls: bool) {
         set(&mut self.scrolling, slot, scrolls);
-        let along = [layout.size.height, layout.margin.top, layout.margin.bottom];
-        set(
-            &mut self.fractional,
-            slot,
-            !along.iter().all(|&v| whole(f64::from(v), scale)),
-        );
+        set(&mut self.fractional, slot, !whole_along);
     }
 
     /// Forgets the child taken out of `slot`.
@@ -65,6 +63,14 @@ impl FrameFacts {
         }
         Ok(())
     }
+}
+
+/// Whether a child laid out as `layout`, whose margins collapse with no
+/// other, adds only whole device pixels at `scale` between the starts
+/// around it: its height and its own vertical margins.
+pub(crate) fn layout_whole(layout: &Layout, scale: f32) -> bool {
+    let along = [layout.size.height, layout.margin.top, layout.margin.bottom];
+    along.iter().all(|&v| whole(f64::from(v), scale))
 }
 
 /// Puts `slot` in `set` or takes it out.
