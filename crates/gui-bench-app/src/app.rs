@@ -40,7 +40,15 @@ pub struct Mounted {
 
 /// Mounts the dashboard into a fresh document, with `rows` messages.
 pub fn mount(rows: usize) -> Mounted {
+    mount_with(rows, true)
+}
+
+/// [`mount`], with components that compile to a template mounted as
+/// instances (`instances`, the default) or node by node, for the tests
+/// that hold the two equal.
+pub fn mount_with(rows: usize, instances: bool) -> Mounted {
     let document = Rc::new(RefCell::new(Document::new(crate::fonts::system())));
+    document.borrow_mut().set_instances(instances);
     let body = document.borrow().body();
     let controls = Controls::new();
     let root = BenchApp::mount(

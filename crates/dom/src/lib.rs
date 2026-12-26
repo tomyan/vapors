@@ -173,7 +173,7 @@ pub trait Dom: Listeners {
     fn __mount_instance(
         &mut self,
         template: &'static instance::Template,
-        record: Box<dyn instance::InstanceRecord>,
+        record: instance::Record,
     ) -> NodeId {
         let _ = record;
         panic!(

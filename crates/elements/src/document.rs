@@ -98,6 +98,9 @@ pub struct Document {
     pub(crate) shapes: std::rc::Rc<std::cell::RefCell<crate::document_shapes::DocumentShapes>>,
     /// `<vapors:window>`'s listeners: heard after a key's own chain.
     pub(crate) page_keys: vapors_dom::WindowListeners,
+    /// Whether components compile to instances here, and the scratch
+    /// their mounts share (`instance.rs`, E712).
+    pub(crate) instances: crate::instance::Instances,
 }
 
 impl Document {
@@ -165,6 +168,7 @@ impl Document {
             check_answers: crate::check_answers::CheckAnswers::default(),
             counts: crate::UpdateCounts::default(),
             compare_every_element: cfg!(debug_assertions),
+            instances: crate::instance::Instances::default(),
             scroll: crate::scroll::Offsets::default(),
             scroll_reported: crate::scroll_event::Reported::default(),
             sizes_reported: crate::resize_event::ReportedSizes::default(),

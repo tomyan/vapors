@@ -24,10 +24,10 @@ mod element_class;
 mod emit;
 mod events_decl;
 mod for_block;
-mod instance_emit;
-mod instance_judge;
 mod format;
 mod handler_capture;
+mod instance_emit;
+mod instance_judge;
 pub(crate) mod key_parts;
 mod key_winners;
 pub(crate) mod known_dom;
@@ -210,8 +210,19 @@ fn generated(
         errors: tags.errors,
         unchecked: tags.unchecked,
     };
-    let keys = std::mem::take(&mut emitter.keys);
-    let body = emitter.finish();
+    let mut keys = std::mem::take(&mut emitter.keys);
+    let returned = shell::field_lists(&info).0;
+    let instance = instance_emit::instance_code(
+        component,
+        &info,
+        &emitter.instance_elements,
+        (dom, &returned),
+    );
+    let mut body = emitter.finish();
+    if let Some(code) = instance {
+        keys.push(code.statics);
+        body.insert_str(0, &code.branch);
+    }
     let raw = shell::assemble(component, &info, &body, &keys);
     let formatted = format::format(&source, &raw).map_err(|err| vec![err])?;
     // A plain comment, not `//!`: the file is `include!`d into a module,

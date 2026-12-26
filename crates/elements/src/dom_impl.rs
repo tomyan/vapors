@@ -63,6 +63,18 @@ impl Dom for Document {
             .region_hint = true;
     }
 
+    fn __instances(&self) -> bool {
+        self.instances.on
+    }
+
+    fn __mount_instance(
+        &mut self,
+        template: &'static vapors_dom::instance::Template,
+        record: vapors_dom::instance::Record,
+    ) -> NodeId {
+        self.mount_instance(template, record)
+    }
+
     fn toggle_classes(&mut self, node: NodeId, toggles: &[(&str, bool)]) {
         match self.toggled_class(node, toggles) {
             Ok(Some(class)) => self.write_attribute_text(node, "class", class),

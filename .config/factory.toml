@@ -217,6 +217,22 @@ app = "vapors-app host"
 "crates/elements/tests/support/in_place_dom.rs" = "forwards it"
 "crates/compiler/tests/codegen_region_marks.rs" = "pins the emitted hint"
 
+# `Dom::__instances` and `Dom::__mount_instance`, the hidden hand-over of
+# a component the compiler emits as one shared template and one record
+# per instance (E712): named by the code that defines, emits and takes
+# them, and by the tests that pin the emitted hand-over.
+[imports.__instances]
+"crates/dom/src/lib.rs" = "defines it"
+"crates/compiler/src/codegen/instance_emit.rs" = "emits it"
+"crates/compiler/src/codegen/instance_emit_tests.rs" = "pins the emitted hand-over"
+"crates/elements/src/dom_impl.rs" = "takes it"
+
+[imports.__mount_instance]
+"crates/dom/src/lib.rs" = "defines it"
+"crates/compiler/src/codegen/instance_emit.rs" = "emits it"
+"crates/compiler/src/codegen/instance_emit_tests.rs" = "pins the emitted hand-over"
+"crates/elements/src/dom_impl.rs" = "takes it"
+
 # The merge queue (`cargo xtask queue`, a systemd user timer): vapors
 # merges when GitHub's checks are all green and a review clear holds
 # (xtask/src/queue.rs). It rebases and updates in its own worktree,

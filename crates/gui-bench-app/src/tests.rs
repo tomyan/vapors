@@ -22,6 +22,7 @@ mod hole_mount;
 mod hole_pages;
 mod hole_probe;
 mod hole_rows;
+mod instance_rows;
 mod layout;
 mod layout_work;
 mod list_behaviour;

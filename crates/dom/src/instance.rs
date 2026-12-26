@@ -70,15 +70,117 @@ pub enum Create {
     BaselineRow,
 }
 
-/// One instance's values, read by slot. Generated per component as a
-/// struct with a field per value and a `match` per accessor.
-pub trait InstanceRecord {
+/// One instance's values, read by slot: its holes' texts in one buffer,
+/// then one array of each hole's end and each bound value, then the
+/// toggles as bits. One copy per text and two allocations a record,
+/// whatever the template (E712 S1 measured the forms).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Record {
+    texts: Box<str>,
+    ends: Box<[u32]>,
+    bound: Box<[BoundValue]>,
+    toggles: u64,
+}
+
+/// Builds a [`Record`] in slot order: each hole's text written straight
+/// into the buffer, then the bound values, then the toggles.
+#[derive(Debug, Default)]
+pub struct RecordBuilder {
+    texts: String,
+    ends: Vec<u32>,
+    bound: Vec<BoundValue>,
+    toggles: u64,
+    toggle_count: u16,
+}
+
+impl RecordBuilder {
+    /// A builder for `holes` texts and `bound` values.
+    #[must_use]
+    pub fn new(holes: usize, bound: usize) -> Self {
+        Self {
+            ends: Vec::with_capacity(holes),
+            bound: Vec::with_capacity(bound),
+            ..Self::default()
+        }
+    }
+
+    /// The next hole's text, as its `Display` shows it.
+    ///
+    /// # Panics
+    /// When a record's texts pass 4 GiB.
+    #[must_use]
+    pub fn text(mut self, shown: &dyn std::fmt::Display) -> Self {
+        use std::fmt::Write as _;
+        write!(self.texts, "{shown}").expect("writing to a String cannot fail");
+        let end = u32::try_from(self.texts.len()).expect("a record's texts are under 4 GiB");
+        self.ends.push(end);
+        self
+    }
+
+    /// The next bound value.
+    #[must_use]
+    pub fn bound(mut self, value: BoundValue) -> Self {
+        self.bound.push(value);
+        self
+    }
+
+    /// The next toggle.
+    ///
+    /// # Panics
+    /// Past 64 toggles, which no key holds (`MAX_TOGGLES`).
+    #[must_use]
+    pub fn toggle(mut self, on: bool) -> Self {
+        assert!(
+            self.toggle_count < 64,
+            "a record holds at most 64 toggles, as a key does (MAX_TOGGLES)"
+        );
+        self.toggles |= u64::from(on) << self.toggle_count;
+        self.toggle_count += 1;
+        self
+    }
+
+    /// The record.
+    #[must_use]
+    pub fn finish(self) -> Record {
+        Record {
+            texts: self.texts.into_boxed_str(),
+            ends: self.ends.into_boxed_slice(),
+            bound: self.bound.into_boxed_slice(),
+            toggles: self.toggles,
+        }
+    }
+}
+
+impl Record {
     /// The text of hole slot `slot`.
-    fn text(&self, slot: u16) -> &str;
+    ///
+    /// # Panics
+    /// When the record has no such slot: the template and its record
+    /// come from one generation, so this is a compiler fault.
+    #[must_use]
+    pub fn text(&self, slot: u16) -> &str {
+        let at = usize::from(slot);
+        let end = self.ends[at] as usize;
+        let start = at
+            .checked_sub(1)
+            .map_or(0, |before| self.ends[before] as usize);
+        &self.texts[start..end]
+    }
+
     /// The value of bound slot `slot`.
-    fn bound(&self, slot: u16) -> BoundValue;
+    ///
+    /// # Panics
+    /// As [`Self::text`].
+    #[must_use]
+    pub fn bound(&self, slot: u16) -> BoundValue {
+        self.bound[usize::from(slot)]
+    }
+
     /// Whether toggle slot `slot` is on.
-    fn toggle(&self, slot: u16) -> bool;
+    #[must_use]
+    pub fn toggle(&self, slot: u16) -> bool {
+        self.toggles >> slot & 1 == 1
+    }
 }
 
 impl Template {

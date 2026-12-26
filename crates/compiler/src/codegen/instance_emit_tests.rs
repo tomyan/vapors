@@ -1,8 +1,8 @@
 //! What an instanceable component's generated code holds (E712): a
-//! template static listing each node with its key, parent and slots, a
-//! record struct with a field per value, and a branch in the mount
-//! that hands both to a dom taking instances before the node-by-node
-//! code, which stays for every other dom.
+//! template static listing each node with its key, parent and slots,
+//! and a branch in the mount that fills the instance's record in slot
+//! order and hands both to a dom taking instances, before the
+//! node-by-node code, which stays for every other dom.
 
 /// Where a failure here points, and how to rerun it.
 const FIX: &str = "see crates/compiler/src/codegen/instance_emit.rs; reproduce: cargo nextest run -p vapors-compiler instance_emit";
@@ -45,12 +45,16 @@ fn an_instanceable_component_lists_its_nodes_in_a_template_with_keys_and_parents
 }
 
 #[test]
-fn the_record_holds_a_field_per_value_and_the_mount_hands_it_over_before_building_nodes() {
+fn the_record_is_filled_in_slot_order_and_the_mount_hands_it_over_before_building_nodes() {
     // When
     let code = generated(ROW);
 
     // Then
-    assert!(code.contains("struct WispInstance"), "{code}\n{FIX}");
+    assert!(code.contains("RecordBuilder::new(1, 1)"), "{code}\n{FIX}");
+    assert!(
+        code.contains(".text(&name)") && code.contains(".toggle(wide)"),
+        "the hole and the toggle go in the record:\n{code}\n{FIX}"
+    );
     assert!(
         code.contains("BoundValue::Color(back)"),
         "the bound colour goes in the record:\n{code}\n{FIX}"

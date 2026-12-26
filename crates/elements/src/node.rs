@@ -42,6 +42,9 @@ pub(crate) struct Element {
     /// The declarations `style:` bindings made, in property order: the
     /// element's own slots, read as inline style (`bound_style`).
     pub(crate) bound: Vec<(vapors_dom::BoundProperty, String)>,
+    /// The template and record of the instance this element is the root
+    /// of (`instance.rs`, E712).
+    pub(crate) instance: Option<Box<crate::instance::Instance>>,
 }
 
 impl Element {
@@ -63,6 +66,7 @@ impl Element {
             region_hint: false,
             refused: Vec::new(),
             bound: Vec::new(),
+            instance: None,
         }
     }
 

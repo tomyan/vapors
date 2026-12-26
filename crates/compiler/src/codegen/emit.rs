@@ -57,6 +57,10 @@ pub(crate) struct Emitter<'a> {
     /// The names this emission binds, from an earlier pass (`passes.rs`);
     /// `None` in a counting pass, where no root is built detached.
     pub known_names: Option<HashSet<String>>,
+    /// Each element's key static, create call and hints, in creation
+    /// order: an instanceable component's template lists them (E712,
+    /// `instance_emit.rs`).
+    pub instance_elements: Vec<super::instance_emit::Recorded>,
 }
 
 impl<'a> Emitter<'a> {
@@ -81,6 +85,7 @@ impl<'a> Emitter<'a> {
             site_name: source.path.clone(),
             winners: None,
             known_names: None,
+            instance_elements: Vec::new(),
         }
     }
 
