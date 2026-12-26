@@ -204,6 +204,7 @@ impl KeptBoxes {
         let gone = self.regions_gone(placed, unseated);
         for root in &gone {
             self.region_rows.remove(root);
+            self.node_free_runs.remove(root);
         }
         if laid.is_empty() && gone.is_empty() && owed.is_empty() {
             return;

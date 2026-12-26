@@ -68,6 +68,10 @@ pub(crate) struct KeptBoxes {
     /// (`region_row.rs`), kept until the root's box is built again or
     /// its record goes; lent to each layout's evaluator.
     pub(crate) region_rows: crate::node_map::NodeMap<super::region::row::Shape>,
+    /// Each node-free root's last layout run, its inputs and answer
+    /// (E712), kept as `region_rows` are: until the root's box is built
+    /// again or its record goes; lent to each layout's evaluator.
+    pub(crate) node_free_runs: crate::node_map::NodeMap<(taffy::LayoutInput, taffy::LayoutOutput)>,
     /// Whether a hinted element that could stand as a region was ever
     /// built: the guard was asked of it past its style pre-check
     /// (`region_build.rs` `hinted_root`). Never cleared.

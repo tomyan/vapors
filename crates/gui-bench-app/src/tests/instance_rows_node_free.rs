@@ -151,3 +151,30 @@ fn a_node_free_rows_cells_in_the_row_programs_form_are_laid_out_by_the_program()
         "{FIX}"
     );
 }
+
+#[test]
+fn a_node_free_row_kept_through_a_search_step_is_not_laid_out_again() {
+    // Given: rows laid out once
+    let node_free = crate::app::mount_node_free(ROWS);
+    refresh(&node_free);
+
+    // When: a search step removes some rows and keeps the rest
+    node_free.search.set("n".into());
+    let _ = Document::e712_program_runs_taken();
+    refresh(&node_free);
+
+    // Then: a kept row answers from its last run; only the debug
+    // build's fresh layout of every region (`layout_check.rs`) lays its
+    // cells out again
+    let rows = node_free.document.borrow().node_free_roots();
+    assert!(
+        rows > 0 && rows < ROWS,
+        "the step kept {rows} of {ROWS} rows\n{FIX}"
+    );
+    let fresh = usize::from(cfg!(debug_assertions));
+    assert_eq!(
+        Document::e712_program_runs_taken(),
+        2 * rows * fresh,
+        "{FIX}"
+    );
+}

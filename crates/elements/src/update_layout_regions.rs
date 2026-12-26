@@ -113,6 +113,7 @@ impl KeptBoxes {
             nested.fingerprints_collide = self.region_fingerprints_collide;
         }
         nested.rows = std::mem::take(&mut self.region_rows);
+        nested.node_free_runs = std::mem::take(&mut self.node_free_runs);
         nested.hold_guard_builds(std::mem::take(&mut self.guard_built));
         nested
     }
@@ -130,6 +131,7 @@ impl KeptBoxes {
         self.region_counts = nested.counts;
         self.region_counted = true;
         self.region_rows = std::mem::take(&mut nested.rows);
+        self.node_free_runs = std::mem::take(&mut nested.node_free_runs);
         let laid = (
             std::mem::take(&mut nested.records),
             std::mem::take(&mut nested.contents),

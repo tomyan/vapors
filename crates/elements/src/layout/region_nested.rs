@@ -122,10 +122,11 @@ pub(crate) struct NestedBoxes<'s> {
     /// again, takes a copy or stops standing.
     pub(crate) rows: NodeMap<super::row::Shape>,
     held: keep_part::HeldRoots,
-    /// Each node-free root's last layout run this pass, its inputs and
-    /// answer: a row asked the same again answers the same, its record
+    /// Each node-free root's last layout run, its inputs and answer,
+    /// kept across updates as `rows` are (`KeptBoxes::node_free_runs`):
+    /// a root asked the same again answers the same, its standing record
     /// entered by that run (E712 proof mode).
-    node_free_runs: NodeMap<(LayoutInput, LayoutOutput)>,
+    pub(crate) node_free_runs: NodeMap<(LayoutInput, LayoutOutput)>,
 }
 
 impl<'s> NestedBoxes<'s> {
