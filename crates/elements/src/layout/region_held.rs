@@ -36,9 +36,13 @@ impl Regions {
     fn enter(&mut self, root: NodeId, record: RegionRecord, content: RegionContent) {
         let _replaced = self.forget(root);
         self.contents.insert(root, content);
-        record.members.iter().for_each(|member| {
-            self.roots.insert(member.node, root);
-        });
+        // a node-free instance's members name its root, which is no
+        // member of its own region (E712 proof mode)
+        (record.members.iter())
+            .filter(|member| member.template_used.is_none())
+            .for_each(|member| {
+                self.roots.insert(member.node, root);
+            });
         self.records.insert(root, record);
     }
 

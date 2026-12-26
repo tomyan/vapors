@@ -173,7 +173,10 @@ impl Document {
     /// yet inserted, its subtree built from the two.
     pub(crate) fn mount_instance(&mut self, template: &'static Template, record: Record) -> NodeId {
         if self.instances.node_free {
+            // a node-free root stands as a region, its members the
+            // template's boxes (layout/boxes_instance.rs)
             let root = self.template_element(template.root(), &record, false);
+            self.__hint_region_root(root);
             self.attach(
                 root,
                 Instance {

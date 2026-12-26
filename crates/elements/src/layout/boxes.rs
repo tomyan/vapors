@@ -144,6 +144,10 @@ fn add_element(
         boxes[index].width_free &= row;
         return Some(index);
     }
+    if let Some(instance) = instance::node_free(source, node) {
+        instance::add_template(source, (node, instance), index, boxes);
+        return Some(index);
+    }
     let mut run = Collector::new(style.text, style.visible);
     // a number or text field's text is its run; a blank one keeps its
     // line with a no-break space, which paints nothing (3-E3c, E6a)
@@ -304,6 +308,9 @@ fn add_run(run: Collector, parent: usize, boxes: &mut Vec<LayoutBox>) {
     ));
     boxes[parent].children.push(index);
 }
+
+#[path = "boxes_instance.rs"]
+pub(crate) mod instance;
 
 #[cfg(test)]
 #[path = "boxes_children_tests.rs"]

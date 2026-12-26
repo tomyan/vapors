@@ -222,3 +222,38 @@ fn a_node_free_rows_template_elements_take_the_used_styles_their_nodes_take() {
         assert_styles_match(&node_free, &control, step);
     }
 }
+
+#[cfg(feature = "e712-node-free")]
+fn scene_of(mounted: &Mounted) -> String {
+    let doc = mounted.document.borrow();
+    format!("{:?}", doc.painted().expect("laid out").scene().to_scene())
+}
+
+#[cfg(feature = "e712-node-free")]
+#[test]
+fn a_node_free_row_paints_the_scene_its_nodes_paint_at_each_width_and_search_step() {
+    for width in [1280.0, 900.0, 600.0] {
+        // Given
+        let (node_free, control) = (crate::app::mount_node_free(ROWS), mount_with(ROWS, true));
+        crate::headless::refresh_at(&node_free, width);
+        crate::headless::refresh_at(&control, width);
+
+        // Then: mounted, and after each search step
+        assert_eq!(
+            scene_of(&node_free),
+            scene_of(&control),
+            "mounted at {width}\n{FIX}"
+        );
+        for (step, text) in [("type n", "n"), ("clear", "")] {
+            node_free.search.set(text.into());
+            control.search.set(text.into());
+            crate::headless::refresh_at(&node_free, width);
+            crate::headless::refresh_at(&control, width);
+            assert_eq!(
+                scene_of(&node_free),
+                scene_of(&control),
+                "{step} at {width}\n{FIX}"
+            );
+        }
+    }
+}

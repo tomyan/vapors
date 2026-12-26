@@ -171,6 +171,12 @@ impl<'s> NestedBoxes<'s> {
         (root, root_slot): (NodeId, usize),
     ) -> (RegionRecord, RegionContent) {
         let (mut members, mut content) = (Vec::new(), RegionContent::default());
+        let source = self.source;
+        let mut template =
+            crate::layout::boxes::instance::node_free(source, root).map(|instance| {
+                let indices = crate::layout::boxes::instance::element_indices(instance);
+                (instance, indices.into_iter())
+            });
         let mut member_of = vec![None; tree.boxes.len()];
         let mut parent_of = vec![None; tree.boxes.len()];
         for slot in 0..tree.boxes.len() {
@@ -184,7 +190,19 @@ impl<'s> NestedBoxes<'s> {
                 Content::Element(node) => {
                     member_of[slot] = Some(members.len());
                     content.order.push(Entry::Member(members.len()));
-                    members.push(self.member(tree, (node, slot), parent));
+                    let mut member = self.member(tree, (node, slot), parent);
+                    if let Some((instance, indices)) = template.as_mut() {
+                        let index = indices
+                            .next()
+                            .expect("a template element for each element box");
+                        let used = std::rc::Rc::clone(crate::layout::boxes::instance::used_of(
+                            instance, index,
+                        ));
+                        member.takes_pointer = used.takes_pointer;
+                        member.visible = used.visible;
+                        member.template_used = Some(used);
+                    }
+                    members.push(member);
                 }
                 Content::Text(_) => {
                     content.order.push(Entry::Run(content.runs.len()));
@@ -223,6 +241,7 @@ impl<'s> NestedBoxes<'s> {
             border: [own.layout.border.left, own.layout.border.top],
             takes_pointer: used.takes_pointer,
             visible: used.visible,
+            template_used: None,
         }
     }
 }
