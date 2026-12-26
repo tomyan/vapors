@@ -123,9 +123,39 @@ fn alive(mounted: &Mounted) -> String {
     let live = vapors_signals::live_counts();
     let (nodes, rows) = shown(&doc);
     format!(
-        "nodes {nodes} owners {} reactive {} rows {rows}",
-        live.owners, live.nodes
+        "nodes {nodes} owners {} reactive {} rows {rows} rss_kib {}{}",
+        live.owners,
+        live.nodes,
+        resident_kib(),
+        slots(&doc)
     )
+}
+
+/// The process's resident set, KiB (`/proc/self/status` `VmRSS`); a
+/// panic where the line is missing, naming the file.
+fn resident_kib() -> u64 {
+    let status = std::fs::read_to_string("/proc/self/status").expect("/proc/self/status");
+    let line = status.lines().find(|line| line.starts_with("VmRSS:"));
+    let line = line.expect("a VmRSS line in /proc/self/status");
+    line.split_whitespace()
+        .nth(1)
+        .and_then(|kib| kib.parse().ok())
+        .expect("VmRSS in KiB")
+}
+
+/// The reserved ids and the arena's slots (E712 R1), in the proof mode.
+#[cfg(feature = "e712-node-free")]
+fn slots(doc: &Document) -> String {
+    let (bytes, used, allocated) = doc.slot_bytes();
+    format!(
+        " reserved {} slot_bytes {bytes} slots {used}/{allocated}",
+        doc.reserved_slots()
+    )
+}
+
+#[cfg(not(feature = "e712-node-free"))]
+fn slots(_: &Document) -> String {
+    String::new()
 }
 
 /// The document's nodes and its order rows. In the E712 proof mode a

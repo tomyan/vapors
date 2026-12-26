@@ -26,6 +26,9 @@ pub(crate) struct Instance {
     /// Its template elements' styles, when node-free
     /// (`instance_restyle.rs`).
     pub(crate) styles: InstanceStyles,
+    /// When node-free, the reserved id of each template node after the
+    /// root, in template order (`Arena::reserve`); freed with the root.
+    pub(crate) reserved: Box<[NodeId]>,
 }
 
 /// A node-free instance's template elements' computed and used styles,
@@ -130,6 +133,30 @@ impl Document {
         asks.into_iter().collect()
     }
 
+    /// The reserved ids held now (E712 R1).
+    #[cfg(feature = "e712-node-free")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn reserved_slots(&self) -> usize {
+        self.arena.reserved()
+    }
+
+    /// The reserved ids of the node-free instance rooted at `root`.
+    #[cfg(feature = "e712-node-free")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn reserved_ids(&self, root: NodeId) -> Vec<NodeId> {
+        self.arena.get(root, "reserved_ids").reserved_ids().to_vec()
+    }
+
+    /// The bytes of one arena slot, and the slots in use and allocated.
+    #[cfg(feature = "e712-node-free")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn slot_bytes(&self) -> (usize, usize, usize) {
+        self.arena.slot_bytes()
+    }
+
     /// The nodes in the document, counted without walking it.
     #[cfg(feature = "e712-node-free")]
     #[doc(hidden)]
@@ -168,6 +195,17 @@ impl Document {
         elements
             .into_iter()
             .filter(|&node| self.is_node_free(node))
+            .collect()
+    }
+
+    /// A reserved id for each of `template`'s nodes after the root of the
+    /// node-free instance at `root`, in template order.
+    fn reserve_descendants(&mut self, root: NodeId, template: &Template) -> Box<[NodeId]> {
+        (1..template.nodes.len())
+            .map(|index| {
+                let index = u16::try_from(index).expect("a template of fewer than 2^16 nodes");
+                self.arena.reserve(root, index)
+            })
             .collect()
     }
 
@@ -211,6 +249,7 @@ impl Document {
                  have no node; detach it or run without the proof mode"
             );
             self.__hint_region_root(root);
+            let reserved = self.reserve_descendants(root, template);
             self.attach(
                 root,
                 Instance {
@@ -218,6 +257,7 @@ impl Document {
                     record,
                     node_free: true,
                     styles: InstanceStyles::default(),
+                    reserved,
                 },
             );
             return root;
@@ -244,6 +284,7 @@ impl Document {
                 record,
                 node_free: false,
                 styles: InstanceStyles::default(),
+                reserved: Box::default(),
             },
         );
         root

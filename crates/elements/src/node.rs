@@ -105,6 +105,13 @@ impl Node {
         }
     }
 
+    /// The reserved ids of a node-free instance rooted here (E712), in
+    /// template order after the root; none for any other node.
+    pub(crate) fn reserved_ids(&self) -> &[NodeId] {
+        let instance = self.element().and_then(|e| e.instance.as_deref());
+        instance.map_or(&[], |instance| &instance.reserved)
+    }
+
     pub(crate) fn element(&self) -> Option<&Element> {
         match &self.kind {
             Kind::Element(element) => Some(element),
