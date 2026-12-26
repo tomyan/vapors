@@ -108,7 +108,10 @@ pub(super) fn only_absolute_children(arena: &Arena, used: &UsedMap, node: NodeId
 /// out-of-flow box: what is above that clips it only through its
 /// containing block (`clip_tree.rs`), which is not read here. The root
 /// and the body are not counted: their `overflow` may be the
-/// viewport's (`clip.rs` `clipping`). Fewer clips make a larger window.
+/// viewport's (`clip.rs` `clipping`); nor is a list of auto height,
+/// whose box holds every row. Fewer clips make a larger window, and a
+/// list with none is no list: its rows would be built alone and then,
+/// all being in the window, in full.
 fn y_clips(arena: &Arena, used: &UsedMap, from: NodeId) -> Vec<NodeId> {
     let parent_of = |node: NodeId| arena.get(node, "row_defer").parent;
     let mut clips = Vec::new();
@@ -119,7 +122,9 @@ fn y_clips(arena: &Arena, used: &UsedMap, from: NodeId) -> Vec<NodeId> {
         };
         above = parent_of(node);
         let root_or_body = above.is_none_or(|parent| parent_of(parent).is_none());
-        if style.overflow.y != Overflow::Visible && !root_or_body {
+        // the list's own box, as tall as its rows, bounds none of them
+        let grows = node == from && style.size.height.is_auto();
+        if style.overflow.y != Overflow::Visible && !root_or_body && !grows {
             clips.push(node);
         }
         if out_of_flow(style) {
