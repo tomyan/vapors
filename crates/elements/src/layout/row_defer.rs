@@ -69,9 +69,12 @@ impl RowDefer {
         self.on.then_some(&*self.rows)
     }
 
-    /// The rows for a paint to read through; `None` while off.
-    pub(crate) fn shared(&self) -> Option<Rc<RefCell<Rows>>> {
-        self.on.then(|| Rc::clone(&self.rows))
+    /// Gives a paint's `rows` the rows to read through, `None` while
+    /// off. A paint kept from the last update holds them already.
+    pub(crate) fn share(&self, rows: &mut Option<Rc<RefCell<Rows>>>) {
+        if rows.is_some() != self.on {
+            *rows = self.on.then(|| Rc::clone(&self.rows));
+        }
     }
 }
 

@@ -149,7 +149,7 @@ impl Document {
         (self.counts.shapes_live, self.counts.shape_slots) = shapes.cache.counts();
         drop(shapes);
         painted.shapes = Some(std::rc::Rc::clone(&self.shapes));
-        painted.rows = self.row_defer.shared();
+        self.row_defer.share(&mut painted.rows);
     }
 
     /// Keeps `painted`, made for `viewport`, as the last update's

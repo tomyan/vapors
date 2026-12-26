@@ -87,13 +87,10 @@ fn row_after_wrapped_gap(doc: &mut Document, list: NodeId, index: usize) -> Node
 #[test]
 fn a_list_whose_rows_a_negative_margin_puts_out_of_order_is_built_in_full() {
     let calc = GAP_CSS.replace("margin-top: -600px", "margin-top: calc(0% - 600px)");
-    // a share is not resolved by the guard: it counts as if negative
-    let share = GAP_CSS.replace("margin-top: -600px", "margin-top: 5%");
-    let pages: [(&str, RowOf); 4] = [
+    let pages: [(&str, RowOf); 3] = [
         (GAP_CSS, row_after_gap),
         (GAP_CSS, row_after_wrapped_gap),
         (&calc, row_after_gap),
-        (&share, row_after_gap),
     ];
     for (css, row) in pages {
         // Given: rows 50 on start 600 px above where row 49 ends
@@ -106,6 +103,16 @@ fn a_list_whose_rows_a_negative_margin_puts_out_of_order_is_built_in_full() {
         }
         assert_eq!(deferred(&skip), 0, "no row is deferred; {FIX}");
     }
+}
+
+#[test]
+fn a_list_with_a_margin_that_is_a_share_is_built_in_full() {
+    // Given, When: a top margin of 5%, which the guard does not resolve
+    let share = GAP_CSS.replace("margin-top: -600px", "margin-top: 5%");
+    let skip = page_of(true, &share, row_after_gap);
+
+    // Then: it counts as if negative
+    assert_eq!(deferred(&skip), 0, "no row is deferred; {FIX}");
 }
 
 #[test]
@@ -147,7 +154,8 @@ fn a_clip_above_an_out_of_flow_list_bounds_no_window() {
     let page = |defer| page_of(defer, ESCAPES_CSS, row);
     let (full, skip) = (page(false), page(true));
 
-    // Then: every row is inside the one clip known to hold, the list's
+    // Then: the list, as tall as its rows, has no clip that bounds them
+    // and is no list
     assert_eq!(deferred(&skip), 0, "every row is built; {FIX}");
     let repeated = skip.doc.borrow().updates_repeated();
     assert_eq!(repeated, 0, "and built once, in the first pass; {FIX}");

@@ -16,6 +16,8 @@ use crate::update::Viewport;
 mod a11y;
 #[path = "row_defer_nested_tests.rs"]
 mod nested;
+#[path = "row_defer_own_clip_tests.rs"]
+mod own_clip;
 #[path = "row_defer_passes_tests.rs"]
 mod passes;
 #[path = "row_defer_readers_tests.rs"]

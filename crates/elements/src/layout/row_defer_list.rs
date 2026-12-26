@@ -108,8 +108,8 @@ pub(super) fn only_absolute_children(arena: &Arena, used: &UsedMap, node: NodeId
 /// out-of-flow box: what is above that clips it only through its
 /// containing block (`clip_tree.rs`), which is not read here. The root
 /// and the body are not counted: their `overflow` may be the
-/// viewport's (`clip.rs` `clipping`); nor is a list of auto height,
-/// whose box holds every row. Fewer clips make a larger window, and a
+/// viewport's (`clip.rs` `clipping`); nor is a list as tall as its
+/// rows ([`as_tall_as_rows`]), whose box holds every one. Fewer clips make a larger window, and a
 /// list with none is no list: its rows would be built alone and then,
 /// all being in the window, in full.
 fn y_clips(arena: &Arena, used: &UsedMap, from: NodeId) -> Vec<NodeId> {
@@ -122,8 +122,9 @@ fn y_clips(arena: &Arena, used: &UsedMap, from: NodeId) -> Vec<NodeId> {
         };
         above = parent_of(node);
         let root_or_body = above.is_none_or(|parent| parent_of(parent).is_none());
-        // the list's own box, as tall as its rows, bounds none of them
-        let grows = node == from && style.size.height.is_auto();
+        // the list's own box bounds none of its rows while as tall as they
+        let holder = above.and_then(|parent| used.get(&parent));
+        let grows = node == from && as_tall_as_rows(style, holder.map(|used| &*used.layout));
         if style.overflow.y != Overflow::Visible && !root_or_body && !grows {
             clips.push(node);
         }
@@ -132,6 +133,22 @@ fn y_clips(arena: &Arena, used: &UsedMap, from: NodeId) -> Vec<NodeId> {
         }
     }
     clips
+}
+
+/// Whether a list of `style` in `parent` is taken to be as tall as its
+/// rows: no height and no greatest height of its own, and in a block's
+/// flow, or out of flow with an edge left to its content. A flex or a
+/// grid item, or a box held at its top and its bottom, may be sized by
+/// what holds it. A wrong answer costs time only: a clip counted for a
+/// list that grows has every row built twice, one left out for a list
+/// that does not may leave it no list.
+fn as_tall_as_rows(style: &taffy::Style, parent: Option<&taffy::Style>) -> bool {
+    let free = if out_of_flow(style) {
+        style.inset.top.is_auto() || style.inset.bottom.is_auto()
+    } else {
+        parent.is_some_and(|parent| parent.display == taffy::Display::Block)
+    };
+    style.size.height.is_auto() && style.max_size.height.is_auto() && free
 }
 
 /// Whether a block margin of `style` may be negative: any that is
