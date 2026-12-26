@@ -56,7 +56,7 @@ impl BoxTree<'_> {
     /// Adds each region root's lookup hash among `slots` to `hasher`.
     // Apart from `subtree`'s loop, which every box hashed passes: with
     // the evaluator's call in it the loop cost 13 instructions a box
-    // more on pages with no region (E674, cg14).
+    // more on pages with no region (E674, Callgrind).
     #[inline(never)]
     fn hash_regions(&mut self, slots: &[usize], hasher: &mut FxHasher) {
         for &slot in slots {

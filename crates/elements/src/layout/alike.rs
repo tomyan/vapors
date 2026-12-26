@@ -110,7 +110,7 @@ pub(crate) struct Alike {
 // first ask. Up to 128 bytes that is copied in line; at 144, with
 // `lookups` and `off` added as words, each move was a `memcpy` call:
 // 63,003 more calls and 1.8M instructions on a first layout of 33,002
-// boxes (E674, Callgrind, ~/.cache/e559-arch/cg14). The narrow counts
+// boxes (E674, Callgrind). The narrow counts
 // above keep it at 128.
 const _: () = assert!(
     std::mem::size_of::<Alike>() <= 128,

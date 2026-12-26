@@ -1,5 +1,5 @@
 //! Defects an independent review of 1593b485 found by reading
-//! (`~/.cache/e559-arch/REVIEW-independent-1593b485.md`), each held by a
+//! (an agent with no author context, source only), each held by a
 //! test that failed before its fix.
 
 use vapors_dom::{Dom, NodeId};
