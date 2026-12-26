@@ -24,6 +24,8 @@ mod hole_probe;
 mod hole_rows;
 mod instance_rows;
 #[cfg(feature = "e712-node-free")]
+mod instance_rows_mirror;
+#[cfg(feature = "e712-node-free")]
 mod instance_rows_mutation;
 #[cfg(feature = "e712-node-free")]
 mod instance_rows_node_free;

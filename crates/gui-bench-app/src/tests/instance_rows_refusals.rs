@@ -1,9 +1,8 @@
-//! The E712 proof mode's refusals (E716 review P2) that stand until the
-//! accessibility mirror answers: attaching it over node-free rows, or
-//! mounting one while it is attached, panics naming the call and the
-//! root. P1 (`inner_html`) and P3 (hit, cursor, targets) answer since
-//! reserved ids (`instance_rows_queries.rs`, `instance_rows_pointer.rs`);
-//! a hit on a row's own box still names the row.
+//! A hit on a node-free row's own box names the row. The proof mode's
+//! refusals this file held answer now: P1 (`inner_html`) and P3 (hit,
+//! cursor, targets) since reserved ids (`instance_rows_queries.rs`,
+//! `instance_rows_pointer.rs`), P2 (the accessibility mirror) since R5
+//! (`instance_rows_mirror.rs`).
 use crate::app::{Mounted, mount_with};
 use crate::headless::{by_class, refresh};
 use vapors_elements::{Document, Point};
@@ -39,16 +38,6 @@ fn node_free() -> Mounted {
 }
 
 #[test]
-#[should_panic(expected = "Document::ax_mirror_attach reached")]
-fn attaching_the_accessibility_mirror_over_node_free_rows_refuses() {
-    // Given
-    let mounted = node_free();
-
-    // When
-    let _ = mounted.document.borrow_mut().ax_mirror_attach("a test");
-}
-
-#[test]
 fn a_hit_on_a_node_free_rows_own_box_names_the_root() {
     // Given: a point inside the row, left of its first cell (24 px in)
     let [_, y] = centre_of("order-number");
@@ -67,17 +56,4 @@ fn a_hit_on_a_node_free_rows_own_box_names_the_root() {
 
     // Then
     assert_eq!(hit, Some(row));
-}
-
-#[test]
-#[should_panic(expected = "Document::mount_instance made")]
-fn a_node_free_row_mounted_while_the_accessibility_mirror_is_attached_refuses() {
-    // Given: every row searched away, then the mirror attached
-    let mounted = node_free();
-    mounted.search.set("z".into());
-    refresh(&mounted);
-    let _taker = mounted.document.borrow_mut().ax_mirror_attach("a test");
-
-    // When: clearing the search mounts the rows again
-    mounted.search.set(String::new());
 }
