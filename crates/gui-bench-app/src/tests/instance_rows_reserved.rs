@@ -1,7 +1,7 @@
 //! A node-free row's descendants hold reserved ids (E712 R1, E716
-//! review T3, T10, T11): one per template node after the root, freed
-//! with the row in the same removal, refused by generation once freed,
-//! and refused by name on an engine path that would read a node.
+//! review T3, T10): one per template node after the root, freed
+//! with the row in the same removal, refused by generation once freed
+//! (an engine read of one refuses by name: `arena_tests.rs`).
 use crate::app::Mounted;
 use crate::headless::refresh;
 use vapors_dom::NodeId;
@@ -69,17 +69,6 @@ fn a_freed_reserved_id_stays_refused_after_its_slot_is_reused() {
     let doc = mounted.document.borrow();
     assert_eq!(doc.reserved_slots(), DESCENDANTS * doc.node_free_roots());
     assert!(ids.iter().all(|&id| !doc.contains(id)));
-}
-
-#[test]
-#[should_panic(expected = "is the reserved id of template node")]
-fn an_engine_read_of_a_reserved_id_refuses_naming_the_call() {
-    // Given
-    let mounted = node_free();
-    let id = first_reserved(&mounted)[0];
-
-    // When: a read that would take its node
-    let _ = mounted.document.borrow().tag(id);
 }
 
 #[test]
