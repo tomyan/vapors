@@ -24,6 +24,7 @@ mod element_class;
 mod emit;
 mod events_decl;
 mod for_block;
+mod instance_judge;
 mod format;
 mod handler_capture;
 pub(crate) mod key_parts;
