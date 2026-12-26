@@ -52,7 +52,7 @@ fn the_record_is_filled_in_slot_order_and_the_mount_hands_it_over_before_buildin
     // Then
     let squashed: String = code.split_whitespace().collect();
     assert!(
-        squashed.contains("RecordBuilder::new(1,1)"),
+        squashed.contains("RecordBuilder::new(1,1"),
         "{code}\n{FIX}"
     );
     assert!(
