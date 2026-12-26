@@ -1,7 +1,8 @@
 //! Lanes whose children cannot be frames (`docs/plans/splice-layout.md`,
 //! section 11.1): a start that is not whole device pixels at the scale
-//! is counted and the lane keeps the placement from before; a lane
-//! whose starts are whole at the scale is framed. A scroll container in
+//! is counted and the lane keeps the placement from before, a margin
+//! a row's child collapses through the row included; a lane whose
+//! starts are whole at the scale is framed. A scroll container in
 //! a row no longer declines (`lane_scrollers.rs`). Each case matches a
 //! full update.
 
@@ -86,4 +87,38 @@ fn rows_fractional_at_scale_1_5_are_counted_and_placed_as_before() {
         "{counts:?}"
     );
     assert!(counts.boxes_moved > 50, "{counts:?}");
+}
+
+/// Block rows 20px tall, a whole 10px header, and `.gap`, a margin a
+/// row's cell collapses through the row: 5px, whole device pixels at
+/// scales 1, 2 and 3, a fraction at 1.25, 1.5, 1.75 and 2.5.
+const COLLAPSING: &str = "body { margin: 0; } .head { height: 10px; } \
+    .row { height: 20px; } .gap { margin: 5px 0; }";
+
+#[test]
+fn a_margin_collapsing_through_a_row_frames_the_list_only_where_it_is_whole_device_pixels() {
+    for (scale, whole) in [
+        (1.0, true),
+        (1.25, false),
+        (1.5, false),
+        (1.75, false),
+        (2.0, true),
+        (2.5, false),
+        (3.0, true),
+    ] {
+        // Given: a framed list of block rows
+        let page = header_list(100, COLLAPSING, view(scale));
+
+        // When: a row's cell takes the margin, which collapses through
+        // the row, so every start after it moves 5px
+        let counts = page.edited(view(scale), |page| {
+            let mut doc = page.doc.borrow_mut();
+            let cell = doc.children(page.rows[10])[0];
+            doc.set_attribute(cell, "class", "cell gap");
+        });
+
+        // Then
+        let declined = (!whole).then_some(LaneDecline::LaneFramePixel);
+        assert_eq!(counts.lane_unframed, declined, "scale {scale}: {counts:?}");
+    }
 }
