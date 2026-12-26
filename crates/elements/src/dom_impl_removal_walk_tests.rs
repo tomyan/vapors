@@ -1,5 +1,6 @@
 //! A removal walks its subtree in node lists the document keeps between
-//! removals: after the first, a removal makes none of its own, and after
+//! removals: after the first, a removal makes none of its own (before
+//! any accessibility take, after which `note_freed` lists its elements), and after
 //! a large one the lists keep room for no more than an ordinary one needs.
 
 use vapors_dom::{Dom, NodeId};

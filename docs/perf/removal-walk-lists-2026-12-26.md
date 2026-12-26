@@ -30,9 +30,9 @@ and [bounded-text-cache-2026-12-24.md](bounded-text-cache-2026-12-24.md).
   without it: 0.5M to 1.0M on type n, 0.8M to 2.4M on the pill.
 - Edits that remove nothing (clearing the search, sorting, showing the
   pill again) change by 0.8M or less in total.
-- How much the measurement moves between two builds that remove the same
-  way (one carried the change, switched off) was measured beforehand, on
-  0aef54a6 with the harness. It was up to 8.3M on
+- How much the measurement moves between a build of 0aef54a6 and a build
+  carrying this change switched off, which remove the same way, was
+  measured beforehand with the harness. It was up to 8.3M on
   the edit that re-adds 3,000 rows, 2.9M on type n's drain and at most
   0.2M on typing z. It was not measured separately for the pill.
 
@@ -107,6 +107,11 @@ main. Two further tests pin what the lists keep after a large removal.
 ## Limits
 
 - Instructions are not time, and no latency was measured for this change.
+- Once an accessibility update has been taken (`ElementsApp` takes them
+  while assistive technology is connected), `Document::note_freed` still
+  lists each removed subtree's elements for the next take, one list per
+  removal. The harness took no accessibility update, and this change
+  leaves that list as it was.
 - One page was measured, headless, on one machine.
 - The harness is not in the repository, so the instruction counts cannot
   be repeated from it alone. The correctness tests can.
