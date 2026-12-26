@@ -136,7 +136,10 @@ impl Document {
             calcs: &kept.calcs,
             viewport,
         };
-        let fresh = check_layout_against_fresh(placed, &source, root, layout);
+        // the fresh build reads the rows this update deferred
+        let fresh = crate::layout::row_defer::checking(source.rows, || {
+            check_layout_against_fresh(placed, &source, root, layout)
+        });
         self.boxes.regions.assert_as_fresh(&fresh);
     }
 

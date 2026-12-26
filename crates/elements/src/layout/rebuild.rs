@@ -58,7 +58,9 @@ impl KeptBoxes {
             // build guard, which holds a build of each; only this
             // update's own builds say which roots were built again
             let own = source.guard_built.take();
-            super::rebuild_check::check_against_fresh(&kept, source, root, &built.slots);
+            super::row_defer::checking(source.rows, || {
+                super::rebuild_check::check_against_fresh(&kept, source, root, &built.slots);
+            });
             source.guard_built.put_back(own);
         }
         (kept, built)

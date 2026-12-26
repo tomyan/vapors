@@ -36,13 +36,23 @@ pub(super) fn in_form(arena: &Arena, node: NodeId, used: &Used, row: bool) -> Re
 }
 
 /// Refuses a style outside the form; `row` is the row itself, which may
-/// clip.
+/// clip and may not scroll.
 fn style_in_form(used: &Used, row: bool) -> Result<(), Refused> {
     let style = &*used.layout;
     let clips = style.overflow.x != taffy::Overflow::Visible
         || style.overflow.y != taffy::Overflow::Visible;
     if !row && (used.scrolls() || clips) {
         return Err("a clip or scroll container below the row");
+    }
+    // a scroll container's range is read from its child boxes (`scroll.rs`)
+    if row && used.scrolls() {
+        return Err("a row that scrolls");
+    }
+    if row {
+        // a row laid out by itself (`row_record.rs`) stands in a space
+        // its own width, not the list's: a share of it would differ
+        super::edges::border(style.padding.left)?;
+        super::edges::border(style.padding.right)?;
     }
     if used.decoration.outline.is_some() || !used.decoration.shadows.is_empty() {
         return Err("an outline or a shadow");

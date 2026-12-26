@@ -92,6 +92,10 @@ impl Rows {
 
     /// Notes `node` built with no box (`display: none`): it is no row.
     pub(crate) fn unboxed(&mut self, arena: &Arena, node: NodeId) {
+        #[cfg(debug_assertions)]
+        if self.checking {
+            return;
+        }
         let listed = self.built_now(node) | self.left.remove(&node) | self.built.remove(&node);
         if listed {
             self.leaving.remove(&node);

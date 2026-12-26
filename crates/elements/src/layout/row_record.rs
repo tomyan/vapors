@@ -52,8 +52,13 @@ pub(crate) struct Place {
 pub(crate) struct RowRecord {
     row: Rc<Used>,
     entries: Vec<Entry>,
-    places: Option<Rc<[Place]>>,
+    /// The row's boxes as last laid out, with what they were laid out for.
+    places: Option<(LaidFor, Rc<[Place]>)>,
 }
+
+/// A row's border box size and the scale, as bits: a layout is another
+/// row size's or scale's only when both are the same.
+type LaidFor = [u32; 3];
 
 impl RowRecord {
     /// `row`'s record. `None` when an element under it has no used
@@ -90,19 +95,20 @@ impl RowRecord {
         self.entries.iter().filter(element).map(|entry| entry.node)
     }
 
-    /// Where the row's boxes are when the row's border box is `size`,
-    /// laid out now when not yet.
+    /// Where the row's boxes are when the row's border box is `size`
+    /// at `scale`, laid out now unless the last layout was for both.
     pub(crate) fn places(
         &mut self,
         size: [f32; 2],
         scale: f32,
         fonts: &mut FontSystem,
     ) -> Rc<[Place]> {
-        let places = self
-            .places
-            .take()
-            .unwrap_or_else(|| self.laid_out(size, scale, fonts));
-        self.places = Some(Rc::clone(&places));
+        let asked = [size[0].to_bits(), size[1].to_bits(), scale.to_bits()];
+        if let Some((_, places)) = self.places.as_ref().filter(|(laid, _)| *laid == asked) {
+            return Rc::clone(places);
+        }
+        let places = self.laid_out(size, scale, fonts);
+        self.places = Some((asked, Rc::clone(&places)));
         places
     }
 

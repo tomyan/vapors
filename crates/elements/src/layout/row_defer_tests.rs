@@ -20,6 +20,8 @@ mod passes;
 mod readers;
 #[path = "row_defer_rules_tests.rs"]
 mod rules;
+#[path = "row_defer_sizes_tests.rs"]
+mod sizes;
 #[path = "row_defer_steps_tests.rs"]
 mod steps;
 

@@ -73,6 +73,22 @@ impl RowDefer {
     }
 }
 
+/// Runs `check`, a build that checks an update's, with `rows` read
+/// and not written: it is answered what the update decided, so a debug
+/// build's rows are a release build's.
+#[cfg(debug_assertions)]
+pub(crate) fn checking<T>(rows: Option<&RefCell<Rows>>, check: impl FnOnce() -> T) -> T {
+    let set = |on| {
+        if let Some(rows) = rows {
+            rows.borrow_mut().checking = on;
+        }
+    };
+    set(true);
+    let checked = check();
+    set(false);
+    checked
+}
+
 /// Notes `node` built with no box.
 pub(crate) fn unboxed(source: &crate::layout::Source<'_>, node: NodeId) {
     if let Some(rows) = source.rows {
@@ -107,6 +123,12 @@ impl Document {
     #[cfg(test)]
     pub(crate) fn updates_repeated(&self) -> usize {
         self.row_defer.rows.borrow().repeated
+    }
+
+    /// How many times a row was decided deferred.
+    #[cfg(test)]
+    pub(crate) fn rows_decided(&self) -> usize {
+        self.row_defer.rows.borrow().decisions
     }
 
     /// How many times the rows on screen were sought.

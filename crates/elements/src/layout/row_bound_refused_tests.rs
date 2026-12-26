@@ -70,3 +70,29 @@ fn a_row_holding_an_element_another_reader_finds_by_its_box_is_refused() {
         assert_eq!(doc.row_bound(rows[0]), Err(reason), "{name}; {FIX}");
     }
 }
+
+#[test]
+fn a_row_that_scrolls_or_pads_its_side_by_a_share_is_refused() {
+    let cases = [
+        ("overflow-x: auto", Some("a row that scrolls")),
+        ("overflow-y: scroll", Some("a row that scrolls")),
+        ("overflow: hidden", None),
+        (
+            "padding-left: 10%",
+            Some("a border or padding that is not pixels"),
+        ),
+        ("padding-right: 6px", None),
+    ];
+    for (overflow, reason) in cases {
+        // Given
+        let css = format!(".r {{ position: relative; height: 40px; {overflow}; }}");
+        let (doc, rows) = page(&css, 1.0, &[El("r", vec![El("x", vec![Tx("text")])])]);
+
+        // When
+        let bound = doc.row_bound(rows[0]);
+
+        // Then: a scroll container's range is read from its child boxes,
+        // and a share is of the list's width
+        assert_eq!(bound.err(), reason, "{overflow}; {FIX}");
+    }
+}

@@ -48,7 +48,9 @@ impl Document {
             calcs: &kept.calcs,
             viewport,
         };
-        let fresh = fresh_layout(&source, root, inputs);
+        // the fresh build reads the rows this update deferred
+        let fresh =
+            crate::layout::row_defer::checking(source.rows, || fresh_layout(&source, root, inputs));
         let by_node: FxHashMap<NodeId, &LayoutBox> = fresh
             .boxes
             .iter()

@@ -78,6 +78,13 @@ pub(crate) struct Rows {
     /// Times the rows on screen were sought.
     #[cfg(test)]
     pub(super) sought: usize,
+    /// Times a row was decided deferred.
+    #[cfg(test)]
+    pub(super) decisions: usize,
+    /// A build that checks an update's is asking (`row_defer.rs`
+    /// `checking`): it is answered what the update decided.
+    #[cfg(debug_assertions)]
+    pub(super) checking: bool,
     /// Whether each parent asked about this pass is a list.
     is_list: FxHashMap<NodeId, bool>,
     texts: TextBounder,
@@ -159,6 +166,10 @@ impl Rows {
     /// Whether the build makes `node`'s own box alone: asked for every
     /// element built with its subtree.
     pub(crate) fn defers(&mut self, arena: &Arena, used: &UsedMap, node: NodeId) -> bool {
+        #[cfg(debug_assertions)]
+        if self.checking {
+            return self.is_deferred(node);
+        }
         let deferred = self.decided(arena, used, node).is_some();
         if !deferred {
             self.refused(arena, node);
@@ -182,6 +193,10 @@ impl Rows {
         let reach = self.reach_of(arena, used, node)?;
         let record = RowRecord::of(arena, used, node)?;
         let row = Deferred { reach, record };
+        #[cfg(test)]
+        {
+            self.decisions += 1;
+        }
         let known = self.left.remove(&node);
         if self.deferred.insert(node, row).is_none() && !known {
             self.order.stale(parent);
