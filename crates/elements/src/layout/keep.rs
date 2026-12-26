@@ -83,7 +83,8 @@ pub(crate) struct KeptBoxes {
     /// What the region evaluator did in the last update.
     pub(crate) region_counts: super::region::nested::NestedCounts,
     /// Whether `region_counts` holds an evaluator's counts, to be reset
-    /// by the next layout that makes none (`update_layout_regions.rs`).
+    /// by the next update that makes none (`update_layout_regions.rs`
+    /// `reset_region_counts`).
     pub(crate) region_counted: bool,
     /// Every region root's fingerprint the same (test only): a forced
     /// collision, which the member walk must still refuse.

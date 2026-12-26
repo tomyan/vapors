@@ -138,15 +138,30 @@ impl KeptBoxes {
         self.assert_regions_recorded(placed);
     }
 
+    /// Clears the last layout's region counts, for an update that makes
+    /// no evaluator: a layout that asks no root, one with no region
+    /// possible (`update_layout.rs`), and the quiet update's shortcut
+    /// (`update_quiet.rs`). The counts are already none unless a layout
+    /// counted (`region_counted`).
+    pub(crate) fn reset_region_counts(&mut self) {
+        let none = crate::layout::region::nested::NestedCounts::default();
+        if self.region_counted {
+            self.region_counts = none;
+            self.region_counted = false;
+        }
+        debug_assert!(
+            self.region_counts == none,
+            "region counts stand with `region_counted` unset: {:?}; whatever writes `region_counts` sets it \
+             (update_layout_regions.rs); reproduce: cargo nextest run -p vapors-elements layout::region",
+            self.region_counts
+        );
+    }
+
     /// What a layout that made no evaluator leaves: no root was asked,
     /// the kept shapes were never taken, and only the records and shapes
     /// of roots whose boxes were built again or freed are dropped.
     fn keep_unasked(&mut self, placed: Option<&Placed>, unseated: &Unseated) {
-        if self.region_counted {
-            // the last layout's counts; already none after an unasked one
-            self.region_counts = crate::layout::region::nested::NestedCounts::default();
-            self.region_counted = false;
-        }
+        self.reset_region_counts();
         let Some(placed) = placed else { return };
         if !unseated.is_none() {
             self.keep_regions(placed, Default::default(), &[], unseated);

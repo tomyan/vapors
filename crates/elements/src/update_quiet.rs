@@ -78,9 +78,15 @@ impl Document {
         self.texts.begin(kept.shown_texts());
         kept.hits_changed = HitsChanged::Known(Vec::new());
         kept.frames_worked = 0;
-        // no member is drawn, as on the kept path (`paint_partial.rs`)
+        debug_assert!(
+            !matches!(kept.regions, crate::painted::members::SharedRegions::Taken),
+            "the shortcut keeps a paint whose regions were released: it returns before `release_regions` \
+             (update.rs update); reproduce: cargo nextest run -p vapors-elements layout::region::quiet_tests"
+        );
+        // no member is drawn, as where the full update keeps the paint
+        // (`kept_paint.rs` `keep`)
         kept.members_drawn = 0;
-        self.reset_region_counts();
+        self.boxes.reset_region_counts();
         self.sweep_shared_styles();
         self.counts.lanes_framed = kept.from.lanes_framed();
         #[cfg(test)]
@@ -88,15 +94,6 @@ impl Document {
         self.keep_runtime_shapes(&mut kept);
         self.shown(kept, viewport);
         self.painted.as_ref().expect("shown keeps the paint")
-    }
-
-    /// Clears the last layout's region counts, as a layout that makes
-    /// no evaluator does (`update_layout_regions.rs` `keep_unasked`).
-    fn reset_region_counts(&mut self) {
-        if self.boxes.region_counted {
-            self.boxes.region_counts = crate::layout::region::nested::NestedCounts::default();
-            self.boxes.region_counted = false;
-        }
     }
 
     /// Sweeps the shared styles a reclaim released, as the full update's
