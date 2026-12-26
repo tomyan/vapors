@@ -60,7 +60,7 @@ pub struct TemplateElement {
 }
 
 /// The `Dom` call that creates a template element.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Create {
     /// `Dom::create_keyed_element`.
     Keyed,
