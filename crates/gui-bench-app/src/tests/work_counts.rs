@@ -1,8 +1,8 @@
 //! The work one update did, as the microbench pins it (entry 321, action
 //! 174, layer 1 of `docs/perf/microbench.md`): the counts of [`Work`],
 //! the failure lines a pin that differs gives, and the order rows' boxes
-//! compared with a fresh layout. `filter_work.rs` and `layout_work.rs`
-//! pin scenarios with these.
+//! compared with a fresh layout. `filter_work.rs`, `layout_work.rs` and
+//! `search_work.rs` pin scenarios with these.
 use super::support::*;
 use crate::app::Mounted;
 pub(super) use crate::microbench::Work;

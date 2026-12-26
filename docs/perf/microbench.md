@@ -1,4 +1,4 @@
-# Microbench: the click-filter hot paths (entry 321, action 174)
+# Dashboard microbench (entry 321, actions 174 and 178)
 
 Fast local measurements of the work behind the dashboard's click-filter
 interaction and its layout reuse, so a change that makes those paths do more
@@ -18,6 +18,36 @@ There are two layers, kept apart:
    fails when a scenario's instructions rise past a limit set from their
    measured noise. Wall time is printed and never judged. No ci step runs
    it: GitHub's runners have no PMU.
+
+## Search (action 178)
+
+The same commands now include two more updates. Use a base containing
+both scenarios for paired runs. The comparison refuses different scenario
+sets. Run `cargo test -p vapors-gui-bench-app --lib search_work` for the
+search checks alone.
+
+- `search-type` edits the focused input from empty to z, removing all orders.
+- `search-clear` deletes z after the previous update and its cleanup,
+  restoring every order.
+
+Each sample starts with a fresh dashboard. The timed interval includes
+text editing through document update. It excludes the focus click, GPU,
+presentation and deferred destruction. The search scenarios use
+`ElementsApp` to defer destruction as the window does. The clear setup
+drains both queues before the edit, assuming idle time between keys.
+Compare each direction separately. The work pins cover layout and paint.
+They cannot detect extra work inside a single DOM removal or style lookup.
+
+The pins are in `crates/gui-bench-app/src/tests/search_work.rs`, first
+pinned on main 0aef54a6. `SEARCH_TYPE` equals the counts #756 measured on
+f844babe; the comment above `SEARCH_CLEAR` lists which counts differ from
+#756's values. Only 0aef54a6 was measured: the falls in boxes built,
+placed and painted and in layout calls are inferred to come from #771's
+compact regions, and the rise in boxes laid out is unexplained (#771's
+copying of region roots is a candidate, not measured). Because the
+clear's paint counts are lower than #756's, a one-off GPU comparison at
+0aef54a6 checked the clear's frame against a full draw at 80 orders, as
+the pixel rule below asks; they were equal.
 
 ## Summary (action 174, closed 2026-12-18)
 
@@ -136,10 +166,12 @@ and why.
 
 ### Pinned values, as first pinned
 
-The current pins are the `HIDE`/`SHOW` and `UNCHANGED`/`RENAMED`/`NARROWED`
-constants; this table is a snapshot from when each was first pinned (click
-filter at af767492, layout reuse at 781b98c1, both 2026-12-18). Every pin
-held unchanged on c938e511 (#750, absolute boxes placed directly).
+The current pins are the `HIDE`/`SHOW`, `UNCHANGED`/`RENAMED`/`NARROWED`
+and `SEARCH_TYPE`/`SEARCH_CLEAR` constants (the search pins are described
+in "Search (action 178)" above, not in this table); this table is a
+snapshot from when each was first pinned (click filter at af767492,
+layout reuse at 781b98c1, both 2026-12-18). Every click-filter and
+layout-reuse pin held unchanged on c938e511 (#750, absolute boxes placed directly).
 
 | scenario | rows | restyled | built | layout calls | laid out | edited | declined | splices | walks | placed | painted | shifted | items |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
