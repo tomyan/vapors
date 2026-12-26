@@ -188,10 +188,15 @@ fn branch(judged: &Judged, returned: &str) -> String {
             allow = Allowance::SealedProbe.attribute()
         )
     };
+    // inside `batch`, as the set-once path's holes are (`text.rs`
+    // `emit_batched`): a top-level mount flushes effects a caught panic
+    // left scheduled where the node-by-node mount would
     format!(
         "if dom.borrow().__instances(){sealed} {{\n\
+         let root = vapors_signals::batch(|| {{\n\
          let record = {INSTANCE}::RecordBuilder::new({holes}, {bound}){record}.finish();\n\
-         let root = dom.borrow_mut().__mount_instance(&WISP_TEMPLATE, record);\n\
+         dom.borrow_mut().__mount_instance(&WISP_TEMPLATE, record)\n\
+         }});\n\
          dom.borrow_mut().insert_before(parent, root, before);\n\
          roots.push(Root::Node(root));\n\
          return {returned};\n\

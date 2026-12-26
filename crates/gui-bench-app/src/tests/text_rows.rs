@@ -29,6 +29,9 @@ struct TextPage {
 /// Text rows with `keys` under an `{if}` that is shown.
 fn mounted(keys: Vec<usize>) -> TextPage {
     let (dom, body) = document();
+    // node by node: these tests pin the set-once path's disposal (E554),
+    // which an instance (E712) does not have
+    dom.borrow_mut().set_instances(false);
     let (keys, shown) = (Signal::new(keys), Signal::new(true));
     let page = TextRows::mount(&dom, body, TextRowsProps { keys, shown });
     TextPage {

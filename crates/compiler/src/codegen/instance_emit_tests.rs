@@ -50,9 +50,13 @@ fn the_record_is_filled_in_slot_order_and_the_mount_hands_it_over_before_buildin
     let code = generated(ROW);
 
     // Then
-    assert!(code.contains("RecordBuilder::new(1, 1)"), "{code}\n{FIX}");
+    let squashed: String = code.split_whitespace().collect();
     assert!(
-        code.contains(".text(&name)") && code.contains(".toggle(wide)"),
+        squashed.contains("RecordBuilder::new(1,1)"),
+        "{code}\n{FIX}"
+    );
+    assert!(
+        squashed.contains(".text(&name)") && squashed.contains(".toggle(wide)"),
         "the hole and the toggle go in the record:\n{code}\n{FIX}"
     );
     assert!(
@@ -84,6 +88,7 @@ fn a_component_with_a_listener_has_no_template() {
 #[test]
 fn a_hole_that_reads_a_signal_keeps_the_component_node_by_node() {
     // a signal's hole changes after mount: its effect must stay
-    let code = generated("<script>let count = Signal::new(0);</script><div>{count}</div>");
+    let code =
+        generated("<script>let count: Signal<i32> = Signal::new(0);</script><div>{count}</div>");
     assert!(!code.contains("WISP_TEMPLATE"), "{code}\n{FIX}");
 }
