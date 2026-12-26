@@ -17,11 +17,15 @@ use crate::document::Document;
 pub(crate) struct Instance {
     pub(crate) template: &'static Template,
     pub(crate) record: Record,
+    /// Whether its descendants have no node (the E712 proof mode).
+    pub(crate) node_free: bool,
 }
 
 /// Whether mounts take instances, and the node list they share.
 pub(crate) struct Instances {
     pub(crate) on: bool,
+    /// The proof mode: roots alone (`set_node_free_proof`).
+    node_free: bool,
     made: Vec<NodeId>,
 }
 
@@ -29,6 +33,7 @@ impl Default for Instances {
     fn default() -> Self {
         Self {
             on: true,
+            node_free: false,
             made: Vec::new(),
         }
     }
@@ -42,14 +47,76 @@ impl Document {
         self.instances.on = on;
     }
 
+    /// The E712 proof mode: each later instance mounts its root alone,
+    /// its descendants with no node, unpainted and unlaid. Local
+    /// measurement only; off by default. A query that would reach the
+    /// descendants panics naming itself and the root
+    /// (`refuse_node_free`).
+    #[cfg(feature = "e712-node-free")]
+    #[doc(hidden)]
+    pub fn set_node_free_proof(&mut self, on: bool) {
+        self.instances.node_free = on;
+    }
+
+    /// The live roots of node-free instances (the proof mode's rows).
+    #[cfg(feature = "e712-node-free")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn node_free_roots(&self) -> usize {
+        let elements = crate::check::elements(&self.arena, self.body());
+        elements
+            .into_iter()
+            .filter(|&node| self.is_node_free(node))
+            .count()
+    }
+
+    /// The nodes in the document, counted without walking it.
+    #[cfg(feature = "e712-node-free")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn live_nodes(&self) -> usize {
+        self.arena.live()
+    }
+
+    /// Whether `node` is the root of a node-free instance.
+    pub(crate) fn is_node_free(&self, node: NodeId) -> bool {
+        let element = self.arena.get(node, "is_node_free").element();
+        element
+            .and_then(|e| e.instance.as_ref())
+            .is_some_and(|i| i.node_free)
+    }
+
+    /// Panics when `node` is a node-free root: `query` would answer for
+    /// descendants that have no node (E712-D1: loud, never empty).
+    pub(crate) fn refuse_node_free(&self, query: &str, node: NodeId) {
+        assert!(
+            !self.is_node_free(node),
+            "Document::{query} reached {node:?}, the root of a node-free instance (E712 proof mode): \
+             its descendants have no node, so the query has no answer; run without the e712-node-free \
+             proof mode (Document::set_node_free_proof(false))"
+        );
+    }
+
     /// The root of a new instance of `template` holding `record`, not
     /// yet inserted, its subtree built from the two.
     pub(crate) fn mount_instance(&mut self, template: &'static Template, record: Record) -> NodeId {
+        if self.instances.node_free {
+            let root = self.template_element(template.root(), &record, false);
+            self.attach(
+                root,
+                Instance {
+                    template,
+                    record,
+                    node_free: true,
+                },
+            );
+            return root;
+        }
         let mut made = std::mem::take(&mut self.instances.made);
         made.clear();
         for node in template.nodes {
             let id = match &node.kind {
-                TemplateKind::Element(element) => self.template_element(element, &record),
+                TemplateKind::Element(element) => self.template_element(element, &record, true),
                 TemplateKind::Literal(text) => self.create_text(text),
                 TemplateKind::Hole(slot) => self.create_text(record.text(*slot)),
             };
@@ -60,15 +127,33 @@ impl Document {
         }
         let root = made[0];
         self.instances.made = made;
+        self.attach(
+            root,
+            Instance {
+                template,
+                record,
+                node_free: false,
+            },
+        );
+        root
+    }
+
+    fn attach(&mut self, root: NodeId, instance: Instance) {
         let element = self.arena.get_mut(root, "__mount_instance").element_mut();
         let element = element.expect("node 0 of a template is an element (Template::root)");
-        element.instance = Some(Box::new(Instance { template, record }));
-        root
+        element.instance = Some(Box::new(instance));
     }
 
     /// One template element, created and hinted as the node-by-node code
     /// does, its bindings and toggles set from `record`.
-    fn template_element(&mut self, element: &TemplateElement, record: &Record) -> NodeId {
+    /// `regions` is off for a node-free root: a region of no members is
+    /// not one (the proof mode only).
+    fn template_element(
+        &mut self,
+        element: &TemplateElement,
+        record: &Record,
+        regions: bool,
+    ) -> NodeId {
         let node = match element.create {
             Create::Keyed => self.create_keyed_element(element.key),
             Create::FixedText => self.create_fixed_text_element(element.key),
@@ -77,7 +162,7 @@ impl Document {
         if element.hover_fill {
             self.hint_hover_fill(node);
         }
-        if element.region_root {
+        if element.region_root && regions {
             self.__hint_region_root(node);
         }
         for &(property, slot) in element.bound {

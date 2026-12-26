@@ -47,8 +47,19 @@ pub fn mount(rows: usize) -> Mounted {
 /// instances (`instances`, the default) or node by node, for the tests
 /// that hold the two equal.
 pub fn mount_with(rows: usize, instances: bool) -> Mounted {
+    mount_into(rows, |document| document.set_instances(instances))
+}
+
+/// [`mount`] in the E712 proof mode: each order row's root alone.
+#[cfg(feature = "e712-node-free")]
+pub fn mount_node_free(rows: usize) -> Mounted {
+    mount_into(rows, |document| document.set_node_free_proof(true))
+}
+
+/// [`mount`], with `set_up` run on the document first.
+fn mount_into(rows: usize, set_up: impl FnOnce(&mut Document)) -> Mounted {
     let document = Rc::new(RefCell::new(Document::new(crate::fonts::system())));
-    document.borrow_mut().set_instances(instances);
+    set_up(&mut document.borrow_mut());
     let body = document.borrow().body();
     let controls = Controls::new();
     let root = BenchApp::mount(

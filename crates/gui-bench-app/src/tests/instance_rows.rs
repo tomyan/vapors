@@ -153,3 +153,14 @@ fn kept_rows_keep_their_roots_and_removed_rows_are_freed_in_the_edit() {
         );
     }
 }
+
+#[cfg(feature = "e712-node-free")]
+#[test]
+#[should_panic(expected = "the root of a node-free instance")]
+fn in_the_proof_mode_a_walk_reaching_a_node_free_row_refuses() {
+    // Given: rows whose descendants have no node
+    let mounted = crate::app::mount_node_free(2);
+
+    // When: a query that would list them
+    let _ = mounted.document.borrow().elements();
+}

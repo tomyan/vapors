@@ -267,6 +267,7 @@ impl Document {
     /// The children of `node`, in order.
     #[must_use]
     pub fn children(&self, node: NodeId) -> Vec<NodeId> {
+        self.refuse_node_free("children", node);
         self.arena.children(node)
     }
 
@@ -279,6 +280,10 @@ impl Document {
     /// Every element under the root, the root first, in document order.
     #[must_use]
     pub fn elements(&self) -> Vec<NodeId> {
-        crate::check::elements(&self.arena, self.root)
+        let elements = crate::check::elements(&self.arena, self.root);
+        for &node in &elements {
+            self.refuse_node_free("elements", node);
+        }
+        elements
     }
 }

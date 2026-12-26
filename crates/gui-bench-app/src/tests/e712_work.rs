@@ -91,6 +91,22 @@ fn ms(start: Instant) -> f64 {
     start.elapsed().as_secs_f64() * 1e3
 }
 
+/// The measured mount: in the proof mode each row's root alone.
+fn mount_proof(instances: bool) -> Mounted {
+    if !node_free() {
+        return mount_with(3000, instances);
+    }
+    #[cfg(feature = "e712-node-free")]
+    {
+        println!(
+            "e712 node-free proof mode: a query reaching a node-free root panics, so a run that ends ran none"
+        );
+        crate::app::mount_node_free(3000)
+    }
+    #[cfg(not(feature = "e712-node-free"))]
+    unreachable!("node_free() refuses the mode without the feature")
+}
+
 /// Every node under the root, the root included.
 fn document_nodes(doc: &Document) -> usize {
     let mut stack: Vec<NodeId> = vec![doc.root()];
@@ -105,13 +121,33 @@ fn document_nodes(doc: &Document) -> usize {
 fn alive(mounted: &Mounted) -> String {
     let doc = mounted.document.borrow();
     let live = vapors_signals::live_counts();
+    let (nodes, rows) = shown(&doc);
     format!(
-        "nodes {} owners {} reactive {} rows {}",
-        document_nodes(&doc),
-        live.owners,
-        live.nodes,
-        by_class(&doc, "order-row").len()
+        "nodes {nodes} owners {} reactive {} rows {rows}",
+        live.owners, live.nodes
     )
+}
+
+/// The document's nodes and its order rows. In the E712 proof mode a
+/// walk would reach a node-free root, which refuses (panics): the arena
+/// is counted and the roots listed with no query.
+fn shown(doc: &Document) -> (usize, usize) {
+    #[cfg(feature = "e712-node-free")]
+    if node_free() {
+        return (doc.live_nodes(), doc.node_free_roots());
+    }
+    (document_nodes(doc), by_class(doc, "order-row").len())
+}
+
+/// Whether this run is the E712 proof mode (`E712_NODE_FREE=1`, with
+/// the e712-node-free feature).
+fn node_free() -> bool {
+    let asked = std::env::var("E712_NODE_FREE").is_ok_and(|v| v == "1");
+    assert!(
+        !asked || cfg!(feature = "e712-node-free"),
+        "E712_NODE_FREE=1 needs the e712-node-free feature: cargo test -p vapors-gui-bench-app --features e712-node-free"
+    );
+    asked
 }
 
 fn points(mounted: &Mounted) -> Points {
@@ -129,11 +165,18 @@ fn e712_work() {
     // E712_INSTANCES=0 mounts node by node: the same binary's control
     let instances = std::env::var("E712_INSTANCES").map_or(true, |v| v != "0");
     println!("e712 instances {instances}");
-    let mounted = mount_with(3000, instances);
+    // the points come from an ordinary mount: in the proof mode a lookup
+    // by class would reach a node-free root and refuse (its roots stand
+    // where an ordinary mount's do)
+    let at = {
+        let ordinary = mount_with(3000, instances);
+        refresh(&ordinary);
+        points(&ordinary)
+    };
+    let mounted = mount_proof(instances);
     refresh(&mounted);
     mounted.document.borrow_mut().hold_freed(true);
     vapors_signals::hold_disposed(true);
-    let at = points(&mounted);
     e712_drain(&mounted);
     eprintln!("mounted {}", alive(&mounted));
     for cycle in 0..cycles {

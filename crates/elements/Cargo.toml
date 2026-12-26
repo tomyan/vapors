@@ -26,6 +26,11 @@ grid = ["taffy/grid"]
 # of kinds no element paints yet (S3a1's shapes until S4a). Enabled only
 # by dev-dependencies.
 test-support = []
+# E712 proof mode, off by default and local only (not for merge): an
+# instance mounts its root alone, its descendants with no node at all,
+# to measure what removing them saves before paint and layout answer
+# for them. Queries that would reach them panic (`instance.rs`).
+e712-node-free = []
 
 [dependencies]
 vapors-dom.workspace = true
