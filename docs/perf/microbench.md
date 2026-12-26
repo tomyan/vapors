@@ -479,3 +479,80 @@ Two differences are costs:
   dimensions; `region_transfer_tests.rs`
   `rows_whose_numbers_measure_the_same_each_paint_their_own_string`
   holds that each row paints its own string).
+
+## Off-screen rows deferred (E709, 2026-12-26)
+
+A row of a long list that shows no part is built as its own box alone
+(`crates/elements/src/layout/row_defer.rs`); 4 order rows meet the
+spec's window. The layer 1 pins of the hide, the show, the changed name,
+narrowing, `search_vacate` and `resize_counts` moved with that; each
+pin's comment says which count moved and why. The statements under
+"Pinned values, as first pinned" describe main before this. A hide's
+pinned work is now the same at 80 and 160 orders (its `layout_calls`
+grew by 660 for 60 more rows kept); a narrowing's `layout_calls` grow by
+1 a row where they grew by 23; and the changed name is now in a row off
+screen.
+
+Instructions of the five updates, `vapors-microbench 3000 15` built with
+`cargo build --profile judged -p vapors-perf --bin vapors-microbench` at
+main 2c7a742e (base) and with this change (tree), 4 alternating rounds,
+the lower middle of the round medians. `cargo xtask microbench` did not
+run: its base worktree could not check main's head out.
+
+| scenario | base | tree | change |
+|---|---:|---:|---:|
+| hide | 198,175,413 | 67,515,573 | -65.93% |
+| show | 266,013,990 | 169,335,365 | -36.34% |
+| unchanged | 14,967 | 15,028 | +0.41% (+61) |
+| renamed | 14,119,116 | 14,498,859 | +2.69% |
+| narrowed | 201,003,739 | 61,990,082 | -69.16% |
+
+Two rows are over layer 2's 30 bp limit:
+
+- **An update with nothing changed does 61 more instructions.** It
+  checks that no row is to be sought before its one pass; where the 61
+  are was not profiled.
+- **Renamed counts the scenario's own search for the row.** Its act
+  finds the middle name with `by_class` over every order before it
+  writes, and that walk is most of the 14 million. The update's work
+  fell (`boxes_built` 2 -> 1, `layout_calls` 51 -> 1, `boxes_laid_out`
+  21 -> 0), and the update alone costs less than main's (the table
+  below). The same tree one edit earlier, with the same work counts,
+  measured 13,847,510 (-1.92%). That edit changed how the update's
+  entry computes its quiet check and no work count; where the 650,000
+  instructions between the two builds are was not profiled.
+
+The dashboard at 3,000 orders, step by step, instructions of each update
+under Callgrind and live heap after it, judged build, base and tree as
+above. Measured once with a test harness that is not in the repository;
+after every step both builds answered the same border box, padding
+origin and visibility for every node under every order row, the same
+hits on a 16 px grid, and drew the same frame.
+
+| step | orders shown | base | tree | live heap, base | tree |
+|---|---:|---:|---:|---:|---:|
+| first update | 3,000 | 1,337.7M | 486.4M | 196.7 MB | 79.7 MB |
+| search typed, no match | 0 | 169.0M | 22.1M | 117.8 MB | 43.1 MB |
+| search cleared | 3,000 | 954.3M | 417.5M | 163.4 MB | 60.5 MB |
+| search typed, 1,310 match | 1,310 | 185.1M | 37.9M | 132.6 MB | 50.9 MB |
+| search cleared | 3,000 | 596.2M | 246.7M | 156.0 MB | 60.1 MB |
+| scroll by 600 px | 3,000 | 0.71M | 7.95M | 155.2 MB | 60.6 MB |
+| name changed on screen | 3,000 | 0.51M | 0.18M | 155.3 MB | 60.6 MB |
+| name changed off screen | 3,000 | 0.34M | 0.15M | 155.3 MB | 60.6 MB |
+| scroll to the end | 3,000 | 2.86M | 22.04M | 155.7 MB | 60.9 MB |
+| scroll to the top | 3,000 | 0.11M | 14.37M | 155.7 MB | 60.7 MB |
+
+Costs:
+
+- **A scroll builds the rows that come on screen.** 600 px builds 169
+  boxes (an order row has 14): 7.95M instructions, 1.7 ms, against
+  main's 0.71M. In a Callgrind profile of an earlier build of this
+  change, 5.3M of 8.6M was layout.
+- **A scroll to the end or to the top also walks the paint order.** The
+  order splice declines both (`LayerUnanchored`, `FreedBeforeThumb`) and
+  the order is made afresh: 22.0M and 14.4M, 4.5 ms and 3.2 ms.
+- **A read of a node under a deferred row lays that row out by itself**
+  the first time (`row_record.rs`): after the search was cleared,
+  reading every node under all 3,000 rows took 464 ms where main took
+  58 ms, about 0.13 ms a row, and left 4.9 MB more live where main's
+  read left 0.5 MB. A reader of one node pays for one row.
