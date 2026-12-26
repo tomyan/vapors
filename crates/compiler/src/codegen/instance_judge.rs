@@ -88,18 +88,18 @@ struct Walk {
 }
 
 impl Walk {
-    fn element(&mut self, element: &Element) -> Result<(), Refusal> {
+    fn element(&mut self, element: &Element, parent: Option<usize>) -> Result<(), Refusal> {
         if !PLAIN_TAGS.contains(&element.tag.as_str()) {
             return Err(refuse("tag", element.offset));
         }
-        let node = self.take();
+        let node = self.take(parent, ShapeKind::Element);
         for attribute in element.attributes.iter() {
             self.attribute(node, attribute)?;
         }
         element
             .children
             .iter()
-            .try_for_each(|child| self.child(child))
+            .try_for_each(|child| self.child(child, node))
     }
 
     fn attribute(&mut self, node: usize, attribute: &Attribute) -> Result<(), Refusal> {
@@ -133,13 +133,13 @@ impl Walk {
         Ok(())
     }
 
-    fn child(&mut self, child: &Node) -> Result<(), Refusal> {
+    fn child(&mut self, child: &Node, parent: usize) -> Result<(), Refusal> {
         match child {
-            Node::Element(element) => self.element(element),
+            Node::Element(element) => self.element(element, Some(parent)),
             Node::Text(text) => text
                 .parts
                 .iter()
-                .try_for_each(|part| self.part(part, text.offset)),
+                .try_for_each(|part| self.part(part, text.offset, parent)),
             Node::Component(tag) => Err(refuse("component", tag.offset)),
             other => Err(refuse("block", offset_of(other))),
         }
