@@ -250,3 +250,7 @@ pub(crate) mod queries;
 pub(crate) mod restyle;
 #[path = "instance_view.rs"]
 pub(crate) mod view;
+
+#[cfg(all(test, feature = "e712-node-free"))]
+#[path = "instance_style_tests.rs"]
+mod style_tests;

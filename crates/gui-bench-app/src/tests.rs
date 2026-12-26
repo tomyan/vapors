@@ -60,6 +60,7 @@ mod progress_fill;
 mod resize_counts;
 mod search_hint;
 mod search_vacate;
+mod stale_scroll_target;
 mod support;
 mod switch_keys;
 mod switch_knob;
