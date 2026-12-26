@@ -49,7 +49,7 @@ impl Document {
     }
 
     /// The node-free instance rooted at `node`, if it is one.
-    pub(crate) fn node_free_instance(&self, node: &Node) -> Option<&Instance> {
+    pub(crate) fn node_free_instance<'n>(&self, node: &'n Node) -> Option<&'n Instance> {
         let instance = node.element()?.instance.as_deref()?;
         instance.node_free.then_some(instance)
     }
