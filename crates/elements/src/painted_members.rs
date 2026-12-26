@@ -72,34 +72,6 @@ impl Painted {
         member.is_some_and(|(_, record, index)| record.members[index].visible)
     }
 
-    /// Whether `point` is over a template member of the node-free root
-    /// `root` that takes the pointer (E712 proof mode; clips are not
-    /// applied, so a clipped-out member refuses too); true when the
-    /// root has no standing record or painted rect to tell by, so the
-    /// caller refuses rather than guess.
-    pub(crate) fn on_template_member(&self, root: NodeId, [x, y]: [f32; 2]) -> bool {
-        let regions = match &self.regions {
-            SharedRegions::None => return true,
-            SharedRegions::Taken => {
-                panic!("{root:?} read while this paint's regions are taken; {TAKEN}")
-            }
-            SharedRegions::Held(regions) => regions,
-        };
-        let (Some(record), Some(at)) = (regions.record(root), self.rects.get(&root)) else {
-            return true;
-        };
-        let frame = self.frame_of(root);
-        let takes = |member: &crate::layout::region::Member| {
-            member.template.is_some() && member.visible && member.takes_pointer
-        };
-        record.members.iter().enumerate().any(|(index, member)| {
-            let rect = self.frames.rect(frame, record.rect_of(index, *at));
-            takes(member)
-                && (rect.x..rect.x + rect.width).contains(&x)
-                && (rect.y..rect.y + rect.height).contains(&y)
-        })
-    }
-
     /// The member's root, border box in the root's frame, and left and
     /// top border widths.
     fn member_place(&self, node: NodeId) -> Option<(NodeId, BoxRect, [f32; 2])> {

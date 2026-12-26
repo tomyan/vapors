@@ -21,7 +21,15 @@ impl Document {
     #[must_use]
     pub fn scroll_target(&self, point: [f32; 2], delta: [f32; 2]) -> Option<NodeId> {
         let painted = self.painted.as_ref()?;
-        let element = painted.hit(point)?;
+        let mut element = painted.hit(point)?;
+        // a node-free instance's descendant scrolls as its root does: a
+        // region member is never a scroll container (it is refused one,
+        // `region_style.rs`), so its chain is its root's (E712 R3)
+        if let crate::instance_queries::Resolved::Reserved(descendant) =
+            self.resolve(element, "scroll_target")
+        {
+            element = descendant.root;
+        }
         let chain = painted.order.chains.from(element);
         chain
             .into_iter()

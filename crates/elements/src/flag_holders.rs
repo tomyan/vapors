@@ -67,6 +67,9 @@ impl Document {
         let takers: Vec<NodeId> = chain
             .iter()
             .copied()
+            // a node-free instance's descendant holds no flag: none of its
+            // styles reads one (the judge refuses state-dependent winners)
+            .filter(|node| self.arena.reserved_of(*node, "set_flag").is_none())
             .filter(|node| self.arena.get(*node, "set_flag").element().is_some())
             .collect();
         let held = std::mem::take(self.flags.of(flag));
@@ -112,6 +115,9 @@ impl Document {
     #[cfg(debug_assertions)]
     fn assert_flag_held_as_scanned(&self, flag: States, listed: &[NodeId]) {
         let holds = |node: &NodeId| {
+            if self.arena.reserved_of(*node, "set_flag").is_some() {
+                return false;
+            }
             let element = self.arena.get(*node, "set_flag").element();
             element.is_some_and(|element| element.states.contains(flag))
         };

@@ -207,6 +207,10 @@ impl<'s> NestedBoxes<'s> {
                         member.takes_pointer = used.takes_pointer;
                         member.visible = used.visible;
                         member.template = Some(index);
+                        // the member is named as its node would be: by its
+                        // reserved id (E712 R3), so hits, cursors and the
+                        // member's place answer for it, not for the root
+                        member.node = instance.id_of(root, usize::from(index));
                         content.template_styles.push(used);
                     }
                     members.push(member);

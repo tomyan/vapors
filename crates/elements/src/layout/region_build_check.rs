@@ -143,14 +143,10 @@ fn check_members(record: &RegionRecord, fresh: &[NodeId]) {
 /// Panics when a member entry names no standing record that holds the
 /// member, or a record's member has no entry naming its root.
 fn check_entries(regions: &super::held::Regions) {
-    let entered = |r: &RegionRecord| r.members.iter().filter(|m| m.template.is_none()).count();
+    let entered = |r: &RegionRecord| r.members.len();
     let members: usize = regions.records().map(entered).sum();
     for record in regions.records() {
-        for member in record
-            .members
-            .iter()
-            .filter(|member| member.template.is_none())
-        {
+        for member in &record.members {
             let root = regions.root_of(member.node);
             assert_eq!(
                 root,
