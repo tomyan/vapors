@@ -23,6 +23,8 @@ mod hole_pages;
 mod hole_probe;
 mod hole_rows;
 mod instance_rows;
+#[cfg(feature = "e712-node-free")]
+mod instance_rows_node_free;
 mod layout;
 mod layout_work;
 mod list_behaviour;

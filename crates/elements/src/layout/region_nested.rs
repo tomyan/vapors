@@ -299,6 +299,8 @@ impl RegionEval for NestedBoxes<'_> {
         };
         let mut lanes = std::mem::take(&mut parts.lanes);
         let mut tree = parts.tree(boxes, shared, &mut lanes);
+        tree.row_programs =
+            crate::layout::boxes::instance::node_free(self.source, root.0).is_some();
         let output = tree.lay_out(TaffyId::from(0usize), inputs, block);
         let last = inputs.run_mode == RunMode::PerformLayout || !self.keep;
         if inputs.run_mode == RunMode::PerformLayout {

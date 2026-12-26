@@ -69,5 +69,6 @@ pub(crate) fn on_box_tree<T>(
         alike: super::alike::Alike::default(),
         shells: super::block_shell::Shells::default(),
         regions: None,
+        row_programs: false,
     })
 }

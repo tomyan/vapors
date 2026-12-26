@@ -60,6 +60,11 @@ pub(crate) struct BoxTree<'f> {
     /// Lays out the region roots' members (`region_eval.rs`); none where
     /// no box is a region root.
     pub(crate) regions: Option<&'f mut dyn super::region_eval::RegionEval>,
+    /// Whether a flex box in the row program's form is laid out by the
+    /// program's arithmetic (`region_row.rs`) rather than Taffy's: on in
+    /// a node-free instance's nested tree (E712), where the template's
+    /// rows stand for the regions a node-built row would hold.
+    pub(crate) row_programs: bool,
 }
 
 impl BoxTree<'_> {
@@ -133,7 +138,11 @@ impl BoxTree<'_> {
         match (self.node(id).style.display, has_children) {
             (Display::None, _) => compute_hidden_layout(self, id),
             (Display::Block, true) => self.lane_or_block(id, inputs, block),
-            (Display::Flex, true) => self.lane_or_flex(id, inputs),
+            (Display::Flex, true) => match self.row_programs.then(|| self.row_program(id, &inputs))
+            {
+                Some(Some(output)) => output,
+                _ => self.lane_or_flex(id, inputs),
+            },
             #[cfg(feature = "grid")]
             (Display::Grid, true) => {
                 self.lane_counts
@@ -271,5 +280,7 @@ pub(super) mod cache;
 mod containers;
 #[path = "tree_oof.rs"]
 mod oof;
+#[path = "tree_row_program.rs"]
+mod row_program;
 #[path = "tree_width_free.rs"]
 mod width_free;

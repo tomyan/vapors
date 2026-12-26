@@ -130,6 +130,7 @@ impl TreeParts {
             alike: self.alike,
             shells: self.shells,
             regions: None,
+            row_programs: false,
         }
     }
 

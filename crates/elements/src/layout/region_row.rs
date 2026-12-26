@@ -74,11 +74,23 @@ impl Shape {
     /// The shape of the root in `boxes[0]`, its members' boxes after it,
     /// when they are a row in the form.
     pub(crate) fn of(boxes: &[LayoutBox], shared: &mut RegionShared<'_>) -> Option<Self> {
-        let root = &boxes[0];
-        let row = Row::of(root)?;
-        let mut items = Vec::with_capacity(root.children.len());
-        let mut next = 1;
-        for &at in &root.children {
+        let (shape, next) = Self::of_at(boxes, 0, shared)?;
+        (next == boxes.len()).then_some(shape)
+    }
+
+    /// The shape of the row in `boxes[root]`, its items' boxes straight
+    /// after it, and the slot after its last: a row inside a larger tree
+    /// (a node-free instance's, E712) as well as a region's root.
+    pub(crate) fn of_at(
+        boxes: &[LayoutBox],
+        root: usize,
+        shared: &mut RegionShared<'_>,
+    ) -> Option<(Self, usize)> {
+        let root_box = &boxes[root];
+        let row = Row::of(root_box)?;
+        let mut items = Vec::with_capacity(root_box.children.len());
+        let mut next = root + 1;
+        for &at in &root_box.children {
             let item = sized(boxes, at, row.stretch, shared)?;
             // the record lists members and runs in slot order: each item's
             // box follows the last item's, its text straight after it
@@ -89,11 +101,12 @@ impl Shape {
             next = at + 1 + usize::from(item.text.is_some());
             items.push(item);
         }
-        (next == boxes.len()).then_some(Self {
+        let shape = Self {
             row,
             items,
             recorded: None,
-        })
+        };
+        Some((shape, next))
     }
 
     /// How many items were sized to make the shape.

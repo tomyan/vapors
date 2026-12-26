@@ -109,6 +109,15 @@ impl Document {
             .count()
     }
 
+    /// The layout runs a template row's program answered since the last
+    /// call (`layout/tree_row_program.rs`).
+    #[cfg(feature = "e712-node-free")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn e712_program_runs_taken() -> usize {
+        PROGRAM_RUNS.with(|runs| runs.replace(0))
+    }
+
     /// The kinds of ask the region evaluator met since the last call,
     /// counted (the proof mode's diagnosis).
     #[cfg(feature = "e712-node-free")]
@@ -265,4 +274,12 @@ impl Document {
         }
         node
     }
+}
+
+#[cfg(feature = "e712-node-free")]
+thread_local! {
+    /// Layout runs the program answered since last taken (the proof
+    /// mode's check, `Document::e712_program_runs_taken`), counted by
+    /// `layout/tree_row_program.rs`.
+    pub(crate) static PROGRAM_RUNS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }

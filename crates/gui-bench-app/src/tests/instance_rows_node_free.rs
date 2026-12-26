@@ -1,0 +1,146 @@
+//! The order rows mounted node-free (E712 proof mode, feature
+//! `e712-node-free`) against the same rows mounted node by node: a walk
+//! reaching a node-free row refuses, and each template element takes
+//! its node's used style, paints its node's scene, and is laid out by
+//! the same program where its node is.
+use crate::app::{Mounted, mount_with};
+use crate::headless::refresh;
+use vapors_dom::NodeId;
+use vapors_elements::Document;
+
+/// Where a failure here points, and how to rerun it.
+const FIX: &str = "see crates/elements/src/instance_restyle.rs, crates/elements/src/layout/boxes_instance.rs and crates/elements/src/layout/tree_row_program.rs; reproduce: cargo nextest run -p vapors-gui-bench-app --features e712-node-free instance_rows";
+
+const ROWS: usize = 40;
+
+#[test]
+#[should_panic(expected = "the root of a node-free instance")]
+fn in_the_proof_mode_a_walk_reaching_a_node_free_row_refuses() {
+    // Given: rows whose descendants have no node
+    let mounted = crate::app::mount_node_free(2);
+
+    // When: a query that would list them
+    let _ = mounted.document.borrow().elements();
+}
+
+/// The control row's nodes in creation order (elements before their
+/// children, each text part a node): the template's numbering.
+fn creation_order(doc: &Document, root: NodeId) -> Vec<NodeId> {
+    let mut out = Vec::new();
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
+        out.push(node);
+        stack.extend(doc.children(node).into_iter().rev());
+    }
+    out
+}
+
+fn assert_styles_match(node_free: &Mounted, control: &Mounted, step: &str) {
+    let (free, plain) = (node_free.document.borrow(), control.document.borrow());
+    let roots = free.node_free_root_ids();
+    let rows = by_class(&plain, "order-row");
+    assert_eq!(
+        roots.len(),
+        rows.len(),
+        "{step}: the rows shown differ\n{FIX}"
+    );
+    for (row, (&root, &control_row)) in roots.iter().zip(&rows).enumerate() {
+        for (index, &node) in creation_order(&plain, control_row)
+            .iter()
+            .enumerate()
+            .skip(1)
+        {
+            let expected = plain.tag(node).and_then(|_| plain.used_debug(node));
+            let found = free.instance_used_debug(root, index);
+            assert_eq!(
+                found, expected,
+                "{step}: row {row}, template node {index}\n{FIX}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_node_free_rows_template_elements_take_the_used_styles_their_nodes_take() {
+    // Given
+    let (node_free, control) = (crate::app::mount_node_free(ROWS), mount_with(ROWS, true));
+    refresh(&node_free);
+    refresh(&control);
+
+    // Then: mounted, and after each search step
+    assert_styles_match(&node_free, &control, "mounted");
+    for (step, text) in [("type n", "n"), ("clear", "")] {
+        node_free.search.set(text.into());
+        control.search.set(text.into());
+        refresh(&node_free);
+        refresh(&control);
+        assert_styles_match(&node_free, &control, step);
+    }
+}
+
+/// The scene as `Debug` shows it, each `TextId` (an index into the
+/// painted text table, numbered in cache order) replaced by what it
+/// names: the layout's text and its glyphs' ids and places.
+fn scene_of(mounted: &Mounted) -> String {
+    let doc = mounted.document.borrow();
+    let painted = doc.painted().expect("laid out");
+    let shown = format!("{:?}", painted.scene().to_scene());
+    let mut out = String::with_capacity(shown.len());
+    let mut rest = shown.as_str();
+    while let Some(at) = rest.find("TextId(") {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + "TextId(".len()..];
+        let end = after.find(')').expect("TextId(n)");
+        let id = vapors_scene::TextId(after[..end].parse().expect("a TextId's number"));
+        let layout = painted.text(id);
+        let glyphs: Vec<(u32, f32, f32)> = layout.glyphs().map(|g| (g.id, g.x, g.y)).collect();
+        out.push_str(&format!("Text({:?} {glyphs:?})", layout.text()));
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+#[test]
+fn a_node_free_row_paints_the_scene_its_nodes_paint_at_each_width_and_search_step() {
+    for width in [1280.0, 900.0, 600.0] {
+        // Given
+        let (node_free, control) = (crate::app::mount_node_free(ROWS), mount_with(ROWS, true));
+        crate::headless::refresh_at(&node_free, width);
+        crate::headless::refresh_at(&control, width);
+
+        // Then: mounted, and after each search step
+        assert_eq!(
+            scene_of(&node_free),
+            scene_of(&control),
+            "mounted at {width}\n{FIX}"
+        );
+        for (step, text) in [("type n", "n"), ("clear", "")] {
+            node_free.search.set(text.into());
+            control.search.set(text.into());
+            crate::headless::refresh_at(&node_free, width);
+            crate::headless::refresh_at(&control, width);
+            assert_eq!(
+                scene_of(&node_free),
+                scene_of(&control),
+                "{step} at {width}\n{FIX}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_node_free_rows_cells_in_the_row_programs_form_are_laid_out_by_the_program() {
+    // Given: each order row holds two cells in the program's form, the
+    // number and the amount (a node-built row's region roots there)
+    let node_free = crate::app::mount_node_free(ROWS);
+    let _ = Document::e712_program_runs_taken();
+
+    // When
+    refresh(&node_free);
+
+    // Then: each shown row's two cells laid out by the program, once
+    let rows = node_free.document.borrow().node_free_roots();
+    assert!(rows > 0, "no node-free row shown\n{FIX}");
+    assert_eq!(Document::e712_program_runs_taken(), 2 * rows, "{FIX}");
+}
