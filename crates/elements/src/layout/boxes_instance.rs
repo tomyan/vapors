@@ -118,6 +118,23 @@ fn push_template_box(root: NodeId, used: &Used, fixed: bool, boxes: &mut Vec<Lay
     index
 }
 
+/// Whether the instance's root holds no in-flow content: every child an
+/// element out of flow (absolute, which is also how Taffy takes fixed)
+/// or not displayed, or text that collapses to nothing. Its content then
+/// adds nothing to its size, so a size ask needs no member laid out.
+pub(crate) fn out_of_flow_only(instance: &Instance) -> bool {
+    children(instance, 0).all(
+        |child| match &instance.template.nodes[usize::from(child)].kind {
+            TemplateKind::Literal(text) => text.trim_ascii().is_empty(),
+            TemplateKind::Hole(slot) => instance.record.text(*slot).trim_ascii().is_empty(),
+            TemplateKind::Element(_) => {
+                let layout = &used_of(instance, child).layout;
+                layout.display == Display::None || layout.position == taffy::Position::Absolute
+            }
+        },
+    )
+}
+
 /// The template element indices of the element boxes `add_template`
 /// builds, in build order: element boxes after the root's.
 pub(crate) fn element_indices(instance: &Instance) -> Vec<u16> {

@@ -323,7 +323,8 @@ impl NestedBoxes<'_> {
         if inputs.run_mode != RunMode::ComputeSize {
             return None;
         }
-        crate::layout::boxes::instance::node_free(self.source, root)?;
+        let instance = crate::layout::boxes::instance::node_free(self.source, root)?;
+        let empty = crate::layout::boxes::instance::out_of_flow_only(instance);
         let style = &self.source.used.get(&root)?.layout;
         let (content, calc) = (std::cell::Cell::new(false), std::cell::Cell::new(false));
         let output = taffy::compute_leaf_layout(
@@ -333,8 +334,9 @@ impl NestedBoxes<'_> {
                 calc.set(true);
                 0.0
             },
+            // a root of no in-flow content has none to measure
             |_, _| {
-                content.set(true);
+                content.set(!empty);
                 taffy::Size::ZERO
             },
         );
