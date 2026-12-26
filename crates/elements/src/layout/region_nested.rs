@@ -122,6 +122,10 @@ pub(crate) struct NestedBoxes<'s> {
     /// again, takes a copy or stops standing.
     pub(crate) rows: NodeMap<super::row::Shape>,
     held: keep_part::HeldRoots,
+    /// Each node-free root's last layout run this pass, its inputs and
+    /// answer: a row asked the same again answers the same, its record
+    /// entered by that run (E712 proof mode).
+    node_free_runs: NodeMap<(LayoutInput, LayoutOutput)>,
 }
 
 impl<'s> NestedBoxes<'s> {
@@ -138,6 +142,7 @@ impl<'s> NestedBoxes<'s> {
             fingerprints: rustc_hash::FxHashMap::default(),
             keep: true,
             fingerprints_collide: false,
+            node_free_runs: NodeMap::default(),
             programs: true,
             rows: NodeMap::default(),
             held: keep_part::HeldRoots::default(),
@@ -279,6 +284,11 @@ impl RegionEval for NestedBoxes<'_> {
         if let Some(output) = self.node_free_size(root.0, &inputs) {
             return output;
         }
+        if let Some(&(asked, output)) = self.node_free_runs.get(&root.0) {
+            if asked == inputs {
+                return output;
+            }
+        }
         if let Some(output) = self.kept_row_answer(root.0, &inputs) {
             return output;
         }
@@ -292,6 +302,9 @@ impl RegionEval for NestedBoxes<'_> {
         let output = tree.lay_out(TaffyId::from(0usize), inputs, block);
         let last = inputs.run_mode == RunMode::PerformLayout || !self.keep;
         if inputs.run_mode == RunMode::PerformLayout {
+            if crate::layout::boxes::instance::node_free(self.source, root.0).is_some() {
+                self.node_free_runs.insert(root.0, (inputs, output));
+            }
             let (record, content) = self.record(&mut tree, root);
             self.records.insert(root.0, record);
             self.contents.insert(root.0, content);
