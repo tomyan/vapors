@@ -32,7 +32,8 @@ pub(crate) struct Instance {
     /// Its template elements' attributes as their nodes would hold them,
     /// composed at the first query (`instance_queries.rs`): the record
     /// does not change after mount.
-    pub(crate) views: std::cell::OnceCell<Vec<Option<crate::instance_view::ViewElement>>>,
+    pub(crate) views:
+        std::cell::OnceCell<Vec<Option<crate::dom_keyed::instance::view::ViewElement>>>,
 }
 
 /// A node-free instance's template elements' computed and used styles,
@@ -109,104 +110,6 @@ impl Document {
     #[doc(hidden)]
     pub fn set_node_free_proof(&mut self, on: bool) {
         self.instances.node_free = on;
-    }
-
-    /// The live roots of node-free instances (the proof mode's rows).
-    #[cfg(feature = "e712-node-free")]
-    #[doc(hidden)]
-    #[must_use]
-    pub fn node_free_roots(&self) -> usize {
-        let elements = crate::check::elements(&self.arena, self.body());
-        elements
-            .into_iter()
-            .filter(|&node| self.is_node_free(node))
-            .count()
-    }
-
-    /// The layout runs a template row's program answered since the last
-    /// call (`layout/tree_row_program.rs`).
-    #[cfg(feature = "e712-node-free")]
-    #[doc(hidden)]
-    #[must_use]
-    pub fn e712_program_runs_taken() -> usize {
-        PROGRAM_RUNS.with(|runs| runs.replace(0))
-    }
-
-    /// The kinds of ask the region evaluator met since the last call,
-    /// counted (the proof mode's diagnosis).
-    #[cfg(feature = "e712-node-free")]
-    #[doc(hidden)]
-    #[must_use]
-    pub fn e712_asks_taken() -> Vec<(String, usize)> {
-        crate::layout::region::nested::PASS.with(|pass| pass.set(0));
-        let asks = crate::layout::region::nested::ASKS
-            .with(|asks| std::mem::take(&mut *asks.borrow_mut()));
-        asks.into_iter().collect()
-    }
-
-    /// The reserved ids held now (E712 R1).
-    #[cfg(feature = "e712-node-free")]
-    #[doc(hidden)]
-    #[must_use]
-    pub fn reserved_slots(&self) -> usize {
-        self.arena.reserved()
-    }
-
-    /// The reserved ids of the node-free instance rooted at `root`.
-    #[cfg(feature = "e712-node-free")]
-    #[doc(hidden)]
-    #[must_use]
-    pub fn reserved_ids(&self, root: NodeId) -> Vec<NodeId> {
-        self.arena.get(root, "reserved_ids").reserved_ids().to_vec()
-    }
-
-    /// The bytes of one arena slot, and the slots in use and allocated.
-    #[cfg(feature = "e712-node-free")]
-    #[doc(hidden)]
-    #[must_use]
-    pub fn slot_bytes(&self) -> (usize, usize, usize) {
-        self.arena.slot_bytes()
-    }
-
-    /// The nodes in the document, counted without walking it.
-    #[cfg(feature = "e712-node-free")]
-    #[doc(hidden)]
-    #[must_use]
-    pub fn live_nodes(&self) -> usize {
-        self.arena.live()
-    }
-
-    /// The used style of template element `index` of the node-free
-    /// instance rooted at `root`, as `Debug` shows it; `None` before it
-    /// is styled or for a text node (the proof's tests).
-    #[cfg(feature = "e712-node-free")]
-    #[doc(hidden)]
-    #[must_use]
-    pub fn instance_used_debug(&self, root: NodeId, index: usize) -> Option<String> {
-        let element = self.arena.get(root, "instance_used_debug").element()?;
-        let used = element.instance.as_ref()?.styles.used(index)?;
-        Some(format!("{used:?}"))
-    }
-
-    /// The used style of `node` as `Debug` shows it (the proof's tests).
-    #[cfg(feature = "e712-node-free")]
-    #[doc(hidden)]
-    #[must_use]
-    pub fn used_debug(&self, node: NodeId) -> Option<String> {
-        let used = self.kept.as_ref()?.used.get(&node)?;
-        Some(format!("{used:?}"))
-    }
-
-    /// The node-free roots in document order (the proof's tests).
-    #[cfg(feature = "e712-node-free")]
-    #[doc(hidden)]
-    #[must_use]
-    pub fn node_free_root_ids(&self) -> Vec<NodeId> {
-        let elements = crate::check::elements(&self.arena, self.body());
-        elements
-            .into_iter()
-            .filter(|&node| self.is_node_free(node))
-            .collect()
     }
 
     /// A reserved id for each of `template`'s nodes after the root of the
@@ -334,9 +237,16 @@ impl Document {
 }
 
 #[cfg(feature = "e712-node-free")]
-thread_local! {
-    /// Layout runs the program answered since last taken (the proof
-    /// mode's check, `Document::e712_program_runs_taken`), counted by
-    /// `layout/tree_row_program.rs`.
-    pub(crate) static PROGRAM_RUNS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
+#[path = "instance_probe.rs"]
+mod probe;
+#[cfg(feature = "e712-node-free")]
+pub(crate) use probe::PROGRAM_RUNS;
+
+#[path = "instance_materialise.rs"]
+mod materialise;
+#[path = "instance_queries.rs"]
+pub(crate) mod queries;
+#[path = "instance_restyle.rs"]
+pub(crate) mod restyle;
+#[path = "instance_view.rs"]
+pub(crate) mod view;

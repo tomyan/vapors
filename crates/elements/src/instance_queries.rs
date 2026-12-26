@@ -11,8 +11,8 @@ use vapors_dom::instance::{TemplateKind, TemplateNode};
 use vapors_dom::{NodeId, StyleKey};
 
 use crate::document::Document;
-use crate::instance::Instance;
-use crate::instance_view::{ViewElement, view_elements};
+use crate::dom_keyed::instance::Instance;
+use crate::dom_keyed::instance::view::{ViewElement, view_elements};
 use crate::node::Node;
 
 /// What an id names.
@@ -47,10 +47,12 @@ impl Document {
             instance,
         })
     }
+}
 
-    /// The node-free instance rooted at `node`, if it is one.
-    pub(crate) fn node_free_instance<'n>(&self, node: &'n Node) -> Option<&'n Instance> {
-        let instance = node.element()?.instance.as_deref()?;
+impl Node {
+    /// The node-free instance rooted at this node, if it is one.
+    pub(crate) fn node_free_instance(&self) -> Option<&Instance> {
+        let instance = self.element()?.instance.as_deref()?;
         instance.node_free.then_some(instance)
     }
 }

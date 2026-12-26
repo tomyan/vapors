@@ -20,6 +20,10 @@ struct Slot {
 /// What a slot holds: nothing, a node, or a node-free instance's
 /// descendant, which has an id and no node (E712): its root's slot index
 /// and its index in the root's template.
+// A node is held inline, as `Option<Node>` held it before E712: boxing
+// it would add an allocation per node, a choice the E712 plan leaves to
+// the lead; `size_of::<Slot>()` is pinned by the arena's tests.
+#[allow(clippy::large_enum_variant)]
 enum State {
     Free,
     Node(Node),

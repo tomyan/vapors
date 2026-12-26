@@ -13,9 +13,9 @@ use vapors_dom::{NodeId, StyleKey};
 
 use crate::Viewport;
 use crate::document::Document;
+use crate::dom_keyed::instance::view::{StyleView, TemplateRef, view_elements};
+use crate::dom_keyed::instance::{Instance, InstanceStyles};
 use crate::error::ElementError;
-use crate::instance::{Instance, InstanceStyles};
-use crate::instance_view::{StyleView, TemplateRef, view_elements};
 use crate::style::{Context, Counted, ElementStyles, ShareKeyRef, Used, UsedKey, used};
 use crate::update::environment;
 

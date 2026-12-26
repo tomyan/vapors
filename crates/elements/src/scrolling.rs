@@ -25,7 +25,7 @@ impl Document {
         // a node-free instance's descendant scrolls as its root does: a
         // region member is never a scroll container (it is refused one,
         // `region_style.rs`), so its chain is its root's (E712 R3)
-        if let crate::instance_queries::Resolved::Reserved(descendant) =
+        if let crate::dom_keyed::instance::queries::Resolved::Reserved(descendant) =
             self.resolve(element, "scroll_target")
         {
             element = descendant.root;

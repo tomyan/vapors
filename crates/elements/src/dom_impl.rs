@@ -3,7 +3,7 @@
 //! tag or event the tree does not implement yet is accepted here and
 //! refused by `update` while it is in the document (see `check`).
 
-use crate::instance_queries::Resolved;
+use crate::dom_keyed::instance::queries::Resolved;
 use vapors_dom::{
     BoundProperty, BoundValue, CompiledSheet, Dom, Handler, NodeId, PropertyValue, StyleKey,
 };
@@ -166,7 +166,6 @@ impl Dom for Document {
     /// `checked` restyles for `:checked` (3-E3b); `value` for a number
     /// field's `:invalid` (3-E3c).
     fn set_property(&mut self, node: NodeId, name: &str, value: PropertyValue) {
-        self.make_ordinary_for(node, "set_property");
         self.note_change();
         self.element_mut(node, "set_property")
             .properties

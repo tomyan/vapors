@@ -2,7 +2,7 @@
 //! stylesheets, the errors the generated code's calls have caused, and
 //! the result of the last update.
 
-use crate::instance_queries::Resolved;
+use crate::dom_keyed::instance::queries::Resolved;
 use vapors_dom::NodeId;
 use vapors_text::FontSystem;
 
@@ -101,7 +101,7 @@ pub struct Document {
     pub(crate) page_keys: vapors_dom::WindowListeners,
     /// Whether components compile to instances here, and the scratch
     /// their mounts share (`instance.rs`, E712).
-    pub(crate) instances: crate::instance::Instances,
+    pub(crate) instances: crate::dom_keyed::instance::Instances,
 }
 
 impl Document {
@@ -134,6 +134,7 @@ impl Document {
     /// An empty document, `html` > `body`, with the user-agent sheet,
     /// laying text out with `fonts`.
     #[must_use]
+    #[allow(clippy::too_many_lines)] // one struct literal: a line for each field of the document's state
     pub fn new(fonts: FontSystem) -> Self {
         let mut arena = Arena::default();
         let root = arena.insert(Node::new(Kind::Element(Element::new("html"))));
@@ -169,7 +170,7 @@ impl Document {
             check_answers: crate::check_answers::CheckAnswers::default(),
             counts: crate::UpdateCounts::default(),
             compare_every_element: cfg!(debug_assertions),
-            instances: crate::instance::Instances::default(),
+            instances: crate::dom_keyed::instance::Instances::default(),
             scroll: crate::scroll::Offsets::default(),
             scroll_reported: crate::scroll_event::Reported::default(),
             sizes_reported: crate::resize_event::ReportedSizes::default(),
@@ -274,7 +275,7 @@ impl Document {
     #[must_use]
     pub fn children(&self, node: NodeId) -> Vec<NodeId> {
         match self.resolve(node, "children") {
-            Resolved::Node(found) => match self.node_free_instance(found) {
+            Resolved::Node(found) => match found.node_free_instance() {
                 Some(instance) => instance.children_of(node, 0),
                 None => self.arena.children(node),
             },
@@ -299,7 +300,7 @@ impl Document {
             elements.push(node);
             // a node-free root's descendants follow it, as its subtree would
             let found = self.arena.get(node, "elements");
-            if let Some(instance) = self.node_free_instance(found) {
+            if let Some(instance) = found.node_free_instance() {
                 elements.extend(instance.element_ids(node));
             }
         }

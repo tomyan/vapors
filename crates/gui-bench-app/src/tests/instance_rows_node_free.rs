@@ -5,6 +5,7 @@
 //! the same program where its node is.
 use crate::app::{Mounted, mount_with};
 use crate::headless::{by_class, refresh};
+use std::fmt::Write as _;
 use vapors_dom::NodeId;
 use vapors_elements::Document;
 
@@ -84,7 +85,7 @@ pub(super) fn scene_of(mounted: &Mounted) -> String {
         let id = vapors_scene::TextId(after[..end].parse().expect("a TextId's number"));
         let layout = painted.text(id);
         let glyphs: Vec<(u32, f32, f32)> = layout.glyphs().map(|g| (g.id, g.x, g.y)).collect();
-        out.push_str(&format!("Text({:?} {glyphs:?})", layout.text()));
+        write!(out, "Text({:?} {glyphs:?})", layout.text()).expect("a String takes any write");
         rest = &after[end + 1..];
     }
     out.push_str(rest);

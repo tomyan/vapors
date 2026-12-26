@@ -44,7 +44,7 @@ pub(crate) struct Element {
     pub(crate) bound: Vec<(vapors_dom::BoundProperty, String)>,
     /// The template and record of the instance this element is the root
     /// of (`instance.rs`, E712).
-    pub(crate) instance: Option<Box<crate::instance::Instance>>,
+    pub(crate) instance: Option<Box<crate::dom_keyed::instance::Instance>>,
 }
 
 impl Element {

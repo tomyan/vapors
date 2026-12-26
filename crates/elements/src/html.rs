@@ -7,7 +7,7 @@ use std::fmt::Write;
 use vapors_dom::NodeId;
 
 use crate::document::Document;
-use crate::instance_queries::Resolved;
+use crate::dom_keyed::instance::queries::Resolved;
 
 impl Document {
     /// The children of `node` as HTML: tags, sorted attributes and text,

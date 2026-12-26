@@ -26,7 +26,7 @@ impl BoxTree<'_> {
         if inputs.run_mode == RunMode::PerformLayout {
             self.write_items(&answer.items);
             #[cfg(feature = "e712-node-free")]
-            crate::instance::PROGRAM_RUNS.with(|runs| runs.set(runs.get() + 1));
+            crate::dom_keyed::instance::PROGRAM_RUNS.with(|runs| runs.set(runs.get() + 1));
         }
         Some(answer.output)
     }

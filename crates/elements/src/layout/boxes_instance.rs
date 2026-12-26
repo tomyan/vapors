@@ -12,7 +12,7 @@ use vapors_dom::NodeId;
 use vapors_dom::instance::{Create, TemplateKind};
 
 use super::{Collector, Content, LayoutBox, Source, add_run};
-use crate::instance::Instance;
+use crate::dom_keyed::instance::Instance;
 use crate::style::Used;
 
 /// The instance `node` is the node-free root of, if it is one.
@@ -33,11 +33,10 @@ pub(super) fn add_template(
     boxes: &mut Vec<LayoutBox>,
 ) {
     let used = source.used_style(root);
-    add_children(source, (root, instance), (0, index, used), boxes);
+    add_children((root, instance), (0, index, used), boxes);
 }
 
 fn add_children(
-    source: &Source<'_>,
     (root, instance): (NodeId, &Instance),
     (parent, index, style): (u16, usize, &Used),
     boxes: &mut Vec<LayoutBox>,
@@ -63,7 +62,7 @@ fn add_children(
                 let fixed = element.create == Create::FixedText && only_text(instance, child);
                 let child_box = push_template_box(root, used, fixed, boxes);
                 boxes[index].children.push(child_box);
-                add_children(source, (root, instance), (child, child_box, used), boxes);
+                add_children((root, instance), (child, child_box, used), boxes);
             }
         }
     }

@@ -20,11 +20,11 @@ mod dispatcher;
 mod event;
 mod event_key;
 mod event_pointer;
+#[doc(hidden)]
+pub mod instance;
 /// The dom clone a scope of set-once text holes shares. Not for use
 /// outside generated code.
 #[doc(hidden)]
-#[doc(hidden)]
-pub mod instance;
 pub mod kept_dom;
 mod key_winners;
 mod listener;
@@ -153,9 +153,8 @@ pub trait Dom: Listeners {
     }
 
     /// Whether this dom takes a component as one shared template and one
-    /// record (`__mount_instance`, E712). Hidden and lint-gated
-    /// (`[imports.__instances]`): only generated code calls it. The
-    /// default builds every component node by node.
+    /// record (`__mount_instance`, E712); the default builds node by node.
+    /// Hidden and lint-gated (`[imports.__instances]`): only generated code calls it.
     #[doc(hidden)]
     fn __instances(&self) -> bool {
         false

@@ -128,7 +128,11 @@ fn hinted_root(source: &Source<'_>, node: NodeId) -> Option<bool> {
 /// its members are its template's boxes, held for its first ask, each
 /// judged by its template style as a node member is. A refusal panics:
 /// the proof mode has no node-by-node fallback for a row it mounted.
-fn node_free_root(source: &Source<'_>, root: NodeId, instance: &crate::instance::Instance) -> bool {
+fn node_free_root(
+    source: &Source<'_>,
+    root: NodeId,
+    instance: &crate::dom_keyed::instance::Instance,
+) -> bool {
     use crate::layout::boxes::instance::{element_indices, used_of};
     let refuse = |why: Refused| -> ! {
         panic!(

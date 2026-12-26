@@ -141,7 +141,7 @@ impl Document {
         let instance =
             instance.expect("a node-free root holds its instance (Document::mount_instance)");
         instance.node_free = false;
-        instance.styles = crate::instance::InstanceStyles::default();
+        instance.styles = crate::dom_keyed::instance::InstanceStyles::default();
         instance.views = std::cell::OnceCell::new();
         let template = instance.template;
         let taken = (

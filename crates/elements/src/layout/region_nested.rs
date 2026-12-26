@@ -15,78 +15,6 @@ use crate::layout::region_eval::{RegionEval, RegionShared};
 use crate::layout::tree::BoxTree;
 use crate::node_map::NodeMap;
 
-/// What the evaluator did: the scratch cost a region costs (E601 condition 2).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct NestedCounts {
-    /// Region layouts asked of it (cache misses of a root).
-    pub(crate) evaluations: usize,
-    /// Boxes built into the scratch list, summed over evaluations.
-    pub(crate) boxes_visited: usize,
-    /// Times the scratch list's storage grew.
-    pub(crate) allocations: usize,
-    /// Member walks: roots compared in full, their fingerprints alike.
-    pub(crate) member_walks: usize,
-    /// Records copied from an alike root's, members mapped by position,
-    /// in place of an evaluation (E606-RU, `region_reuse.rs`).
-    pub(crate) copies: usize,
-    /// Kept records `keep_regions` checked for a root no longer standing
-    /// as a region (`region_held.rs` `regions_gone`).
-    pub(crate) standing_checks: usize,
-    /// Times the kept regions were copied, being shared with the last
-    /// paint when this layout changed them (`region_held.rs`).
-    pub(crate) snapshot_clones: usize,
-    /// Members built by the evaluator: an ask with no build held.
-    pub(crate) member_builds: usize,
-    /// Asks served by the guard's member build (`region_nested_keep.rs`).
-    pub(crate) guard_builds_used: usize,
-    /// Most roots holding boxes at once, guard builds or kept trees.
-    pub(crate) held_roots_peak: usize,
-    /// Most bytes those boxes' storage held at once.
-    pub(crate) held_bytes_peak: usize,
-    /// Region roots compared with an earlier root found by the lookup
-    /// (`region_nested_reuse.rs`), reuse on.
-    pub(crate) comparisons: usize,
-    /// Subtrees looked up for alike answers within nested trees.
-    pub(crate) nested_lookups: usize,
-    /// Lanes laid out in nested trees, summed over evaluations.
-    pub(crate) nested_lanes: usize,
-    /// Guard builds dropped when their root's copy was noted.
-    pub(crate) dropped_at_copy: usize,
-    /// Builds and trees dropped at the end of the layout, never asked
-    /// for a final layout (a root that took a copy, for one).
-    pub(crate) kept_dropped_unasked: usize,
-    /// Asks the row program answered with no nested tree (`region_row.rs`).
-    pub(crate) programs: usize,
-    /// Of those, the asks answered from a root's kept shape, no member
-    /// box built (`region_nested_row.rs`).
-    pub(crate) unbuilt: usize,
-    /// Asks it left to the nested tree: the root is not a row in its form.
-    pub(crate) left_form: usize,
-    /// Asks it left to the nested tree: a row in its form, asked a way
-    /// it does not answer.
-    pub(crate) left_ask: usize,
-    /// Roots admitted as repeats of an earlier root of the same build,
-    /// with no guard build (`region_repeat.rs`).
-    pub(crate) repeats: usize,
-    /// Boxes of members and their texts the build guard built, taken
-    /// by this layout: built outside the main tree, so not in
-    /// `UpdateCounts::boxes_built` (`region_nested_keep.rs`).
-    pub(crate) guard_member_boxes: usize,
-    /// Members and runs the row program wrote into records: placed
-    /// there, not by the placement walk, so not in
-    /// `UpdateCounts::boxes_placed` (`region_nested_row.rs`).
-    pub(crate) row_members_recorded: usize,
-    /// Items the row program sized when it read a root's shape: a text
-    /// measured or a fixed size read, once a shape. The members' layout
-    /// work under the program: its answers after that are arithmetic,
-    /// and no member box is asked for a layout, so none is in
-    /// `UpdateCounts::layout_calls` (`region_nested_row.rs`).
-    pub(crate) row_items_sized: usize,
-    /// The members and runs of the records dropped because their root's
-    /// box is no longer a region root's (`region_held.rs` `keep_regions`).
-    pub(crate) members_forgotten: usize,
-}
-
 /// Lays regions out with a nested box tree over a scratch build.
 #[expect(
     clippy::struct_excessive_bools,
@@ -177,12 +105,7 @@ impl<'s> NestedBoxes<'s> {
         (root, root_slot): (NodeId, usize),
     ) -> (RegionRecord, RegionContent) {
         let (mut members, mut content) = (Vec::new(), RegionContent::default());
-        let source = self.source;
-        let mut template =
-            crate::layout::boxes::instance::node_free(source, root).map(|instance| {
-                let indices = crate::layout::boxes::instance::element_indices(instance);
-                (instance, indices.into_iter())
-            });
+        let mut template = instance_part::template_walk(self.source, root);
         let mut member_of = vec![None; tree.boxes.len()];
         let mut parent_of = vec![None; tree.boxes.len()];
         for slot in 0..tree.boxes.len() {
@@ -197,21 +120,8 @@ impl<'s> NestedBoxes<'s> {
                     member_of[slot] = Some(members.len());
                     content.order.push(Entry::Member(members.len()));
                     let mut member = self.member(tree, (node, slot), parent);
-                    if let Some((instance, indices)) = template.as_mut() {
-                        let index = indices
-                            .next()
-                            .expect("a template element for each element box");
-                        let used = std::rc::Rc::clone(crate::layout::boxes::instance::used_of(
-                            instance, index,
-                        ));
-                        member.takes_pointer = used.takes_pointer;
-                        member.visible = used.visible;
-                        member.template = Some(index);
-                        // the member is named as its node would be: by its
-                        // reserved id (E712 R3), so hits, cursors and the
-                        // member's place answer for it, not for the root
-                        member.node = instance.id_of(root, usize::from(index));
-                        content.template_styles.push(used);
+                    if let Some(walk) = template.as_mut() {
+                        instance_part::name_member(root, &mut member, walk, &mut content);
                     }
                     members.push(member);
                 }
@@ -285,14 +195,9 @@ impl RegionEval for NestedBoxes<'_> {
     ) -> LayoutOutput {
         self.counts.evaluations += 1;
         #[cfg(feature = "e712-node-free")]
-        note_ask(&inputs);
-        if let Some(output) = self.node_free_size(root.0, &inputs) {
+        instance_part::note_ask(&inputs);
+        if let Some(output) = self.node_free_answer(root.0, &inputs) {
             return output;
-        }
-        if let Some((asked, output)) = self.node_free_runs.get(&root.0) {
-            if same_run(asked, &inputs) {
-                return output.clone();
-            }
         }
         if let Some(output) = self.kept_row_answer(root.0, &inputs) {
             return output;
@@ -335,88 +240,6 @@ impl RegionEval for NestedBoxes<'_> {
     }
 }
 
-impl NestedBoxes<'_> {
-    /// A node-free root asked only its size, when its style and the ask
-    /// decide it: Taffy's leaf answer (`compute_leaf_layout`), which asks
-    /// for no content then, with no nested tree. Any ask that needs the
-    /// content, or resolves a calc, goes to the nested tree (E712 proof
-    /// mode; other regions are asked in full).
-    fn node_free_size(&self, root: NodeId, inputs: &LayoutInput) -> Option<LayoutOutput> {
-        if inputs.run_mode != RunMode::ComputeSize {
-            return None;
-        }
-        let instance = crate::layout::boxes::instance::node_free(self.source, root)?;
-        let empty = crate::layout::boxes::instance::out_of_flow_only(instance);
-        let style = &self.source.used.get(&root)?.layout;
-        let (content, calc) = (std::cell::Cell::new(false), std::cell::Cell::new(false));
-        let output = taffy::compute_leaf_layout(
-            *inputs,
-            &**style,
-            |_, _| {
-                calc.set(true);
-                0.0
-            },
-            // a root of no in-flow content has none to measure
-            |_, _| {
-                content.set(!empty);
-                taffy::Size::ZERO
-            },
-        );
-        (!content.get() && !calc.get()).then_some(output)
-    }
-}
-
-/// Whether a node-free root's run under `asked` answers `inputs` too:
-/// the same inputs but perhaps the parent's height, with both sides of
-/// the root known. Its size is then the known size, its padding and
-/// border resolve against the parent's width, and its members are laid
-/// out against its own size, so the parent's height reaches nothing in
-/// the run. (On a node-built row the root runs again and its children
-/// answer from their caches, whose keys hold the row's size.)
-fn same_run(asked: &LayoutInput, inputs: &LayoutInput) -> bool {
-    let known = inputs.known_dimensions;
-    let parent_width = |input: &LayoutInput| input.parent_size.width;
-    let rest = |input: &LayoutInput| LayoutInput {
-        parent_size: taffy::Size::NONE,
-        ..*input
-    };
-    known.width.is_some()
-        && known.height.is_some()
-        && parent_width(asked) == parent_width(inputs)
-        && rest(asked) == rest(inputs)
-}
-
-#[cfg(feature = "e712-node-free")]
-thread_local! {
-    /// Each kind of ask the evaluator met, counted (E712 proof mode's
-    /// diagnosis; taken by `Document::e712_asks_taken`).
-    pub(crate) static ASKS: std::cell::RefCell<std::collections::BTreeMap<String, usize>> =
-        std::cell::RefCell::default();
-    /// The layout passes since the asks were last taken.
-    pub(crate) static PASS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-#[cfg(feature = "e712-node-free")]
-fn note_ask(inputs: &LayoutInput) {
-    let kind = |space: taffy::AvailableSpace| match space {
-        taffy::AvailableSpace::Definite(_) => "definite",
-        taffy::AvailableSpace::MinContent => "min",
-        taffy::AvailableSpace::MaxContent => "max",
-    };
-    let pass = PASS.with(std::cell::Cell::get);
-    let ask = format!(
-        "pass {pass} {:?} {:?} known {:?} avail w {} h {} parent {:?} axis {:?}",
-        inputs.run_mode,
-        inputs.sizing_mode,
-        inputs.known_dimensions,
-        kind(inputs.available_space.width),
-        kind(inputs.available_space.height),
-        inputs.parent_size,
-        inputs.axis,
-    );
-    ASKS.with(|asks| *asks.borrow_mut().entry(ask).or_default() += 1);
-}
-
 /// The text box in `slot`'s run, moved out, under the member `parent`.
 fn run_record(tree: &mut BoxTree<'_>, slot: usize, parent: Option<usize>) -> RunRecord {
     let location = tree.lanes.taffy_location(slot, &tree.boxes[slot].layout);
@@ -432,6 +255,15 @@ fn run_record(tree: &mut BoxTree<'_>, slot: usize, parent: Option<usize>) -> Run
         run,
     }
 }
+
+#[path = "region_nested_counts.rs"]
+mod counts_part;
+pub(crate) use counts_part::NestedCounts;
+
+#[path = "region_nested_instance.rs"]
+mod instance_part;
+#[cfg(feature = "e712-node-free")]
+pub(crate) use instance_part::{ASKS, PASS};
 
 #[path = "region_nested_reuse.rs"]
 mod reuse_part;

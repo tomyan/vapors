@@ -91,8 +91,8 @@ impl Document {
     /// `node`'s kind, or `None` for a node-free instance's descendant.
     fn dispatch_kind(&self, node: NodeId) -> Option<&Kind> {
         match self.resolve(node, "dispatch") {
-            crate::instance_queries::Resolved::Node(found) => Some(&found.kind),
-            crate::instance_queries::Resolved::Reserved(_) => None,
+            crate::dom_keyed::instance::queries::Resolved::Node(found) => Some(&found.kind),
+            crate::dom_keyed::instance::queries::Resolved::Reserved(_) => None,
         }
     }
 }

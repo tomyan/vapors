@@ -119,7 +119,7 @@ pub(crate) fn build_shallow(
     placeholders.into_iter().flatten().collect()
 }
 
-#[allow(clippy::too_many_lines)] // the one box built from every style field layout reads
+#[allow(clippy::too_many_lines, clippy::cognitive_complexity)] // the one box built from every style field layout reads
 fn add_element(
     source: &Source<'_>,
     node: NodeId,
