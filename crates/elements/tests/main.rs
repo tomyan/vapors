@@ -158,6 +158,8 @@ mod kept_shift_checkbox;
 mod kept_slabs;
 mod key_fields;
 mod key_use;
+mod keyed_removal_lifecycle;
+mod keyed_removal_storage;
 mod keys;
 mod lane_band_damage;
 mod lane_band_edges;
