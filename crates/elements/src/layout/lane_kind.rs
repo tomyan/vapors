@@ -53,6 +53,10 @@ pub(crate) trait LaneKind: Sized + Debug {
         slot: usize,
         c: &Self::Container,
     ) -> Result<(Self::Summary, Layout), LaneDecline>;
+    /// Whether the child laid out as `leaf` and `layout` adds only whole
+    /// device pixels at `scale` between the starts before and after it,
+    /// so a lane of such children may frame them (`lane_frame.rs`).
+    fn whole_along(leaf: &Self::Summary, layout: &Layout, scale: f32) -> bool;
     /// The container's answer from its children's fold.
     ///
     /// # Errors

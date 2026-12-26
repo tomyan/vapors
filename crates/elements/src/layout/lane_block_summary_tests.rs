@@ -85,3 +85,26 @@ fn a_child_that_collapses_through_is_declined() {
     });
     assert_eq!(leaf, Err(LaneDecline::CollapsesThrough));
 }
+
+#[test]
+fn a_child_is_whole_along_where_its_height_and_margin_sets_are_whole_device_pixels() {
+    // 5px margins: 10 device pixels at scale 2, 7.5 at 1.5
+    assert!(child([5.0, 0.0], 20.0).whole_along(2.0));
+    assert!(!child([5.0, 0.0], 20.0).whole_along(1.5));
+    assert!(!child([0.0, 5.0], 20.0).whole_along(1.5));
+    // a 20.5px height: 41 device pixels at scale 2, a fraction at 1
+    assert!(child([0.0, 0.0], 20.5).whole_along(2.0));
+    assert!(!child([0.0, 0.0], 20.5).whole_along(1.0));
+}
+
+#[test]
+fn a_margin_set_of_both_signs_is_not_taken_as_whole() {
+    // Given: 4px and -2px collapsed into one set, 2px resolved; with a
+    // neighbour's 6.5px it collapses to 4.5px, so the 2px says nothing
+    let both = Margins::of(4.0).collapse(Margins::of(-2.0));
+
+    // Then
+    assert!(!both.whole(1.0));
+    assert!(!sets(both, Margins::default(), 20.0).whole_along(1.0));
+    assert!(Margins::of(-2.0).whole(1.0) && Margins::of(4.0).whole(1.0));
+}

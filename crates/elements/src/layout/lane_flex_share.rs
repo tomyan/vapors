@@ -13,6 +13,7 @@ use super::lane_aside::{AsideLane, Asides};
 use super::lane_flex::Column;
 use super::lane_flex_answer::lane_flex_answer;
 use super::lane_flex_summary::FlexSummary;
+use super::lane_frame::layout_whole;
 use super::lane_kind::LaneKind;
 use super::lane_set::Lanes;
 use super::lane_share::reads_heights;
@@ -112,6 +113,11 @@ impl LaneKind for FlexLane {
     ) -> Result<(FlexSummary, Layout), LaneDecline> {
         let laid = tree.lane_item(NodeId::from(slot), c)?;
         Ok((FlexSummary::leaf(laid.leaf), laid.layout))
+    }
+
+    /// A flex item's margins collapse with nothing.
+    fn whole_along(_: &FlexSummary, layout: &Layout, scale: f32) -> bool {
+        layout_whole(layout, scale)
     }
 
     fn answer(c: &Column, run: &FlexSummary) -> Result<LayoutOutput, LaneDecline> {

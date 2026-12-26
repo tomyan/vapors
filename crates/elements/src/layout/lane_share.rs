@@ -72,6 +72,12 @@ impl LaneKind for BlockLane {
         Ok((BlockSummary::leaf(laid.leaf)?, laid.layout))
     }
 
+    /// Its height and its margin sets: its own margins joined with those
+    /// its descendants collapse through it, which `layout` leaves out.
+    fn whole_along(leaf: &BlockSummary, _: &Layout, scale: f32) -> bool {
+        leaf.whole_along(scale)
+    }
+
     fn answer(c: &Container, run: &BlockSummary) -> Result<LayoutOutput, LaneDecline> {
         lane_answer(c, run)
     }

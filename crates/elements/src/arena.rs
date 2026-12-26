@@ -7,6 +7,10 @@ use std::collections::VecDeque;
 use vapors_dom::NodeId;
 
 use crate::node::Node;
+use walk_list::WalkList;
+
+#[path = "arena_walk_list.rs"]
+pub(crate) mod walk_list;
 
 struct Slot {
     generation: u32,
@@ -15,12 +19,16 @@ struct Slot {
 
 /// The slots, the free list of empty ones, and, while the document
 /// holds what it frees (`Document::hold_freed`), the freed nodes not yet
-/// dropped.
+/// dropped; and the lists a removal walks its subtree in.
 #[derive(Default)]
 pub(crate) struct Arena {
     slots: Vec<Slot>,
     free: Vec<u32>,
     held: Option<VecDeque<Node>>,
+    /// A removed subtree's nodes, for `walk_under` and `free_subtree`.
+    pub(crate) walk: WalkList,
+    /// `free_subtree`'s stack.
+    pub(crate) stack: WalkList,
 }
 
 impl Arena {
