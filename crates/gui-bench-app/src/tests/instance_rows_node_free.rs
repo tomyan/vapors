@@ -15,7 +15,7 @@ const ROWS: usize = 40;
 
 /// The control row's nodes in creation order (elements before their
 /// children, each text part a node): the template's numbering.
-fn creation_order(doc: &Document, root: NodeId) -> Vec<NodeId> {
+pub(super) fn creation_order(doc: &Document, root: NodeId) -> Vec<NodeId> {
     let mut out = Vec::new();
     let mut stack = vec![root];
     while let Some(node) = stack.pop() {
