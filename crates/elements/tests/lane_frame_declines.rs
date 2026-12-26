@@ -112,10 +112,8 @@ fn a_margin_collapsing_through_a_row_frames_the_list_only_where_it_is_whole_devi
         // Given: a framed list of block rows
         let page = header_list(100, COLLAPSING, view(scale));
         let framed = page.doc.borrow().update_counts();
-        assert_eq!(
-            framed.lanes_unframed, 0,
-            "premise, scale {scale}: {framed:?}"
-        );
+        let premise = framed.lanes_framed >= 1 && framed.lanes_unframed == 0;
+        assert!(premise, "premise, scale {scale}: {framed:?}");
 
         // When: a row opens and its cell takes the margins, which
         // collapse through the row, so every start after it moves 10px
