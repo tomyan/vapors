@@ -19,13 +19,7 @@ impl Dom for Document {
     }
 
     fn create_keyed_element(&mut self, key: &'static StyleKey) -> NodeId {
-        let attributes = self.keyed_texts.of(key);
-        let element = Element::keyed(key, attributes);
-        let node = self.arena.insert(Node::new(Kind::Element(element)));
-        if let Some(refusal) = self.sheets.keyed_refusal(key) {
-            self.refuse(node, format!("create_keyed_element: {refusal}"));
-        }
-        node
+        self.create_keyed_at(key, None)
     }
 
     fn create_fixed_text_element(&mut self, key: &'static StyleKey) -> NodeId {
@@ -77,6 +71,7 @@ impl Dom for Document {
     }
 
     fn toggle_classes(&mut self, node: NodeId, toggles: &[(&str, bool)]) {
+        self.make_ordinary_for(node, "toggle_classes");
         match self.toggled_class(node, toggles) {
             Ok(Some(class)) => self.write_attribute_text(node, "class", class),
             Ok(None) => {}
@@ -85,6 +80,7 @@ impl Dom for Document {
     }
 
     fn bind_style(&mut self, node: NodeId, property: BoundProperty, value: BoundValue) {
+        self.make_ordinary_for(node, "bind_style");
         match self.bound_style(node, property, value) {
             Ok(Some(style)) => self.write_attribute_text(node, "style", style),
             Ok(None) => {}
@@ -139,6 +135,7 @@ impl Dom for Document {
     /// `invalid_follows_a_max_narrowed_under_the_value` pins.
     /// Refused for an attribute the element's key fixes (`dom_keyed`).
     fn set_attribute(&mut self, node: NodeId, name: &str, value: &str) {
+        self.make_ordinary_for(node, "set_attribute");
         if let Some(refusal) = self.style_key(node).and_then(|key| key.refusal(name)) {
             return self.refuse(node, format!("set_attribute: {refusal}"));
         }
@@ -146,6 +143,7 @@ impl Dom for Document {
     }
 
     fn set_text(&mut self, node: NodeId, text: &str) {
+        self.make_ordinary_for(node, "set_text");
         self.note_change();
         if self.sheets.features.empty
             && let Some(parent) = self.parent(node)
@@ -168,6 +166,7 @@ impl Dom for Document {
     /// `checked` restyles for `:checked` (3-E3b); `value` for a number
     /// field's `:invalid` (3-E3c).
     fn set_property(&mut self, node: NodeId, name: &str, value: PropertyValue) {
+        self.make_ordinary_for(node, "set_property");
         self.note_change();
         self.element_mut(node, "set_property")
             .properties
@@ -190,6 +189,7 @@ impl Dom for Document {
     /// Also marks what the move restyles: the child, and both parents'
     /// children where the sheets make siblings matter.
     fn insert_before(&mut self, parent: NodeId, child: NodeId, before: Option<NodeId>) {
+        self.make_ordinary_around(parent, child, before);
         // A new node put under a parent outside the document is only placed: nothing in a
         // detached tree is styled, laid out, painted or mirrored. When its top goes into the
         // document, that insert records it as added (its subtree is gathered from it,
@@ -213,6 +213,7 @@ impl Dom for Document {
     /// Detaches the node and frees it with its subtree: its id and its
     /// descendants' ids are stale from here on, and using one panics.
     fn remove(&mut self, node: NodeId) {
+        self.make_ordinary_for(node, "remove");
         assert!(
             node != self.root() && node != self.body(),
             "remove: {node:?} is the document's <{}>, which components mount under and which is never removed",
@@ -256,6 +257,7 @@ impl Dom for Document {
     }
 
     fn listen(&mut self, node: NodeId, event: &str, handler: Handler) {
+        self.make_ordinary_for(node, "listen");
         self.checks.marked.insert(node);
         self.element_mut(node, "listen")
             .listeners

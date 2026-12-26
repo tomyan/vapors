@@ -93,6 +93,7 @@ mod images;
 mod img_checks;
 mod inline_check;
 mod instance;
+mod instance_materialise;
 mod instance_queries;
 mod instance_restyle;
 mod instance_view;

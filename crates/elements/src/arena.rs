@@ -89,6 +89,20 @@ impl Arena {
         id(at, 0)
     }
 
+    /// Puts `node` in the reserved slot of `id`, which keeps its id: a
+    /// node-free instance made ordinary in place (E712 R4). Refuses an
+    /// id that is not reserved, naming it.
+    pub(crate) fn fill(&mut self, id: NodeId, node: Node) {
+        let (index, _) = self.slot_of(id, "fill");
+        let slot = &mut self.slots[index];
+        assert!(
+            matches!(slot.state, State::Reserved { .. }),
+            "Arena::fill: {id:?} holds a node, not a reserved descendant; only a node-free instance's reserved ids are filled (Document::make_ordinary)"
+        );
+        slot.state = State::Node(node);
+        self.reserved -= 1;
+    }
+
     /// The id of the node in slot `index` now; a panic when it holds none.
     pub(crate) fn id_at(&self, index: u32) -> NodeId {
         let slot = &self.slots[index as usize];

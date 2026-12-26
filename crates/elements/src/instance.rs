@@ -250,7 +250,7 @@ impl Document {
         if self.instances.node_free {
             // a node-free root stands as a region, its members the
             // template's boxes (layout/boxes_instance.rs)
-            let root = self.template_element(template.root(), &record, false);
+            let root = self.template_element(template.root(), &record, false, None);
             assert!(
                 self.ax.owner.none().is_ok(),
                 "Document::mount_instance made {root:?}, the root of a node-free instance (E712 proof mode), \
@@ -275,11 +275,7 @@ impl Document {
         let mut made = std::mem::take(&mut self.instances.made);
         made.clear();
         for node in template.nodes {
-            let id = match &node.kind {
-                TemplateKind::Element(element) => self.template_element(element, &record, true),
-                TemplateKind::Literal(text) => self.create_text(text),
-                TemplateKind::Hole(slot) => self.create_text(record.text(*slot)),
-            };
+            let id = self.template_node(&node.kind, &record, None);
             if let Some(parent) = node.parent {
                 self.append(made[usize::from(parent)], id);
             }
@@ -301,6 +297,21 @@ impl Document {
         root
     }
 
+    /// One template node built as the ordinary mount builds it, in the
+    /// reserved slot `at` when given (`instance_materialise.rs`).
+    pub(crate) fn template_node(
+        &mut self,
+        kind: &TemplateKind,
+        record: &Record,
+        at: Option<NodeId>,
+    ) -> NodeId {
+        match kind {
+            TemplateKind::Element(element) => self.template_element(element, record, true, at),
+            TemplateKind::Literal(text) => self.create_text_at(text, at),
+            TemplateKind::Hole(slot) => self.create_text_at(record.text(*slot), at),
+        }
+    }
+
     fn attach(&mut self, root: NodeId, instance: Instance) {
         let element = self.arena.get_mut(root, "__mount_instance").element_mut();
         let element = element.expect("node 0 of a template is an element (Template::root)");
@@ -310,18 +321,20 @@ impl Document {
     /// One template element, created and hinted as the node-by-node code
     /// does, its bindings and toggles set from `record`.
     /// `regions` is off for a node-free root: a region of no members is
-    /// not one (the proof mode only).
+    /// not one (the proof mode only). `at` is a reserved slot to build it
+    /// in (`instance_materialise.rs`).
     fn template_element(
         &mut self,
         element: &TemplateElement,
         record: &Record,
         regions: bool,
+        at: Option<NodeId>,
     ) -> NodeId {
-        let node = match element.create {
-            Create::Keyed => self.create_keyed_element(element.key),
-            Create::FixedText => self.create_fixed_text_element(element.key),
-            Create::BaselineRow => self.create_baseline_text_row(element.key),
-        };
+        let node = self.create_keyed_at(element.key, at);
+        let made = self.arena.get_mut(node, "template_element").element_mut();
+        let made = made.expect("created element");
+        made.fixed_text_site = matches!(element.create, Create::FixedText);
+        made.baseline_row_site = matches!(element.create, Create::BaselineRow);
         if element.hover_fill {
             self.hint_hover_fill(node);
         }
