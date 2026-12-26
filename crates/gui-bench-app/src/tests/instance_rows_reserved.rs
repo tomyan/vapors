@@ -7,10 +7,11 @@ use crate::headless::refresh;
 use vapors_dom::NodeId;
 
 const ROWS: usize = 4;
-/// An order row's template nodes after its root: 18 nodes in
-/// `ui/order_row.wisp` (6 elements and a text in the number, customer
-/// and status cells' parts, the progress cell's 3 elements, the amount
-/// cell's 2 and a text, under the root).
+/// An order row's template nodes after its root (`ui/order_row.wisp`):
+/// the number cell, its span and text (3); the customer cell, avatar,
+/// its text, the name's span and text (5); the status cell, pill and
+/// text (3); the progress cell, track and fill (3); the amount cell,
+/// its span and text (3).
 const DESCENDANTS: usize = 17;
 
 fn node_free() -> Mounted {
