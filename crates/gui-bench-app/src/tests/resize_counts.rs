@@ -71,9 +71,13 @@ fn storm(
 /// The boxes each of [`STEPS`] builds: those of the order rows that
 /// leave or enter the window as its height changes (E709, 2026-12-26:
 /// a row no part of which shows is its own box alone, elements
-/// `layout/row_defer.rs`). 3 rows leave at 645 high, each built again
-/// as one box; the 3 come back at 800 high with their 14 boxes each.
-const BUILT: [usize; 3] = [3, 42, 0];
+/// `layout/row_defer.rs`). At 645 high 3 rows leave and none is built:
+/// the rows expected on screen are read from where the last paint has
+/// the scroller, which was 800 high, so the 3 are found gone only after
+/// this update's layout and are asked about in the next. At 800 high
+/// they are asked about, meet the window again, and are built with
+/// their 14 boxes each.
+const BUILT: [usize; 3] = [0, 42, 0];
 
 fn assert_styles_and_boxes_kept(rows: usize, seen: &[(&str, UpdateCounts)]) {
     for ((step, counts), built) in seen.iter().zip(BUILT) {

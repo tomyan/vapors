@@ -26,6 +26,8 @@ mod rules;
 mod sizes;
 #[path = "row_defer_steps_tests.rs"]
 mod steps;
+#[path = "row_defer_window_tests.rs"]
+mod window;
 
 const FIX: &str = "a deferred row must change nothing a full build shows (row_defer.rs); \
     reproduce: cargo test -p vapors-elements row_defer";

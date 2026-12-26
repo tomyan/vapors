@@ -34,7 +34,7 @@ mod list;
 #[path = "row_defer_moves.rs"]
 mod moves;
 
-use list::{is_list, long_enough, only_absolute_children};
+use list::{long_enough, only_absolute_children};
 
 /// A document's rows as the box build decides and records them.
 #[derive(Default)]
@@ -84,6 +84,13 @@ pub(crate) struct Rows {
     pub(super) checking: bool,
     /// Whether each parent asked about this pass is a list.
     is_list: FxHashMap<NodeId, bool>,
+    /// Each list's boxes that clip y, itself or above it
+    /// (`row_defer_window.rs`), as of the pass that last asked.
+    pub(super) clips: FxHashMap<NodeId, Vec<NodeId>>,
+    /// The containers whose children may not go down the page in order,
+    /// each with the elements whose negative margin says so
+    /// (`row_defer_list.rs`): none is a list.
+    pub(super) unordered: FxHashMap<NodeId, FxHashSet<NodeId>>,
     texts: TextBounder,
     bundle: Option<FontBundle>,
     scale: f32,
@@ -167,6 +174,7 @@ impl Rows {
         if self.checking {
             return self.is_deferred(node);
         }
+        self.note_margins(arena, used, node);
         let deferred = self.decided(arena, used, node).is_some();
         if !deferred {
             self.refused(arena, node);
@@ -180,11 +188,7 @@ impl Rows {
             return None;
         }
         let parent = arena.get(node, "row_defer").parent?;
-        let list = *self
-            .is_list
-            .entry(parent)
-            .or_insert_with(|| is_list(arena, used, parent));
-        if !list {
+        if !self.listed_now(arena, used, parent) {
             return None;
         }
         let reach = self.reach_of(arena, used, node)?;

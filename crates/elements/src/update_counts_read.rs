@@ -6,6 +6,9 @@ use crate::layout::LayoutWork;
 use crate::painted::Painted;
 use crate::update_counts::UpdateCounts;
 
+#[path = "update_counts_passes.rs"]
+mod passes;
+
 impl UpdateCounts {
     /// The most entries one of paint's ordered indexes moves per patch
     /// besides block pointers: `blocks.rs` `CAP`, the block size.

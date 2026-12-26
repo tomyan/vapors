@@ -130,16 +130,18 @@ impl Document {
         moved: f32,
         expected: &mut Vec<NodeId>,
     ) -> bool {
+        // where the last paint has the list's clips: an expectation
+        let window = rows.window(scene.last, list, scene.height);
         if rows.order.current(list) && !self.boxes.marks.touches(list) {
             // only scrolled: each row is where the last paint has it, moved
-            expected.extend(rows.meeting(scene.last, list, moved, scene.height));
+            expected.extend(rows.meeting(scene.last, list, moved, window));
             return true;
         }
         let stack = Stack {
             arena: &self.arena,
             used: scene.used,
             reach: rows.reach,
-            height: scene.height,
+            window,
         };
         stack.meeting(list, top + moved, expected)
     }
@@ -160,8 +162,8 @@ struct Stack<'a> {
     used: &'a UsedMap,
     /// How far a row's ink reaches past its box.
     reach: f32,
-    /// The viewport's height.
-    height: f32,
+    /// Where rows must have their boxes.
+    window: super::window::Window,
 }
 
 impl Stack<'_> {
@@ -178,11 +180,11 @@ impl Stack<'_> {
             let Some(outer) = self.outer(child) else {
                 return false;
             };
-            if outer > 0.0 && at - self.reach < self.height && at + outer + self.reach > 0.0 {
+            if outer > 0.0 && self.window.meets(at - self.reach, at + outer + self.reach) {
                 expected.push(child);
             }
             at += outer;
-            if at - self.reach >= self.height {
+            if at - self.reach >= self.window.bottom {
                 break;
             }
         }

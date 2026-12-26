@@ -29,6 +29,8 @@ mod expect;
 mod order;
 #[path = "row_defer_seek.rs"]
 mod seek;
+#[path = "row_defer_window.rs"]
+mod window;
 
 pub(crate) use decide::Rows;
 
@@ -162,11 +164,17 @@ impl Document {
         &mut self,
         viewport: Viewport,
     ) -> Result<(), Vec<crate::ElementError>> {
+        let mut earlier = None;
         for pass in 1..=MAX_PASSES {
             self.begin_pass(viewport, pass == 1);
             // read after the pass's marks are made
             let quiet = self.quiet(viewport);
             self.update_pass(viewport, quiet)?;
+            // the counts are the update's: every pass's work
+            if let Some(earlier) = earlier {
+                self.counts = self.counts.after(earlier);
+            }
+            earlier = Some(self.counts);
             if !self.settle_rows(viewport) {
                 self.anchor_lists(viewport);
                 return Ok(());
