@@ -117,11 +117,18 @@ fn an_attribute_other_than_class_or_style_is_refused() {
 #[test]
 fn an_interactive_or_semantic_tag_is_refused() {
     // focus, activation, a role or replaced content needs the element itself
-    for tag in ["button", "a", "input", "img", "h1", "li", "label", "svg"] {
+    for tag in ["button", "a", "h1", "li", "label", "svg"] {
         assert_eq!(
             refused(&format!("<div><{tag}></{tag}></div>")),
             "tag",
             "{tag}: {FIX}"
+        );
+    }
+    for void in ["input", "img"] {
+        assert_eq!(
+            refused(&format!("<div><{void} /></div>")),
+            "tag",
+            "{void}: {FIX}"
         );
     }
 }
