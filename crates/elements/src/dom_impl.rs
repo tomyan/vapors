@@ -295,3 +295,7 @@ impl vapors_dom::Listeners for Document {
 #[cfg(test)]
 #[path = "dom_impl_detached_tests.rs"]
 mod detached_tests;
+
+#[cfg(test)]
+#[path = "dom_impl_removal_walk_tests.rs"]
+mod removal_walk_tests;

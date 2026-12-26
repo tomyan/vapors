@@ -74,19 +74,36 @@ impl Arena {
     /// and the children in order: the order the freed slots are taken
     /// again in, so the ids later nodes get, follows it.
     pub(crate) fn free_subtree(&mut self, node: NodeId) {
-        // One list for the subtree, not one per node. Popping a stack
-        // the children were pushed on in order visits each node before
-        // its children and the children last first: the freeing order,
+        // The arena's two walk lists, not new ones. Popping a stack the
+        // children were pushed on in order visits each node before its
+        // children and the children last first: the freeing order,
         // backwards.
-        let mut backwards = Vec::new();
-        let mut stack = vec![node];
+        let mut backwards = self.walk.take();
+        let mut stack = self.stack.take();
+        stack.push(node);
         while let Some(at) = stack.pop() {
             backwards.push(at);
             stack.extend(self.each_child(at));
         }
-        for at in backwards.into_iter().rev() {
+        for &at in backwards.iter().rev() {
             self.free(at);
         }
+        self.walk.put_back(backwards);
+        self.stack.put_back(stack);
+    }
+
+    /// Every node under `root`, root first, in document order, in the
+    /// arena's walk list; give it back with [`Arena::put_back_walk`], so
+    /// the next walk makes no list.
+    pub(crate) fn walk_under(&mut self, root: NodeId) -> Vec<NodeId> {
+        let mut list = self.walk.take();
+        list.extend(self.each_under(root));
+        list
+    }
+
+    /// Keeps the list `walk_under` gave for the next walk.
+    pub(crate) fn put_back_walk(&mut self, list: Vec<NodeId>) {
+        self.walk.put_back(list);
     }
 
     /// The children of `node`, in order, without collecting them.

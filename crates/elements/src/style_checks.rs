@@ -187,7 +187,8 @@ impl Document {
         // a freed node's id is never live again, so its used entry can
         // wait for `reclaim`; a detached node's may be needed anew
         let hold_used = freed && self.arena.holds_freed();
-        for node in nodes(&self.arena, node) {
+        let list = self.arena.walk_under(node);
+        for &node in &list {
             if freed && !self.hover_fill_sites.is_empty() {
                 self.hover_fill_sites.remove(&node);
             }
@@ -209,6 +210,7 @@ impl Document {
                 kept.calcs.forget(node);
             }
         }
+        self.arena.put_back_walk(list);
     }
 
     #[cfg(debug_assertions)]
