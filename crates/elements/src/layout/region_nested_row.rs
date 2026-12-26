@@ -117,7 +117,7 @@ impl NestedBoxes<'_> {
                 border: [0.0; 2],
                 takes_pointer: used.takes_pointer,
                 visible: used.visible,
-                template_used: None,
+                template: None,
             });
             if let Some((slot, size)) = item.text {
                 content.order.push(Entry::Run(content.runs.len()));

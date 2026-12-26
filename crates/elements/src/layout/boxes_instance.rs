@@ -16,7 +16,7 @@ use crate::instance::Instance;
 use crate::style::Used;
 
 /// The instance `node` is the node-free root of, if it is one.
-pub(crate) fn node_free(source: &Source<'_>, node: NodeId) -> Option<&Instance> {
+pub(crate) fn node_free<'a>(source: &Source<'a>, node: NodeId) -> Option<&'a Instance> {
     let element = source.arena.get(node, "build").element()?;
     element
         .instance

@@ -64,7 +64,7 @@ impl Document {
             if record
                 .members
                 .iter()
-                .any(|member| member.template_used.is_some())
+                .any(|member| member.template.is_some())
             {
                 continue;
             }
@@ -143,18 +143,13 @@ fn check_members(record: &RegionRecord, fresh: &[NodeId]) {
 /// Panics when a member entry names no standing record that holds the
 /// member, or a record's member has no entry naming its root.
 fn check_entries(regions: &super::held::Regions) {
-    let entered = |r: &RegionRecord| {
-        r.members
-            .iter()
-            .filter(|m| m.template_used.is_none())
-            .count()
-    };
+    let entered = |r: &RegionRecord| r.members.iter().filter(|m| m.template.is_none()).count();
     let members: usize = regions.records().map(entered).sum();
     for record in regions.records() {
         for member in record
             .members
             .iter()
-            .filter(|member| member.template_used.is_none())
+            .filter(|member| member.template.is_none())
         {
             let root = regions.root_of(member.node);
             assert_eq!(

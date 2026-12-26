@@ -39,7 +39,7 @@ impl Regions {
         // a node-free instance's members name its root, which is no
         // member of its own region (E712 proof mode)
         (record.members.iter())
-            .filter(|member| member.template_used.is_none())
+            .filter(|member| member.template.is_none())
             .for_each(|member| {
                 self.roots.insert(member.node, root);
             });

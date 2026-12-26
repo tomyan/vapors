@@ -37,7 +37,10 @@ pub(crate) fn members(root: NodeId, rect: BoxRect, input: &mut PaintInput<'_>, o
     let parent_rect = |parent: Option<usize>| parent.map_or(rect, |at| rects[at]);
     for &entry in &content.order {
         match entry {
-            Entry::Member(at) => member(&record.members[at], rects[at], input, out),
+            Entry::Member(at) => {
+                let template = content.template_styles.get(at).map(|used| &**used);
+                member((record.members[at].node, template), rects[at], input, out);
+            }
             Entry::Run(at) => {
                 let run = &content.runs[at];
                 let parent = parent_rect(run.parent);
@@ -54,12 +57,13 @@ pub(crate) fn members(root: NodeId, rect: BoxRect, input: &mut PaintInput<'_>, o
 }
 
 /// A member's hit and cursor when it takes the pointer, then its decoration.
-fn member(member: &super::Member, rect: BoxRect, input: &PaintInput<'_>, out: &mut Painting) {
-    let node = member.node;
-    let used = member
-        .template_used
-        .as_deref()
-        .unwrap_or_else(|| &input.used[&node]);
+fn member(
+    (node, template): (NodeId, Option<&crate::style::Used>),
+    rect: BoxRect,
+    input: &PaintInput<'_>,
+    out: &mut Painting,
+) {
+    let used = template.unwrap_or_else(|| &input.used[&node]);
     if used.visible && used.takes_pointer {
         let clip = input.clip.map(|clip| clip.rect);
         out.hits.push((node, crate::clip::within(clip, rect)));

@@ -200,7 +200,8 @@ impl<'s> NestedBoxes<'s> {
                         ));
                         member.takes_pointer = used.takes_pointer;
                         member.visible = used.visible;
-                        member.template_used = Some(used);
+                        member.template = Some(index);
+                        content.template_styles.push(used);
                     }
                     members.push(member);
                 }
@@ -241,7 +242,7 @@ impl<'s> NestedBoxes<'s> {
             border: [own.layout.border.left, own.layout.border.top],
             takes_pointer: used.takes_pointer,
             visible: used.visible,
-            template_used: None,
+            template: None,
         }
     }
 }
