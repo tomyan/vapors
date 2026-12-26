@@ -6,7 +6,7 @@
 //! inside `e712_measured`, one dump per part, in the order of the log's
 //! `step` lines. After each step it prints what is alive: document
 //! nodes, owners and reactive nodes, and the shown rows.
-use crate::app::{Mounted, mount};
+use crate::app::{Mounted, mount_with};
 use crate::headless::{by_class, centre_of, refresh};
 use std::time::Instant;
 use vapors_dom::NodeId;
@@ -126,7 +126,10 @@ fn points(mounted: &Mounted) -> Points {
 #[ignore = "E712 measurement, 3,000 rows: run by its runner with --include-ignored"]
 fn e712_work() {
     let cycles: usize = std::env::var("E712_CYCLES").map_or(5, |c| c.parse().expect("E712_CYCLES"));
-    let mounted = mount(3000);
+    // E712_INSTANCES=0 mounts node by node: the same binary's control
+    let instances = std::env::var("E712_INSTANCES").map_or(true, |v| v != "0");
+    println!("e712 instances {instances}");
+    let mounted = mount_with(3000, instances);
     refresh(&mounted);
     mounted.document.borrow_mut().hold_freed(true);
     vapors_signals::hold_disposed(true);
