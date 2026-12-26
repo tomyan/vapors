@@ -9,10 +9,10 @@
 use crate::app::{Mounted, mount_with};
 use crate::headless::{by_class, centre_of, refresh};
 use std::time::Instant;
-use vapors_dom::NodeId;
+use vapors_dom::{Dom, NodeId};
 use vapors_elements::Document;
 
-const STEPS: [&str; 13] = [
+const STEPS: [&str; 14] = [
     "type-z",
     "clear-z",
     "type-n",
@@ -25,6 +25,7 @@ const STEPS: [&str; 13] = [
     "scroll-end",
     "scroll-top",
     "hover-row",
+    "edit-one-node",
     "idle",
 ];
 
@@ -52,9 +53,42 @@ fn e712_edit(mounted: &Mounted, step: &str, at: &Points) {
         "scroll-end" => scroll(mounted, at.orders, 1.0e6),
         "scroll-top" => scroll(mounted, at.orders, -1.0e6),
         "hover-row" => Document::pointer_moved(&mounted.document, at.row),
+        "edit-one-node" => edit_one_node(mounted),
         "idle" => {}
         other => panic!("e712: unknown step {other}"),
     }
+}
+
+/// The text a step writes into one row's status pill.
+const EDITED: &str = "Edited";
+
+/// One row's status pill text set by a Dom call (W7 b): in the E712
+/// proof mode it names a node-free row's reserved id, which makes that
+/// row ordinary first (R4); node by node it is one text node's write.
+fn edit_one_node(mounted: &Mounted) {
+    let text = pill_text(&mounted.document.borrow());
+    mounted.document.borrow_mut().set_text(text, EDITED);
+}
+
+/// The fourth shown row's pill text node.
+fn pill_text(doc: &Document) -> NodeId {
+    doc.children(by_class(doc, "pill")[3])[0]
+}
+
+/// After `edit-one-node`: the pill reads the edit and every row is still
+/// shown, outside the measured parts.
+fn check_edited(mounted: &Mounted, rows: usize) {
+    let doc = mounted.document.borrow();
+    assert_eq!(
+        doc.current_text(pill_text(&doc)),
+        Some(EDITED),
+        "e712: the edited pill"
+    );
+    assert_eq!(
+        shown(&doc).1,
+        rows,
+        "e712: the rows shown after one row's edit"
+    );
 }
 
 fn scroll(mounted: &Mounted, point: [f32; 2], dy: f32) {
@@ -211,6 +245,7 @@ fn e712_work() {
     eprintln!("mounted {}", alive(&mounted));
     for cycle in 0..cycles {
         for step in STEPS {
+            let rows = shown(&mounted.document.borrow()).1;
             let start = Instant::now();
             e712_measured(&mut || e712_edit(&mounted, step, &at));
             let edit_ms = ms(start);
@@ -225,6 +260,9 @@ fn e712_work() {
                 "step {cycle} {step} edit {edit_ms:.3} update {update_ms:.3} drain {drain_ms:.3} calls {calls} {}",
                 alive(&mounted)
             );
+            if step == "edit-one-node" {
+                check_edited(&mounted, rows);
+            }
             #[cfg(feature = "e712-node-free")]
             for (ask, count) in vapors_elements::Document::e712_asks_taken() {
                 eprintln!("  asks {step}: {count} {ask}");
