@@ -284,9 +284,9 @@ impl RegionEval for NestedBoxes<'_> {
         if let Some(output) = self.node_free_size(root.0, &inputs) {
             return output;
         }
-        if let Some(&(asked, output)) = self.node_free_runs.get(&root.0) {
-            if asked == inputs {
-                return output;
+        if let Some((asked, output)) = self.node_free_runs.get(&root.0) {
+            if *asked == inputs {
+                return output.clone();
             }
         }
         if let Some(output) = self.kept_row_answer(root.0, &inputs) {
@@ -303,7 +303,7 @@ impl RegionEval for NestedBoxes<'_> {
         let last = inputs.run_mode == RunMode::PerformLayout || !self.keep;
         if inputs.run_mode == RunMode::PerformLayout {
             if crate::layout::boxes::instance::node_free(self.source, root.0).is_some() {
-                self.node_free_runs.insert(root.0, (inputs, output));
+                self.node_free_runs.insert(root.0, (inputs, output.clone()));
             }
             let (record, content) = self.record(&mut tree, root);
             self.records.insert(root.0, record);
