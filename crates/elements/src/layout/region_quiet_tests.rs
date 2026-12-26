@@ -55,6 +55,26 @@ fn a_quiet_update_by_the_shortcut_reports_no_members_drawn() {
 }
 
 #[test]
+fn a_quiet_update_by_the_full_path_reports_no_members_drawn() {
+    // Given: the far rows, whose last update drew members
+    let _production = production_selection();
+    let (mut on, _) = far_rows(false);
+    let drawn = on.painted().expect("painted").members_drawn;
+    assert!(drawn > 0, "the last update drew no member");
+
+    // When: a quiet update, not forced: debug builds run the full
+    // update, which keeps the last paint (`kept_paint.rs` `keep`)
+    on.update(FAR_VIEW).map(|_| ()).expect("updates");
+
+    // Then: as the shortcut leaves it
+    if cfg!(debug_assertions) {
+        assert!(on.update_counts().layout_calls > 0, "shortcut taken");
+    }
+    let drawn = on.painted().expect("painted").members_drawn;
+    assert_eq!(drawn, 0, "kept_paint.rs keep; {FIX}");
+}
+
+#[test]
 fn a_member_of_an_unpainted_row_is_visible_after_a_quiet_update_by_the_shortcut() {
     // Given: the last new row, left unpainted, regions off and on
     let _production = production_selection();

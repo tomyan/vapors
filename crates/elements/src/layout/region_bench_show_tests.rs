@@ -242,8 +242,9 @@ fn an_update_with_no_change_after_the_show_does_no_work() {
     let [_, mut on] = pages();
     on.show();
 
-    // When / Then: debug builds hold the update to doing nothing
-    // (`update_quiet.rs` `check` panics otherwise)
+    // When / Then: nothing is owed, so debug builds hold the update to
+    // doing nothing (`update_quiet.rs` `check` panics otherwise)
+    assert!(on.doc.borrow().quiet(BENCH).is_some(), "work is owed");
     on.update();
 }
 
