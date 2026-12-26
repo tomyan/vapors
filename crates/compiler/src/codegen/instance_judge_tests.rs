@@ -10,7 +10,7 @@ const FIX: &str = "see crates/compiler/src/codegen/instance_judge.rs; reproduce:
 
 fn judged(template: &str) -> Result<Vec<Slot>, Refusal> {
     let component = crate::parse_str("row.wisp", template).expect("parses");
-    judge(&component.template)
+    judge(&component.template).map(|judged| judged.slots)
 }
 
 fn refused(template: &str) -> &'static str {

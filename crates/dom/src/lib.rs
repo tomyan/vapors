@@ -23,6 +23,8 @@ mod event_pointer;
 /// The dom clone a scope of set-once text holes shares. Not for use
 /// outside generated code.
 #[doc(hidden)]
+#[doc(hidden)]
+pub mod instance;
 pub mod kept_dom;
 mod key_winners;
 mod listener;
@@ -148,6 +150,36 @@ pub trait Dom: Listeners {
     #[doc(hidden)]
     fn __hint_region_root(&mut self, node: NodeId) {
         let _ = node;
+    }
+
+    /// Whether this dom takes a component as one shared template and one
+    /// record (`__mount_instance`, E712). Hidden and lint-gated
+    /// (`[imports.__instances]`): only generated code calls it. The
+    /// default builds every component node by node.
+    #[doc(hidden)]
+    fn __instances(&self) -> bool {
+        false
+    }
+
+    /// Creates the root element of an instance of `template` holding
+    /// `record`'s values, not yet inserted, as `create_keyed_element`
+    /// creates an element: the subtree below it is the dom's to keep as
+    /// the template and the record. Asked only after `__instances` said
+    /// yes. Hidden and lint-gated (`[imports.__mount_instance]`).
+    ///
+    /// # Panics
+    /// The default panics: a dom that says yes to `__instances` takes it.
+    #[doc(hidden)]
+    fn __mount_instance(
+        &mut self,
+        template: &'static instance::Template,
+        record: Box<dyn instance::InstanceRecord>,
+    ) -> NodeId {
+        let _ = record;
+        panic!(
+            "__mount_instance of {} on a dom that builds node by node: it is asked only after __instances says yes (vapors_dom::instance)",
+            template.site
+        )
     }
 
     /// Turns each named `class:` directive of a keyed element on or

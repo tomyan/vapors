@@ -28,6 +28,30 @@ pub(crate) enum Slot {
     },
 }
 
+/// One template node, numbered as `Slot` numbers them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Shape {
+    /// Its parent's number; `None` for the root.
+    pub(crate) parent: Option<usize>,
+    pub(crate) kind: ShapeKind,
+}
+
+/// What a template node is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ShapeKind {
+    Element,
+    Literal(String),
+    /// A hole, with its text slot: the count of holes before it.
+    Hole(usize),
+}
+
+/// An instanceable template: its nodes and its record's slots.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Judged {
+    pub(crate) nodes: Vec<Shape>,
+    pub(crate) slots: Vec<Slot>,
+}
+
 /// Why a template is not instanceable, and where.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Refusal {
@@ -41,8 +65,9 @@ const PLAIN_TAGS: [&str; 10] = [
     "div", "span", "p", "b", "i", "em", "strong", "small", "code", "s",
 ];
 
-/// The record's slots of an instanceable `template`, or why it is not.
-pub(crate) fn judge(template: &Document) -> Result<Vec<Slot>, Refusal> {
+/// The nodes and record slots of an instanceable `template`, or why it
+/// is not.
+pub(crate) fn judge(template: &Document) -> Result<Judged, Refusal> {
     if let Some(window) = &template.window {
         return Err(refuse("window", window.offset));
     }
@@ -51,15 +76,15 @@ pub(crate) fn judge(template: &Document) -> Result<Vec<Slot>, Refusal> {
         return Err(refuse("one root element", offset));
     };
     let mut walk = Walk::default();
-    walk.element(root)?;
-    Ok(walk.slots)
+    walk.element(root, None)?;
+    Ok(walk.judged)
 }
 
-/// The judge's walk: the next node's number and the slots so far.
+/// The judge's walk: the nodes and slots so far, and the holes seen.
 #[derive(Default)]
 struct Walk {
-    next: usize,
-    slots: Vec<Slot>,
+    judged: Judged,
+    holes: usize,
 }
 
 impl Walk {
@@ -104,7 +129,7 @@ impl Walk {
                 return Err(refuse("attribute", at));
             }
         };
-        self.slots.push(slot);
+        self.judged.slots.push(slot);
         Ok(())
     }
 
@@ -121,18 +146,25 @@ impl Walk {
     }
 
     /// A text part is a node of its own, as codegen creates one per part.
-    fn part(&mut self, part: &Part, offset: usize) -> Result<(), Refusal> {
-        let node = self.take();
-        if let Part::Expr(expr) = part {
-            let name = identifier(&expr.code).ok_or_else(|| refuse("expression", offset))?;
-            self.slots.push(Slot::Text { node, name });
-        }
+    fn part(&mut self, part: &Part, offset: usize, parent: usize) -> Result<(), Refusal> {
+        let expr = match part {
+            Part::Literal(text) => {
+                self.take(Some(parent), ShapeKind::Literal(text.clone()));
+                return Ok(());
+            }
+            Part::Expr(expr) => expr,
+        };
+        let name = identifier(&expr.code).ok_or_else(|| refuse("expression", offset))?;
+        let node = self.take(Some(parent), ShapeKind::Hole(self.holes));
+        self.holes += 1;
+        self.judged.slots.push(Slot::Text { node, name });
         Ok(())
     }
 
-    fn take(&mut self) -> usize {
-        self.next += 1;
-        self.next - 1
+    /// Numbers the next node.
+    fn take(&mut self, parent: Option<usize>, kind: ShapeKind) -> usize {
+        self.judged.nodes.push(Shape { parent, kind });
+        self.judged.nodes.len() - 1
     }
 }
 
