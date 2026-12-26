@@ -4,7 +4,7 @@
 //! its node's used style, paints its node's scene, and is laid out by
 //! the same program where its node is.
 use crate::app::{Mounted, mount_with};
-use crate::headless::refresh;
+use crate::headless::{by_class, refresh};
 use vapors_dom::NodeId;
 use vapors_elements::Document;
 
