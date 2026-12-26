@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 
 use vapors_dom::NodeId;
 
-use crate::node::Node;
+use crate::node::{Element, Node};
 use walk_list::WalkList;
 
 #[path = "arena_walk_list.rs"]
@@ -97,6 +97,19 @@ impl Arena {
             "slot {index} holds no node: a reserved id's root is freed with its descendants (Arena::free)"
         );
         id(index, slot.generation)
+    }
+
+    /// `id`'s element, `None` for a text or for a node-free instance's
+    /// descendant (a reserved id): a template element holds class and
+    /// style alone, never an interactive, semantic, media or surface tag
+    /// (the compiler's `instance_judge.rs` refuses them), so it is none of
+    /// the kinds an element read by kind asks after. An unknown or stale
+    /// id refuses, as `get` does.
+    pub(crate) fn element_of(&self, id: NodeId, call: &str) -> Option<&Element> {
+        if self.reserved_of(id, call).is_some() {
+            return None;
+        }
+        self.get(id, call).element()
     }
 
     /// The root's slot index and template index of a reserved id; `None`
