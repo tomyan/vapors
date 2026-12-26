@@ -124,11 +124,14 @@ fn type_holds_removed_rows_until_after_measurement() {
     // Given
     let prepared = Scenario::SearchType.prepare(FEW);
     // When
-    let _done = prepared.act();
-    // Then: held while `_done` keeps the app; their release when it drops
-    // is pinned in vapors-app
-    // (dropping_the_app_drops_held_disposals_and_stops_holding)
+    let done = prepared.act();
+    // Then: held while `done` keeps the app
     assert_eq!(vapors_signals::held_count(), FEW);
+    // and dropping `done` drops its app, which turns holding off (vapors-app's
+    // dropping_the_app_drops_held_disposals_and_stops_holding pins what
+    // that drop releases)
+    drop(done);
+    assert_eq!(vapors_signals::held_count(), 0);
 }
 
 #[test]
