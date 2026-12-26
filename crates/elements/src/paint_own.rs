@@ -61,7 +61,17 @@ pub(crate) fn paint_decoration(
     input: &PaintInput<'_>,
     out: &mut Painting,
 ) {
-    let used = &input.used[&node];
+    paint_decoration_used((node, &input.used[&node]), rect, input, out);
+}
+
+/// [`paint_decoration`] with the style `used`: a node-free instance's
+/// template element, which `node`, its root, stands for (E712).
+pub(crate) fn paint_decoration_used(
+    (node, used): (NodeId, &crate::style::Used),
+    rect: BoxRect,
+    input: &PaintInput<'_>,
+    out: &mut Painting,
+) {
     if !used.visible {
         return;
     }

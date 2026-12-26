@@ -147,8 +147,14 @@ fn node_free_root(source: &Source<'_>, root: NodeId, instance: &crate::instance:
         (scratch.boxes.iter().skip(1)).filter(|b| matches!(b.content, Content::Element(_)));
     let indices = element_indices(instance);
     let mut members = 0;
+    let positioned = super::guard_style::auto_layer(used);
     for (own, &index) in element_boxes.zip(&indices) {
-        member(root, used_of(instance, index), Some(own)).unwrap_or_else(|why| refuse(why));
+        let member = super::guard_style::template_member(
+            (root, positioned),
+            used_of(instance, index),
+            Some(own),
+        );
+        member.unwrap_or_else(|why| refuse(why));
         members += 1;
     }
     assert_eq!(

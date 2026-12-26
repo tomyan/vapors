@@ -69,7 +69,7 @@ fn member(
         out.hits.push((node, crate::clip::within(clip, rect)));
         out.cursors.insert(node, used.cursor);
     }
-    crate::paint_own::paint_decoration(node, rect, input, out);
+    crate::paint_own::paint_decoration_used((node, used), rect, input, out);
 }
 
 /// The record and content of the region rooted at `root`.
