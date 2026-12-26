@@ -14,20 +14,13 @@
 //! - it is not among the rows that must show (`row_defer_seek.rs`).
 
 use rustc_hash::{FxHashMap, FxHashSet};
-use taffy::{Display, Overflow, Position};
 use vapors_dom::NodeId;
 use vapors_text::{FontBundle, FontSystem, TextBounder};
 
 use crate::arena::Arena;
 use crate::layout::row_bound::{Bounder, margins};
 use crate::layout::row_record::{Place, RowRecord};
-use crate::node::Kind;
 use crate::style::UsedMap;
-
-/// The fewest element children that make a block container a list.
-/// Below it the proof is not worth its cost; 16 is E706's diagnostic
-/// value, not yet measured against other sizes.
-const MIN_ROWS: usize = 16;
 
 /// A row built as its own box alone.
 pub(super) struct Deferred {
@@ -36,8 +29,12 @@ pub(super) struct Deferred {
     record: RowRecord,
 }
 
+#[path = "row_defer_list.rs"]
+mod list;
 #[path = "row_defer_moves.rs"]
 mod moves;
+
+use list::{is_list, long_enough, only_absolute_children};
 
 /// A document's rows as the box build decides and records them.
 #[derive(Default)]
@@ -197,6 +194,7 @@ impl Rows {
         {
             self.decisions += 1;
         }
+        self.forget_under(&row.record);
         let known = self.left.remove(&node);
         if self.deferred.insert(node, row).is_none() && !known {
             self.order.stale(parent);
@@ -226,63 +224,4 @@ impl Rows {
         let inside = bound.boxes[0] >= 0.0 && bound.boxes[1] <= bound.height;
         inside.then_some((-bound.ink[0]).max(bound.ink[1] - bound.height))
     }
-}
-
-/// Whether `parent` is a block container of at least `MIN_ROWS` element
-/// children with an x clip above its rows.
-fn is_list(arena: &Arena, used: &UsedMap, parent: NodeId) -> bool {
-    let block = used
-        .get(&parent)
-        .is_some_and(|used| used.layout.display == Display::Block);
-    block && long_enough(arena, parent) && x_clipped(arena, used, parent)
-}
-
-/// Whether `parent` has at least `MIN_ROWS` element children.
-fn long_enough(arena: &Arena, parent: NodeId) -> bool {
-    let element = |child: &NodeId| arena.get(*child, "row_defer").element().is_some();
-    arena
-        .each_child(parent)
-        .filter(element)
-        .take(MIN_ROWS)
-        .count()
-        == MIN_ROWS
-}
-
-/// Whether `from` or a box above it clips x before one scrolls x.
-fn x_clipped(arena: &Arena, used: &UsedMap, from: NodeId) -> bool {
-    let mut above = Some(from);
-    while let Some(node) = above {
-        let Some(style) = used.get(&node) else {
-            return false;
-        };
-        match style.layout.overflow.x {
-            Overflow::Visible => above = arena.get(node, "row_defer").parent,
-            Overflow::Clip | Overflow::Hidden => return true,
-            Overflow::Scroll => return false,
-        }
-    }
-    false
-}
-
-/// Whether `node` is in flow and each of its children that makes a box
-/// is an absolutely positioned element: no text, no in-flow child.
-fn only_absolute_children(arena: &Arena, used: &UsedMap, node: NodeId) -> bool {
-    let placed = |node: NodeId| {
-        used.get(&node).map(|used| {
-            let style = &used.layout;
-            (style.display, style.position)
-        })
-    };
-    let Some((_, Position::Static | Position::Relative)) = placed(node) else {
-        return false;
-    };
-    arena
-        .each_child(node)
-        .all(|child| match &arena.get(child, "row_defer").kind {
-            Kind::Text(text) => text.trim().is_empty(),
-            Kind::Element(_) => matches!(
-                placed(child),
-                Some((Display::None, _) | (_, Position::Absolute))
-            ),
-        })
 }

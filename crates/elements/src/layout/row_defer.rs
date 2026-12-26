@@ -78,15 +78,28 @@ impl RowDefer {
 /// build's rows are a release build's.
 #[cfg(debug_assertions)]
 pub(crate) fn checking<T>(rows: Option<&RefCell<Rows>>, check: impl FnOnce() -> T) -> T {
-    let set = |on| {
-        if let Some(rows) = rows {
-            rows.borrow_mut().checking = on;
-        }
-    };
-    set(true);
-    let checked = check();
-    set(false);
-    checked
+    let _checking = rows.map(Checking::begin);
+    check()
+}
+
+/// The rows held as checked until dropped, also when a check panics;
+/// what they were before is put back, so one check may hold another.
+#[cfg(debug_assertions)]
+struct Checking<'a>(&'a RefCell<Rows>, bool);
+
+#[cfg(debug_assertions)]
+impl<'a> Checking<'a> {
+    fn begin(rows: &'a RefCell<Rows>) -> Self {
+        let before = std::mem::replace(&mut rows.borrow_mut().checking, true);
+        Self(rows, before)
+    }
+}
+
+#[cfg(debug_assertions)]
+impl Drop for Checking<'_> {
+    fn drop(&mut self) {
+        self.0.borrow_mut().checking = self.1;
+    }
 }
 
 /// Notes `node` built with no box.

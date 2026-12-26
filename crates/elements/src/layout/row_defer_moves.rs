@@ -90,6 +90,22 @@ impl Rows {
         }
     }
 
+    /// Forgets as rows the nodes `record` holds: a row deferred holds
+    /// every node under it, and a row of a list under it, deferred or
+    /// built while a container above was no list yet, is a row no more.
+    /// One node is under one deferred row (`Rows::row_of`).
+    pub(super) fn forget_under(&mut self, record: &crate::layout::row_record::RowRecord) {
+        let mut any = false;
+        for node in record.elements() {
+            any |= self.deferred.remove(&node).is_some();
+            any |= self.built.remove(&node) | self.left.remove(&node) | self.leaving.remove(&node);
+        }
+        if any {
+            self.under = None;
+            self.order.all_stale(&self.lists);
+        }
+    }
+
     /// Notes `node` built with no box (`display: none`): it is no row.
     pub(crate) fn unboxed(&mut self, arena: &Arena, node: NodeId) {
         #[cfg(debug_assertions)]
