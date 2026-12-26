@@ -1,7 +1,8 @@
-//! The E712 proof mode's refusals (E716 review P1 to P3): a query that
-//! would answer for a node-free row's descendants, which have no node,
-//! panics naming the query and the row's root, never answers empty or
-//! with the root in a descendant's place.
+//! The E712 proof mode's refusals (E716 review P2 and P3) that stand
+//! until the query answers: a query that would answer for a node-free
+//! row's descendants panics naming the query and the row's root, never
+//! answers empty or with the root in a descendant's place. P1,
+//! `inner_html`, answers since reserved ids (`instance_rows_queries.rs`).
 use crate::app::{Mounted, mount_with};
 use crate::headless::{by_class, refresh};
 use vapors_elements::{Document, Point};
@@ -34,29 +35,6 @@ fn node_free() -> Mounted {
     let mounted = crate::app::mount_node_free(ROWS);
     refresh(&mounted);
     mounted
-}
-
-#[test]
-#[should_panic(expected = "Document::inner_html reached")]
-fn inner_html_over_a_node_free_row_refuses() {
-    // Given
-    let mounted = node_free();
-    let doc = mounted.document.borrow();
-    let row = first_row(&doc);
-
-    // When
-    let _ = doc.inner_html(row);
-}
-
-#[test]
-#[should_panic(expected = "Document::inner_html reached")]
-fn inner_html_of_a_page_holding_node_free_rows_refuses() {
-    // Given
-    let mounted = node_free();
-    let doc = mounted.document.borrow();
-
-    // When
-    let _ = doc.inner_html(doc.body());
 }
 
 #[test]

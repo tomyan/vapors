@@ -3,6 +3,7 @@
 //! tag or event the tree does not implement yet is accepted here and
 //! refused by `update` while it is in the document (see `check`).
 
+use crate::instance_queries::Resolved;
 use vapors_dom::{
     BoundProperty, BoundValue, CompiledSheet, Dom, Handler, NodeId, PropertyValue, StyleKey,
 };
@@ -92,7 +93,10 @@ impl Dom for Document {
     }
 
     fn style_key(&self, node: NodeId) -> Option<&'static StyleKey> {
-        self.arena.get(node, "style_key").element()?.key
+        match self.resolve(node, "style_key") {
+            Resolved::Node(found) => found.element()?.key,
+            Resolved::Reserved(descendant) => descendant.key(),
+        }
     }
 
     /// Every mount calls it; only an event not declared before can
@@ -267,18 +271,20 @@ impl Dom for Document {
     }
 
     fn current_text(&self, node: NodeId) -> Option<&str> {
-        match &self.arena.get(node, "current_text").kind {
-            Kind::Text(text) => Some(text),
-            Kind::Element(_) => None,
+        match self.resolve(node, "current_text") {
+            Resolved::Node(found) => match &found.kind {
+                Kind::Text(text) => Some(text),
+                Kind::Element(_) => None,
+            },
+            Resolved::Reserved(descendant) => descendant.text(),
         }
     }
 
     fn current_attribute(&self, node: NodeId, name: &str) -> Option<&str> {
-        self.arena
-            .get(node, "current_attribute")
-            .element()?
-            .attributes
-            .get(name)
+        match self.resolve(node, "current_attribute") {
+            Resolved::Node(found) => found.element()?.attributes.get(name),
+            Resolved::Reserved(descendant) => descendant.attribute(name),
+        }
     }
 
     /// The properties map, which the person's edits also write: a typed

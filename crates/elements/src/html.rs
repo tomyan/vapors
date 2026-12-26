@@ -7,40 +7,45 @@ use std::fmt::Write;
 use vapors_dom::NodeId;
 
 use crate::document::Document;
-use crate::node::Kind;
+use crate::instance_queries::Resolved;
 
 impl Document {
     /// The children of `node` as HTML: tags, sorted attributes and text,
-    /// with no escaping (it is for assertions, not browsers).
+    /// with no escaping (it is for assertions, not browsers). A node-free
+    /// instance's descendants are written as their nodes would be
+    /// (`instance_queries.rs`).
     #[must_use]
-    ///
-    /// # Panics
-    /// When the walk reaches the root of a node-free instance (E712
-    /// proof mode): its descendants have no node to write.
     pub fn inner_html(&self, node: NodeId) -> String {
-        self.refuse_node_free("inner_html", node);
         let mut out = String::new();
-        for child in self.arena.children(node) {
+        for child in self.children(node) {
             self.write_html(&mut out, child);
         }
         out
     }
 
     fn write_html(&self, out: &mut String, node: NodeId) {
-        match &self.arena.get(node, "inner_html").kind {
-            Kind::Text(text) => out.push_str(text),
-            Kind::Element(element) => {
-                let _ = write!(out, "<{}", element.tag);
-                for (name, value) in element.attributes.iter() {
-                    let _ = write!(out, " {name}=\"{value}\"");
-                }
-                out.push('>');
-                self.refuse_node_free("inner_html", node);
-                for child in self.arena.children(node) {
-                    self.write_html(out, child);
-                }
-                let _ = write!(out, "</{}>", element.tag);
-            }
+        let Some(tag) = self.tag(node) else {
+            out.push_str(self.text(node).expect("a node is an element or a text"));
+            return;
+        };
+        let _ = write!(out, "<{tag}");
+        for (name, value) in self.sorted_attributes(node) {
+            let _ = write!(out, " {name}=\"{value}\"");
+        }
+        out.push('>');
+        for child in self.children(node) {
+            self.write_html(out, child);
+        }
+        let _ = write!(out, "</{tag}>");
+    }
+
+    /// `node`'s attributes in name order.
+    fn sorted_attributes(&self, node: NodeId) -> Vec<(&str, &str)> {
+        match self.resolve(node, "inner_html") {
+            Resolved::Node(found) => found
+                .element()
+                .map_or_else(Vec::new, |e| e.attributes.iter().collect()),
+            Resolved::Reserved(descendant) => descendant.attributes(),
         }
     }
 }

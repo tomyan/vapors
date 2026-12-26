@@ -13,16 +13,6 @@ const FIX: &str = "see crates/elements/src/instance_restyle.rs, crates/elements/
 
 const ROWS: usize = 40;
 
-#[test]
-#[should_panic(expected = "the root of a node-free instance")]
-fn in_the_proof_mode_a_walk_reaching_a_node_free_row_refuses() {
-    // Given: rows whose descendants have no node
-    let mounted = crate::app::mount_node_free(2);
-
-    // When: a query that would list them
-    let _ = mounted.document.borrow().elements();
-}
-
 /// The control row's nodes in creation order (elements before their
 /// children, each text part a node): the template's numbering.
 fn creation_order(doc: &Document, root: NodeId) -> Vec<NodeId> {

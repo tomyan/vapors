@@ -29,6 +29,10 @@ pub(crate) struct Instance {
     /// When node-free, the reserved id of each template node after the
     /// root, in template order (`Arena::reserve`); freed with the root.
     pub(crate) reserved: Box<[NodeId]>,
+    /// Its template elements' attributes as their nodes would hold them,
+    /// composed at the first query (`instance_queries.rs`): the record
+    /// does not change after mount.
+    pub(crate) views: std::cell::OnceCell<Vec<Option<crate::instance_view::ViewElement>>>,
 }
 
 /// A node-free instance's template elements' computed and used styles,
@@ -55,6 +59,11 @@ impl InstanceStyles {
     /// The styles of the template element at `index`, a parent.
     pub(crate) fn parent(&self, index: usize) -> (Option<Rc<Counted>>, Option<Rc<Used>>) {
         (self.computed[index].clone(), self.used[index].clone())
+    }
+
+    /// The computed style of the template element at `index`.
+    pub(crate) fn computed(&self, index: usize) -> Option<&Rc<Counted>> {
+        self.computed.get(index)?.as_ref()
     }
 
     /// The used style of the template element at `index`.
@@ -258,6 +267,7 @@ impl Document {
                     node_free: true,
                     styles: InstanceStyles::default(),
                     reserved,
+                    views: std::cell::OnceCell::new(),
                 },
             );
             return root;
@@ -285,6 +295,7 @@ impl Document {
                 node_free: false,
                 styles: InstanceStyles::default(),
                 reserved: Box::default(),
+                views: std::cell::OnceCell::new(),
             },
         );
         root

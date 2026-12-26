@@ -2,6 +2,7 @@
 //! stylesheets, the errors the generated code's calls have caused, and
 //! the result of the last update.
 
+use crate::instance_queries::Resolved;
 use vapors_dom::NodeId;
 use vapors_text::FontSystem;
 
@@ -241,48 +242,66 @@ impl Document {
     /// The element's tag, or `None` for a text node.
     #[must_use]
     pub fn tag(&self, node: NodeId) -> Option<&str> {
-        self.arena.get(node, "tag").element().map(|e| &*e.tag)
+        match self.resolve(node, "tag") {
+            Resolved::Node(found) => found.element().map(|e| &*e.tag),
+            Resolved::Reserved(descendant) => descendant.tag(),
+        }
     }
 
     /// An element's attribute, or `None` when it has none of that name
     /// (or `node` is a text node).
     #[must_use]
     pub fn attribute(&self, node: NodeId, name: &str) -> Option<&str> {
-        self.arena
-            .get(node, "attribute")
-            .element()?
-            .attributes
-            .get(name)
+        match self.resolve(node, "attribute") {
+            Resolved::Node(found) => found.element()?.attributes.get(name),
+            Resolved::Reserved(descendant) => descendant.attribute(name),
+        }
     }
 
     /// The text of a text node, or `None` for an element.
     #[must_use]
     pub fn text(&self, node: NodeId) -> Option<&str> {
-        match &self.arena.get(node, "text").kind {
-            Kind::Text(text) => Some(text),
-            Kind::Element(_) => None,
+        match self.resolve(node, "text") {
+            Resolved::Node(found) => match &found.kind {
+                Kind::Text(text) => Some(text),
+                Kind::Element(_) => None,
+            },
+            Resolved::Reserved(descendant) => descendant.text(),
         }
     }
 
     /// The children of `node`, in order.
     #[must_use]
     pub fn children(&self, node: NodeId) -> Vec<NodeId> {
-        self.refuse_node_free("children", node);
-        self.arena.children(node)
+        match self.resolve(node, "children") {
+            Resolved::Node(found) => match self.node_free_instance(found) {
+                Some(instance) => instance.children_of(node, 0),
+                None => self.arena.children(node),
+            },
+            Resolved::Reserved(descendant) => descendant.children(),
+        }
     }
 
     /// The parent of `node`, or `None` for the root and detached nodes.
     #[must_use]
     pub fn parent(&self, node: NodeId) -> Option<NodeId> {
-        self.arena.get(node, "parent").parent
+        match self.resolve(node, "parent") {
+            Resolved::Node(found) => found.parent,
+            Resolved::Reserved(descendant) => Some(descendant.parent()),
+        }
     }
 
     /// Every element under the root, the root first, in document order.
     #[must_use]
     pub fn elements(&self) -> Vec<NodeId> {
-        let elements = crate::check::elements(&self.arena, self.root);
-        for &node in &elements {
-            self.refuse_node_free("elements", node);
+        let mut elements = Vec::new();
+        for node in crate::check::elements(&self.arena, self.root) {
+            elements.push(node);
+            // a node-free root's descendants follow it, as its subtree would
+            let found = self.arena.get(node, "elements");
+            if let Some(instance) = self.node_free_instance(found) {
+                elements.extend(instance.element_ids(node));
+            }
         }
         elements
     }

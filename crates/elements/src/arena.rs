@@ -89,6 +89,16 @@ impl Arena {
         id(at, 0)
     }
 
+    /// The id of the node in slot `index` now; a panic when it holds none.
+    pub(crate) fn id_at(&self, index: u32) -> NodeId {
+        let slot = &self.slots[index as usize];
+        assert!(
+            matches!(slot.state, State::Node(_)),
+            "slot {index} holds no node: a reserved id's root is freed with its descendants (Arena::free)"
+        );
+        id(index, slot.generation)
+    }
+
     /// The root's slot index and template index of a reserved id; `None`
     /// for a node's id; a panic naming `call` for an unknown or stale id.
     pub(crate) fn reserved_of(&self, id: NodeId, call: &str) -> Option<(u32, u16)> {
