@@ -89,11 +89,14 @@ fn rows_fractional_at_scale_1_5_are_counted_and_placed_as_before() {
     assert!(counts.boxes_moved > 50, "{counts:?}");
 }
 
-/// Block rows 20px tall, a whole 10px header, and `.gap`, a margin a
-/// row's cell collapses through the row: 5px, whole device pixels at
-/// scales 1, 2 and 3, a fraction at 1.25, 1.5, 1.75 and 2.5.
-const COLLAPSING: &str = "body { margin: 0; } .head { height: 10px; } \
-    .row { height: 20px; } .gap { margin: 5px 0; }";
+/// Block rows 20px tall under a 20px header, whole device pixels at
+/// every scale below; `.open`, a row whose height is its content's, so
+/// both margins of its cell collapse through it; and `.gap`, a cell
+/// 20px tall with 5px margins: whole device pixels at scales 1, 2 and
+/// 3, a fraction at 1.25, 1.5, 1.75 and 2.5.
+const COLLAPSING: &str = "body { margin: 0; } .head { height: 20px; } \
+    .row { height: 20px; } .row.open { height: auto; } \
+    .gap { height: 20px; margin: 5px 0; }";
 
 #[test]
 fn a_margin_collapsing_through_a_row_frames_the_list_only_where_it_is_whole_device_pixels() {
@@ -108,11 +111,17 @@ fn a_margin_collapsing_through_a_row_frames_the_list_only_where_it_is_whole_devi
     ] {
         // Given: a framed list of block rows
         let page = header_list(100, COLLAPSING, view(scale));
+        let framed = page.doc.borrow().update_counts();
+        assert_eq!(
+            framed.lanes_unframed, 0,
+            "premise, scale {scale}: {framed:?}"
+        );
 
-        // When: a row's cell takes the margin, which collapses through
-        // the row, so every start after it moves 5px
+        // When: a row opens and its cell takes the margins, which
+        // collapse through the row, so every start after it moves 10px
         let counts = page.edited(view(scale), |page| {
             let mut doc = page.doc.borrow_mut();
+            doc.set_attribute(page.rows[10], "class", "row open");
             let cell = doc.children(page.rows[10])[0];
             doc.set_attribute(cell, "class", "cell gap");
         });
