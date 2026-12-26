@@ -48,8 +48,7 @@ impl Document {
     pub(crate) fn in_disabled_button(&self, node: NodeId) -> bool {
         self.chain(node).into_iter().any(|n| {
             self.arena
-                .get(n, "in_disabled_button")
-                .element()
+                .element_of(n, "in_disabled_button")
                 .is_some_and(|e| {
                     matches!(&*e.tag, "button" | "input") && e.attributes.contains_key("disabled")
                 })
