@@ -108,6 +108,11 @@ impl<T> Arena<T> {
         (slot.generation == generation).then_some(slot.item.as_mut()?)
     }
 
+    /// The items stored now.
+    pub fn live(&self) -> usize {
+        self.slots.iter().filter(|slot| slot.item.is_some()).count()
+    }
+
     /// Removes the item and bumps the generation so stale ids miss.
     pub fn remove(&mut self, index: u32, generation: u32) -> Option<T> {
         let slot = self.slots.get_mut(index as usize)?;

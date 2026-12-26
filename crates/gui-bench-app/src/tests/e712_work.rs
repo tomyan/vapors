@@ -1,0 +1,156 @@
+//! E712 measurement, ignored outside its runner: each step's work at
+//! 3,000 orders split into the edit (the handlers' synchronous effects),
+//! the next update, and the drain of what the document and the signals
+//! held, with holding on as `ElementsApp` turns it on (the E707 split,
+//! with scrolling, a hover and an idle frame added). Callgrind collects
+//! inside `e712_measured`, one dump per part, in the order of the log's
+//! `step` lines. After each step it prints what is alive: document
+//! nodes, owners and reactive nodes, and the shown rows.
+use crate::app::{Mounted, mount};
+use crate::headless::{by_class, centre_of, refresh};
+use std::time::Instant;
+use vapors_dom::NodeId;
+use vapors_elements::Document;
+
+const STEPS: [&str; 13] = [
+    "type-z",
+    "clear-z",
+    "type-n",
+    "clear-n",
+    "sort-on",
+    "sort-off",
+    "pill-off",
+    "pill-on",
+    "scroll-page",
+    "scroll-end",
+    "scroll-top",
+    "hover-row",
+    "idle",
+];
+
+/// Where the pointer goes for the steps that use it.
+struct Points {
+    sort: [f32; 2],
+    orders: [f32; 2],
+    row: [f32; 2],
+}
+
+#[inline(never)]
+fn e712_edit(mounted: &Mounted, step: &str, at: &Points) {
+    match step {
+        "type-z" => mounted.search.set("z".into()),
+        "type-n" => mounted.search.set("n".into()),
+        "clear-z" | "clear-n" => mounted.search.set(String::new()),
+        "sort-on" | "sort-off" => {
+            Document::pointer_moved(&mounted.document, at.sort);
+            Document::pointer_pressed(&mounted.document, at.sort);
+            Document::pointer_released(&mounted.document, at.sort);
+        }
+        "pill-off" => mounted.controls.shown[1].set(false),
+        "pill-on" => mounted.controls.shown[1].set(true),
+        "scroll-page" => scroll(mounted, at.orders, 600.0),
+        "scroll-end" => scroll(mounted, at.orders, 1.0e6),
+        "scroll-top" => scroll(mounted, at.orders, -1.0e6),
+        "hover-row" => Document::pointer_moved(&mounted.document, at.row),
+        "idle" => {}
+        other => panic!("e712: unknown step {other}"),
+    }
+}
+
+fn scroll(mounted: &Mounted, point: [f32; 2], dy: f32) {
+    let moved = mounted.document.borrow_mut().scroll_by(point, [0.0, dy]);
+    assert!(moved, "e712: the orders list did not scroll at {point:?}");
+}
+
+#[inline(never)]
+fn e712_update(mounted: &Mounted) {
+    refresh(mounted);
+}
+
+#[inline(never)]
+fn e712_drain(mounted: &Mounted) -> usize {
+    let mut calls = 0;
+    loop {
+        calls += 1;
+        let _ = vapors_signals::reclaim(usize::MAX);
+        let left = mounted.document.borrow_mut().reclaim(usize::MAX);
+        if !left && vapors_signals::held_count() == 0 {
+            return calls;
+        }
+        assert!(calls < 100, "e712: the drain did not end");
+    }
+}
+
+/// The one function Callgrind collects inside, so each part is one dump.
+#[inline(never)]
+fn e712_measured(part: &mut dyn FnMut()) {
+    part();
+}
+
+fn ms(start: Instant) -> f64 {
+    start.elapsed().as_secs_f64() * 1e3
+}
+
+/// Every node under the root, the root included.
+fn document_nodes(doc: &Document) -> usize {
+    let mut stack: Vec<NodeId> = vec![doc.root()];
+    let mut count = 0;
+    while let Some(node) = stack.pop() {
+        count += 1;
+        stack.extend(doc.children(node));
+    }
+    count
+}
+
+fn alive(mounted: &Mounted) -> String {
+    let doc = mounted.document.borrow();
+    let live = vapors_signals::live_counts();
+    format!(
+        "nodes {} owners {} reactive {} rows {}",
+        document_nodes(&doc),
+        live.owners,
+        live.nodes,
+        by_class(&doc, "order-row").len()
+    )
+}
+
+fn points(mounted: &Mounted) -> Points {
+    Points {
+        sort: centre_of(mounted, "sort", 0),
+        orders: centre_of(mounted, "order-row", 2),
+        row: centre_of(mounted, "order-row", 3),
+    }
+}
+
+#[test]
+#[ignore = "E712 measurement, 3,000 rows: run by its runner with --include-ignored"]
+fn e712_work() {
+    let cycles: usize = std::env::var("E712_CYCLES").map_or(5, |c| c.parse().expect("E712_CYCLES"));
+    let mounted = mount(3000);
+    refresh(&mounted);
+    mounted.document.borrow_mut().hold_freed(true);
+    vapors_signals::hold_disposed(true);
+    let at = points(&mounted);
+    e712_drain(&mounted);
+    eprintln!("mounted {}", alive(&mounted));
+    for cycle in 0..cycles {
+        for step in STEPS {
+            let start = Instant::now();
+            e712_measured(&mut || e712_edit(&mounted, step, &at));
+            let edit_ms = ms(start);
+            let start = Instant::now();
+            e712_measured(&mut || e712_update(&mounted));
+            let update_ms = ms(start);
+            let start = Instant::now();
+            let mut calls = 0;
+            e712_measured(&mut || calls = e712_drain(&mounted));
+            let drain_ms = ms(start);
+            eprintln!(
+                "step {cycle} {step} edit {edit_ms:.3} update {update_ms:.3} drain {drain_ms:.3} calls {calls} {}",
+                alive(&mounted)
+            );
+        }
+    }
+    vapors_signals::hold_disposed(false);
+    mounted.document.borrow_mut().hold_freed(false);
+}

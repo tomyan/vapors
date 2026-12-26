@@ -10,6 +10,7 @@ mod content_rows;
 mod controls_behaviour;
 mod data_colours;
 mod data_colours_oracle;
+mod e712_work;
 mod filter_restyles;
 mod filter_rows;
 mod filter_work;
