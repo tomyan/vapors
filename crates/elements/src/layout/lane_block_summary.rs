@@ -9,6 +9,7 @@
 use taffy::CollapsibleMarginSet;
 
 use super::lane_bounds::Bounds;
+use super::lane_frame::whole;
 use super::lane_tree::Summary;
 pub(crate) use crate::lane_decline::LaneDecline;
 
@@ -46,6 +47,16 @@ impl Margins {
     /// The collapsed margin's size.
     pub(crate) fn resolve(self) -> f64 {
         f64::from(self.0.resolve())
+    }
+
+    /// Whether every margin in the set is whole device pixels at
+    /// `scale`, so its collapse with any whole set is whole. A set of one
+    /// sign is its size; a set of both a positive and a negative margin
+    /// is not taken as whole, as Taffy keeps its two parts private: its
+    /// lane is declined (`LaneFramePixel`), placed as before frames.
+    pub(crate) fn whole(self, scale: f32) -> bool {
+        let size = self.0.resolve();
+        CollapsibleMarginSet::from_margin(size) == self.0 && whole(f64::from(size), scale)
     }
 
     /// The set, for a container's answer.
@@ -102,6 +113,15 @@ impl BlockSummary {
     pub(crate) fn outer(&self) -> f64 {
         self.0.map_or(0.0, |run| {
             run.top.resolve() + run.inner + run.bottom.resolve()
+        })
+    }
+
+    /// Whether the run's height and its first top and last bottom margin
+    /// sets are whole device pixels at `scale` ([`Margins::whole`]): for
+    /// one child, all it adds between its neighbours' starts.
+    pub(crate) fn whole_along(&self, scale: f32) -> bool {
+        self.0.is_none_or(|run| {
+            whole(run.inner, scale) && run.top.whole(scale) && run.bottom.whole(scale)
         })
     }
 

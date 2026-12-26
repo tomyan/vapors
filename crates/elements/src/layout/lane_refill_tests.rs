@@ -33,14 +33,8 @@ fn used() -> Lane<BlockLane> {
     lane.height_readers.insert(22);
     lane.relative.insert(23, 4.0);
     lane.pending.insert(24, taffy::Layout::new());
-    let fractional = taffy::Layout {
-        size: taffy::Size {
-            width: 10.0,
-            height: 10.5,
-        },
-        ..taffy::Layout::new()
-    };
-    lane.facts.note(25, &fractional, 1.0, true);
+    // a child 10.5px tall at scale 1, not whole along, that scrolls
+    lane.facts.note(25, false, true);
     #[cfg(debug_assertions)]
     lane.written_starts.insert(26, 1.0);
     lane.born.push(27);

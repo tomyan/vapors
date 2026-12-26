@@ -97,7 +97,8 @@ impl BoxTree<'_> {
         // as paint asks it (`UsedStyle::scrolls`): `overflow: hidden`
         // clips but makes no scroll frame, so it does not decline
         let scrolls = self.boxes[slot].style.overflow.x == taffy::Overflow::Scroll;
-        lane.facts.note(slot, &layout, self.scale, scrolls);
+        let whole_along = K::whole_along(&leaf, &layout, self.scale);
+        lane.facts.note(slot, whole_along, scrolls);
         lane.pending.insert(slot, layout);
         if K::reads_heights(&self.boxes[slot].style) {
             lane.height_readers.insert(slot);
