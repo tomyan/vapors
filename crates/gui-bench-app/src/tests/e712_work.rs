@@ -85,10 +85,16 @@ fn check_edited(mounted: &Mounted, rows: usize) {
         "e712: the edited pill"
     );
     assert_eq!(
-        shown(&doc).1,
+        order_rows(&doc),
         rows,
         "e712: the rows shown after one row's edit"
     );
+}
+
+/// The order rows shown, node-free or not (a node-free row's
+/// descendants answer `elements` since E712 R2).
+fn order_rows(doc: &Document) -> usize {
+    by_class(doc, "order-row").len()
 }
 
 fn scroll(mounted: &Mounted, point: [f32; 2], dy: f32) {
@@ -245,7 +251,7 @@ fn e712_work() {
     eprintln!("mounted {}", alive(&mounted));
     for cycle in 0..cycles {
         for step in STEPS {
-            let rows = shown(&mounted.document.borrow()).1;
+            let rows = (step == "edit-one-node").then(|| order_rows(&mounted.document.borrow()));
             let start = Instant::now();
             e712_measured(&mut || e712_edit(&mounted, step, &at));
             let edit_ms = ms(start);
@@ -260,7 +266,7 @@ fn e712_work() {
                 "step {cycle} {step} edit {edit_ms:.3} update {update_ms:.3} drain {drain_ms:.3} calls {calls} {}",
                 alive(&mounted)
             );
-            if step == "edit-one-node" {
+            if let Some(rows) = rows {
                 check_edited(&mounted, rows);
             }
             #[cfg(feature = "e712-node-free")]
