@@ -139,8 +139,15 @@ fn a_node_free_rows_cells_in_the_row_programs_form_are_laid_out_by_the_program()
     // When
     refresh(&node_free);
 
-    // Then: each shown row's two cells laid out by the program, once
+    // Then: each shown row's two cells laid out by the program, once a
+    // layout; the debug build lays every region out a second time, with
+    // nothing shared, to check the kept records (`layout_check.rs`)
     let rows = node_free.document.borrow().node_free_roots();
     assert!(rows > 0, "no node-free row shown\n{FIX}");
-    assert_eq!(Document::e712_program_runs_taken(), 2 * rows, "{FIX}");
+    let layouts = if cfg!(debug_assertions) { 2 } else { 1 };
+    assert_eq!(
+        Document::e712_program_runs_taken(),
+        2 * rows * layouts,
+        "{FIX}"
+    );
 }
