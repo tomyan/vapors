@@ -32,6 +32,11 @@ pub(crate) struct Owner {
 }
 
 impl Owner {
+    /// Whether a consumer is attached.
+    pub(crate) fn attached(&self) -> bool {
+        self.current.is_some()
+    }
+
     /// Whether `taker` is the owner.
     fn is(&self, taker: &AxTaker) -> bool {
         self.current.is_some_and(|(id, _)| id == taker.id)

@@ -12,23 +12,33 @@ use crate::tests::work_counts::{FEW, MANY, assert_pinned, assert_same_boxes};
 // (restyled +260, built +360), and its layout_calls grow by 831 and
 // boxes_laid_out by 402, more than the boxes it builds. A repin says
 // which count moved and why.
+// HIDE repinned with off-screen rows deferred (E709), 2026-12-26. An
+// order row no part of which shows is built as its own box alone
+// (elements layout/row_defer.rs); 4 order rows meet the window here.
+// - layout_calls 686 -> 74 and 1346 -> 74, boxes_laid_out 69 -> 44 and
+//   129 -> 44, boxes_placed 72 -> 25 and 132 -> 25: the same at both
+//   sizes, where each grew with the rows kept.
+// - boxes_built 2 -> 16, boxes_painted 2 -> 16, scene_items_built
+//   4 -> 14: 14 more built and painted, one order row's boxes
+//   (BOXES_PER_ORDER in search_vacate.rs), as the rows after a hidden
+//   one move up into the window.
 const HIDE: [(usize, Work); 2] = [
     (
         FEW,
         Work {
             rows_shown: 60,
             elements_restyled: 11,
-            boxes_built: 2,
-            layout_calls: 686,
-            boxes_laid_out: 69,
+            boxes_built: 16,
+            layout_calls: 74,
+            boxes_laid_out: 44,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 72,
-            boxes_painted: 2,
+            boxes_placed: 25,
+            boxes_painted: 16,
             boxes_shifted: 0,
-            scene_items_built: 4,
+            scene_items_built: 14,
         },
     ),
     (
@@ -36,17 +46,17 @@ const HIDE: [(usize, Work); 2] = [
         Work {
             rows_shown: 120,
             elements_restyled: 11,
-            boxes_built: 2,
-            layout_calls: 1346,
-            boxes_laid_out: 129,
+            boxes_built: 16,
+            layout_calls: 74,
+            boxes_laid_out: 44,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 132,
-            boxes_painted: 2,
+            boxes_placed: 25,
+            boxes_painted: 16,
             boxes_shifted: 0,
-            scene_items_built: 4,
+            scene_items_built: 14,
         },
     ),
 ];
@@ -81,23 +91,32 @@ const HIDE: [(usize, Work); 2] = [
 //   judged build: -2.05% at 80 orders, -1.75% at 160, -1.06% at 3,000
 //   (docs/perf/microbench.md, "Compact regions"). Follow-up kept there:
 //   a root's answer reused across rows whose items measure the same.
+// SHOW repinned with off-screen rows deferred (E709), 2026-12-26: a
+// row put in off screen is one box. Against the pins before, at 80 and
+// 160 orders: boxes_built 282 -> 36 and 562 -> 56, boxes_placed
+// 291 -> 45 and 571 -> 65, boxes_laid_out 560 -> 84 and 1031 -> 124:
+// each now grows by 1 a row put in (20 more rows put in at 160 orders);
+// layout_calls 955 -> 134 and 1794 -> 194, 3 a row put in;
+// boxes_painted 72 -> 21 and scene_items_built 55 -> 20, the same at
+// both sizes. elements_restyled is unchanged: every row put in is
+// styled.
 const SHOW: [(usize, Work); 2] = [
     (
         FEW,
         Work {
             rows_shown: 80,
             elements_restyled: 263,
-            boxes_built: 282,
-            layout_calls: 955,
-            boxes_laid_out: 560,
+            boxes_built: 36,
+            layout_calls: 134,
+            boxes_laid_out: 84,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 291,
-            boxes_painted: 72,
+            boxes_placed: 45,
+            boxes_painted: 21,
             boxes_shifted: 0,
-            scene_items_built: 55,
+            scene_items_built: 20,
         },
     ),
     (
@@ -105,17 +124,17 @@ const SHOW: [(usize, Work); 2] = [
         Work {
             rows_shown: 160,
             elements_restyled: 523,
-            boxes_built: 562,
-            layout_calls: 1794,
-            boxes_laid_out: 1031,
+            boxes_built: 56,
+            layout_calls: 194,
+            boxes_laid_out: 124,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 571,
-            boxes_painted: 72,
+            boxes_placed: 65,
+            boxes_painted: 21,
             boxes_shifted: 0,
-            scene_items_built: 55,
+            scene_items_built: 20,
         },
     ),
 ];

@@ -61,6 +61,20 @@ impl Document {
     pub fn update(&mut self, viewport: Viewport) -> Result<&Painted, Vec<ElementError>> {
         // read before the last paint is taken: it needs one
         let quiet = self.quiet(viewport);
+        if self.rows_settled(quiet) {
+            return self.update_pass(viewport, quiet);
+        }
+        self.update_deferring(viewport)?;
+        Ok(self.painted.as_ref().expect("an update keeps its paint"))
+    }
+
+    /// One pass of an update, `quiet` what [`Self::quiet`] answers now:
+    /// all of it for a document that defers no rows (`row_defer.rs`).
+    pub(crate) fn update_pass(
+        &mut self,
+        viewport: Viewport,
+        quiet: Option<u64>,
+    ) -> Result<&Painted, Vec<ElementError>> {
         let mut last = self.painted.take();
         self.counts = crate::UpdateCounts::default();
         let refused = self.take_hit_refusals();
@@ -85,6 +99,7 @@ impl Document {
         let style = tracing::trace_span!("update phase", phase = "style").entered();
         self.styled(viewport)?;
         drop(style);
+        self.expect_rows(viewport, last.as_ref());
         let layout = tracing::trace_span!("update phase", phase = "layout").entered();
         let (slotted, rebuilt, written) = self.laid_out(viewport)?;
         #[cfg(test)]
@@ -134,6 +149,7 @@ impl Document {
         (self.counts.shapes_live, self.counts.shape_slots) = shapes.cache.counts();
         drop(shapes);
         painted.shapes = Some(std::rc::Rc::clone(&self.shapes));
+        painted.rows = self.row_defer.shared();
     }
 
     /// Keeps `painted`, made for `viewport`, as the last update's

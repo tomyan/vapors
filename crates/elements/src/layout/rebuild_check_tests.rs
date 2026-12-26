@@ -38,6 +38,7 @@ fn check(doc: &Document) {
         text_marks: None,
         regions_on: false,
         guard_built: crate::layout::region::nested::GuardBuilt::default(),
+        rows: None,
     };
     check_against_fresh(&doc.boxes.placed, &source, doc.root(), &[]);
 }

@@ -25,6 +25,9 @@ pub struct Painted {
     /// to take the slots that changed; set by each update.
     pub(crate) shapes:
         Option<std::rc::Rc<std::cell::RefCell<crate::document_shapes::DocumentShapes>>>,
+    /// The document's deferred rows, shared, for a read of a node
+    /// under one (`painted_rows.rs`); set by each update that defers.
+    pub(crate) rows: Option<std::rc::Rc<std::cell::RefCell<crate::layout::row_defer::Rows>>>,
     pub(crate) canvas: Color,
     /// The element whose background became the canvas's, if one did.
     pub(crate) canvas_from: Option<CanvasFrom>,
@@ -177,6 +180,7 @@ impl Painted {
             index_counts: crate::blocks::IndexCounts::default(),
             stackings: crate::paint_order::Stackings::default(),
             shapes: None,
+            rows: None,
         }
     }
 
@@ -312,3 +316,5 @@ fn resolved<'a, T>(value: Option<&'a T>, kind: &str, id: u32) -> &'a T {
 
 #[path = "painted_members.rs"]
 pub(crate) mod members;
+#[path = "painted_rows.rs"]
+mod rows;

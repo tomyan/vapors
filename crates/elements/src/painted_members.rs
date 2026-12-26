@@ -51,7 +51,7 @@ impl Painted {
     /// not in the set (`painted_members.rs` `TAKEN`).
     #[must_use]
     pub fn is_visible(&self, node: NodeId) -> bool {
-        self.visible.contains(&node) || self.member_visible(node)
+        self.visible.contains(&node) || self.member_visible(node) || self.deferred_visible(node)
     }
 
     /// Whether `node` is a member, itself `visibility: visible`, of a

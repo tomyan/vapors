@@ -58,6 +58,8 @@ pub struct Document {
     pub(crate) kept: Option<crate::restyle::Kept>,
     /// The boxes the last update laid out, for the next to reuse.
     pub(crate) boxes: crate::layout::KeptBoxes,
+    /// What the layout knows of its deferred rows (`row_defer.rs`).
+    pub(crate) row_defer: crate::layout::row_defer::RowDefer,
     /// The style phase's checks, kept between updates.
     pub(crate) checks: crate::kept_checks::KeptChecks,
     /// The tree checks' answers kept per template (`check_answers`).
@@ -130,6 +132,7 @@ impl Document {
     /// An empty document, `html` > `body`, with the user-agent sheet,
     /// laying text out with `fonts`.
     #[must_use]
+    #[allow(clippy::too_many_lines)] // the one literal giving every field its first value
     pub fn new(fonts: FontSystem) -> Self {
         let mut arena = Arena::default();
         let root = arena.insert(Node::new(Kind::Element(Element::new("html"))));
@@ -161,6 +164,7 @@ impl Document {
             restyle_walk: Vec::new(),
             kept: None,
             boxes: crate::layout::KeptBoxes::default(),
+            row_defer: crate::layout::row_defer::RowDefer::default(),
             checks: crate::kept_checks::KeptChecks::default(),
             check_answers: crate::check_answers::CheckAnswers::default(),
             counts: crate::UpdateCounts::default(),

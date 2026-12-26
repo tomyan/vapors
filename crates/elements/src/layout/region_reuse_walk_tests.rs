@@ -46,6 +46,7 @@ fn compared(first: &[(&str, &str)], second: &[(&str, &str)]) -> (bool, bool) {
         text_marks: None,
         regions_on: false,
         guard_built: crate::layout::region::nested::GuardBuilt::default(),
+        rows: None,
     };
     (
         members_alike(&source, a, b),

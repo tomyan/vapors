@@ -7,11 +7,11 @@
 
 use rustc_hash::FxHashMap as HashMap;
 
-use parley_engine::{Analysis, AnalysisOptions, Analyzer};
 use crate::font_bundle::FontBundle;
 use crate::line_metrics::{baseline_below_top, device_metrics};
 use crate::style::Style;
 use crate::text_bound_faces::FaceSet;
+use parley_engine::{Analysis, AnalysisOptions, Analyzer};
 
 /// How many texts' line counts are kept before all are dropped. The
 /// dashboard at 3,000 orders holds 6,344 distinct texts; ten times that
@@ -94,14 +94,17 @@ impl TextBounder {
     fn face_set(&mut self, faces: &[&'static [u8]]) -> Result<&FaceSet, &'static str> {
         let same = |set: &FaceSet| {
             set.files.len() == faces.len()
-                && set.files.iter().zip(faces).all(|(&file, face)| file == face.as_ptr() as usize)
+                && set
+                    .files
+                    .iter()
+                    .zip(faces)
+                    .all(|(&file, face)| file == face.as_ptr() as usize)
         };
-        let at = match self.faces.iter().position(same) {
-            Some(at) => at,
-            None => {
-                self.faces.push(FaceSet::read(faces)?);
-                self.faces.len() - 1
-            }
+        let at = if let Some(at) = self.faces.iter().position(same) {
+            at
+        } else {
+            self.faces.push(FaceSet::read(faces)?);
+            self.faces.len() - 1
         };
         Ok(&self.faces[at])
     }

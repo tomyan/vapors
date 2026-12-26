@@ -64,6 +64,7 @@ fn members_after(
         text_marks,
         regions_on: true,
         guard_built: GuardBuilt::default(),
+        rows: None,
     };
     let mut nested = NestedBoxes::new(&source);
     nested.programs = programs;
@@ -181,6 +182,7 @@ fn a_copy_of_a_root_answered_from_its_shape_is_owed_from_its_standing_record() {
         text_marks,
         regions_on: true,
         guard_built: GuardBuilt::default(),
+        rows: None,
     };
     let mut nested = NestedBoxes::new(&source);
     nested.rows = std::mem::take(&mut doc.boxes.region_rows);

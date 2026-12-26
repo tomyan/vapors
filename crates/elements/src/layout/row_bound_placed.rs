@@ -83,7 +83,9 @@ impl<'a> Bounder<'a> {
         own: &Own,
     ) -> Result<Reach, Refused> {
         let (Some(height), true) = (own.height, parent.position != Position::Static) else {
-            return Err("an absolute box whose containing block is not its parent at a definite height");
+            return Err(
+                "an absolute box whose containing block is not its parent at a definite height",
+            );
         };
         let style = &*used.layout;
         let [margin_top, margin_bottom] = margins(style)?;
@@ -95,9 +97,9 @@ impl<'a> Bounder<'a> {
         );
         let auto = own_edges(style)?.height.is_none();
         let forced = match (top, bottom, auto) {
-            (Some(top), Some(bottom), true) => {
-                Some((block_bottom - block_top - top - bottom - margin_top - margin_bottom).max(0.0))
-            }
+            (Some(top), Some(bottom), true) => Some(
+                (block_bottom - block_top - top - bottom - margin_top - margin_bottom).max(0.0),
+            ),
             _ => None,
         };
         let shape = self.element(child, used, forced, false)?;

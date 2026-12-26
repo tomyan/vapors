@@ -77,7 +77,7 @@ const PLAIN_TAGS: [&str; 20] = [
 ];
 
 /// Whether every inset of `style` is auto.
-fn no_inset(style: &Style) -> bool {
+pub(crate) fn no_inset(style: &Style) -> bool {
     let inset = &style.inset;
     inset.top.is_auto() && inset.bottom.is_auto() && inset.left.is_auto() && inset.right.is_auto()
 }

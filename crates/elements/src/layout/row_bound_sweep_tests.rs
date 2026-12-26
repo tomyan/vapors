@@ -40,14 +40,16 @@ fn sweep_kinds(margin: &'static str) -> Vec<Vec<Spec>> {
         vec![El(class("k-nest"), vec![Tx("one two"), El("k-20", vec![])])],
         vec![El(class("k-self"), vec![Tx("$9,876.54")]), Tx("tail text")],
         vec![El(class("k-lh"), vec![Tx("alpha beta")])],
-        vec![El(class("k-ls"), vec![Tx("Jay fly (gyp) \u{c5}ngstr\u{f6}m")])],
+        vec![El(
+            class("k-ls"),
+            vec![Tx("Jay fly (gyp) \u{c5}ngstr\u{f6}m")],
+        )],
         vec![El(class("k-mono"), vec![Tx("fn main() {}")])],
     ]
 }
 
-#[test]
-fn every_row_of_a_sweep_over_alignment_height_position_width_and_content_is_held_or_refused() {
-    // Given: one row per combination
+/// One row per combination of the sweep, with each row's name.
+fn sweep_rows() -> (Vec<Spec>, Vec<String>) {
     let mut rows = Vec::new();
     let mut names = Vec::new();
     for display in ["flex", "block"] {
@@ -68,6 +70,13 @@ fn every_row_of_a_sweep_over_alignment_height_position_width_and_content_is_held
             }
         }
     }
+    (rows, names)
+}
+
+#[test]
+fn every_row_of_a_sweep_over_alignment_height_position_width_and_content_is_held_or_refused() {
+    // Given: one row per combination
+    let (rows, names) = sweep_rows();
     assert_eq!(rows.len(), 4224);
     for scale in [1.0, 1.5, 2.0] {
         // When: pages of 8 rows
@@ -79,7 +88,7 @@ fn every_row_of_a_sweep_over_alignment_height_position_width_and_content_is_held
                 match checked(&mut doc, row, name) {
                     Ok((bound, actual)) => {
                         held += 1;
-                        past += usize::from(bound.boxes != [0.0, 40.0]);
+                        past += usize::from(!close(bound.boxes, [0.0, 40.0]));
                         tight += usize::from(close(bound.boxes, actual.boxes));
                     }
                     Err(why) => *refused.entry(why).or_default() += 1,

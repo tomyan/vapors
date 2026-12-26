@@ -41,6 +41,7 @@ impl Document {
             text_marks: None,
             regions_on: false,
             guard_built: crate::layout::region::nested::GuardBuilt::default(),
+            rows: self.row_defer.asked(),
         };
         let inputs = Inputs {
             fonts: &mut self.fonts,

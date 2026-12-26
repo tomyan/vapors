@@ -4,9 +4,11 @@
 mod alike;
 mod alike_hash;
 mod alike_text;
+mod alone;
 mod asked;
 mod baseline_row;
 mod block_shell;
+mod box_alone;
 mod boxes;
 mod build_scratch;
 mod calcs;
@@ -79,6 +81,7 @@ mod shared_style;
 mod slots;
 mod width_free;
 mod width_free_answers;
+pub(crate) use alone::lay_out_alone;
 pub(crate) use boxes::Source;
 mod text_cache;
 mod text_estimate;
@@ -94,16 +97,19 @@ use vapors_text::FontSystem;
 pub(crate) use boxes::{Content, LayoutBox};
 pub(crate) use calcs::Calcs;
 pub(crate) use inline::{Collector, InlineRun, InlineSpan, ShapeHash};
+mod row_bound;
+pub(crate) mod row_defer;
+pub(crate) mod row_record;
 #[cfg(test)]
 mod row_shadow;
-#[cfg(test)]
-pub(crate) use row_shadow::RowActual;
 pub(crate) use keep::KeptBoxes;
 pub(crate) use lane_block_answer::narrow;
 pub(crate) use lane_layout::LaneCounts;
 pub(crate) use lane_set::{Lanes, SharedLanes};
 pub(crate) use rebuilt::Rebuilt;
 pub(crate) use reshaped::{Reshaped, Shared};
+#[cfg(test)]
+pub(crate) use row_shadow::RowActual;
 pub(crate) use slots::{Key, Placed, Slots};
 pub(crate) use text_cache::TextCache;
 use tree::BoxTree;

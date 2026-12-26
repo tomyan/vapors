@@ -20,6 +20,7 @@ impl Document {
     ) -> LaidOutBoxes {
         let text_marks = self.focused_text_marks(viewport.scale);
         let kept = self.kept.as_ref().expect("styled keeps the styles");
+        let rows = self.row_defer.asked();
         let (arena, images, kept_boxes) = (&self.arena, &self.images, &mut self.boxes);
         // an admitted root is always asked; its guard build is held first
         let admitted = !kept_boxes.guard_built.is_empty();
@@ -31,7 +32,7 @@ impl Document {
         let mut lazy = crate::layout::region::lazy::Lazy::new(
             || {
                 kept_boxes.evaluator(
-                    source.get_or_init(|| region_source(arena, kept, images, text_marks)),
+                    source.get_or_init(|| region_source(arena, kept, images, text_marks, rows)),
                 )
             },
             reuse,
@@ -85,6 +86,7 @@ fn region_source<'s>(
     kept: &'s crate::restyle::Kept,
     images: &'s crate::images::Images,
     text_marks: Option<(vapors_dom::NodeId, crate::text_marks::TextMarks)>,
+    rows: Option<&'s std::cell::RefCell<crate::layout::row_defer::Rows>>,
 ) -> Source<'s> {
     Source {
         arena,
@@ -93,6 +95,7 @@ fn region_source<'s>(
         text_marks,
         regions_on: true,
         guard_built: crate::layout::region::nested::GuardBuilt::default(),
+        rows,
     }
 }
 

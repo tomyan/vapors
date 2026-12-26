@@ -1,0 +1,214 @@
+//! Off-screen rows built as their own box alone (design: E709). A row
+//! whose descendants a row bound (`row_bound.rs`) proves stay inside
+//! it, in a list where its content sizes nothing outside it
+//! (`row_defer_decide.rs`), needs no descendant box while no part of it
+//! shows. After each pass of an update the rows whose box, widened by
+//! the bound's ink reach, meets the viewport are found
+//! (`row_defer_seek.rs`); one that has no boxes is marked and the update
+//! runs another pass before it returns. A reader that asks the paint
+//! for a node under a deferred row (a public rect query, the focused or
+//! hovered element, a pointer's capture) is answered from the row's
+//! record (`row_record.rs`, `painted_rows.rs`). While an accessibility
+//! consumer is attached nothing is deferred: its mirror reads boxes by
+//! slot. Nothing a reader of the page can observe differs from building
+//! every box (`row_defer_tests.rs`); a row not proven is built.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use vapors_dom::NodeId;
+
+use crate::document::Document;
+use crate::update::Viewport;
+
+#[path = "row_defer_decide.rs"]
+mod decide;
+#[path = "row_defer_expect.rs"]
+mod expect;
+#[path = "row_defer_order.rs"]
+mod order;
+#[path = "row_defer_seek.rs"]
+mod seek;
+
+pub(crate) use decide::Rows;
+
+/// The most passes one update takes to settle which rows are built: the
+/// first builds the rows expected on screen, the second those the first
+/// pass's boxes show to be there. A third is needed only when building
+/// a row's descendants moves a row, which the proof excludes.
+const MAX_PASSES: usize = 3;
+
+/// What a document keeps of its deferred rows between updates.
+pub(crate) struct RowDefer {
+    /// Off, in tests alone: every row is built in full, the reference a
+    /// deferring document is compared with.
+    on: bool,
+    /// Whether the last pass begun found an accessibility consumer
+    /// attached, and deferred nothing.
+    blocked: bool,
+    /// Shared with each paint, which reads a deferred row's
+    /// descendants through it (`painted_rows.rs`).
+    rows: Rc<RefCell<Rows>>,
+}
+
+impl Default for RowDefer {
+    fn default() -> Self {
+        Self {
+            on: true,
+            blocked: false,
+            rows: Rc::default(),
+        }
+    }
+}
+
+impl RowDefer {
+    /// What the box build asks about each element; `None` while off.
+    pub(crate) fn asked(&self) -> Option<&RefCell<Rows>> {
+        self.on.then_some(&*self.rows)
+    }
+
+    /// The rows for a paint to read through; `None` while off.
+    pub(crate) fn shared(&self) -> Option<Rc<RefCell<Rows>>> {
+        self.on.then(|| Rc::clone(&self.rows))
+    }
+}
+
+/// Notes `node` built with no box.
+pub(crate) fn unboxed(source: &crate::layout::Source<'_>, node: NodeId) {
+    if let Some(rows) = source.rows {
+        rows.borrow_mut().unboxed(source.arena, node);
+    }
+}
+
+/// Whether `node` is a row left as its own box alone. Never when it is
+/// built `shallow`, its children's boxes kept: a deferred row has none.
+pub(crate) fn defers(source: &crate::layout::Source<'_>, node: NodeId, shallow: bool) -> bool {
+    let rows = source.rows.filter(|_| !shallow);
+    rows.is_some_and(|rows| rows.borrow_mut().defers(source.arena, source.used, node))
+}
+
+impl Document {
+    /// Defers rows from the next update when `on`; every box is built
+    /// again then.
+    #[cfg(test)]
+    pub(crate) fn defer_rows(&mut self, on: bool) {
+        self.row_defer.on = on;
+        self.boxes.marks.all = true;
+        self.note_change();
+    }
+
+    /// How many rows the last update left without descendant boxes.
+    #[cfg(test)]
+    pub(crate) fn deferred_rows(&self) -> usize {
+        self.row_defer.rows.borrow().deferred()
+    }
+
+    /// How many updates took more than one pass.
+    #[cfg(test)]
+    pub(crate) fn updates_repeated(&self) -> usize {
+        self.row_defer.rows.borrow().repeated
+    }
+
+    /// How many times the rows on screen were sought.
+    #[cfg(test)]
+    pub(crate) fn rows_sought(&self) -> usize {
+        self.row_defer.rows.borrow().sought
+    }
+
+    /// How many times a list's rows were read from the tree in order.
+    #[cfg(test)]
+    pub(crate) fn row_orders_read(&self) -> usize {
+        self.row_defer.rows.borrow().order.reads
+    }
+
+    /// One update of a document that defers rows: passes until every
+    /// row that meets the viewport has its boxes.
+    pub(crate) fn update_deferring(
+        &mut self,
+        viewport: Viewport,
+    ) -> Result<(), Vec<crate::ElementError>> {
+        for pass in 1..=MAX_PASSES {
+            self.begin_pass(viewport, pass == 1);
+            // read after the pass's marks are made
+            let quiet = self.quiet(viewport);
+            self.update_pass(viewport, quiet)?;
+            if !self.settle_rows(viewport) {
+                self.anchor_lists(viewport);
+                return Ok(());
+            }
+            #[cfg(test)]
+            if pass == 1 {
+                self.row_defer.rows.borrow_mut().repeated += 1;
+            }
+            assert!(
+                pass < MAX_PASSES,
+                "the deferred rows did not settle in {MAX_PASSES} passes: a row's box moved when \
+                 its descendants were built (row_defer.rs); reproduce: cargo test -p \
+                 vapors-elements row_defer"
+            );
+        }
+        Ok(())
+    }
+
+    /// Before a pass: what the bound reads, whether anything may be
+    /// deferred, and the marks a deferred row needs.
+    fn begin_pass(&mut self, viewport: Viewport, first: bool) {
+        let blocked = self.ax.owner.attached();
+        self.row_defer.blocked = blocked;
+        let mut rows = self.row_defer.rows.borrow_mut();
+        rows.begin(self.fonts.bundle(), viewport.scale, blocked, first);
+        if first {
+            // rows the last settle found off screen are asked again
+            for row in rows.take_leaving() {
+                self.boxes.marks.mark(row);
+            }
+        }
+        if blocked {
+            // every deferred row is built now
+            for row in rows.take_deferred() {
+                self.boxes.marks.mark(row);
+            }
+        }
+        // a list that lost rows may be one no longer: its rows are asked again
+        for row in rows.no_longer_listed(&self.arena) {
+            self.boxes.marks.mark(row);
+        }
+        // an insert or a remove under a deferred row has no child boxes
+        // to keep: the row is built again whole, and asked again
+        self.boxes.marks.whole_where(|node| rows.is_deferred(node));
+        if first {
+            rows.note_lists_marked(&self.arena, &self.boxes.marks);
+        }
+    }
+
+    /// Whether an update is one pass with no row sought: the document
+    /// defers none, or nothing changed (`quiet`, `update_quiet.rs`) and
+    /// an accessibility consumer neither came nor went.
+    pub(crate) fn rows_settled(&self, quiet: Option<u64>) -> bool {
+        let unchanged = quiet.is_some() && self.row_defer.blocked == self.ax.owner.attached();
+        !self.row_defer.on || unchanged
+    }
+
+    /// After a pass: marks the deferred rows that meet the viewport to
+    /// be built; whether any was, so another pass is owed.
+    fn settle_rows(&mut self, viewport: Viewport) -> bool {
+        let Some(painted) = self.painted.as_ref() else {
+            return false;
+        };
+        let mut rows = self.row_defer.rows.borrow_mut();
+        let show = rows.settle(&self.arena, painted, viewport.height);
+        drop(rows);
+        for &row in &show {
+            self.boxes.marks.mark(row);
+        }
+        if !show.is_empty() {
+            // the next pass is not a quiet one
+            self.note_change();
+        }
+        !show.is_empty()
+    }
+}
+
+#[cfg(test)]
+#[path = "row_defer_tests.rs"]
+mod tests;

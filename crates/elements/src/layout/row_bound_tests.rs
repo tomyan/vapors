@@ -6,9 +6,9 @@
 use vapors_dom::{Dom, NodeId};
 use vapors_text::FontSystem;
 
+use super::{Refused, RowBound};
 use crate::document::Document;
 use crate::layout::RowActual;
-use super::{Refused, RowBound};
 use crate::update::Viewport;
 
 const FIX: &str = "the row bound must hold every descendant box and text ink of the full layout, \
@@ -110,7 +110,10 @@ fn order_row() -> Spec {
                 ],
             ),
             El("cell c-status", vec![El("pill", vec![Tx("Refunded")])]),
-            El("cell c-progress", vec![El("track", vec![El("fill", vec![])])]),
+            El(
+                "cell c-progress",
+                vec![El("track", vec![El("fill", vec![])])],
+            ),
             El("cell c-amount", vec![El("", vec![Tx("$1,234.56")])]),
         ],
     )
@@ -170,18 +173,28 @@ fn a_text_in_a_box_one_pixel_wide_breaks_into_no_more_lines_than_its_bound_holds
 
     // Then: the plain ones are answered, and the first did wrap
     let answered = results.iter().filter(|(_, result)| result.is_ok()).count();
-    eprintln!("row bound narrow texts: {answered} of {} answered", results.len());
+    eprintln!(
+        "row bound narrow texts: {answered} of {} answered",
+        results.len()
+    );
     for (text, result) in &results {
-        eprintln!("  {text:?}: {:?}", result.as_ref().map(|(b, a)| (b.ink, a.most_lines)));
+        eprintln!(
+            "  {text:?}: {:?}",
+            result.as_ref().map(|(b, a)| (b.ink, a.most_lines))
+        );
     }
     let (_, first) = &results[0];
-    assert_eq!(first.as_ref().expect("ASCII words").1.most_lines, 4, "{FIX}");
+    assert_eq!(
+        first.as_ref().expect("ASCII words").1.most_lines,
+        4,
+        "{FIX}"
+    );
     assert!(results[1].1.is_ok() && results[13].1.is_ok(), "{FIX}");
 }
 
 #[test]
 fn a_character_no_bundled_face_maps_is_refused_with_and_without_a_fallback_font() {
-    const CJK: &[u8] = include_bytes!("../../text/fonts/test/DroidSansFallback-subset-6F22.ttf");
+    const CJK: &[u8] = include_bytes!("../../../text/fonts/test/DroidSansFallback-subset-6F22.ttf");
     for registered in [false, true] {
         // Given
         let css = ".r { position: relative; height: 40px; }";
@@ -190,7 +203,11 @@ fn a_character_no_bundled_face_maps_is_refused_with_and_without_a_fallback_font(
             assert_eq!(doc.fonts.register_fallback(CJK.to_vec(), *b"Hani"), 1);
         }
         let body = doc.body();
-        let row = build(&mut doc, body, &El("r", vec![El("", vec![Tx("a\u{6f22}b")])]));
+        let row = build(
+            &mut doc,
+            body,
+            &El("r", vec![El("", vec![Tx("a\u{6f22}b")])]),
+        );
         doc.add_stylesheet("page.css", css).expect("parses");
         doc.update(viewport(1.0)).expect("updates");
 
@@ -198,55 +215,11 @@ fn a_character_no_bundled_face_maps_is_refused_with_and_without_a_fallback_font(
         let bound = doc.row_bound(row);
 
         // Then
-        assert_eq!(bound, Err("a character a bundled face does not map"), "{FIX}");
-    }
-}
-
-#[test]
-fn a_subtree_outside_the_form_is_refused_with_its_reason() {
-    let cases: [(&str, &str); 9] = [
-        (".x { overflow: hidden; }", "a clip or scroll container below the row"),
-        (".x { overflow-y: auto; height: 10px; }", "a clip or scroll container below the row"),
-        (".x { outline: 2px solid #000; }", "an outline or a shadow"),
-        (".x { box-shadow: 0 4px 8px #000; }", "an outline or a shadow"),
-        (".x { display: flex; flex-direction: column; }", "a column or wrapping flex container"),
-        (".x { display: flex; flex-wrap: wrap; }", "a column or wrapping flex container"),
-        (".x { margin-top: -4px; }", "a margin that is auto, negative or not pixels"),
-        (".x { height: 50%; }", "a height that is not pixels"),
-        (".x { position: relative; top: 3px; }", "a relative box moved by an inset"),
-    ];
-    for (css, reason) in cases {
-        // Given
-        let css = format!(".r {{ position: relative; height: 40px; }} {css}");
-        let (doc, rows) = page(&css, 1.0, &[El("r", vec![El("x", vec![Tx("text")])])]);
-
-        // When
-        let bound = doc.row_bound(rows[0]);
-
-        // Then
-        assert_eq!(bound, Err(reason), "{css}; {FIX}");
-    }
-}
-
-#[test]
-fn a_row_holding_an_element_another_reader_finds_by_its_box_is_refused() {
-    let cases = [
-        ("role", "button", "an element with an accessibility role"),
-        ("tabindex", "0", "an element that can take focus"),
-    ];
-    for (name, value, reason) in cases {
-        // Given: a row the bound answers
-        let css = ".r { position: relative; height: 40px; }";
-        let (mut doc, rows) = page(css, 1.0, &[El("r", vec![El("x", vec![Tx("text")])])]);
-        assert!(doc.row_bound(rows[0]).is_ok(), "{FIX}");
-
-        // When
-        let cell = doc.children(rows[0])[0];
-        doc.set_attribute(cell, name, value);
-        doc.update(viewport(1.0)).expect("updates");
-
-        // Then
-        assert_eq!(doc.row_bound(rows[0]), Err(reason), "{name}; {FIX}");
+        assert_eq!(
+            bound,
+            Err("a character a bundled face does not map"),
+            "{FIX}"
+        );
     }
 }
 
@@ -270,7 +243,9 @@ fn a_bound_evaluated_again_after_each_mutation_holds_the_new_layout() {
     let avatar = doc.arena.each_child(customer).next().expect("the avatar");
     doc.set_attribute(avatar, "class", "order-avatar tall");
     doc.update(viewport(1.0)).expect("updates");
-    let taller = checked(&mut doc, row, "taller avatar").expect("in the form").0;
+    let taller = checked(&mut doc, row, "taller avatar")
+        .expect("in the form")
+        .0;
     let added = build(&mut doc, customer, &El("tall", vec![]));
     doc.update(viewport(1.0)).expect("updates");
     checked(&mut doc, row, "added child").expect("in the form");
@@ -284,9 +259,14 @@ fn a_bound_evaluated_again_after_each_mutation_holds_the_new_layout() {
     // Then: the name wrapped past the row, the avatar reached past it,
     // and the restored row has its first bound
     assert_eq!(actual.most_lines, 7, "{FIX}");
-    assert!(longer.boxes[1] > 52.0 && taller.boxes[0] < 0.0, "{longer:?} {taller:?}; {FIX}");
+    assert!(
+        longer.boxes[1] > 52.0 && taller.boxes[0] < 0.0,
+        "{longer:?} {taller:?}; {FIX}"
+    );
     assert_eq!(before, after, "{FIX}");
 }
 
+#[path = "row_bound_refused_tests.rs"]
+mod refused;
 #[path = "row_bound_sweep_tests.rs"]
 mod sweep;

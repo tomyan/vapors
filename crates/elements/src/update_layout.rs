@@ -129,6 +129,7 @@ impl Document {
             text_marks,
             regions_on: self.regions_honoured(),
             guard_built: crate::layout::region::nested::GuardBuilt::default(),
+            rows: self.row_defer.asked(),
         };
         let layout = Inputs {
             fonts: &mut self.fonts,
@@ -153,6 +154,7 @@ impl Document {
             text_marks,
             regions_on: self.regions_honoured(),
             guard_built: crate::layout::region::nested::GuardBuilt::default(),
+            rows: self.row_defer.asked(),
         };
         let afresh = self.boxes.mark_region_roots(&self.arena, &kept.used);
         // a region root evaluated afresh takes no kept layout: one a

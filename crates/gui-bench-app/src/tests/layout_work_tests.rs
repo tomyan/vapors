@@ -51,21 +51,29 @@ const UNCHANGED: [(usize, Work); 2] = [
         },
     ),
 ];
+// RENAMED repinned with off-screen rows deferred (E709), 2026-12-26.
+// The middle row is off screen at both sizes and is its own box alone
+// (elements layout/row_defer.rs): the name's box is not built or laid
+// out, and the row's box is built again and its record taken again.
+// boxes_built 2 -> 1, layout_calls 51 -> 1, boxes_laid_out 21 -> 0,
+// boxes_placed 10 -> 7, boxes_painted 3 -> 1. A name changed in a row
+// on screen is not pinned on this page; elements holds it against a
+// full build (layout/row_defer_steps_tests.rs).
 const RENAMED: [(usize, Work); 2] = [
     (
         FEW,
         Work {
             rows_shown: 80,
             elements_restyled: 0,
-            boxes_built: 2,
-            layout_calls: 51,
-            boxes_laid_out: 21,
+            boxes_built: 1,
+            layout_calls: 1,
+            boxes_laid_out: 0,
             children_edited: 0,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 0,
-            boxes_placed: 10,
-            boxes_painted: 3,
+            boxes_placed: 7,
+            boxes_painted: 1,
             boxes_shifted: 0,
             scene_items_built: 1,
         },
@@ -75,15 +83,15 @@ const RENAMED: [(usize, Work); 2] = [
         Work {
             rows_shown: 160,
             elements_restyled: 0,
-            boxes_built: 2,
-            layout_calls: 51,
-            boxes_laid_out: 21,
+            boxes_built: 1,
+            layout_calls: 1,
+            boxes_laid_out: 0,
             children_edited: 0,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 0,
-            boxes_placed: 10,
-            boxes_painted: 3,
+            boxes_placed: 7,
+            boxes_painted: 1,
             boxes_shifted: 0,
             scene_items_built: 1,
         },
@@ -99,6 +107,11 @@ const RENAMED: [(usize, Work); 2] = [
 // layout/region_member_asks_tests.rs
 // (a_narrowing_that_asks_kept_roots_again_sizes_no_item), 4 a row there
 // too. Every other count is unchanged.
+// NARROWED repinned with off-screen rows deferred (E709), 2026-12-26:
+// layout_calls 2099 -> 427 and 3939 -> 507, boxes_laid_out 518 -> 138
+// and 998 -> 218, boxes_placed 418 -> 190 and 738 -> 270. Each grows by
+// 1 a row between the sizes, where layout_calls grew by 23 a row and
+// boxes_laid_out by 6: a row off screen is one box, laid out once.
 const NARROWED: [(usize, Work); 2] = [
     (
         FEW,
@@ -106,13 +119,13 @@ const NARROWED: [(usize, Work); 2] = [
             rows_shown: 80,
             elements_restyled: 0,
             boxes_built: 0,
-            layout_calls: 2099,
-            boxes_laid_out: 518,
+            layout_calls: 427,
+            boxes_laid_out: 138,
             children_edited: 0,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 0,
-            boxes_placed: 418,
+            boxes_placed: 190,
             boxes_painted: 99,
             boxes_shifted: 128,
             scene_items_built: 101,
@@ -124,13 +137,13 @@ const NARROWED: [(usize, Work); 2] = [
             rows_shown: 160,
             elements_restyled: 0,
             boxes_built: 0,
-            layout_calls: 3939,
-            boxes_laid_out: 998,
+            layout_calls: 507,
+            boxes_laid_out: 218,
             children_edited: 0,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 0,
-            boxes_placed: 738,
+            boxes_placed: 270,
             boxes_painted: 179,
             boxes_shifted: 128,
             scene_items_built: 181,

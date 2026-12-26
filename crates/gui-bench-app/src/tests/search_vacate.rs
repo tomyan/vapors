@@ -26,6 +26,11 @@ const PINS: Pins = Pins {
 /// (`rows_hidden_after_the_show_forget_each_member_once`).
 const BOXES_PER_ORDER: usize = 14;
 
+/// The order rows that meet the spec's window before the search. Every
+/// other order row is its own box alone (E709, 2026-12-26: elements
+/// `layout/row_defer.rs`), so one box of it is vacated, where 14 were.
+const IN_WINDOW: usize = 4;
+
 /// The dashboard of `rows` orders laid out, then `query` typed.
 fn typed(rows: usize, query: &str) -> Mounted {
     let mounted = mount(rows);
@@ -45,7 +50,7 @@ fn typing_a_search_that_hides_every_order_vacates_each_orders_boxes() {
         let counts = mounted.document.borrow().update_counts();
         assert_eq!(
             counts.boxes_vacated,
-            BOXES_PER_ORDER * rows,
+            BOXES_PER_ORDER * IN_WINDOW + (rows - IN_WINDOW),
             "at {rows} orders the hidden rows' boxes were not vacated in place; \
              run `cargo nextest run -p vapors-gui-bench-app search_vacate`"
         );

@@ -25,6 +25,8 @@ mod placed;
 mod shape;
 
 use edges::own_edges;
+pub(crate) use edges::{fixed_height, margins, top_edge};
+pub(crate) use form::no_inset;
 use shape::{Content, Height, Own, Reach, Shape};
 
 /// Why a row has no bound.
@@ -89,6 +91,9 @@ impl<'a> Bounder<'a> {
     ) -> Result<Shape, Refused> {
         form::in_form(self.arena, node, used, row)?;
         let style = &*used.layout;
+        if edges::has_calc(style) {
+            return Err("a calc() length");
+        }
         let mut own = own_edges(style)?;
         own.height = forced.or(own.height);
         let mut content = Content {

@@ -44,6 +44,35 @@ impl Marks {
         self.children.insert(node);
     }
 
+    /// Whether `node`'s box or its children are marked, or every box is.
+    pub(crate) fn touches(&self, node: NodeId) -> bool {
+        self.all || self.nodes.contains(&node) || self.children.contains(&node)
+    }
+
+    /// Makes a children mark on `node`, with its edits, a mark of its
+    /// whole box: a row built as its own box alone (`row_defer.rs`) has
+    /// no child boxes for an edit to keep.
+    pub(crate) fn whole(&mut self, node: NodeId) {
+        self.edits.remove(&node);
+        if self.children.remove(&node) {
+            self.nodes.insert(node);
+        }
+    }
+
+    /// [`Self::whole`] for each node with a children mark that `is`
+    /// accepts.
+    pub(crate) fn whole_where(&mut self, is: impl Fn(NodeId) -> bool) {
+        let rows: Vec<NodeId> = self
+            .children
+            .iter()
+            .copied()
+            .filter(|node| is(*node))
+            .collect();
+        for row in rows {
+            self.whole(row);
+        }
+    }
+
     /// Whether nothing is marked. The edits are not looked at: each is
     /// recorded with a children mark (`child_edits.rs`).
     pub(crate) fn is_empty(&self) -> bool {
