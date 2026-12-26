@@ -26,6 +26,8 @@ mod instance_rows;
 #[cfg(feature = "e712-node-free")]
 mod instance_rows_node_free;
 #[cfg(feature = "e712-node-free")]
+mod instance_rows_queries;
+#[cfg(feature = "e712-node-free")]
 mod instance_rows_refusals;
 #[cfg(feature = "e712-node-free")]
 mod instance_rows_reserved;
