@@ -244,7 +244,11 @@ fn an_update_with_no_change_after_the_show_does_no_work() {
 
     // When / Then: nothing is owed, so debug builds hold the update to
     // doing nothing (`update_quiet.rs` `check` panics otherwise)
-    assert!(on.doc.borrow().quiet(BENCH).is_some(), "work is owed");
+    assert!(
+        on.doc.borrow().quiet(BENCH).is_some(),
+        "the update does not start quiet, so the check holds nothing: a change is noted, the viewport \
+         differs or work is owed (update_quiet.rs quiet); {FIX}"
+    );
     on.update();
 }
 

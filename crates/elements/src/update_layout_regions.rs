@@ -152,7 +152,8 @@ impl KeptBoxes {
         debug_assert!(
             self.region_counts == none,
             "region counts stand with `region_counted` unset: {:?}; whatever writes `region_counts` sets it \
-             (update_layout_regions.rs); reproduce: cargo nextest run -p vapors-elements layout::region",
+             (update_layout_regions.rs keep_laid and keep_unasked, around layout/region_held.rs keep_regions); \
+             reproduce: cargo nextest run -p vapors-elements layout::region",
             self.region_counts
         );
     }
