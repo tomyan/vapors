@@ -77,6 +77,20 @@ impl Document {
     #[allow(clippy::unused_self)] // a method so its call sites read the same in both builds
     pub(crate) fn make_ordinary_around(&mut self, _: NodeId, _: NodeId, _: Option<NodeId>) {}
 
+    /// Makes every node-free instance in the document ordinary.
+    #[cfg(feature = "e712-node-free")]
+    pub(crate) fn make_every_instance_ordinary(&mut self) {
+        for root in self.node_free_root_ids() {
+            self.make_ordinary(root);
+        }
+    }
+
+    /// See the other `make_every_instance_ordinary`.
+    #[cfg(not(feature = "e712-node-free"))]
+    #[inline(always)]
+    #[allow(clippy::unused_self)] // a method so its call sites read the same in both builds
+    pub(crate) fn make_every_instance_ordinary(&mut self) {}
+
     /// Builds the descendants of the node-free instance at `root` in
     /// their reserved slots and inserts them; `take_node_free` clears
     /// the styles and views the node-free path kept.

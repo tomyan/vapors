@@ -100,9 +100,11 @@ impl Document {
 
     /// The E712 proof mode: each later instance mounts its root alone,
     /// its descendants with no node, unpainted and unlaid. Local
-    /// measurement only; off by default. A query that would reach the
-    /// descendants panics naming itself and the root
-    /// (`refuse_node_free`).
+    /// measurement only; off by default. Queries answer the descendants
+    /// from the template and the record (`instance_queries.rs`); a
+    /// mutation naming one, or attaching the accessibility mirror, makes
+    /// the instance ordinary in place (`instance_materialise.rs`), and a
+    /// mount while the mirror is attached builds node by node.
     #[cfg(feature = "e712-node-free")]
     #[doc(hidden)]
     pub fn set_node_free_proof(&mut self, on: bool) {
@@ -218,13 +220,6 @@ impl Document {
             .collect()
     }
 
-    /// The first node-free root in document order, walked from the arena
-    /// links (the refusals' search, E716 review P2).
-    pub(crate) fn first_node_free_root(&self) -> Option<NodeId> {
-        let elements = crate::check::elements(&self.arena, self.body());
-        elements.into_iter().find(|&node| self.is_node_free(node))
-    }
-
     /// Whether `node` is the root of a node-free instance.
     pub(crate) fn is_node_free(&self, node: NodeId) -> bool {
         let element = self.arena.get(node, "is_node_free").element();
@@ -233,30 +228,14 @@ impl Document {
             .is_some_and(|i| i.node_free)
     }
 
-    /// Panics when `node` is a node-free root: `query` would answer for
-    /// descendants that have no node (E712-D1: loud, never empty).
-    pub(crate) fn refuse_node_free(&self, query: &str, node: NodeId) {
-        assert!(
-            !self.is_node_free(node),
-            "Document::{query} reached {node:?}, the root of a node-free instance (E712 proof mode): \
-             its descendants have no node, so the query has no answer; run without the e712-node-free \
-             proof mode (Document::set_node_free_proof(false))"
-        );
-    }
-
     /// The root of a new instance of `template` holding `record`, not
     /// yet inserted, its subtree built from the two.
     pub(crate) fn mount_instance(&mut self, template: &'static Template, record: Record) -> NodeId {
-        if self.instances.node_free {
+        // an attached accessibility mirror reads descendants as nodes
+        if self.instances.node_free && self.ax.owner.none().is_ok() {
             // a node-free root stands as a region, its members the
             // template's boxes (layout/boxes_instance.rs)
             let root = self.template_element(template.root(), &record, false, None);
-            assert!(
-                self.ax.owner.none().is_ok(),
-                "Document::mount_instance made {root:?}, the root of a node-free instance (E712 proof mode), \
-                 while an accessibility mirror is attached: the mirror would pass over its descendants, which \
-                 have no node; detach it or run without the proof mode"
-            );
             self.__hint_region_root(root);
             let reserved = self.reserve_descendants(root, template);
             self.attach(
