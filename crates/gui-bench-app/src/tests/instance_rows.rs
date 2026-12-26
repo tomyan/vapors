@@ -223,10 +223,28 @@ fn a_node_free_rows_template_elements_take_the_used_styles_their_nodes_take() {
     }
 }
 
+/// The scene as `Debug` shows it, each `TextId` (an index into the
+/// painted text table, numbered in cache order) replaced by what it
+/// names: the layout's text and its glyphs' ids and places.
 #[cfg(feature = "e712-node-free")]
 fn scene_of(mounted: &Mounted) -> String {
     let doc = mounted.document.borrow();
-    format!("{:?}", doc.painted().expect("laid out").scene().to_scene())
+    let painted = doc.painted().expect("laid out");
+    let shown = format!("{:?}", painted.scene().to_scene());
+    let mut out = String::with_capacity(shown.len());
+    let mut rest = shown.as_str();
+    while let Some(at) = rest.find("TextId(") {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + "TextId(".len()..];
+        let end = after.find(')').expect("TextId(n)");
+        let id = vapors_scene::TextId(after[..end].parse().expect("a TextId's number"));
+        let layout = painted.text(id);
+        let glyphs: Vec<(u32, f32, f32)> = layout.glyphs().map(|g| (g.id, g.x, g.y)).collect();
+        out.push_str(&format!("Text({:?} {glyphs:?})", layout.text()));
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    out
 }
 
 #[cfg(feature = "e712-node-free")]
