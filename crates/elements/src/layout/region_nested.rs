@@ -274,6 +274,9 @@ impl RegionEval for NestedBoxes<'_> {
         mut shared: RegionShared<'_>,
     ) -> LayoutOutput {
         self.counts.evaluations += 1;
+        if let Some(output) = self.node_free_size(root.0, &inputs) {
+            return output;
+        }
         if let Some(output) = self.kept_row_answer(root.0, &inputs) {
             return output;
         }
@@ -307,6 +310,23 @@ impl RegionEval for NestedBoxes<'_> {
             self.keep_sized(root.0, boxes, parts);
         }
         output
+    }
+}
+
+impl NestedBoxes<'_> {
+    /// A node-free root asked only its size with both sides known: that
+    /// size, as Taffy answers a leaf (`compute_leaf_layout`), with no
+    /// nested tree (E712 proof mode; other regions are asked in full).
+    fn node_free_size(&self, root: NodeId, inputs: &LayoutInput) -> Option<LayoutOutput> {
+        let (RunMode::ComputeSize, Some(width), Some(height)) = (
+            inputs.run_mode,
+            inputs.known_dimensions.width,
+            inputs.known_dimensions.height,
+        ) else {
+            return None;
+        };
+        crate::layout::boxes::instance::node_free(self.source, root)?;
+        Some(LayoutOutput::from_outer_size(taffy::Size { width, height }))
     }
 }
 

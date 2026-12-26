@@ -36,8 +36,13 @@ enum Plan {
 enum Found {
     Shared(Rc<Counted>),
     Unshared(Rc<Counted>),
-    /// Computed for the share table under this key.
-    Computed(Rc<Counted>, crate::style::ShareKey),
+    /// Computed for the share table under this key, and the state it
+    /// was the first of, verified.
+    Computed(
+        Rc<Counted>,
+        crate::style::ShareKey,
+        Option<crate::style::ShareKey>,
+    ),
     /// The compiled winners' style is not the full cascade's.
     Disagrees,
 }
@@ -151,13 +156,18 @@ impl Document {
             return Ok(Found::Shared(style));
         }
         let style = (self.sheets).compute_compiled_view(&element, parent_style, (&env, rules))?;
-        let full = self.sheets.compute_view(&element, parent_style, &env)?;
-        if style != full {
+        // the first of each key in each state is held against the full
+        // cascade, as a node's is (`restyle_compiled.rs` `first_in_state`);
+        // an unshared key's every element is
+        let state = share_key.map(|key| key.with_parent(0));
+        let seen = state.is_some_and(|state| kept.shared.verified.get(&state).is_some());
+        if !seen && style != self.sheets.compute_view(&element, parent_style, &env)? {
             return Ok(Found::Disagrees);
         }
         let style = kept.styles.alloc(style);
+        let first = state.filter(|_| !seen).map(ShareKeyRef::owned);
         Ok(match share_key {
-            Some(key) => Found::Computed(style, key.owned()),
+            Some(key) => Found::Computed(style, key.owned(), first),
             None => Found::Unshared(style),
         })
     }
@@ -173,8 +183,11 @@ impl Document {
     ) -> Result<Rc<Counted>, ElementError> {
         match found {
             Found::Shared(style) | Found::Unshared(style) => Ok(style),
-            Found::Computed(style, share_key) => {
+            Found::Computed(style, share_key, first) => {
                 let kept = self.kept.as_mut().expect("restyle sets it");
+                if let Some(state) = first {
+                    kept.shared.verified.insert(state, ());
+                }
                 kept.shared.insert(share_key, Rc::clone(&style), parent);
                 Ok(style)
             }
