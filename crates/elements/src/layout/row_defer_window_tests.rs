@@ -12,7 +12,7 @@ const TALL_CSS: &str = "
 ";
 
 const UNCLIPPED_CSS: &str = "
-    .list { overflow-x: clip; }
+    body { overflow: hidden; }
     .row { position: relative; height: 40px; }
     .cell { position: absolute; top: 0; height: 39px; font-size: 12px; }
     .a { left: 4px; } .b { left: 120px; } .wide { left: 380px; width: 300px; }
@@ -52,7 +52,8 @@ fn a_point_below_the_viewport_inside_the_scroller_hits_what_the_full_build_hits(
 
 #[test]
 fn a_list_under_no_y_clip_defers_nothing() {
-    // Given, When: nothing above the rows clips y, so each can be hit
+    // Given, When: only the body clips, and its clip may be the
+    // viewport's: nothing is known to clip the rows' y
     let page = |defer| page_of(defer, UNCLIPPED_CSS, row);
     let (full, skip) = (page(false), page(true));
 
@@ -62,6 +63,9 @@ fn a_list_under_no_y_clip_defers_nothing() {
     assert_eq!(repeated, 0, "and built in the first pass; {FIX}");
     assert_same(tall(), &full, &skip, "points below the viewport");
 }
+
+/// What adds a page's row.
+type RowOf = fn(&mut Document, NodeId, usize) -> NodeId;
 
 /// The page's row, after a box with a negative top margin at row 50.
 fn row_after_gap(doc: &mut Document, list: NodeId, index: usize) -> NodeId {
@@ -82,11 +86,15 @@ fn row_after_wrapped_gap(doc: &mut Document, list: NodeId, index: usize) -> Node
 
 #[test]
 fn a_list_whose_rows_a_negative_margin_puts_out_of_order_is_built_in_full() {
-    let rows: [fn(&mut Document, NodeId, usize) -> NodeId; 2] =
-        [row_after_gap, row_after_wrapped_gap];
-    for row in rows {
+    let calc = GAP_CSS.replace("margin-top: -600px", "margin-top: calc(0% - 600px)");
+    let pages: [(&str, RowOf); 3] = [
+        (GAP_CSS, row_after_gap),
+        (GAP_CSS, row_after_wrapped_gap),
+        (&calc, row_after_gap),
+    ];
+    for (css, row) in pages {
         // Given: rows 50 on start 600 px above where row 49 ends
-        let page = |defer| page_of(defer, GAP_CSS, row);
+        let page = |defer| page_of(defer, css, row);
         let (mut full, mut skip) = (page(false), page(true));
 
         // When, Then: at each scroll the page is as the full build has it
@@ -104,13 +112,39 @@ fn an_update_of_two_passes_counts_the_work_of_both() {
     let skip = page(true);
     let doc = skip.doc.borrow();
 
-    // Then: the boxes built are both passes', more than the page's rows
-    // and the three boxes above them; the second pass alone builds fewer
+    // Then: the boxes built are both passes'; either pass alone builds
+    // fewer. The first builds every row and the three boxes above, the
+    // second each row on screen and at least one box under it
     assert_eq!(
         doc.updates_repeated(),
         1,
         "the first update takes two passes"
     );
     let built = doc.update_counts().boxes_built;
-    assert!(built >= ROWS + 3, "{built} boxes built; {FIX}");
+    let in_full = ROWS - doc.deferred_rows();
+    let both = ROWS + 3 + 2 * in_full;
+    assert!(
+        in_full > 0 && built >= both,
+        "{built} boxes built, {both} at least; {FIX}"
+    );
+}
+
+const ESCAPES_CSS: &str = "
+    .scroller { height: 100px; overflow: hidden; }
+    .list { position: absolute; top: 0; left: 0; width: 380px; overflow: hidden; }
+    .row { position: relative; height: 40px; }
+    .cell { position: absolute; top: 0; height: 39px; font-size: 12px; }
+    .a { left: 4px; } .b { left: 120px; } .wide { left: 380px; width: 300px; }
+";
+
+#[test]
+fn a_clip_above_an_out_of_flow_list_bounds_no_window() {
+    // Given, When: a list placed by its containing block, which is
+    // above the 100 px box that holds it and clips its own content
+    let page = |defer| page_of(defer, ESCAPES_CSS, row);
+    let (full, skip) = (page(false), page(true));
+
+    // Then: every row is inside the one clip known to hold, the list's
+    assert_eq!(deferred(&skip), 0, "every row is built; {FIX}");
+    assert_same(tall(), &full, &skip, "points below the viewport");
 }

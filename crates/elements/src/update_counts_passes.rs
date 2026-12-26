@@ -7,8 +7,8 @@ use crate::update_counts::UpdateCounts;
 impl UpdateCounts {
     /// These counts, a pass's, after `earlier`, the passes before it in
     /// the same update: work is added, what is counted after the update
-    /// is this pass's, and a reason is this pass's or else an earlier
-    /// one's. Every field is named, so a new count fails to build here
+    /// is this pass's, and a reason is the first given, an earlier
+    /// pass's before this one's. Every field is named, so a new count fails to build here
     /// until it is given a kind.
     #[must_use]
     pub(crate) fn after(self, earlier: Self) -> Self {
@@ -17,7 +17,7 @@ impl UpdateCounts {
                 Self {
                     $($added: self.$added + earlier.$added,)*
                     $($last: self.$last,)*
-                    $($reason: self.$reason.or(earlier.$reason),)*
+                    $($reason: earlier.$reason.or(self.$reason),)*
                 }
             };
         }

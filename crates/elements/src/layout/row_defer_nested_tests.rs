@@ -134,12 +134,13 @@ fn row_of_rows(doc: &mut Document, list: NodeId, index: usize) -> NodeId {
 }
 
 #[test]
-fn inner_rows_deferred_before_their_container_became_a_row_are_rows_no_more() {
-    // Given: the outer container a flex column, so only the inner
-    // lists' rows are deferred
+fn a_list_in_an_out_of_flow_box_with_no_clip_defers_nothing_and_its_container_can() {
+    // Given: the outer container a flex column, and each inner list in
+    // an absolute box that clips nothing: what clips it is its
+    // containing block's chain, which is not read, so it is no list
     let page = |defer| page_at(VIEWPORT, OUTER, defer, LATER_CSS, row_of_rows);
     let (mut full, mut skip) = (page(false), page(true));
-    assert!(deferred(&skip) > OUTER, "inner rows are deferred; {FIX}");
+    assert_eq!(deferred(&skip), 0, "no inner row is deferred; {FIX}");
 
     // When: the outer container becomes a block, and so a list
     both(&mut full, &mut skip, "the container made a block", |page| {

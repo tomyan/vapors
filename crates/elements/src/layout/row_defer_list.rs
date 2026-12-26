@@ -56,20 +56,29 @@ pub(super) fn long_enough(arena: &Arena, parent: NodeId) -> bool {
         == MIN_ROWS
 }
 
-/// Whether `from` or a box above it clips x before one scrolls x.
+/// Whether `from` or a box above it clips x before one scrolls x. The
+/// boxes above an out-of-flow box are not asked: it is clipped by its
+/// containing block's chain (`clip_tree.rs`), which is not read here.
 fn x_clipped(arena: &Arena, used: &UsedMap, from: NodeId) -> bool {
     let mut above = Some(from);
     while let Some(node) = above {
-        let Some(style) = used.get(&node) else {
+        let Some(style) = used.get(&node).map(|used| &*used.layout) else {
             return false;
         };
-        match style.layout.overflow.x {
-            Overflow::Visible => above = arena.get(node, "row_defer").parent,
+        match style.overflow.x {
             Overflow::Clip | Overflow::Hidden => return true,
             Overflow::Scroll => return false,
+            Overflow::Visible if out_of_flow(style) => return false,
+            Overflow::Visible => above = arena.get(node, "row_defer").parent,
         }
     }
     false
+}
+
+/// Whether `style`'s box is placed by its containing block and not by
+/// its parent's flow.
+fn out_of_flow(style: &taffy::Style) -> bool {
+    !matches!(style.position, Position::Static | Position::Relative)
 }
 
 /// Whether `node` is in flow and each of its children that makes a box
@@ -95,20 +104,40 @@ pub(super) fn only_absolute_children(arena: &Arena, used: &UsedMap, node: NodeId
         })
 }
 
-/// `from` and each box above it that clips y.
+/// `from` and the boxes above it that clip its y, as far as an
+/// out-of-flow box: what is above that clips it only through its
+/// containing block (`clip_tree.rs`), which is not read here. The root
+/// and the body are not counted: their `overflow` may be the
+/// viewport's (`clip.rs` `clipping`). Fewer clips make a larger window.
 fn y_clips(arena: &Arena, used: &UsedMap, from: NodeId) -> Vec<NodeId> {
-    let above = std::iter::successors(Some(from), |node| arena.get(*node, "row_defer").parent);
-    let clips = |node: &NodeId| {
-        used.get(node)
-            .is_some_and(|used| used.layout.overflow.y != Overflow::Visible)
-    };
-    above.filter(clips).collect()
+    let parent_of = |node: NodeId| arena.get(node, "row_defer").parent;
+    let mut clips = Vec::new();
+    let mut above = Some(from);
+    while let Some(node) = above {
+        let Some(style) = used.get(&node).map(|used| &*used.layout) else {
+            return Vec::new();
+        };
+        above = parent_of(node);
+        let root_or_body = above.is_none_or(|parent| parent_of(parent).is_none());
+        if style.overflow.y != Overflow::Visible && !root_or_body {
+            clips.push(node);
+        }
+        if out_of_flow(style) {
+            break;
+        }
+    }
+    clips
 }
 
-/// Whether a block margin of `style` is negative.
+/// Whether a block margin of `style` may be negative: any that is
+/// neither `auto` nor a length in pixels of 0 or more. A percentage or
+/// a `calc()` is not resolved here.
 fn negative_margin(style: &taffy::Style) -> bool {
-    let negative =
-        |margin: taffy::LengthPercentageAuto| !margin.is_auto() && margin.into_raw().value() < 0.0;
+    let negative = |margin: taffy::LengthPercentageAuto| {
+        let raw = margin.into_raw();
+        let pixels = (raw.tag() == taffy::CompactLength::LENGTH_TAG).then(|| raw.value());
+        !margin.is_auto() && !pixels.is_some_and(|pixels| pixels >= 0.0)
+    };
     negative(style.margin.top) || negative(style.margin.bottom)
 }
 
