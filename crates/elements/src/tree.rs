@@ -93,12 +93,17 @@ impl Arena {
     }
 
     /// Every node under `root`, root first, in document order, in the
-    /// arena's walk list; give it back to `walk` when done, so the next
-    /// walk makes no list.
+    /// arena's walk list; give it back with [`Arena::put_back_walk`], so
+    /// the next walk makes no list.
     pub(crate) fn walk_under(&mut self, root: NodeId) -> Vec<NodeId> {
         let mut list = self.walk.take();
         list.extend(self.each_under(root));
         list
+    }
+
+    /// Keeps the list `walk_under` gave for the next walk.
+    pub(crate) fn put_back_walk(&mut self, list: Vec<NodeId>) {
+        self.walk.put_back(list);
     }
 
     /// The children of `node`, in order, without collecting them.

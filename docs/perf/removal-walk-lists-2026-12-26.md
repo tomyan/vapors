@@ -25,11 +25,16 @@ and [bounded-text-cache-2026-12-24.md](bounded-text-cache-2026-12-24.md).
   The edit costs 9.1M fewer and the next update 0.9M more.
 - **Hiding 750 interleaved rows with a status pill costs 1.8M fewer
   (−0.9%)**. The edit costs 3.9M fewer and the next update 2.0M more.
+- The next update's rise on those two edits is not explained. It
+  appeared in each of three runs of this change, each against a build
+  without it: 0.5M to 1.0M on type n, 0.8M to 2.4M on the pill.
 - Edits that remove nothing (clearing the search, sorting, showing the
   pill again) change by 0.8M or less in total.
-- How much the measurement moves between builds of the same code was
-  measured beforehand, on 0aef54a6 with the harness. It was up to 8.3M on
-  the edit that re-adds 3,000 rows and at most 0.2M on typing z.
+- How much the measurement moves between two builds that remove the same
+  way (one carried the change, switched off) was measured beforehand, on
+  0aef54a6 with the harness. It was up to 8.3M on
+  the edit that re-adds 3,000 rows, 2.9M on type n's drain and at most
+  0.2M on typing z. It was not measured separately for the pill.
 
 ## Method
 
@@ -56,6 +61,8 @@ The run used one machine: an Intel Core i5-10500T, Linux 6.12, Rust
 
 ## Results (instructions, millions; base → head)
 
+Totals and changes are computed from unrounded counts.
+
 | edit | edit part | update | drain | total | change |
 |---|---|---|---|---|---|
 | type z (3,000 → 0 rows) | 76.5 → 60.6 | 164.1 → 164.1 | 30.7 → 30.7 | 271.3 → 255.4 | −15.9 |
@@ -67,9 +74,9 @@ The run used one machine: an Intel Core i5-10500T, Linux 6.12, Rust
 | pill off (3,000 → 2,250) | 27.9 → 24.0 | 179.3 → 181.3 | 8.1 → 8.1 | 215.3 → 213.5 | −1.8 |
 | pill on | 51.0 → 50.8 | 351.8 → 351.8 | 0 | 402.8 → 402.6 | −0.2 |
 
-In an earlier count of the same base, Callgrind attributed the saving in typing z's edit to
-`check::nodes` (8.4M), `Vec` growth (5.6M over 15,000 calls) and
-`extend` (5.2M).
+In an earlier count of the same base, typing z's edit spent 8.4M in
+`check::nodes`, 5.6M in `Vec` growth (15,000 calls) and 5.2M in
+`extend`; head still pays part of the `extend`, into the kept lists.
 
 ## What was decided against
 
@@ -82,7 +89,8 @@ The project lead decided that this gain does not justify the helper.
 
 ## Correctness
 
-The tests in this pull request pass on main and on head. They cover:
+The keyed-removal tests (`keyed_removal_lifecycle.rs`,
+`keyed_removal_storage.rs`) pass on main and on head. They cover:
 
 - each removed row's cleanup runs once, inside the edit;
 - removed rows' effects end, and kept rows' effects still run;

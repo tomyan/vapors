@@ -210,7 +210,7 @@ impl Document {
                 kept.calcs.forget(node);
             }
         }
-        self.arena.walk.put_back(list);
+        self.arena.put_back_walk(list);
     }
 
     #[cfg(debug_assertions)]

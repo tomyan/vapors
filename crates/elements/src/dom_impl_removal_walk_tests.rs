@@ -72,11 +72,12 @@ fn a_removal_larger_than_the_kept_room_gives_back_what_it_grew() {
     // When
     doc.remove(root);
 
-    // Then
-    assert_eq!(
-        rooms(&doc),
-        [ROOM, ROOM],
-        "the walk lists keep room for {ROOM} ids at most"
+    // Then: at least the room (`shrink_to` keeps that much), well under
+    // what the walk grew
+    let rooms = rooms(&doc);
+    assert!(
+        rooms.iter().all(|room| (ROOM..2 * ROOM).contains(room)),
+        "the walk lists keep room for {rooms:?} ids, not about {ROOM}: put_back must shrink them"
     );
 }
 
@@ -86,15 +87,12 @@ fn an_ordinary_removal_after_a_large_one_walks_in_the_room_it_left() {
     let mut doc = Document::new(FontSystem::bundle_only());
     let large = wide(&mut doc, 2 * ROOM);
     doc.remove(large);
+    let left = rooms(&doc);
     let small = subtree(&mut doc);
 
     // When
     doc.remove(small);
 
     // Then: the same lists, neither grown nor shrunk
-    assert_eq!(
-        rooms(&doc),
-        [ROOM, ROOM],
-        "a removal walked in lists of its own"
-    );
+    assert_eq!(rooms(&doc), left, "a removal walked in lists of its own");
 }

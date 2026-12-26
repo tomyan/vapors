@@ -66,9 +66,9 @@ fn a_held_removal_holds_the_removed_rows_until_reclaimed() {
     // When: 3 rows go
     page.items.set(vec![2]);
 
-    // Then: 30, the freed nodes and their used styles' ids together, as
-    // measured before removals reused their walk lists; none after reclaim
-    assert_eq!(page.doc.borrow().held_count(), 30);
+    // Then: 3 rows of 5 nodes (row, cell, text, field and the row's
+    // marker), each held and its used style's id waiting for reclaim
+    assert_eq!(page.doc.borrow().held_count(), 3 * 5 * 2);
     assert!(
         !page.doc.borrow_mut().reclaim(usize::MAX),
         "reclaim drops all"
