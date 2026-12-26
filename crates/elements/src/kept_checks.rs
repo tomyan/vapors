@@ -42,6 +42,13 @@ impl Default for KeptChecks {
 }
 
 impl KeptChecks {
+    /// Whether no node waits to be checked again. Added nodes are not
+    /// looked at: an insert that adds one also marks its parent's
+    /// children (`Document::insert_before`), which `Marks::is_empty` sees.
+    pub(crate) fn none_owed(&self) -> bool {
+        !self.all && self.marked.is_empty()
+    }
+
     /// Drops what is kept for `node`, which leaves the tree. A set that
     /// holds nothing is not looked in: the sets hold refusing elements
     /// and this update's marks, so on most removals all four are empty,

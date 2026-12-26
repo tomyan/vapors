@@ -22,6 +22,14 @@ struct Entry {
     _parent: Option<Rc<Counted>>,
 }
 
+#[cfg(test)]
+impl Shared {
+    /// The shared computed and used styles kept.
+    pub(crate) fn kept_counts(&self) -> (usize, usize) {
+        (self.entries.len(), self.used.len())
+    }
+}
+
 /// The shared styles of one `Kept`, and which keys may share at all
 /// under the sheets it was made for.
 #[derive(Default)]

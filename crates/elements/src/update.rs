@@ -26,11 +26,13 @@ pub struct Viewport {
 
 /// Whether anything shown may have changed since the app last asked
 /// ([`Document::take_changed`]) and since the last update; both, for a
-/// new document.
+/// new document. And the viewport the last paint was made for, until a
+/// change is noted (`update_quiet.rs`).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Changes {
     pub(crate) since_asked: bool,
     pub(crate) since_update: bool,
+    pub(crate) shown_for: Option<Viewport>,
 }
 
 impl Default for Changes {
@@ -38,6 +40,7 @@ impl Default for Changes {
         Self {
             since_asked: true,
             since_update: true,
+            shown_for: None,
         }
     }
 }
@@ -56,11 +59,16 @@ impl Document {
     /// Only on a bug in this crate: a restyle that succeeds always keeps
     /// the styles layout reads.
     pub fn update(&mut self, viewport: Viewport) -> Result<&Painted, Vec<ElementError>> {
+        // read before the last paint is taken: it needs one
+        let quiet = self.quiet(viewport);
         let mut last = self.painted.take();
         self.counts = crate::UpdateCounts::default();
         let refused = self.take_hit_refusals();
         if !refused.is_empty() {
             return Err(refused);
+        }
+        if quiet.is_some() && quiet::takes_shortcut() {
+            return Ok(self.keep_quiet(last.expect("a quiet update holds a paint"), viewport));
         }
         // tessellations made outside this update are not its own: an
         // acquire between updates, or the shape checks of an update that
@@ -96,7 +104,11 @@ impl Document {
         self.counts.boxes_kept = self.boxes.keep(slotted, viewport.scale, &changed.rebuilt);
         (painted.from, painted.stackings) = (from, stackings);
         self.keep_runtime_shapes(&mut painted);
-        Ok(self.shown(painted))
+        self.shown(painted, viewport);
+        let painted = self.painted.as_ref().expect("shown keeps the paint");
+        #[cfg(debug_assertions)]
+        quiet::check(quiet, &self.counts, painted);
+        Ok(painted)
     }
 
     /// Shares the document's shapes with `painted`, and counts the
@@ -109,18 +121,19 @@ impl Document {
         painted.shapes = Some(std::rc::Rc::clone(&self.shapes));
     }
 
-    /// Keeps `painted` as the last update's result, and moves the hover
-    /// to what it shows.
-    fn shown(&mut self, painted: Painted) -> &Painted {
+    /// Keeps `painted`, made for `viewport`, as the last update's
+    /// result, and moves the hover to what it shows.
+    fn shown(&mut self, painted: Painted, viewport: Viewport) {
         // Cleared before the rehover: a hover it moves is a change this
         // update did not restyle, so the a11y tree refuses until the next.
         self.changes.since_update = false;
+        self.changes.shown_for = Some(viewport);
         self.settle.due = true;
         self.rehover_in(&painted);
         // the last paint is dropped, so text it alone held is unheld now;
         // the trim runs before this update returns
         self.texts.painted(painted.shown_texts());
-        self.painted.insert(painted)
+        self.painted = Some(painted);
     }
 
     /// Notes a change to anything shown, for [`Document::take_changed`]
@@ -195,6 +208,9 @@ impl Document {
 }
 
 pub(crate) use crate::viewport_signals::environment_of as environment;
+
+#[path = "update_quiet.rs"]
+mod quiet;
 
 #[cfg(test)]
 #[path = "update_text_trim_tests.rs"]

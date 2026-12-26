@@ -35,6 +35,11 @@ pub(crate) struct Dirty {
 }
 
 impl Dirty {
+    /// Whether nothing is to be restyled.
+    pub(crate) fn is_empty(&self) -> bool {
+        !self.all && self.roots.is_empty() && self.elements.is_empty()
+    }
+
     /// Everything: a sheet was added.
     pub(crate) fn everything(&mut self) {
         self.all = true;

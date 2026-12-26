@@ -55,6 +55,12 @@ pub(crate) struct SharedUsed {
 }
 
 impl SharedUsed {
+    /// The used styles kept, for tests.
+    #[cfg(test)]
+    pub(crate) fn len(&self) -> usize {
+        self.entries.len()
+    }
+
     /// The used style kept for `key`, if any.
     pub(crate) fn take(&self, key: &UsedKey) -> Option<Rc<Used>> {
         self.entries.get(key).map(|entry| Rc::clone(&entry.used))
