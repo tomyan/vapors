@@ -13,7 +13,12 @@ impl Document {
     /// The children of `node` as HTML: tags, sorted attributes and text,
     /// with no escaping (it is for assertions, not browsers).
     #[must_use]
+    ///
+    /// # Panics
+    /// When the walk reaches the root of a node-free instance (E712
+    /// proof mode): its descendants have no node to write.
     pub fn inner_html(&self, node: NodeId) -> String {
+        self.refuse_node_free("inner_html", node);
         let mut out = String::new();
         for child in self.arena.children(node) {
             self.write_html(&mut out, child);
@@ -30,6 +35,7 @@ impl Document {
                     let _ = write!(out, " {name}=\"{value}\"");
                 }
                 out.push('>');
+                self.refuse_node_free("inner_html", node);
                 for child in self.arena.children(node) {
                     self.write_html(out, child);
                 }

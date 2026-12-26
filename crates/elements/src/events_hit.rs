@@ -15,7 +15,7 @@ impl Document {
         let Some(painted) = self.painted.as_ref() else {
             return crate::Cursor::Default;
         };
-        self.hit(point)
+        self.hit_for("cursor", point)
             .map_or(crate::Cursor::Default, |node| self.cursor_of(painted, node))
     }
 
@@ -25,9 +25,25 @@ impl Document {
     /// with a watched scene, the scene anchor the scene answers
     /// (`Dom::watch_hits`), or the surface where it answers none.
     #[must_use]
+    ///
+    /// # Panics
+    /// Over a descendant of a node-free instance (E712 proof mode): it
+    /// has no node, and its root would answer in its place.
     pub fn hit(&self, point: Point) -> Option<NodeId> {
+        self.hit_for("hit", point)
+    }
+
+    /// [`Document::hit`], a refusal naming `query`.
+    fn hit_for(&self, query: &str, point: Point) -> Option<NodeId> {
         let painted = self.painted.as_ref()?;
         let element = painted.hit(point).filter(|node| self.contains(*node))?;
+        if self.is_node_free(element) && painted.on_template_member(element, point) {
+            panic!(
+                "Document::{query} reached {element:?}, the root of a node-free instance (E712 proof mode), \
+                 at {point:?}, over one of its descendants: they have no node, so the answer would name the \
+                 root in the descendant's place; run without the proof mode"
+            );
+        }
         Some(self.scene_hit(painted, element, point).unwrap_or(element))
     }
 

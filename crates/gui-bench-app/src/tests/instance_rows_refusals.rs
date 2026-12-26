@@ -122,3 +122,16 @@ fn a_hit_on_a_node_free_rows_own_box_names_the_root() {
     // Then
     assert_eq!(hit, Some(row));
 }
+
+#[test]
+#[should_panic(expected = "Document::mount_instance made")]
+fn a_node_free_row_mounted_while_the_accessibility_mirror_is_attached_refuses() {
+    // Given: every row searched away, then the mirror attached
+    let mounted = node_free();
+    mounted.search.set("z".into());
+    refresh(&mounted);
+    let _taker = mounted.document.borrow_mut().ax_mirror_attach("a test");
+
+    // When: clearing the search mounts the rows again
+    mounted.search.set(String::new());
+}

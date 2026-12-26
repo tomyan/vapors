@@ -171,6 +171,13 @@ impl Document {
             .collect()
     }
 
+    /// The first node-free root in document order, walked from the arena
+    /// links (the refusals' search, E716 review P2).
+    pub(crate) fn first_node_free_root(&self) -> Option<NodeId> {
+        let elements = crate::check::elements(&self.arena, self.body());
+        elements.into_iter().find(|&node| self.is_node_free(node))
+    }
+
     /// Whether `node` is the root of a node-free instance.
     pub(crate) fn is_node_free(&self, node: NodeId) -> bool {
         let element = self.arena.get(node, "is_node_free").element();
@@ -197,6 +204,12 @@ impl Document {
             // a node-free root stands as a region, its members the
             // template's boxes (layout/boxes_instance.rs)
             let root = self.template_element(template.root(), &record, false);
+            assert!(
+                self.ax.owner.none().is_ok(),
+                "Document::mount_instance made {root:?}, the root of a node-free instance (E712 proof mode), \
+                 while an accessibility mirror is attached: the mirror would pass over its descendants, which \
+                 have no node; detach it or run without the proof mode"
+            );
             self.__hint_region_root(root);
             self.attach(
                 root,
