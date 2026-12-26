@@ -71,8 +71,9 @@ fn a_template_with_two_root_elements_is_refused() {
 }
 
 #[test]
-fn a_root_that_is_text_is_refused() {
-    assert_eq!(refused("{a}"), "one root element", "{FIX}");
+fn a_root_that_is_a_component_is_refused() {
+    // (top-level text does not parse, so a component is the other root)
+    assert_eq!(refused("<Card />"), "one root element", "{FIX}");
 }
 
 #[test]
