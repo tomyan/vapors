@@ -220,6 +220,38 @@ impl Sheets {
     }
 
     /// The computed style of `node`, whose parent's is `parent`.
+    /// [`Self::compute_element`] for any element the cascade can read:
+    /// a node-free instance's template element (`instance_view.rs`).
+    pub(crate) fn compute_view<E: vapors_css::selector::Element>(
+        &self,
+        element: &E,
+        parent: Option<&ComputedStyle>,
+        env: &Environment,
+    ) -> Result<ComputedStyle, ElementError> {
+        self.cascade
+            .compute(element, parent, env)
+            .map_err(|error| ElementError::Css {
+                sheet: self.names.join(" or "),
+                error,
+            })
+    }
+
+    /// The compiled computation of a key's element, for any element the
+    /// cascade can read (`instance_view.rs`).
+    pub(crate) fn compute_compiled_view<E: vapors_css::selector::Element>(
+        &self,
+        element: &E,
+        parent: Option<&ComputedStyle>,
+        (env, compiled): (&Environment, &vapors_css::cascade::CompiledRules),
+    ) -> Result<ComputedStyle, ElementError> {
+        self.cascade
+            .compute_compiled(element, parent, env, compiled)
+            .map_err(|error| ElementError::Css {
+                sheet: self.names.join(" or "),
+                error,
+            })
+    }
+
     pub(crate) fn compute_element(
         &self,
         arena: &Arena,

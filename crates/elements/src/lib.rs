@@ -93,6 +93,8 @@ mod images;
 mod img_checks;
 mod inline_check;
 mod instance;
+mod instance_restyle;
+mod instance_view;
 mod kept_batches;
 #[cfg(debug_assertions)]
 mod kept_batches_check;

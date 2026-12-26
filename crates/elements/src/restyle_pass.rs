@@ -202,6 +202,9 @@ impl Document {
             self.boxes.marks.mark(node);
         }
         self.keep_used(node, viewport, path);
+        if self.is_node_free(node) {
+            self.restyle_instance(node, viewport)?;
+        }
         Ok(changed)
     }
 }

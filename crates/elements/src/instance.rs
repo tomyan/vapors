@@ -7,8 +7,12 @@
 //! `Document::set_instances(false)` makes every later mount build node
 //! by node, so the two can be compared.
 
+use std::rc::Rc;
 use vapors_dom::instance::{Create, Record, Template, TemplateElement, TemplateKind};
+
 use vapors_dom::{Dom, NodeId};
+
+use crate::style::{Counted, Used};
 
 use crate::document::Document;
 
@@ -19,6 +23,41 @@ pub(crate) struct Instance {
     pub(crate) record: Record,
     /// Whether its descendants have no node (the E712 proof mode).
     pub(crate) node_free: bool,
+    /// Its template elements' styles, when node-free
+    /// (`instance_restyle.rs`).
+    pub(crate) styles: InstanceStyles,
+}
+
+/// A node-free instance's template elements' computed and used styles,
+/// by template index; `None` for a text node.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct InstanceStyles {
+    computed: Vec<Option<Rc<Counted>>>,
+    used: Vec<Option<Rc<Used>>>,
+}
+
+impl InstanceStyles {
+    pub(crate) fn sized(nodes: usize) -> Self {
+        Self {
+            computed: vec![None; nodes],
+            used: vec![None; nodes],
+        }
+    }
+
+    pub(crate) fn set(&mut self, index: usize, computed: Rc<Counted>, used: Rc<Used>) {
+        self.computed[index] = Some(computed);
+        self.used[index] = Some(used);
+    }
+
+    /// The styles of the template element at `index`, a parent.
+    pub(crate) fn parent(&self, index: usize) -> (Option<Rc<Counted>>, Option<Rc<Used>>) {
+        (self.computed[index].clone(), self.used[index].clone())
+    }
+
+    /// The used style of the template element at `index`.
+    pub(crate) fn used(&self, index: usize) -> Option<&Rc<Used>> {
+        self.used.get(index)?.as_ref()
+    }
 }
 
 /// Whether mounts take instances, and the node list they share.
@@ -76,6 +115,39 @@ impl Document {
     #[must_use]
     pub fn live_nodes(&self) -> usize {
         self.arena.live()
+    }
+
+    /// The used style of template element `index` of the node-free
+    /// instance rooted at `root`, as `Debug` shows it; `None` before it
+    /// is styled or for a text node (the proof's tests).
+    #[cfg(feature = "e712-node-free")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn instance_used_debug(&self, root: NodeId, index: usize) -> Option<String> {
+        let element = self.arena.get(root, "instance_used_debug").element()?;
+        let used = element.instance.as_ref()?.styles.used(index)?;
+        Some(format!("{used:?}"))
+    }
+
+    /// The used style of `node` as `Debug` shows it (the proof's tests).
+    #[cfg(feature = "e712-node-free")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn used_debug(&self, node: NodeId) -> Option<String> {
+        let used = self.kept.as_ref()?.used.get(&node)?;
+        Some(format!("{used:?}"))
+    }
+
+    /// The node-free roots in document order (the proof's tests).
+    #[cfg(feature = "e712-node-free")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn node_free_root_ids(&self) -> Vec<NodeId> {
+        let elements = crate::check::elements(&self.arena, self.body());
+        elements
+            .into_iter()
+            .filter(|&node| self.is_node_free(node))
+            .collect()
     }
 
     /// Whether `node` is the root of a node-free instance.

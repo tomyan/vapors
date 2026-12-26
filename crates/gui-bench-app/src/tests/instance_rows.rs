@@ -164,3 +164,61 @@ fn in_the_proof_mode_a_walk_reaching_a_node_free_row_refuses() {
     // When: a query that would list them
     let _ = mounted.document.borrow().elements();
 }
+
+/// The control row's nodes in creation order (elements before their
+/// children, each text part a node): the template's numbering.
+#[cfg(feature = "e712-node-free")]
+fn creation_order(doc: &Document, root: NodeId) -> Vec<NodeId> {
+    let mut out = Vec::new();
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
+        out.push(node);
+        stack.extend(doc.children(node).into_iter().rev());
+    }
+    out
+}
+
+#[cfg(feature = "e712-node-free")]
+fn assert_styles_match(node_free: &Mounted, control: &Mounted, step: &str) {
+    let (free, plain) = (node_free.document.borrow(), control.document.borrow());
+    let roots = free.node_free_root_ids();
+    let rows = by_class(&plain, "order-row");
+    assert_eq!(
+        roots.len(),
+        rows.len(),
+        "{step}: the rows shown differ\n{FIX}"
+    );
+    for (row, (&root, &control_row)) in roots.iter().zip(&rows).enumerate() {
+        for (index, &node) in creation_order(&plain, control_row)
+            .iter()
+            .enumerate()
+            .skip(1)
+        {
+            let expected = plain.tag(node).and_then(|_| plain.used_debug(node));
+            let found = free.instance_used_debug(root, index);
+            assert_eq!(
+                found, expected,
+                "{step}: row {row}, template node {index}\n{FIX}"
+            );
+        }
+    }
+}
+
+#[cfg(feature = "e712-node-free")]
+#[test]
+fn a_node_free_rows_template_elements_take_the_used_styles_their_nodes_take() {
+    // Given
+    let (node_free, control) = (crate::app::mount_node_free(ROWS), mount_with(ROWS, true));
+    refresh(&node_free);
+    refresh(&control);
+
+    // Then: mounted, and after each search step
+    assert_styles_match(&node_free, &control, "mounted");
+    for (step, text) in [("type n", "n"), ("clear", "")] {
+        node_free.search.set(text.into());
+        control.search.set(text.into());
+        refresh(&node_free);
+        refresh(&control);
+        assert_styles_match(&node_free, &control, step);
+    }
+}

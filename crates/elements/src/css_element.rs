@@ -105,6 +105,9 @@ impl CssElement for ElementRef<'_> {
     /// No element children and no text with characters in it: the empty
     /// text nodes `{if}` and `{for}` use as anchors do not count.
     fn is_empty(&self) -> bool {
+        if let Some(instance) = self.data().instance.as_ref().filter(|i| i.node_free) {
+            return crate::instance_view::template_empty(instance.template, &instance.record);
+        }
         self.arena.children(self.id).iter().all(|child| {
             matches!(&self.arena.get(*child, "css").kind, Kind::Text(text) if text.is_empty())
         })
