@@ -267,3 +267,7 @@ pub(crate) mod view;
 #[cfg(all(test, feature = "e712-node-free"))]
 #[path = "instance_style_tests.rs"]
 mod style_tests;
+
+#[cfg(all(test, feature = "e712-node-free"))]
+#[path = "instance_focus_tests.rs"]
+mod focus_tests;

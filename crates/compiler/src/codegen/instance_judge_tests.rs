@@ -185,3 +185,21 @@ fn a_template_of_more_than_64_toggles_in_all_is_refused() {
     // Then
     assert_eq!(refused(&template), "more than 64 toggles", "{FIX}");
 }
+
+#[test]
+fn a_template_of_exactly_64_toggles_in_all_is_admitted() {
+    // Given: 8 elements of 8 toggles each, the record's 64 bits in all
+    let toggles: Vec<String> = (0..8).map(|t| format!("class:t{t}={{on}}")).collect();
+    let cell = format!("<span {}>x</span>", toggles.join(" "));
+    let template = format!("<div>{}</div>", cell.repeat(8));
+
+    // When
+    let judged = judged(&template);
+
+    // Then
+    assert!(
+        judged.is_ok(),
+        "{template:?} was refused: {:?}\n{FIX}",
+        judged.err()
+    );
+}

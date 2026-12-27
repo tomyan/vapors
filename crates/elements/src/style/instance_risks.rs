@@ -10,12 +10,15 @@ use vapors_css::selector::{Compound, Element, PseudoClass, Selector, matches, st
 use vapors_css::tree::States;
 
 /// The states a template element would take from the pointer, which it
-/// never does. Focus states are not among them: no template element can
-/// take focus (the instance judge refuses interactive tags and every
-/// attribute but `class` and `style`, `tabindex` with them), nor hold a
-/// focused descendant, all of its descendants being template elements;
-/// the other states are a form control's, and no template tag is one.
-const TAKEN: [States; 2] = [States::HOVER, States::ACTIVE];
+/// never does; the other states are a form control's, and no template
+/// tag the instance judge admits is one.
+const POINTER: [States; 2] = [States::HOVER, States::ACTIVE];
+
+/// The states focus gives: probed only where a template element can take
+/// focus (`focus.rs` `focus_candidate_of`), which the instance judge
+/// admits none to (it refuses interactive tags and every attribute but
+/// `class` and `style`); a hand-built template may hold one.
+const FOCUS: [States; 3] = [States::FOCUS, States::FOCUS_VISIBLE, States::FOCUS_WITHIN];
 
 /// Every rule added so far that reads a taken state or holds `:has()`.
 #[derive(Clone, Debug, Default)]
@@ -28,8 +31,8 @@ struct Risk {
     /// The rule's selector as written, for the refusal.
     named: String,
     selector: Selector,
-    /// The taken states it tests, each alone.
-    taken: Vec<States>,
+    /// Every state it tests.
+    tested: States,
     /// The selectors of every `:has()` in it.
     relatives: Vec<Selector>,
 }
@@ -39,14 +42,14 @@ impl InstanceRisks {
     pub(crate) fn with(mut self, sheet: &Stylesheet) -> Self {
         self.risks.extend(sheet.rules.iter().filter_map(|rule| {
             let tested = state_flags(&rule.selector);
-            let taken: Vec<States> = TAKEN.into_iter().filter(|s| tested.contains(*s)).collect();
+            let reads = POINTER.iter().chain(&FOCUS).any(|s| tested.contains(*s));
             let relatives = relatives_of(&rule.selector);
-            (!taken.is_empty() || !relatives.is_empty()).then(|| Risk {
+            (reads || !relatives.is_empty()).then(|| Risk {
                 named: vapors_css::serialize::component_values(&rule.prelude)
                     .trim()
                     .to_owned(),
                 selector: rule.selector.clone(),
-                taken,
+                tested,
                 relatives,
             })
         }));
@@ -55,27 +58,38 @@ impl InstanceRisks {
 
     /// Why `element` cannot be answered without a node, if a rule says
     /// so: `in_state` is the element with its template elements taking
-    /// the states given.
-    pub(crate) fn refusal<E: Element>(&self, in_state: impl Fn(States) -> E) -> Option<String> {
-        self.risks.iter().find_map(|risk| risk.refusal(&in_state))
+    /// the states given; `focusable`, whether one of them can take focus.
+    pub(crate) fn refusal<E: Element>(
+        &self,
+        in_state: impl Fn(States) -> E,
+        focusable: bool,
+    ) -> Option<String> {
+        let taken: Vec<States> = match focusable {
+            true => POINTER.iter().chain(&FOCUS).copied().collect(),
+            false => POINTER.to_vec(),
+        };
+        self.risks
+            .iter()
+            .find_map(|risk| risk.refusal(&in_state, &taken))
     }
 }
 
 impl Risk {
-    fn refusal<E: Element>(&self, in_state: &impl Fn(States) -> E) -> Option<String> {
-        let states = subsets(&self.taken);
+    fn refusal<E: Element>(
+        &self,
+        in_state: &impl Fn(States) -> E,
+        taken: &[States],
+    ) -> Option<String> {
+        let states = subsets(&tested_of(taken, self.tested));
         let outcomes: Vec<bool> = states
             .iter()
             .map(|s| matches(&self.selector, &in_state(*s)))
             .collect();
         if outcomes.iter().any(|o| *o != outcomes[0]) {
-            return Some(self.refused("its match turns on the element's hover or active state"));
+            return Some(self.refused("its match turns on a state the element would take (hover, active, or focus where it can take focus)"));
         }
         let found = self.relatives.iter().any(|relative| {
-            let taken = TAKEN
-                .into_iter()
-                .filter(|s| state_flags(relative).contains(*s));
-            subsets(&taken.collect::<Vec<_>>())
+            subsets(&tested_of(taken, state_flags(relative)))
                 .iter()
                 .any(|s| matches(relative, &in_state(*s)))
         });
@@ -88,6 +102,15 @@ impl Risk {
             self.named
         )
     }
+}
+
+/// The states of `taken` that `tested` holds.
+fn tested_of(taken: &[States], tested: States) -> Vec<States> {
+    taken
+        .iter()
+        .copied()
+        .filter(|s| tested.contains(*s))
+        .collect()
 }
 
 /// Every union of `taken`'s states, none included.

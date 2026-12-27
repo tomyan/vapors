@@ -13,10 +13,10 @@ use crate::document::Document;
 use crate::error::ElementError;
 use crate::update::Viewport;
 
-const SCOPE: &str = "vapors-elements/tests/instance_style.wisp";
-const FIX: &str = "see crates/elements/src/instance_restyle.rs (the refusals of state and :has() rules) and restyle_pass.rs (the root marked when a member's style changes); reproduce: cargo nextest run -p vapors-elements --features e712-node-free instance_style";
+pub(super) const SCOPE: &str = "vapors-elements/tests/instance_style.wisp";
+pub(super) const FIX: &str = "see crates/elements/src/instance_restyle.rs (the refusals of state and :has() rules) and restyle_pass.rs (the root marked when a member's style changes); reproduce: cargo nextest run -p vapors-elements --features e712-node-free instance_style";
 
-static ROW: StyleKey = StyleKey {
+pub(super) static ROW: StyleKey = StyleKey {
     site: "crates/elements/tests/instance_style.wisp:1",
     scope: Some(SCOPE),
     tag: "div",
@@ -40,7 +40,10 @@ static CELL: StyleKey = StyleKey {
     winners: vapors_dom::Winners::Unanalysed,
 };
 
-const fn element(key: &'static StyleKey, toggles: &'static [(&'static str, u16)]) -> TemplateKind {
+pub(super) const fn element(
+    key: &'static StyleKey,
+    toggles: &'static [(&'static str, u16)],
+) -> TemplateKind {
     TemplateKind::Element(TemplateElement {
         key,
         create: Create::Keyed,
@@ -69,7 +72,7 @@ static TEMPLATE: Template = Template {
 const BASE: &str = ".row { position: relative; height: 20px; } \
     .cell { position: absolute; top: 0; left: 0; width: 10px; height: 10px; background-color: rgb(1 2 3); }";
 
-fn viewport() -> Viewport {
+pub(super) fn viewport() -> Viewport {
     Viewport {
         width: 200.0,
         height: 100.0,
@@ -84,6 +87,16 @@ fn record(sel: bool) -> Record {
 /// A document of `rows` rows under `css` (after the base rules), node
 /// free or node by node, not yet updated; its rows' roots.
 fn page(css: &str, node_free: bool, rows: usize) -> (Document, Vec<NodeId>) {
+    page_of(&TEMPLATE, css, node_free, rows)
+}
+
+/// [`page`] of `template`'s rows.
+pub(super) fn page_of(
+    template: &'static Template,
+    css: &str,
+    node_free: bool,
+    rows: usize,
+) -> (Document, Vec<NodeId>) {
     let mut doc = Document::new(FontSystem::bundle_only());
     doc.set_node_free_proof(node_free);
     let text: &'static str = Box::leak(format!("{BASE} {css}").into_boxed_str());
@@ -91,7 +104,7 @@ fn page(css: &str, node_free: bool, rows: usize) -> (Document, Vec<NodeId>) {
     let body = doc.body();
     let roots = (0..rows)
         .map(|_| {
-            let root = doc.mount_instance(&TEMPLATE, record(false));
+            let root = doc.mount_instance(template, record(false));
             doc.append(body, root);
             root
         })
@@ -101,7 +114,12 @@ fn page(css: &str, node_free: bool, rows: usize) -> (Document, Vec<NodeId>) {
 
 /// The refusal an update of `css`'s node-free page gives.
 fn refusal(css: &str) -> String {
-    let (mut doc, _) = page(css, true, 2);
+    refusal_of(&TEMPLATE, css)
+}
+
+/// [`refusal`] for `template`'s rows.
+pub(super) fn refusal_of(template: &'static Template, css: &str) -> String {
+    let (mut doc, _) = page_of(template, css, true, 2);
     let Err(errors) = doc.update(viewport()) else {
         panic!("{css:?}: the node-free page updated\n{FIX}");
     };

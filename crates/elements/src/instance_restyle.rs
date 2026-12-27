@@ -85,6 +85,7 @@ impl Document {
         let kept = self.kept.as_ref().expect("restyle sets it");
         let root_parent: Parent = (kept.styles.rc(root).cloned(), kept.used.get(&root).cloned());
         let mut styles = InstanceStyles::sized(instance.template.nodes.len());
+        let focusable = holds_focusable(instance.template, &elements);
         for (index, node) in instance.template.nodes.iter().enumerate().skip(1) {
             let TemplateKind::Element(element) = &node.kind else {
                 continue;
@@ -106,7 +107,7 @@ impl Document {
                 states: vapors_css::tree::States::NONE,
             };
             let in_state = |states| StyleView::Template(TemplateRef { states, ..view });
-            if let Some(why) = self.sheets.instance_risks.refusal(in_state) {
+            if let Some(why) = self.sheets.instance_risks.refusal(in_state, focusable) {
                 return Err(ElementError::Refused(why));
             }
             let found = self.view_style(view, &plan, parent.0.as_ref(), viewport)?;
@@ -255,4 +256,24 @@ impl Document {
             .insert(key, Rc::clone(&derived), pinned.0, pinned.1);
         Ok(derived)
     }
+}
+
+/// Whether a template element of `template` below its root, with the
+/// attributes `elements` gives it, can take focus (`focus.rs`
+/// `focus_candidate_of`); the root is a node, and takes its own.
+fn holds_focusable(
+    template: &vapors_dom::instance::Template,
+    elements: &[Option<crate::dom_keyed::instance::view::ViewElement>],
+) -> bool {
+    template
+        .nodes
+        .iter()
+        .zip(elements)
+        .skip(1)
+        .any(|(node, element)| match (&node.kind, element) {
+            (TemplateKind::Element(made), Some(element)) => {
+                crate::focus::focus_candidate_of(made.key.tag, |name| element.attributes.get(name))
+            }
+            _ => false,
+        })
 }
