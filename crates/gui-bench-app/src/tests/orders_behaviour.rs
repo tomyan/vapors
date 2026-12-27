@@ -153,3 +153,24 @@ fn the_tables_order_numbers_are_unique() {
     numbers.dedup();
     assert_eq!(numbers.len(), 300);
 }
+
+#[test]
+fn search_work_typing_z_shows_no_orders_and_clear_restores_all() {
+    use crate::microbench::Scenario;
+    // Given: no customer matches z, as search_work.rs's pins assume
+    let count = super::work_counts::MANY;
+    let matches = (0..count).filter(|i| order(*i).customer.to_lowercase().contains('z'));
+    assert_eq!(
+        matches.clone().count(),
+        0,
+        "a customer matches z, which the search scenarios assume none does; fix: give them a \
+         letter no customer contains and repin search_work.rs \
+         (cargo nextest run -p vapors-gui-bench-app search_work)"
+    );
+    // When
+    let (_, typed) = Scenario::SearchType.prepare(count).act_kept();
+    let (_, cleared) = Scenario::SearchClear.prepare(count).act_kept();
+    // Then
+    assert_eq!(numbers(&typed), want(matches));
+    assert_eq!(numbers(&cleared), want(0..count));
+}
