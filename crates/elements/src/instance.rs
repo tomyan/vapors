@@ -272,7 +272,7 @@ impl Document {
 #[path = "instance_probe.rs"]
 mod probe;
 #[cfg(feature = "e712-diag")]
-pub(crate) use probe::PROGRAM_RUNS;
+pub(crate) use probe::{ELEMENTS_SHARED, ELEMENTS_STYLED, PROGRAM_RUNS};
 
 #[path = "instance_materialise.rs"]
 mod materialise;
@@ -280,6 +280,10 @@ mod materialise;
 pub(crate) mod queries;
 #[path = "instance_restyle.rs"]
 pub(crate) mod restyle;
+#[path = "instance_restyle_share.rs"]
+mod restyle_share;
+#[path = "instance_row.rs"]
+pub(crate) mod row;
 #[path = "instance_view.rs"]
 pub(crate) mod view;
 

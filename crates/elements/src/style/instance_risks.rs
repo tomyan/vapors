@@ -128,6 +128,25 @@ impl InstanceRisks {
         (!named.is_empty()).then(|| refused(&named))
     }
 
+    /// Whether no risk can reach an element of `key` that could take the
+    /// states an `interactive` instance's elements take, whatever the
+    /// element holds: each risk whose selector could find one tests none
+    /// of those states and holds no `:has()`.
+    pub(crate) fn never_reach(&self, key: &'static StyleKey, interactive: bool) -> bool {
+        let taken = if interactive {
+            Taken::Every
+        } else {
+            Taken::Pointer
+        };
+        let mut by_key = self.by_key.borrow_mut();
+        let address = std::ptr::from_ref(key) as usize;
+        let candidates = by_key.entry(address).or_insert_with(|| self.meeting(key));
+        let risks = candidates.iter().map(|&at| &self.risks[at]);
+        risks
+            .into_iter()
+            .all(|risk| risk.relatives.is_empty() && !taken.tested_by(risk.tested))
+    }
+
     /// The indices of the risks whose selectors could find an element of
     /// `key`.
     fn meeting(&self, key: &StyleKey) -> Vec<usize> {

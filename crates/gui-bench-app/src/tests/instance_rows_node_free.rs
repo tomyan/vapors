@@ -26,7 +26,7 @@ pub(super) fn creation_order(doc: &Document, root: NodeId) -> Vec<NodeId> {
     out
 }
 
-fn assert_styles_match(node_free: &Mounted, control: &Mounted, step: &str) {
+pub(super) fn assert_styles_match(node_free: &Mounted, control: &Mounted, step: &str) {
     let (free, plain) = (node_free.document.borrow(), control.document.borrow());
     let roots = free.node_free_root_ids();
     let rows = by_class(&plain, "order-row");
