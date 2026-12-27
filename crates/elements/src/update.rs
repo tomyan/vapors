@@ -75,15 +75,16 @@ impl Document {
         viewport: Viewport,
         quiet: Option<u64>,
     ) -> Result<&Painted, Vec<ElementError>> {
-        let mut last = self.painted.take();
         self.counts = crate::UpdateCounts::default();
         let refused = self.take_hit_refusals();
         if !refused.is_empty() {
+            self.painted = None;
             return Err(refused);
         }
         if quiet.is_some() && quiet::takes_shortcut() {
-            return Ok(self.keep_quiet(last.expect("a quiet update holds a paint"), viewport));
+            return Ok(self.keep_quiet(viewport));
         }
+        let mut last = self.painted.take();
         // the kept regions, unshared, change in place (E600-S6c); after
         // the shortcut's return, which keeps the last paint sharing them
         if let Some(last) = last.as_mut() {
@@ -144,22 +145,31 @@ impl Document {
     /// Shares the document's shapes with `painted`, and counts the
     /// paths tessellated this update.
     fn keep_runtime_shapes(&mut self, painted: &mut Painted) {
-        let mut shapes = self.shapes.borrow_mut();
-        self.counts.shapes_tessellated = shapes.cache.take_tessellated();
-        (self.counts.shapes_live, self.counts.shape_slots) = shapes.cache.counts();
-        drop(shapes);
+        self.count_shapes();
         painted.shapes = Some(std::rc::Rc::clone(&self.shapes));
         self.row_defer.share(&mut painted.rows);
     }
 
-    /// Keeps `painted`, made for `viewport`, as the last update's
-    /// result, and moves the hover to what it shows.
-    fn shown(&mut self, painted: Painted, viewport: Viewport) {
+    /// Counts the paths tessellated this update and the shapes live.
+    pub(crate) fn count_shapes(&mut self) {
+        let mut shapes = self.shapes.borrow_mut();
+        self.counts.shapes_tessellated = shapes.cache.take_tessellated();
+        (self.counts.shapes_live, self.counts.shape_slots) = shapes.cache.counts();
+    }
+
+    /// Notes that an update for `viewport` has its paint.
+    pub(crate) fn note_shown(&mut self, viewport: Viewport) {
         // Cleared before the rehover: a hover it moves is a change this
         // update did not restyle, so the a11y tree refuses until the next.
         self.changes.since_update = false;
         self.changes.shown_for = Some(viewport);
         self.settle.due = true;
+    }
+
+    /// Keeps `painted`, made for `viewport`, as the last update's
+    /// result, and moves the hover to what it shows.
+    fn shown(&mut self, painted: Painted, viewport: Viewport) {
+        self.note_shown(viewport);
         // while an update's passes run the hover stands: it moves once,
         // after the last (`layout/row_defer_passes.rs`)
         if !self.row_defer.holds_hover() {

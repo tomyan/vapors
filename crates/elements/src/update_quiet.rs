@@ -72,28 +72,40 @@ impl Document {
     /// text cache's update and trim, the shared styles' sweep and the
     /// counts' gauges as the full update leaves them; `layout_calls`
     /// stays 0, as nothing is asked.
-    pub(super) fn keep_quiet(&mut self, mut kept: Painted, viewport: Viewport) -> &Painted {
+    pub(super) fn keep_quiet(&mut self, viewport: Viewport) -> &Painted {
         // tessellations made outside this update are not its own
         self.shapes.borrow_mut().cache.take_tessellated();
-        self.texts.begin(kept.shown_texts());
+        // in place: the paint is some kilobytes, and a move of it out
+        // and back was a tenth of this update
+        let kept = self.painted.as_mut().expect("a quiet update holds a paint");
+        let shown_texts = kept.shown_texts();
+        self.texts.begin(shown_texts);
         kept.hits_changed = HitsChanged::Known(Vec::new());
         kept.frames_worked = 0;
         debug_assert!(
             !matches!(kept.regions, crate::painted::members::SharedRegions::Taken),
             "the shortcut keeps a paint whose regions were released: it returns before `release_regions` \
-             (update.rs update); reproduce: cargo nextest run -p vapors-elements layout::region::quiet_tests"
+             (update.rs update); reproduce: cargo nextest run -p vapors-elements layout::region"
         );
         // no member is drawn, as where the full update keeps the paint
         // (`kept_paint.rs` `keep`)
         kept.members_drawn = 0;
+        self.counts.lanes_framed = kept.from.lanes_framed();
         self.boxes.reset_region_counts();
         self.sweep_shared_styles();
-        self.counts.lanes_framed = kept.from.lanes_framed();
         #[cfg(test)]
         self.boxes.last_laid_out.clear();
-        self.keep_runtime_shapes(&mut kept);
-        self.shown(kept, viewport);
-        self.painted.as_ref().expect("shown keeps the paint")
+        // the kept paint shares the document's shapes and rows already
+        self.count_shapes();
+        self.note_shown(viewport);
+        // while an update's passes run the hover stands
+        if !self.row_defer.holds_hover() {
+            self.rehover_kept();
+        }
+        // text only a dropped paint held is unheld by now; the trim runs
+        // before this update returns
+        self.texts.painted(shown_texts);
+        self.painted.as_ref().expect("the shortcut keeps the paint")
     }
 
     /// Sweeps the shared styles a reclaim released, as the full update's

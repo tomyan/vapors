@@ -7,6 +7,9 @@ use vapors_dom::NodeId;
 use super::Point;
 use crate::document::Document;
 
+/// What a hit test found under the resting pointer: an element or none.
+struct Tested(Option<NodeId>);
+
 impl Document {
     /// The cursor over `point` in the last painted update: the hit
     /// element's, or the default arrow over nothing or before the first.
@@ -41,23 +44,48 @@ impl Document {
         // a watched scene's hits moved under the pointer (`hits_moved`);
         // taken first, so a flag set while the pointer was away is spent
         let moved = self.scene_hits.moved.take();
-        let Some(point) = self.pointer.position else {
-            return;
+        if let Some(tested) = self.hover_under(painted, moved) {
+            self.move_hover(tested);
+        }
+    }
+
+    /// [`Self::rehover_in`] the last paint, where it is kept.
+    pub(crate) fn rehover_kept(&mut self) {
+        let moved = self.scene_hits.moved.take();
+        let tested = match self.painted.as_ref() {
+            Some(painted) => self.hover_under(painted, moved),
+            None => None,
         };
+        if let Some(tested) = tested {
+            self.move_hover(tested);
+        }
+    }
+
+    /// What `painted` puts under the resting pointer, where the hover
+    /// is tested: `None` where it stands untested.
+    fn hover_under(
+        &self,
+        painted: &crate::painted::Painted,
+        moved: bool,
+    ) -> Option<Tested> {
+        let point = self.pointer.position?;
         if self.mouse_captured() {
-            return;
+            return None;
         }
-        if !moved
-            && !painted
-                .hits_changed
-                .may_move_hover(point, self.pointer.hovered)
-        {
-            return;
+        let may_move = painted
+            .hits_changed
+            .may_move_hover(point, self.pointer.hovered);
+        if !moved && !may_move {
+            return None;
         }
-        self.counts.hovers_tested += 1;
         let element = painted.hit(point).filter(|node| self.contains(*node));
-        let target =
-            element.map(|element| self.scene_hit(painted, element, point).unwrap_or(element));
+        let under = |element| self.scene_hit(painted, element, point).unwrap_or(element);
+        Some(Tested(element.map(under)))
+    }
+
+    /// Counts a tested hover and moves it to what was found.
+    fn move_hover(&mut self, Tested(target): Tested) {
+        self.counts.hovers_tested += 1;
         if target != self.pointer.hovered {
             self.set_flag_chain(States::HOVER, target);
             self.pointer.hovered = target;

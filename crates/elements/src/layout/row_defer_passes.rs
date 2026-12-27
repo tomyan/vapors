@@ -108,14 +108,13 @@ impl Document {
     /// than one pass the hit is tested whatever the last paint says
     /// changed: it says what its own pass changed, not the update.
     fn rehover_after(&mut self, passes: usize) {
-        let Some(painted) = self.painted.take() else {
+        if self.painted.is_none() {
             return;
-        };
+        }
         if passes > 1 {
             self.scene_hits.moved.set(true);
         }
-        self.rehover_in(&painted);
-        self.painted = Some(painted);
+        self.rehover_kept();
     }
 
     /// Has every settle answer that another pass is owed, so the next
