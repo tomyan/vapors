@@ -14,11 +14,11 @@ use crate::document::Document;
 use crate::test_rows::viewport;
 
 /// The rows under the list.
-const ROWS: usize = 6;
+pub(super) const ROWS: usize = 6;
 
 /// A list of `ROWS` rows of class `r`, each with a cell of class `c`,
 /// mounted under `css` by one update; the list and its rows.
-fn mounted(css: &str) -> (Document, NodeId, Vec<NodeId>) {
+pub(super) fn mounted(css: &str) -> (Document, NodeId, Vec<NodeId>) {
     mounted_with(css, None)
 }
 
@@ -41,7 +41,7 @@ fn mounted_with(css: &str, other: Option<usize>) -> (Document, NodeId, Vec<NodeI
 }
 
 /// A detached row of class `r` with its cell.
-fn row(doc: &mut Document) -> NodeId {
+pub(super) fn row(doc: &mut Document) -> NodeId {
     let row = doc.create_element("div");
     doc.set_attribute(row, "class", "r");
     let cell = doc.create_element("span");
@@ -57,7 +57,7 @@ enum Change {
 }
 
 /// Where among the rows the change is.
-const PLACES: [usize; 3] = [0, ROWS / 2, ROWS - 1];
+pub(super) const PLACES: [usize; 3] = [0, ROWS / 2, ROWS - 1];
 
 /// Inserts a row before the row at `at`, or after the last for the
 /// last place; or removes the row at `at`.
@@ -73,7 +73,7 @@ fn change(doc: &mut Document, (list, rows): (NodeId, &[NodeId]), change: Change,
 }
 
 /// Every element's computed style, in document order.
-fn styles(doc: &Document) -> Vec<String> {
+pub(super) fn styles(doc: &Document) -> Vec<String> {
     elements(&doc.arena, doc.root())
         .into_iter()
         .map(|node| format!("{:?}", doc.computed_style(node)))
@@ -94,7 +94,7 @@ fn assert_fresh(doc: &mut Document, case: &str) {
 
 /// Each selector reaching siblings, with a subject that matches the
 /// rows and one that matches none of them.
-const SELECTORS: [(&str, &str); 7] = [
+pub(super) const SELECTORS: [(&str, &str); 7] = [
     (".r + .r", ".q + .q"),
     (".r ~ .r", ".q ~ .q"),
     (".r:nth-child(odd)", ".q:nth-child(odd)"),

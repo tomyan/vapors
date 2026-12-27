@@ -145,3 +145,7 @@ mod tests;
 #[cfg(test)]
 #[path = "restyle_children_keyed_tests.rs"]
 mod keyed_tests;
+
+#[cfg(test)]
+#[path = "restyle_moved_tests.rs"]
+mod moved_tests;
