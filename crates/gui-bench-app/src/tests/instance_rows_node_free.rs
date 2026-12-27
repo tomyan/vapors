@@ -10,7 +10,7 @@ use vapors_dom::NodeId;
 use vapors_elements::Document;
 
 /// Where a failure here points, and how to rerun it.
-const FIX: &str = "see crates/elements/src/instance_restyle.rs, crates/elements/src/layout/boxes_instance.rs and crates/elements/src/layout/tree_row_program.rs; reproduce: cargo nextest run -p vapors-gui-bench-app --features e712-node-free instance_rows";
+const FIX: &str = "see crates/elements/src/instance_restyle.rs, crates/elements/src/layout/boxes_instance.rs and crates/elements/src/layout/tree_row_program.rs; reproduce: cargo nextest run -p vapors-gui-bench-app --features e712-diag instance_rows";
 
 const ROWS: usize = 40;
 
@@ -120,6 +120,7 @@ fn a_node_free_row_paints_the_scene_its_nodes_paint_at_each_width_and_search_ste
     }
 }
 
+#[cfg(feature = "e712-diag")]
 #[test]
 fn a_node_free_rows_cells_in_the_row_programs_form_are_laid_out_by_the_program() {
     // Given: each order row holds two cells in the program's form, the
@@ -143,6 +144,7 @@ fn a_node_free_rows_cells_in_the_row_programs_form_are_laid_out_by_the_program()
     );
 }
 
+#[cfg(feature = "e712-diag")]
 #[test]
 fn a_node_free_row_kept_through_a_search_step_is_not_laid_out_again() {
     // Given: rows laid out once

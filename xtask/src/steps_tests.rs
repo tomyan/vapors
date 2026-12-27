@@ -34,6 +34,7 @@ fn ci_runs_fastest_checks_first() {
             "clippy",
             "elements without grid",
             "e712 node-free",
+            "e712 node-free diagnostics",
             "wasm",
             "wasm release",
             "unit",
@@ -126,7 +127,8 @@ fn lint_checks_layers_builds_and_imports_after_files_and_before_clippy() {
             "browser profile",
             "clippy",
             "elements without grid",
-            "e712 node-free"
+            "e712 node-free",
+            "e712 node-free diagnostics"
         ]
     );
 }

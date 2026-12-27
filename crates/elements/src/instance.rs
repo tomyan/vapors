@@ -271,7 +271,7 @@ impl Document {
 #[cfg(feature = "e712-node-free")]
 #[path = "instance_probe.rs"]
 mod probe;
-#[cfg(feature = "e712-node-free")]
+#[cfg(feature = "e712-diag")]
 pub(crate) use probe::PROGRAM_RUNS;
 
 #[path = "instance_materialise.rs"]

@@ -28,7 +28,8 @@ pub const BROWSER_PROFILE: &str = "browser profile";
 pub const DENY_STARTER: &str = "deny starter";
 /// vapors-elements built without its `grid` feature.
 pub const ELEMENTS_NO_GRID: &str = "elements without grid";
-/// vapors-elements and the gui-bench app built with `e712-node-free`.
+/// vapors-elements and the gui-bench app built with `e712-node-free` and
+/// with `e712-diag`.
 pub const E712_NODE_FREE: &str = "e712 node-free";
 
 /// Every optional step, by the name `[ci.steps]` gives it, in `ci`'s

@@ -272,7 +272,7 @@ fn e712_work() {
             if let Some(rows) = rows {
                 check_edited(&mounted, rows);
             }
-            #[cfg(feature = "e712-node-free")]
+            #[cfg(feature = "e712-diag")]
             for (ask, count) in vapors_elements::Document::e712_asks_taken() {
                 eprintln!("  asks {step}: {count} {ask}");
             }

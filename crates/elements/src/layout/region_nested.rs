@@ -194,7 +194,7 @@ impl RegionEval for NestedBoxes<'_> {
         mut shared: RegionShared<'_>,
     ) -> LayoutOutput {
         self.counts.evaluations += 1;
-        #[cfg(feature = "e712-node-free")]
+        #[cfg(feature = "e712-diag")]
         instance_part::note_ask(&inputs);
         if let Some(output) = self.node_free_answer(root.0, &inputs) {
             return output;
@@ -262,7 +262,7 @@ pub(crate) use counts_part::NestedCounts;
 
 #[path = "region_nested_instance.rs"]
 mod instance_part;
-#[cfg(feature = "e712-node-free")]
+#[cfg(feature = "e712-diag")]
 pub(crate) use instance_part::{ASKS, PASS};
 
 #[path = "region_nested_reuse.rs"]

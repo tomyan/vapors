@@ -1,6 +1,7 @@
 //! The E712 proof mode's probes (feature `e712-node-free`): what the
 //! tests and the measurement runner read of node-free instances, and the
-//! counts they take. None of it is reached in a build without the feature.
+//! counts they take. None of it is reached in a build without the feature;
+//! the counts, written on every layout, only with `e712-diag`.
 
 use vapors_dom::NodeId;
 
@@ -20,6 +21,7 @@ impl Document {
 
     /// The layout runs a template row's program answered since the last
     /// call (`layout/tree_row_program.rs`).
+    #[cfg(feature = "e712-diag")]
     #[doc(hidden)]
     #[must_use]
     pub fn e712_program_runs_taken() -> usize {
@@ -28,6 +30,7 @@ impl Document {
 
     /// The kinds of ask the region evaluator met since the last call,
     /// counted (the proof mode's diagnosis).
+    #[cfg(feature = "e712-diag")]
     #[doc(hidden)]
     #[must_use]
     pub fn e712_asks_taken() -> Vec<(String, usize)> {
@@ -96,6 +99,7 @@ impl Document {
     }
 }
 
+#[cfg(feature = "e712-diag")]
 thread_local! {
     /// Layout runs the program answered since last taken (the proof
     /// mode's check, `Document::e712_program_runs_taken`), counted by

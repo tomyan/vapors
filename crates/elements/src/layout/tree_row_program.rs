@@ -25,7 +25,7 @@ impl BoxTree<'_> {
         let answer = shape.answer(inputs).ok()?;
         if inputs.run_mode == RunMode::PerformLayout {
             self.write_items(&answer.items);
-            #[cfg(feature = "e712-node-free")]
+            #[cfg(feature = "e712-diag")]
             crate::dom_keyed::instance::PROGRAM_RUNS.with(|runs| runs.set(runs.get() + 1));
         }
         Some(answer.output)
