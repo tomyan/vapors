@@ -161,3 +161,16 @@ fn a_clip_above_an_out_of_flow_list_bounds_no_window() {
     assert_eq!(repeated, 0, "and built once, in the first pass; {FIX}");
     assert_same(tall(), &full, &skip, "points below the viewport");
 }
+
+#[test]
+fn a_list_as_tall_as_its_rows_under_a_block_has_no_clip_of_its_own() {
+    // Given, When: the list's own box the only one that clips, in a
+    // block's flow with no height
+    let css = TALL_CSS.replace(".scroller { height: 600px; overflow-y: auto; }", "");
+    let skip = page_of(true, &css, row);
+
+    // Then: it is no list, and its rows are built once
+    assert_eq!(deferred(&skip), 0, "every row is built; {FIX}");
+    let repeated = skip.doc.borrow().updates_repeated();
+    assert_eq!(repeated, 0, "and built in the first pass; {FIX}");
+}

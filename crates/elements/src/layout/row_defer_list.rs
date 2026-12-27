@@ -123,8 +123,8 @@ fn y_clips(arena: &Arena, used: &UsedMap, from: NodeId) -> Vec<NodeId> {
         above = parent_of(node);
         let root_or_body = above.is_none_or(|parent| parent_of(parent).is_none());
         // the list's own box bounds none of its rows while as tall as they
-        let holder = above.and_then(|parent| used.get(&parent));
-        let grows = node == from && as_tall_as_rows(style, holder.map(|used| &*used.layout));
+        let holder = || above.and_then(|parent| used.get(&parent));
+        let grows = node == from && as_tall_as_rows(style, holder().map(|used| &*used.layout));
         if style.overflow.y != Overflow::Visible && !root_or_body && !grows {
             clips.push(node);
         }

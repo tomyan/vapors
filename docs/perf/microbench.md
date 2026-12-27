@@ -495,24 +495,28 @@ screen.
 
 Which lists defer rows. The container is `display: block` with 16 or
 more element children; x is clipped at or above it before anything
-scrolls x; and at least one box clips its y: the container itself or a
+scrolls x and before any out-of-flow box that does not clip x; and at
+least one box clips its y: the container itself or a
 box above it, as far as the first out-of-flow box, the root and the
 body not counted. The container's own clip counts only when its height
 is set by something other than its rows (a height, a greatest height, a
 flex or grid container, or a top and a bottom inset). A row is in flow
 with margins in pixels of 0 or more and no inset, every child box of it
 is absolutely positioned, and the row's size does not depend on what is
-in it. These lists build every row, as main does:
+in it; `layout/row_bound_form.rs` holds the rest of what a row must be.
+These lists build every row, as main does:
 
 - a list with no such y clip, for example one that only the viewport
   bounds;
-- a list where a box between the container and a row has a block margin
-  that is negative, a percentage or a `calc()`;
+- a list where an in-flow child of the container (a row or a box beside
+  the rows), or a box under such a child through blocks that clip
+  nothing, has a block margin that is negative, a percentage or a
+  `calc()`;
 - a list inside a box that could itself be a row, and the lists inside a
   deferred row;
 - every list while an accessibility consumer is attached.
 
-Rows are sought, each update, inside the hull of the viewport and the
+Rows are sought, each update that changes something, inside the hull of the viewport and the
 intersection of the list's y clips, so a hit at any point inside those
 clips answers what a full build answers.
 
@@ -527,14 +531,20 @@ rounds, with the last code change of this work as the tree:
 | renamed | 14,432,701 | 14,189,273 | -1.68% | held |
 | narrowed | 201,004,261 | 62,000,592 | -69.15% | held |
 
-The unchanged row was withheld in that run because the tree's round
-medians spread 56 bp, over the judge's 50 bp. Under Callgrind, which
-counts the same every run, the unchanged update is 14,457 instructions
-against main's 14,429, 28 more (0.19%): the update's entry asks whether
-any row is to be sought before its one pass. Three earlier judge runs of
-this work read that row +0.26% (pass), +0.12% (withheld on spread) and
-+0.82% (fail); the update's code was the same in all three, 44
-instructions over main under Callgrind.
+The unchanged row was withheld because the tree's round medians spread
+56 bp, over the judge's 50 bp. Four more judge runs of this work gave
+that row +0.26% (pass), +0.12% and +0.66% (both withheld on spread) and
++0.82% (fail). Under Callgrind, one process a count, the unchanged
+update is 14,422 to 14,453 instructions on main (6 processes) and
+14,457 to 14,543 with this change (6 processes). 12,248 of them are the
+shared-style sweep on both. This change's own code is about 40 more:
+the update's entry asks whether any row is to be sought before its one
+pass, and that pass is a call. The rest of the difference, and all of
+the spread between processes, is in 13 calls of a libc copy routine,
+1,694 to 1,780 instructions with this change for the same calls,
+whose count follows the addresses it is given. The 30 bp limit is 43
+instructions of this update, so these runs do not settle the judge's
+verdict on this row.
 
 The dashboard at 3,000 orders, step by step: instructions of each update
 under Callgrind, the update's time in a native run (the median of 5),
@@ -595,9 +605,10 @@ Costs:
   search was cleared, reading every node under all 3,000 rows took
   476 ms where main took 67 ms, and left 4.9 MB more live where main's
   read left 0.5 MB. A reader of one node pays for one row.
-- **A first update that shows rows takes two passes**: each row alone,
-  then the rows in the window in full. `UpdateCounts` sums the passes,
-  so a count documented as 1 or 0 can read 2 or 3 after such an update,
+- **An update that brings rows into the window takes two passes**: each
+  row alone, then the rows in the window in full. `UpdateCounts` sums
+  the passes' work counts (a count of what is live or framed is the
+  last pass's), so a count documented as 1 or 0 can read 2 or 3 after such an update,
   each reason field is the first pass's that gave one, and
   `damage_since` answers `None` for the revision drawn before it (the
   first pass's paint was not drawn), so the frame is drawn in full.
