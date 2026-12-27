@@ -5,6 +5,7 @@
 //! case is held to a full restyle (and debug builds check every
 //! narrowed restyle against a full one, `restyle_check.rs`).
 
+use vapors_css::tree::States;
 use vapors_dom::{Dom, NodeId};
 
 use super::keyed_tests::{PLACES, ROWS, SELECTORS, mounted, row, styles};
@@ -22,7 +23,10 @@ fn assert_fresh(doc: &mut Document, case: &str) {
     let narrowed = styles(doc);
     doc.forget_kept();
     doc.update(viewport()).expect("updates from scratch");
-    assert!(narrowed == styles(doc), "{case}: the narrowed restyle differs from a full one");
+    assert!(
+        narrowed == styles(doc),
+        "{case}: the narrowed restyle differs from a full one"
+    );
 }
 
 /// Whether `node` or its cell is marked for restyle.
@@ -61,10 +65,13 @@ fn a_moved_row_a_sibling_selector_can_match_is_marked_with_its_cell() {
             let (mut doc, list, rows) = mounted(&format!("{matching} {{ color: red }}"));
 
             // When
-            doc.insert_before(list, rows[at], Some(rows[(at + 1) % ROWS]));
+            doc.insert_before(list, rows[at], Some(rows[(at + 2) % ROWS]));
 
             // Then
-            assert!(marked(&doc, rows[at]), "{matching} at {at}: the moved row is not marked");
+            assert!(
+                marked(&doc, rows[at]),
+                "{matching} at {at}: the moved row is not marked"
+            );
             doc.update(viewport()).expect("updates");
             assert_fresh(&mut doc, &format!("{matching} moved at {at}"));
         }
@@ -76,13 +83,17 @@ fn a_moved_row_no_sibling_selector_can_match_is_not_marked() {
     for (_, other) in SELECTORS {
         for at in PLACES {
             // Given
-            let (mut doc, list, rows) = mounted(&format!("{other} {{ color: red }} .r {{ color: blue }}"));
+            let (mut doc, list, rows) =
+                mounted(&format!("{other} {{ color: red }} .r {{ color: blue }}"));
 
             // When
-            doc.insert_before(list, rows[at], Some(rows[(at + 1) % ROWS]));
+            doc.insert_before(list, rows[at], Some(rows[(at + 2) % ROWS]));
 
             // Then
-            assert!(!marked(&doc, rows[at]), "{other} at {at}: the moved row is marked");
+            assert!(
+                !marked(&doc, rows[at]),
+                "{other} at {at}: the moved row is marked"
+            );
             doc.update(viewport()).expect("updates");
             assert_fresh(&mut doc, &format!("{other} moved at {at}"));
         }
@@ -104,23 +115,37 @@ fn a_row_moved_to_another_parent_takes_the_styles_under_it() {
 
     // Then
     let cell = doc.children(rows[2])[0];
-    assert_ne!(colour(&doc, cell), colour(&doc, doc.children(rows[0])[0]), "the cell kept its old colour");
+    assert_ne!(
+        colour(&doc, cell),
+        colour(&doc, doc.children(rows[0])[0]),
+        "the cell kept its old colour"
+    );
     assert_fresh(&mut doc, "moved to another parent");
 }
 
 #[test]
 fn a_moved_row_whose_parent_changes_style_in_the_same_update_inherits_the_new_style() {
-    // Given
-    let (mut doc, list, rows) = mounted(".hot { color: red }");
+    // Given: a state on the list marks the list alone, so the moved row
+    // takes the new colour only as a child of a parent whose style changed
+    let (mut doc, list, rows) = mounted("body > div:focus { color: red }");
 
     // When
     doc.insert_before(list, rows[4], Some(rows[0]));
-    doc.set_attribute(list, "class", "hot");
+    doc.set_flag_on(States::FOCUS, Some(list));
+    let only_list = !doc.dirty.all && doc.dirty.roots.is_empty() && doc.dirty.elements == [list];
+    assert!(
+        only_list,
+        "more than the list is marked: the case is not the inherited path"
+    );
     doc.update(viewport()).expect("updates");
 
     // Then
     let cell = doc.children(rows[4])[0];
-    assert_eq!(colour(&doc, cell), colour(&doc, list), "the cell did not inherit the list's new colour");
+    assert_eq!(
+        colour(&doc, cell),
+        colour(&doc, list),
+        "the cell did not inherit the list's new colour"
+    );
     assert_fresh(&mut doc, "parent restyled with the move");
 }
 
@@ -137,12 +162,18 @@ fn a_moved_row_whose_class_or_inline_style_changes_in_the_same_update_restyles()
         doc.update(viewport()).expect("updates");
 
         // Then
-        assert_ne!(colour(&doc, rows[1]), before, "{name}: the moved row kept its old colour");
+        assert_ne!(
+            colour(&doc, rows[1]),
+            before,
+            "{name}: the moved row kept its old colour"
+        );
         assert_fresh(&mut doc, &format!("{name} changed with the move"));
     }
 }
 
 #[test]
+// the insert marks the row; `mark_moved_within`'s no-kept-style guard is
+// not what this case decides
 fn a_row_inserted_and_moved_in_one_update_is_styled() {
     // Given
     let (mut doc, list, rows) = mounted(".r { color: red }");
@@ -169,7 +200,10 @@ fn a_moved_row_under_has_or_empty_sheets_restyles_as_a_full_restyle_does() {
 
         // Then
         let covered = marked(&doc, rows[3]) || doc.dirty.all || doc.dirty.roots.contains(&list);
-        assert!(covered, "{css}: neither the moved row nor its list is marked");
+        assert!(
+            covered,
+            "{css}: neither the moved row nor its list is marked"
+        );
         doc.update(viewport()).expect("updates");
         assert_fresh(&mut doc, css);
     }

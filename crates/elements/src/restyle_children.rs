@@ -1,8 +1,10 @@
 //! What a child inserted under or removed from a parent restyles
-//! (splice.md (b2)): the inserted subtree, and among the siblings only
-//! those the sheets' sibling combinators and positional pseudo-classes
-//! can reach from the change (`SiblingDeps`, kept per sheet added) and
-//! can restyle: those that may match a reaching compound (`SiblingKeys`).
+//! (splice.md (b2)): the inserted subtree (not a child moved under the
+//! same parent that no reaching compound can match, `mark_moved_within`),
+//! and among the siblings only those the sheets' sibling combinators and
+//! positional pseudo-classes can reach from the change (`SiblingDeps`,
+//! kept per sheet added) and can restyle: those that may match a
+//! reaching compound (`SiblingKeys`).
 
 use vapors_css::selector::Element as _;
 use vapors_dom::NodeId;
@@ -36,12 +38,27 @@ impl Document {
         }
     }
 
+    /// Marks what `child`, just placed under `parent` from under `old`
+    /// (`None` when it had no parent), restyles: a move under the same
+    /// parent by `mark_moved_within`, any other insert by
+    /// `mark_children_changed` (`mark_moved_out` marked the old place).
+    pub(crate) fn mark_inserted(&mut self, old: Option<NodeId>, parent: NodeId, child: NodeId) {
+        if old == Some(parent) {
+            self.mark_moved_within(parent, child);
+        } else {
+            self.mark_children_changed(parent, child, true);
+        }
+    }
+
     /// Marks what `child`, moved to another place under the same
     /// `parent`, restyles. Its parent, ancestors, attributes, states and
-    /// bindings are those its kept styles were computed from; only its
-    /// siblings changed, so its subtree keeps its styles unless a
-    /// reaching compound can match it. `:has()` and `:empty` sheets, a
-    /// text node and a child with no kept style are marked as an insert.
+    /// bindings are those its kept styles were computed from, or a write
+    /// in this update changed them and marked what it restyles
+    /// (`mark_changed`, `mark_flag`); only its siblings changed, so its
+    /// subtree keeps its styles unless a reaching compound can match it.
+    /// `:has()` and `:empty` sheets and a text node are marked as an
+    /// insert, as is a child with no kept style: one under a detached
+    /// parent, or before the first update.
     pub(crate) fn mark_moved_within(&mut self, parent: NodeId, child: NodeId) {
         let features = self.sheets.features;
         let element = self.arena.get(child, "restyle").element().is_some();
