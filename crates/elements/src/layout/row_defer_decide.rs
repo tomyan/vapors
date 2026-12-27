@@ -31,6 +31,8 @@ pub(super) struct Deferred {
 
 #[path = "row_defer_list.rs"]
 mod list;
+#[path = "row_defer_margins.rs"]
+mod margins;
 #[path = "row_defer_moves.rs"]
 mod moves;
 

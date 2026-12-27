@@ -160,7 +160,11 @@ impl Document {
         self.changes.since_update = false;
         self.changes.shown_for = Some(viewport);
         self.settle.due = true;
-        self.rehover_in(&painted);
+        // while an update's passes run the hover stands: it moves once,
+        // after the last (`layout/row_defer_passes.rs`)
+        if !self.row_defer.holds_hover() {
+            self.rehover_in(&painted);
+        }
         // the last paint is dropped, so text it alone held is unheld now;
         // the trim runs before this update returns
         self.texts.painted(painted.shown_texts());

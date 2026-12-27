@@ -181,7 +181,7 @@ fn a_window_made_narrower_and_shorter_leaves_the_page_as_the_full_build_has_it()
 }
 
 #[test]
-fn a_scale_and_a_text_size_change_leave_the_page_as_the_full_build_has_it() {
+fn a_scale_change_leaves_the_page_as_the_full_build_has_it() {
     // Given
     let (mut full, mut skip) = (page(false), page(true));
 
@@ -189,6 +189,7 @@ fn a_scale_and_a_text_size_change_leave_the_page_as_the_full_build_has_it() {
     for scale in [2.0, 1.5, 1.25, 1.0] {
         let scaled = Viewport { scale, ..VIEWPORT };
         both_at(scaled, &mut full, &mut skip, "a scale change", |_| {});
+        assert!(deferred(&skip) > 30, "rows are deferred at {scale}; {FIX}");
         both_at(
             scaled,
             &mut full,

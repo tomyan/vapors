@@ -14,6 +14,8 @@ use crate::update::Viewport;
 
 #[path = "row_defer_a11y_tests.rs"]
 mod a11y;
+#[path = "row_defer_hover_tests.rs"]
+mod hover;
 #[path = "row_defer_nested_tests.rs"]
 mod nested;
 #[path = "row_defer_own_clip_tests.rs"]
@@ -22,6 +24,8 @@ mod own_clip;
 mod passes;
 #[path = "row_defer_readers_tests.rs"]
 mod readers;
+#[path = "row_defer_refused_tests.rs"]
+mod refused;
 #[path = "row_defer_rules_tests.rs"]
 mod rules;
 #[path = "row_defer_sizes_tests.rs"]

@@ -30,9 +30,10 @@ impl Window {
 
 impl Rows {
     /// The span in which `list`'s rows are built, `painted` the paint
-    /// that places its clips and `height` the viewport's: from the
-    /// higher of the viewport's top and the clips' to the lower of
-    /// their bottoms. Every row when a clip has no box.
+    /// that places its clips and `height` the viewport's: the span
+    /// that holds both the viewport and what every clip shows (the
+    /// clips' boxes intersected), or the viewport alone when the clips
+    /// show nothing together. Every row when a clip has no box.
     pub(super) fn window(&self, painted: &Painted, list: NodeId, height: f32) -> Window {
         let Some(clips) = self.clips.get(&list) else {
             return Window::ALL;

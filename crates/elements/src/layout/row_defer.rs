@@ -3,7 +3,8 @@
 //! it, in a list where its content sizes nothing outside it
 //! (`row_defer_decide.rs`), needs no descendant box while no part of it
 //! shows. After each pass of an update the rows whose box, widened by
-//! the bound's ink reach, meets the viewport are found
+//! the bound's ink reach, meets its list's window (the viewport and
+//! what the list's y clips show, `row_defer_window.rs`) are found
 //! (`row_defer_seek.rs`); one that has no boxes is marked and the update
 //! runs another pass before it returns. A reader that asks the paint
 //! for a node under a deferred row (a public rect query, the focused or
@@ -27,6 +28,8 @@ mod decide;
 mod expect;
 #[path = "row_defer_order.rs"]
 mod order;
+#[path = "row_defer_passes.rs"]
+mod passes;
 #[path = "row_defer_seek.rs"]
 mod seek;
 #[path = "row_defer_window.rs"]
@@ -37,17 +40,37 @@ pub(crate) use decide::Rows;
 /// The most passes one update takes to settle which rows are built: the
 /// first builds the rows expected on screen, the second those the first
 /// pass's boxes show to be there. A third is needed only when building
-/// a row's descendants moves a row, which the proof excludes.
+/// a row's descendants moves a row, which the proof excludes. Nothing
+/// else changes between passes: the hover moves after the last
+/// (`row_defer_passes.rs`). An update that has not settled by then
+/// builds every row and defers none again (`Document::refuse_rows`).
 const MAX_PASSES: usize = 3;
+
+/// The pass limit's state for a document.
+#[derive(Default)]
+struct Limit {
+    /// Whether an update did not settle within [`MAX_PASSES`]: no row
+    /// of this document is deferred again.
+    refused: bool,
+    /// Has every settle answer that another pass is owed, to reach the
+    /// limit.
+    #[cfg(test)]
+    forced: bool,
+}
 
 /// What a document keeps of its deferred rows between updates.
 pub(crate) struct RowDefer {
     /// Off, in tests alone: every row is built in full, the reference a
     /// deferring document is compared with.
     on: bool,
-    /// Whether the last pass begun found an accessibility consumer
-    /// attached, and deferred nothing.
+    /// Whether the last pass begun deferred nothing: an accessibility
+    /// consumer was attached, or deferral is refused.
     blocked: bool,
+    /// Whether an update's passes are running: the hover stands until
+    /// the last has settled.
+    hover_held: bool,
+    /// What reaching [`MAX_PASSES`] left.
+    limit: Limit,
     /// Shared with each paint, which reads a deferred row's
     /// descendants through it (`painted_rows.rs`).
     rows: Rc<RefCell<Rows>>,
@@ -58,6 +81,8 @@ impl Default for RowDefer {
         Self {
             on: true,
             blocked: false,
+            hover_held: false,
+            limit: Limit::default(),
             rows: Rc::default(),
         }
     }
@@ -67,6 +92,11 @@ impl RowDefer {
     /// What the box build asks about each element; `None` while off.
     pub(crate) fn asked(&self) -> Option<&RefCell<Rows>> {
         self.on.then_some(&*self.rows)
+    }
+
+    /// Whether the hover stands for now: a pass of an update may follow.
+    pub(crate) fn holds_hover(&self) -> bool {
+        self.hover_held
     }
 
     /// Gives a paint's `rows` the rows to read through, `None` while
@@ -81,6 +111,15 @@ impl RowDefer {
 /// Runs `check`, a build that checks an update's, with `rows` read
 /// and not written: it is answered what the update decided, so a debug
 /// build's rows are a release build's.
+///
+/// A relaxed guard: the check builds (the layout check, the region
+/// check, the rebuild check) then compare a deferred row with a
+/// deferred row, and none of them lays a deferred row's descendants
+/// out in full. What holds that instead: the row bound against the
+/// full layout (`row_shadow.rs`, `row_bound_tests.rs`) and each
+/// `row_defer_*_tests.rs` page against the same page with every box
+/// built. It would be retired by a check build that builds every row
+/// and compares the rows the update deferred through their records.
 #[cfg(debug_assertions)]
 pub(crate) fn checking<T>(rows: Option<&RefCell<Rows>>, check: impl FnOnce() -> T) -> T {
     let _checking = rows.map(Checking::begin);
@@ -161,45 +200,10 @@ impl Document {
         self.row_defer.rows.borrow().order.reads
     }
 
-    /// One update of a document that defers rows: passes until every
-    /// row that meets the viewport has its boxes.
-    pub(crate) fn update_deferring(
-        &mut self,
-        viewport: Viewport,
-    ) -> Result<(), Vec<crate::ElementError>> {
-        let mut earlier = None;
-        for pass in 1..=MAX_PASSES {
-            self.begin_pass(viewport, pass == 1);
-            // read after the pass's marks are made
-            let quiet = self.quiet(viewport);
-            self.update_pass(viewport, quiet)?;
-            // the counts are the update's: every pass's work
-            if let Some(earlier) = earlier {
-                self.counts = self.counts.after(earlier);
-            }
-            earlier = Some(self.counts);
-            if !self.settle_rows(viewport) {
-                self.anchor_lists(viewport);
-                return Ok(());
-            }
-            #[cfg(test)]
-            if pass == 1 {
-                self.row_defer.rows.borrow_mut().repeated += 1;
-            }
-            assert!(
-                pass < MAX_PASSES,
-                "the deferred rows did not settle in {MAX_PASSES} passes: a row's box moved when \
-                 its descendants were built (row_defer.rs); reproduce: cargo test -p \
-                 vapors-elements row_defer"
-            );
-        }
-        Ok(())
-    }
-
     /// Before a pass: what the bound reads, whether anything may be
     /// deferred, and the marks a deferred row needs.
     fn begin_pass(&mut self, viewport: Viewport, first: bool) {
-        let blocked = self.ax.owner.attached();
+        let blocked = self.rows_blocked();
         self.row_defer.blocked = blocked;
         let mut rows = self.row_defer.rows.borrow_mut();
         rows.begin(self.fonts.bundle(), viewport.scale, blocked, first);
@@ -227,15 +231,21 @@ impl Document {
         }
     }
 
+    /// Whether nothing may be deferred now: an accessibility consumer
+    /// is attached, or an update did not settle (`row_defer_passes.rs`).
+    fn rows_blocked(&self) -> bool {
+        self.ax.owner.attached() || self.row_defer.limit.refused
+    }
+
     /// Whether an update is one pass with no row sought: the document
     /// defers none, or nothing changed (`quiet`, `update_quiet.rs`) and
     /// an accessibility consumer neither came nor went.
     pub(crate) fn rows_settled(&self, quiet: Option<u64>) -> bool {
-        let unchanged = quiet.is_some() && self.row_defer.blocked == self.ax.owner.attached();
+        let unchanged = quiet.is_some() && self.row_defer.blocked == self.rows_blocked();
         !self.row_defer.on || unchanged
     }
 
-    /// After a pass: marks the deferred rows that meet the viewport to
+    /// After a pass: marks the deferred rows that meet their list's window to
     /// be built; whether any was, so another pass is owed.
     fn settle_rows(&mut self, viewport: Viewport) -> bool {
         let Some(painted) = self.painted.as_ref() else {

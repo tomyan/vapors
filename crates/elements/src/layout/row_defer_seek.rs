@@ -1,5 +1,6 @@
 //! Which rows must show after a pass: the deferred rows whose box,
-//! widened by their own ink reach, meets the viewport. They are sought
+//! widened by their own ink reach, meets their list's window
+//! (`row_defer_window.rs`). They are sought
 //! among the rows whose box widened by the furthest reach of any
 //! deferred row meets it; a built row stays built while it is one of
 //! those. Each list's rows are read from its kept order
@@ -16,7 +17,7 @@ use crate::painted::Painted;
 impl Rows {
     /// After a pass painted `painted` in a viewport `height` tall: the
     /// deferred rows that must show, now noted as built and to be
-    /// marked. A built row that no longer meets the viewport is noted
+    /// marked. A built row that no longer meets its list's window is noted
     /// as leaving; a later update marks it.
     pub(super) fn settle(&mut self, arena: &Arena, painted: &Painted, height: f32) -> Vec<NodeId> {
         #[cfg(test)]
@@ -93,7 +94,7 @@ impl View<'_> {
         Some((rect.y + self.moved, rect.y + rect.height + self.moved))
     }
 
-    /// Whether `row`'s box widened by `reach` meets the viewport.
+    /// Whether `row`'s box widened by `reach` meets the window.
     fn meets(&self, row: NodeId, reach: f32) -> bool {
         let meets = |(top, bottom): (f32, f32)| self.window.meets(top - reach, bottom + reach);
         self.span(row).is_some_and(meets)

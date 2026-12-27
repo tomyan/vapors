@@ -537,14 +537,17 @@ that row +0.26% (pass), +0.12% and +0.66% (both withheld on spread) and
 +0.82% (fail). Under Callgrind, one process a count, the unchanged
 update is 14,422 to 14,453 instructions on main (6 processes) and
 14,457 to 14,543 with this change (6 processes). 12,248 of them are the
-shared-style sweep on both. This change's own code is about 40 more:
-the update's entry asks whether any row is to be sought before its one
-pass, and that pass is a call. The rest of the difference, and all of
-the spread between processes, is in 13 calls of a libc copy routine,
-1,694 to 1,780 instructions with this change for the same calls,
-whose count follows the addresses it is given. The 30 bp limit is 43
-instructions of this update, so these runs do not settle the judge's
-verdict on this row.
+shared-style sweep on both. This change's own code is 42 more (12,714
+against 12,672): the update's entry asks whether any row is to be
+sought before its one pass, and that pass is a call. It also makes 13
+calls of a libc copy routine where main makes 9, two more in the pass
+and two more where the paint is kept. That routine's count follows the
+addresses it is given, 1,694 to 1,780 instructions here and 1,708 to
+1,732 on main, and the spread between processes is in it. In 5 of the
+6 processes this change's copies cost 34 to 48 more than main's, so
+the usual rise is 76 to 90 instructions (0.53% to 0.62%), over the
+30 bp limit of 43. The judge has not passed at the final code; the
+rise is this change's cost on an update that changes nothing.
 
 The dashboard at 3,000 orders, step by step: instructions of each update
 under Callgrind, the update's time in a native run (the median of 5),
@@ -605,8 +608,14 @@ Costs:
   search was cleared, reading every node under all 3,000 rows took
   476 ms where main took 67 ms, and left 4.9 MB more live where main's
   read left 0.5 MB. A reader of one node pays for one row.
-- **An update that brings rows into the window takes two passes**: each
-  row alone, then the rows in the window in full. `UpdateCounts` sums
+- **An update that brings rows into the window where none was expected
+  takes two passes**: each row alone, then the rows in the window in
+  full. A scroll is one pass: the rows it brings in are expected from
+  the last paint. The hover under a resting pointer moves once, after
+  the last pass. An update that has not settled after three passes
+  (the row proof excludes it; debug builds stop on it) reports an
+  error through `tracing`, builds every row in one more pass and defers
+  no row of that document again. `UpdateCounts` sums
   the passes' work counts (a count of what is live or framed is the
   last pass's), so a count documented as 1 or 0 can read 2 or 3 after such an update,
   each reason field is the first pass's that gave one, and

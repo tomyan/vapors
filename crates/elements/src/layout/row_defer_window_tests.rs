@@ -107,12 +107,17 @@ fn a_list_whose_rows_a_negative_margin_puts_out_of_order_is_built_in_full() {
 
 #[test]
 fn a_list_with_a_margin_that_is_a_share_is_built_in_full() {
-    // Given, When: a top margin of 5%, which the guard does not resolve
-    let share = GAP_CSS.replace("margin-top: -600px", "margin-top: 5%");
-    let skip = page_of(true, &share, row_after_gap);
+    // Given, When: a top margin of 5%, which the guard does not
+    // resolve, and the same page with one of 5 px
+    let page = |margin: &str| {
+        let css = GAP_CSS.replace("margin-top: -600px", margin);
+        page_of(true, &css, row_after_gap)
+    };
+    let (share, pixels) = (page("margin-top: 5%"), page("margin-top: 5px"));
 
-    // Then: it counts as if negative
-    assert_eq!(deferred(&skip), 0, "no row is deferred; {FIX}");
+    // Then: the share counts as if negative; the pixels defer rows
+    assert_eq!(deferred(&share), 0, "no row is deferred; {FIX}");
+    assert!(deferred(&pixels) > 40, "rows are deferred; {FIX}");
 }
 
 #[test]
