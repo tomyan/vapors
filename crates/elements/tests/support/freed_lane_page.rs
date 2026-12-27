@@ -4,7 +4,7 @@
 //!
 //! Each row is `div.row > (div.cell > text, input.field)`.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use vapors_dom::blocks::keyed;
@@ -54,6 +54,9 @@ struct Page {
     doc: Shared,
     items: Signal<Vec<u32>>,
     list: NodeId,
+    /// Updates since the page was built that built an element again
+    /// rather than edit its children (`children_edits_declined`).
+    rebuilt: Cell<usize>,
 }
 
 fn row(doc: &Shared, (parent, before): (NodeId, Option<NodeId>), item: u32) -> Vec<Root> {
@@ -88,7 +91,12 @@ fn page(first: Vec<u32>) -> Page {
     };
     keyed(&doc, list, anchor, "freed_lane.wisp:1:1", source, rows);
     doc.borrow_mut().update(VIEW()).expect("updates");
-    Page { doc, items, list }
+    Page {
+        doc,
+        items,
+        list,
+        rebuilt: Cell::new(0),
+    }
 }
 
 impl Page {
@@ -97,12 +105,20 @@ impl Page {
             Step::Items(items, update) => {
                 self.items.set(items.clone());
                 if *update {
-                    self.doc.borrow_mut().update(VIEW()).expect("updates");
+                    self.update();
                 }
             }
             Step::Focus(key) => self.focus(*key),
             Step::Drain => while self.doc.borrow_mut().reclaim(64) {},
         }
+    }
+
+    fn update(&self) {
+        let mut doc = self.doc.borrow_mut();
+        doc.update(VIEW()).expect("updates");
+        let declined = doc.update_counts().children_edits_declined;
+        self.rebuilt
+            .set(self.rebuilt.get() + usize::from(declined > 0));
     }
 
     fn focus(&self, key: u32) {
@@ -123,12 +139,18 @@ impl Page {
     /// What the page shows, updated.
     fn shown(&self) -> Shown {
         let rows = self.rows();
-        self.doc.borrow_mut().update(VIEW()).expect("updates");
+        self.update();
         let doc = self.doc.borrow();
         let painted = doc.painted().expect("painted");
-        let tops = rows.iter().map(|&(_, node)| painted.border_box(node).map(|b| b.y)).collect();
+        let tops = rows
+            .iter()
+            .map(|&(_, node)| painted.border_box(node).map(|b| b.y))
+            .collect();
         let focused = doc.active_element().and_then(|field| doc.parent(field));
-        let focus = rows.iter().find(|(_, node)| Some(*node) == focused).map(|(key, _)| *key);
+        let focus = rows
+            .iter()
+            .find(|(_, node)| Some(*node) == focused)
+            .map(|(key, _)| *key);
         let rows = rows.into_iter().map(|(key, _)| key).collect();
         Shown { rows, tops, focus }
     }
@@ -149,14 +171,19 @@ fn assert_identity(doc: &Document, earlier: &[(u32, NodeId)], now: &[(u32, NodeI
     for (key, node) in earlier {
         match now.iter().find(|(k, _)| k == key) {
             Some((_, kept)) => assert_eq!(kept, node, "step {step}: row {key} kept its node"),
-            None => assert!(!doc.contains(*node), "step {step}: removed row {key} is stale"),
+            None => assert!(
+                !doc.contains(*node),
+                "step {step}: removed row {key} is stale"
+            ),
         }
     }
 }
 
 /// Runs `steps` from rows `first`; after each, the page shows what one
 /// built fresh shows, and its rows kept or dropped their nodes; at the
-/// end, the incremental result matches a full one. What each step showed.
+/// end, the incremental result matches a full one, and some update built
+/// the list again, dropping its lane (else the steps miss
+/// `Placed::drop_lanes`). What each step showed.
 pub fn run(first: Vec<u32>, steps: &[Step]) -> Vec<Shown> {
     let owner = Owner::new();
     owner.set();
@@ -169,10 +196,20 @@ pub fn run(first: Vec<u32>, steps: &[Step]) -> Vec<Shown> {
             assert_identity(&page.doc.borrow(), &earlier, &now, index);
             earlier = now;
             let shown = page.shown();
-            assert_eq!(shown, fresh(&shown), "step {index}: left the page, right a fresh one");
+            assert_eq!(
+                shown,
+                fresh(&shown),
+                "step {index}: left the page, right a fresh one"
+            );
             shown
         })
         .collect();
+    assert!(
+        page.rebuilt.get() > 0,
+        "no update built the list again, so no lane holding freed rows was dropped: the \
+         steps no longer reach Placed::drop_lanes; reproduce with `cargo nextest run -p \
+         vapors-elements freed_lane_starts`"
+    );
     assert_matches_full(&page.doc, VIEW(), "the last step");
     owner.dispose();
     shown

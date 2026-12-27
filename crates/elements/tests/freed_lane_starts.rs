@@ -23,8 +23,18 @@ fn mixed_removals_of_runs_single_rows_and_both_ends_show_what_a_fresh_page_shows
     // Given: a middle run, every other row, then the first and the last
     let steps = [
         Step::Items((0..10).chain(20..40).collect(), true),
-        Step::Items((0..40).filter(|k| k % 2 == 0 && !(10..20).contains(k)).collect(), true),
-        Step::Items((2..38).filter(|k| k % 2 == 0 && !(10..20).contains(k)).collect(), true),
+        Step::Items(
+            (0..40)
+                .filter(|k| k % 2 == 0 && !(10..20).contains(k))
+                .collect(),
+            true,
+        ),
+        Step::Items(
+            (2..38)
+                .filter(|k| k % 2 == 0 && !(10..20).contains(k))
+                .collect(),
+            true,
+        ),
     ];
 
     run((0..40).collect(), &steps);
@@ -76,7 +86,10 @@ fn removing_rows_around_the_focused_one_keeps_focus_and_removing_it_drops_focus(
 
     let shown = run((0..20).collect(), &steps);
 
-    let focus: Vec<_> = shown.iter().map(support::freed_lane_page::Shown::focus).collect();
+    let focus: Vec<_> = shown
+        .iter()
+        .map(support::freed_lane_page::Shown::focus)
+        .collect();
     assert_eq!(focus, [Some(15), Some(15), None]);
 }
 

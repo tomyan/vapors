@@ -7,6 +7,7 @@ use vapors_text::FontSystem;
 
 use super::super::{Key, LayoutBox};
 use crate::document::Document;
+use crate::layout::lane::Lane;
 use crate::layout::lane_page::{VIEWPORT, element};
 
 /// Rows a removal before the last restyles (`:nth-child`), so the list
@@ -36,7 +37,10 @@ fn slot(doc: &Document, node: NodeId) -> usize {
 /// restores them.
 fn lane_written(doc: &Document, list: NodeId) -> bool {
     let lanes = doc.boxes.placed.lanes.borrow();
-    lanes.block.get(&slot(doc, list)).is_some_and(|lane| lane.has_written())
+    lanes
+        .block
+        .get(&slot(doc, list))
+        .is_some_and(Lane::has_written)
 }
 
 #[test]
@@ -45,7 +49,11 @@ fn a_rebuilt_list_leaves_the_vacant_boxes_of_the_rows_freed_with_it_untouched() 
     // run, a single row and the last row
     let (mut doc, list, rows) = list_page(40);
     assert!(lane_written(&doc, list), "the list's lane wrote its rows");
-    let removed: Vec<NodeId> = rows[5..10].iter().chain([&rows[14], &rows[39]]).copied().collect();
+    let removed: Vec<NodeId> = rows[5..10]
+        .iter()
+        .chain([&rows[14], &rows[39]])
+        .copied()
+        .collect();
     let freed: Vec<usize> = removed.iter().map(|&row| slot(&doc, row)).collect();
 
     // When: they are removed, and the list built again in one update
@@ -63,7 +71,13 @@ fn a_rebuilt_list_leaves_the_vacant_boxes_of_the_rows_freed_with_it_untouched() 
     let vacant = LayoutBox::vacant().layout.location;
     for slot in freed {
         let held = &doc.boxes.placed.boxes[slot];
-        assert!(doc.boxes.placed.slots.keys[slot].is_none(), "slot {slot} is free");
-        assert_eq!(held.layout.location, vacant, "slot {slot}: a start was written into it");
+        assert!(
+            doc.boxes.placed.slots.keys[slot].is_none(),
+            "slot {slot} is free"
+        );
+        assert_eq!(
+            held.layout.location, vacant,
+            "slot {slot}: a start was written into it"
+        );
     }
 }
