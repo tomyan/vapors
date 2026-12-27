@@ -101,7 +101,7 @@ impl View<'_> {
     }
 
     /// The rows of one list, in order, whose box widened by `reach`
-    /// meets the viewport. The rows are in flow in a block container
+    /// meets the window. The rows are in flow in a block container
     /// with margins that are not negative, so their boxes do not go up
     /// the page in order, and the two ends are found by halving.
     fn near(self, rows: &[NodeId], reach: f32) -> impl Iterator<Item = NodeId> + '_ {

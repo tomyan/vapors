@@ -102,9 +102,11 @@ fn a_hover_that_changes_row_heights_moves_once_an_update_and_no_pass_follows_it(
     let page = |defer| rows_put_under_the_pointer(defer, css);
     let (mut full, mut skip) = (page(false), page(true));
 
-    // When, Then: each update is as the full build's
+    // When, Then: each update is as the full build's, the first in two
+    // passes
     for update in 1..=4 {
         both(&mut full, &mut skip, &format!("update {update}"), |_| {});
+        assert!(skip.doc.borrow().updates_repeated() >= 1, "two passes");
     }
     assert!(deferred(&skip) > 30, "rows are deferred; {FIX}");
 }

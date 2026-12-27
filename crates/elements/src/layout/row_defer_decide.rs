@@ -41,7 +41,7 @@ use list::{long_enough, only_absolute_children};
 /// A document's rows as the box build decides and records them.
 #[derive(Default)]
 pub(crate) struct Rows {
-    /// Rows that must have their boxes: they meet the viewport.
+    /// Rows that must have their boxes: they meet their list's window.
     pub(super) built: FxHashSet<NodeId>,
     /// Built rows the last settle found off screen: still built, and
     /// decided as built, until the next update's first pass marks them.
@@ -60,12 +60,13 @@ pub(crate) struct Rows {
     /// The parents of the rows deferred.
     pub(super) lists: FxHashSet<NodeId>,
     /// The furthest any deferred row's ink reaches past its own box,
-    /// CSS pixels: the viewport is widened by it when rows are sought.
+    /// CSS pixels: the window is widened by it when rows are sought.
     pub(super) reach: f32,
     /// Each list's rows that are deferred or built, in order, and the
     /// lists whose rows changed since (`row_defer_order.rs`).
     pub(super) order: super::order::Orders,
-    /// Nothing is deferred this pass: an accessibility consumer is attached.
+    /// Nothing is deferred this pass: an accessibility consumer is
+    /// attached, or deferral is refused (`row_defer_passes.rs`).
     blocked: bool,
     /// This pass is its update's first.
     first: bool,

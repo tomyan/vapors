@@ -610,15 +610,15 @@ Costs:
   read left 0.5 MB. A reader of one node pays for one row.
 - **An update that brings rows into the window where none was expected
   takes two passes**: each row alone, then the rows in the window in
-  full. A scroll is one pass: the rows it brings in are expected from
-  the last paint. The hover under a resting pointer moves once, after
-  the last pass. An update that has not settled after three passes
-  (the row proof excludes it; debug builds stop on it) reports an
-  error through `tracing`, builds every row in one more pass and defers
-  no row of that document again. `UpdateCounts` sums
-  the passes' work counts (a count of what is live or framed is the
-  last pass's), so a count documented as 1 or 0 can read 2 or 3 after such an update,
-  each reason field is the first pass's that gave one, and
+  full. A scroll whose rows are expected from the last paint, as in the
+  traces here, is one pass. The hover under a resting pointer moves
+  once, after the last pass. An update that has not settled after three
+  passes (the row proof excludes it; debug and test builds stop on it)
+  reports an error through `tracing`, builds every row in one more pass
+  and defers no row of that document again. `UpdateCounts` sums the
+  passes' work counts (a count of what is live or framed is the last
+  pass's), so a count documented as 1 or 0 can read up to 4 after such
+  an update, each reason field is the first pass's that gave one, and
   `damage_since` answers `None` for the revision drawn before it (the
   first pass's paint was not drawn), so the frame is drawn in full.
 - **A list whose own box grows with its rows, with no other y clip, and

@@ -70,8 +70,8 @@ impl Document {
     }
 
     /// The update did not settle within [`MAX_PASSES`], which the row
-    /// proof excludes: a defect here. Debug builds stop on it. A
-    /// release build says so, defers no row of this document again, and
+    /// proof excludes: a defect here. Debug and test builds stop on
+    /// it. A release build says so, defers no row of this document again, and
     /// builds every row in one more pass, the same pass an attached
     /// accessibility consumer gets; that pass leaves no row to seek.
     fn refuse_rows(
@@ -85,15 +85,14 @@ impl Document {
         #[cfg(not(test))]
         let forced = false;
         assert!(
-            forced || !cfg!(debug_assertions),
+            forced || !cfg!(any(test, debug_assertions)),
             "the deferred rows did not settle in {MAX_PASSES} passes: something moved a row \
              between passes (row_defer.rs); reproduce: cargo test -p vapors-elements row_defer"
         );
         tracing::error!(
             passes = MAX_PASSES,
             "vapors-elements: deferred rows did not settle in the allowed passes; this document \
-             now builds every row (a defect in row_defer.rs: report the page; reproduce: cargo \
-             test -p vapors-elements row_defer)"
+             now builds every row (a defect in layout/row_defer.rs: report it with the page)"
         );
         self.row_defer.limit.refused = true;
         self.note_change();
