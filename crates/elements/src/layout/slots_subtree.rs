@@ -274,3 +274,7 @@ fn root_slot(
 #[cfg(test)]
 #[path = "slots_subtree_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "slots_drop_lanes_tests.rs"]
+mod drop_lanes_tests;

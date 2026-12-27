@@ -100,6 +100,7 @@ mod field_text_centre;
 mod flag_holders;
 mod focus;
 mod focus_fixup;
+mod freed_lane_starts;
 mod focus_fixup_composing;
 mod focus_fixup_handlers;
 mod focus_handlers_move;
