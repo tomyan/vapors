@@ -183,11 +183,16 @@ impl Placed {
     /// to start afresh, once the boxes are lent their caches: a lane puts
     /// its children's starts back in the layouts they hold then, which
     /// a container lent its cache, not laid out again, keeps (section
-    /// 11.2).
+    /// 11.2). A child freed in this update holds no key and a vacant box
+    /// (`free_taken` ran, and no slot it freed is taken again before this
+    /// drop), so its start is not put back. A slot past the keys is
+    /// left to `restore_held_starts`, which refuses it.
     pub(crate) fn drop_lanes(&mut self) {
         let mut lanes = self.lanes.borrow_mut();
+        let keys = &self.slots.keys;
+        let held = |slot: usize| keys.get(slot).is_none_or(Option::is_some);
         for slot in std::mem::take(&mut lanes.rebuilt) {
-            lanes.remove(slot, &mut self.boxes);
+            lanes.remove_held(slot, &mut self.boxes, &held);
         }
     }
 

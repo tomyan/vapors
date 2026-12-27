@@ -44,7 +44,18 @@ pub(super) trait LaneView {
     fn child_removed(&mut self, slot: usize, next: Option<usize>);
     /// Puts each written child's start back in its layout in `boxes`,
     /// the lane of the container in `container` being dropped.
-    fn restore_starts(&self, container: usize, boxes: &mut [LayoutBox]);
+    fn restore_starts(&self, container: usize, boxes: &mut [LayoutBox]) {
+        self.restore_held_starts(container, boxes, &|_| true);
+    }
+    /// `restore_starts` for the children whose slots `held` says still
+    /// hold them: a child freed in the update that built its container
+    /// again leaves a vacant box, which no start is written into.
+    fn restore_held_starts(
+        &self,
+        container: usize,
+        boxes: &mut [LayoutBox],
+        held: &dyn Fn(usize) -> bool,
+    );
 }
 
 impl<K: LaneKind> LaneView for Lane<K> {
@@ -108,7 +119,12 @@ impl<K: LaneKind> LaneView for Lane<K> {
         Lane::child_removed(self, slot, next);
     }
 
-    fn restore_starts(&self, container: usize, boxes: &mut [LayoutBox]) {
+    fn restore_held_starts(
+        &self,
+        container: usize,
+        boxes: &mut [LayoutBox],
+        held: &dyn Fn(usize) -> bool,
+    ) {
         if !self.has_written() {
             return;
         }
@@ -117,7 +133,8 @@ impl<K: LaneKind> LaneView for Lane<K> {
         let written = self
             .handles
             .keys()
-            .filter(|slot| !self.pending.contains_key(slot));
+            .filter(|slot| !self.pending.contains_key(slot))
+            .filter(|&&slot| held(slot));
         for &slot in written {
             let Some(start) = Lane::frame_offset(self, slot) else {
                 continue;
