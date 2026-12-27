@@ -151,34 +151,35 @@ impl Document {
     }
 
     /// Counts the paths tessellated this update and the shapes live.
-    pub(crate) fn count_shapes(&mut self) {
+    fn count_shapes(&mut self) {
         let mut shapes = self.shapes.borrow_mut();
         self.counts.shapes_tessellated = shapes.cache.take_tessellated();
         (self.counts.shapes_live, self.counts.shape_slots) = shapes.cache.counts();
     }
 
-    /// Notes that an update for `viewport` has its paint.
-    pub(crate) fn note_shown(&mut self, viewport: Viewport) {
+    /// Keeps `painted`, made for `viewport`, as the last update's
+    /// result, and moves the hover to what it shows.
+    fn shown(&mut self, painted: Painted, viewport: Viewport) {
+        self.painted = Some(painted);
+        self.shown_kept(viewport);
+    }
+
+    /// [`Self::shown`] for the paint the document holds.
+    fn shown_kept(&mut self, viewport: Viewport) {
         // Cleared before the rehover: a hover it moves is a change this
         // update did not restyle, so the a11y tree refuses until the next.
         self.changes.since_update = false;
         self.changes.shown_for = Some(viewport);
         self.settle.due = true;
-    }
-
-    /// Keeps `painted`, made for `viewport`, as the last update's
-    /// result, and moves the hover to what it shows.
-    fn shown(&mut self, painted: Painted, viewport: Viewport) {
-        self.note_shown(viewport);
         // while an update's passes run the hover stands: it moves once,
         // after the last (`layout/row_defer_passes.rs`)
         if !self.row_defer.holds_hover() {
-            self.rehover_in(&painted);
+            self.rehover_kept();
         }
-        // the last paint is dropped, so text it alone held is unheld now;
-        // the trim runs before this update returns
+        // text only the paint before this one held is unheld now; the
+        // trim runs before this update returns
+        let painted = self.painted.as_ref().expect("a paint is kept");
         self.texts.painted(painted.shown_texts());
-        self.painted = Some(painted);
     }
 
     /// Notes a change to anything shown, for [`Document::take_changed`]

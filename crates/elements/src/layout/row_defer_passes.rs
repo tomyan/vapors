@@ -108,9 +108,6 @@ impl Document {
     /// than one pass the hit is tested whatever the last paint says
     /// changed: it says what its own pass changed, not the update.
     fn rehover_after(&mut self, passes: usize) {
-        if self.painted.is_none() {
-            return;
-        }
         if passes > 1 {
             self.scene_hits.moved.set(true);
         }

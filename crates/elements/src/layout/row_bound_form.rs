@@ -7,7 +7,9 @@
 //! `sticky`, and any element another reader finds by its box: a link, a
 //! section or an element with a `role` (the accessibility tree,
 //! `a11y_tree.rs`) and an element with `tabindex` (a press's focus
-//! target, `focus.rs` `focusable`).
+//! target, `focus.rs` `focusable`); and the root of an instance whose
+//! members have no node (`instance.rs`), which are not its children in
+//! the arena, so the bound would read it as empty.
 
 use taffy::{AlignItemsKeyword, Display, FlexDirection, FlexWrap, Position, Style};
 use vapors_dom::NodeId;
@@ -19,10 +21,11 @@ use crate::style::Used;
 
 /// Refuses `node` when its tag, attributes or style are outside the form.
 pub(super) fn in_form(arena: &Arena, node: NodeId, used: &Used, row: bool) -> Result<(), Refused> {
-    let element = arena
-        .get(node, "row_bound")
-        .element()
-        .ok_or("a node that is not an element")?;
+    let found = arena.get(node, "row_bound");
+    let element = found.element().ok_or("a node that is not an element")?;
+    if found.node_free_instance().is_some() {
+        return Err("the root of an instance whose members have no node");
+    }
     if !PLAIN_TAGS.contains(&&*element.tag) {
         return Err("an element that may be replaced or a control");
     }

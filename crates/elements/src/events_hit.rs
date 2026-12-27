@@ -49,34 +49,19 @@ impl Document {
     /// update changed could move it (`HitsChanged`, M11); else the hover
     /// stands, as it does while an element holds the mouse capture
     /// (`hover_capturing`, review-v222 M2).
-    pub(crate) fn rehover_in(&mut self, painted: &crate::painted::Painted) {
+    pub(crate) fn rehover_kept(&mut self) {
         // a watched scene's hits moved under the pointer (`hits_moved`);
         // taken first, so a flag set while the pointer was away is spent
         let moved = self.scene_hits.moved.take();
+        let painted = self.painted.as_ref().expect("an update keeps its paint");
         if let Some(tested) = self.hover_under(painted, moved) {
-            self.move_hover(tested);
-        }
-    }
-
-    /// [`Self::rehover_in`] the last paint, where it is kept.
-    pub(crate) fn rehover_kept(&mut self) {
-        let moved = self.scene_hits.moved.take();
-        let tested = match self.painted.as_ref() {
-            Some(painted) => self.hover_under(painted, moved),
-            None => None,
-        };
-        if let Some(tested) = tested {
             self.move_hover(tested);
         }
     }
 
     /// What `painted` puts under the resting pointer, where the hover
     /// is tested: `None` where it stands untested.
-    fn hover_under(
-        &self,
-        painted: &crate::painted::Painted,
-        moved: bool,
-    ) -> Option<Tested> {
+    fn hover_under(&self, painted: &crate::painted::Painted, moved: bool) -> Option<Tested> {
         let point = self.pointer.position?;
         if self.mouse_captured() {
             return None;
