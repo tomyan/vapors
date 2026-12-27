@@ -189,6 +189,13 @@ impl Document {
     /// element in the document.
     #[must_use]
     pub fn computed_style(&self, node: NodeId) -> Option<&ComputedStyle> {
+        // an id no longer held answers `None`, as it did before reserved ids
+        if self.contains(node)
+            && let crate::dom_keyed::instance::queries::Resolved::Reserved(descendant) =
+                self.resolve(node, "computed_style")
+        {
+            return descendant.computed();
+        }
         self.kept.as_ref()?.styles.get(node)
     }
 

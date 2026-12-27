@@ -2,7 +2,9 @@
 //! every text hole of theirs is a plain name, so each gets the
 //! `Document` check and the sealed check. On `Document` rustc takes the
 //! set-once path for `String` values; `hole_rows.rs` runs that path on
-//! its own pages, not on these two components.
+//! its own pages, not on these two components. Both are instanceable
+//! (E712), so each hole is checked twice: by the instance hand-over,
+//! then by the node-by-node code after it.
 
 /// Where a failure here points, and how to rerun it.
 const FIX: &str = "the checks are emitted by crates/compiler/src/codegen/text.rs; reproduce: cargo nextest run -p vapors-gui-bench-app ui_holes";
@@ -36,12 +38,12 @@ fn every_hole_of_the_order_row_takes_the_document_and_sealed_checks() {
     // Then
     assert_eq!(
         checked_names(&code),
-        ["number", "initials", "name", "label", "amount"],
+        ["number", "initials", "name", "label", "amount"].repeat(2),
         "{code}; {FIX}"
     );
     assert_eq!(
         code.matches(".text_is_sealed()").count(),
-        5,
+        10,
         "{code}; {FIX}"
     );
 }
@@ -54,12 +56,12 @@ fn every_hole_of_the_message_card_takes_the_document_and_sealed_checks() {
     // Then
     assert_eq!(
         checked_names(&code),
-        ["initials", "author", "time", "body"],
+        ["initials", "author", "time", "body"].repeat(2),
         "{code}; {FIX}"
     );
     assert_eq!(
         code.matches(".text_is_sealed()").count(),
-        4,
+        8,
         "{code}; {FIX}"
     );
 }

@@ -1,0 +1,155 @@
+//! The dashboard's order rows mounted as instances (E712) against the
+//! same rows mounted node by node: the same tree and the same boxes
+//! after every search step, kept rows kept, removed rows freed in the
+//! edit, and no effect or owner per binding.
+use crate::app::{Mounted, mount_with};
+use crate::headless::{by_class, refresh};
+use vapors_dom::NodeId;
+use vapors_elements::Document;
+
+/// Where a failure here points, and how to rerun it.
+const FIX: &str = "see crates/elements/src/instance.rs and crates/compiler/src/codegen/instance_emit.rs; reproduce: cargo nextest run -p vapors-gui-bench-app instance_rows";
+
+const ROWS: usize = 40;
+
+/// Every node under body in document order: depth, tag or text, and
+/// the attributes generated code writes.
+fn tree(doc: &Document) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut stack = vec![(doc.body(), 0usize)];
+    while let Some((node, depth)) = stack.pop() {
+        out.push(describe(doc, node, depth));
+        let children = doc.children(node);
+        stack.extend(children.into_iter().rev().map(|child| (child, depth + 1)));
+    }
+    out
+}
+
+fn describe(doc: &Document, node: NodeId, depth: usize) -> String {
+    match doc.tag(node) {
+        Some(tag) => format!(
+            "{depth} <{tag} class={:?} style={:?}>",
+            doc.attribute(node, "class"),
+            doc.attribute(node, "style")
+        ),
+        None => format!("{depth} {:?}", doc.text(node)),
+    }
+}
+
+/// Every element's border box in document order.
+fn boxes(doc: &Document) -> Vec<Option<[f32; 4]>> {
+    let painted = doc.painted().expect("laid out");
+    doc.elements()
+        .into_iter()
+        .map(|node| {
+            painted
+                .border_box(node)
+                .map(|b| [b.x, b.y, b.width, b.height])
+        })
+        .collect()
+}
+
+fn both() -> (Mounted, Mounted) {
+    let (instanced, plain) = (mount_with(ROWS, true), mount_with(ROWS, false));
+    refresh(&instanced);
+    refresh(&plain);
+    (instanced, plain)
+}
+
+fn assert_same(instanced: &Mounted, plain: &Mounted, step: &str) {
+    let (a, b) = (instanced.document.borrow(), plain.document.borrow());
+    assert_eq!(tree(&a), tree(&b), "{step}: the trees differ\n{FIX}");
+    assert_eq!(boxes(&a), boxes(&b), "{step}: the boxes differ\n{FIX}");
+}
+
+#[test]
+fn rows_mounted_as_instances_build_the_same_tree_and_boxes_as_node_by_node() {
+    // Given
+    let (instanced, plain) = both();
+
+    // Then: mounted
+    assert_same(&instanced, &plain, "mounted");
+
+    // When: each search step on both
+    for (step, text) in [
+        ("type z", "z"),
+        ("clear", ""),
+        ("type n", "n"),
+        ("clear again", ""),
+    ] {
+        instanced.search.set(text.into());
+        plain.search.set(text.into());
+        refresh(&instanced);
+        refresh(&plain);
+
+        // Then
+        assert_same(&instanced, &plain, step);
+    }
+}
+
+#[test]
+fn an_instance_row_holds_no_effect_or_owner_of_its_own_bindings() {
+    // Given: what the rows hold alive, as every row shown less none shown
+    // (the search for `z` shows none; what else it changes is the same
+    // in both arms and cancels below)
+    let held = |instances: bool| {
+        let mounted = mount_with(ROWS, instances);
+        refresh(&mounted);
+        let shown = vapors_signals::live_counts();
+        mounted.search.set("z".into());
+        refresh(&mounted);
+        assert!(
+            by_class(&mounted.document.borrow(), "order-row").is_empty(),
+            "z shows no row\n{FIX}"
+        );
+        let none = vapors_signals::live_counts();
+        (shown.owners - none.owners, shown.nodes - none.nodes)
+    };
+
+    // When
+    let (plain_owners, plain_nodes) = held(false);
+    let (owners, nodes) = held(true);
+
+    // Then: each row's 5 binding effects and its kept-dom effect are gone,
+    // with the owner each effect has; the keyed row's own stay
+    assert_eq!(
+        plain_owners - owners,
+        6 * ROWS,
+        "owners: {owners} against {plain_owners}\n{FIX}"
+    );
+    assert_eq!(
+        plain_nodes - nodes,
+        6 * ROWS,
+        "reactive nodes: {nodes} against {plain_nodes}\n{FIX}"
+    );
+}
+
+#[test]
+fn kept_rows_keep_their_roots_and_removed_rows_are_freed_in_the_edit() {
+    // Given
+    let mounted = mount_with(ROWS, true);
+    refresh(&mounted);
+    let before: Vec<NodeId> = by_class(&mounted.document.borrow(), "order-row");
+
+    // When: a search that keeps some rows, before any update
+    mounted.search.set("n".into());
+
+    // Then: the kept rows' roots are the same nodes, the others are gone
+    let doc = mounted.document.borrow();
+    let after = by_class(&doc, "order-row");
+    assert!(
+        !after.is_empty() && after.len() < before.len(),
+        "the search keeps some rows\n{FIX}"
+    );
+    assert!(
+        after.iter().all(|row| before.contains(row)),
+        "a kept row was rebuilt\n{FIX}"
+    );
+    let gone = before.iter().filter(|row| !after.contains(row));
+    for row in gone {
+        assert!(
+            !doc.contains(*row),
+            "a removed row's root is still held after the edit\n{FIX}"
+        );
+    }
+}

@@ -83,7 +83,7 @@ impl<'a> Takes<'a> {
 
 /// Whether `node` is a scene anchor (`scene`, `group`, `mesh`, `camera`, `light`, `decal`).
 fn is_scene_anchor(doc: &Document, node: NodeId) -> bool {
-    let element = doc.arena.get(node, "scene hit").element();
+    let element = doc.arena.element_of(node, "scene hit");
     element.is_some_and(|element| {
         vapors_css::property::scene::SceneTag::from_tag(&element.tag).is_some()
     })

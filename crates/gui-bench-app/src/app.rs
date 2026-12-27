@@ -20,7 +20,7 @@ pub fn run(scenario: Scenario) -> Result<(), String> {
             open(scenario.title(), &list.document)
         }
         Scenario::App { count } => {
-            let app = mount(count);
+            let app = window_mount(count);
             open(scenario.title(), &app.document)
         }
     }
@@ -40,7 +40,42 @@ pub struct Mounted {
 
 /// Mounts the dashboard into a fresh document, with `rows` messages.
 pub fn mount(rows: usize) -> Mounted {
+    mount_with(rows, true)
+}
+
+/// [`mount`], with components that compile to a template mounted as
+/// instances (`instances`, the default) or node by node, for the tests
+/// that hold the two equal.
+pub fn mount_with(rows: usize, instances: bool) -> Mounted {
+    mount_into(rows, |document| document.set_instances(instances))
+}
+
+/// [`mount`] in the E712 proof mode: each order row's root alone.
+#[cfg(feature = "e712-node-free")]
+pub fn mount_node_free(rows: usize) -> Mounted {
+    mount_into(rows, |document| document.set_node_free_proof(true))
+}
+
+/// The dashboard a window shows: [`mount`], or in a build with the E712
+/// proof mode (feature `e712-node-free`) [`mount_node_free`], so the
+/// mode is timed in a full window; a query that cannot answer for a
+/// node-free row panics there as in the tests. Tests keep calling
+/// [`mount`].
+#[cfg(not(feature = "e712-node-free"))]
+fn window_mount(rows: usize) -> Mounted {
+    mount(rows)
+}
+
+/// See the other `window_mount`.
+#[cfg(feature = "e712-node-free")]
+fn window_mount(rows: usize) -> Mounted {
+    mount_node_free(rows)
+}
+
+/// [`mount`], with `set_up` run on the document first.
+fn mount_into(rows: usize, set_up: impl FnOnce(&mut Document)) -> Mounted {
     let document = Rc::new(RefCell::new(Document::new(crate::fonts::system())));
+    set_up(&mut document.borrow_mut());
     let body = document.borrow().body();
     let controls = Controls::new();
     let root = BenchApp::mount(

@@ -10,6 +10,7 @@ mod content_rows;
 mod controls_behaviour;
 mod data_colours;
 mod data_colours_oracle;
+mod e712_work;
 mod filter_restyles;
 mod filter_rows;
 mod filter_work;
@@ -21,6 +22,21 @@ mod hole_mount;
 mod hole_pages;
 mod hole_probe;
 mod hole_rows;
+mod instance_rows;
+#[cfg(feature = "e712-node-free")]
+mod instance_rows_mirror;
+#[cfg(feature = "e712-node-free")]
+mod instance_rows_mutation;
+#[cfg(feature = "e712-node-free")]
+mod instance_rows_node_free;
+#[cfg(feature = "e712-node-free")]
+mod instance_rows_pointer;
+#[cfg(feature = "e712-node-free")]
+mod instance_rows_queries;
+#[cfg(feature = "e712-node-free")]
+mod instance_rows_refusals;
+#[cfg(feature = "e712-node-free")]
+mod instance_rows_reserved;
 mod layout;
 mod layout_work;
 mod list_behaviour;
@@ -44,6 +60,7 @@ mod progress_fill;
 mod resize_counts;
 mod search_hint;
 mod search_vacate;
+mod stale_scroll_target;
 mod support;
 mod switch_keys;
 mod switch_knob;

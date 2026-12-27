@@ -177,6 +177,7 @@ pub(crate) fn lay_out(
         shells: block_shell::Shells::default(),
         // the evaluator's object lifetime shortened to this layout's
         regions: regions.map(|eval| eval as &mut dyn region_eval::RegionEval),
+        row_programs: false,
     };
     let available = Size {
         width: AvailableSpace::Definite(size.0),

@@ -36,6 +36,11 @@ pub(crate) struct Member {
     pub(crate) takes_pointer: bool,
     /// Whether it is visible (`visibility`).
     pub(crate) visible: bool,
+    /// A node-free instance's template element (E712 proof mode): `node`
+    /// is then the instance's root, which stands for it in hits, and
+    /// paint reads the element's template style from the region's
+    /// content in place of the root's.
+    pub(crate) template: Option<u16>,
 }
 
 /// A region's descendant elements, in tree order, each after its parent.

@@ -32,7 +32,7 @@ impl KeyedTexts {
 }
 
 /// `key`'s attributes, each text shared.
-fn built(key: &StyleKey) -> Attributes {
+pub(crate) fn built(key: &StyleKey) -> Attributes {
     let mut attributes = Attributes::default();
     key.each_attribute(|name, text| attributes.set_shared(name, Rc::from(text)));
     attributes

@@ -79,16 +79,14 @@ impl Document {
     /// Whether `node` is a text field.
     pub(crate) fn is_text_input(&self, node: NodeId) -> bool {
         self.arena
-            .get(node, "text field")
-            .element()
+            .element_of(node, "text field")
             .is_some_and(is_text_input)
     }
 
     /// Whether `node` has an editor (`is_edited`).
     pub(crate) fn is_edited(&self, node: NodeId) -> bool {
         self.arena
-            .get(node, "text field")
-            .element()
+            .element_of(node, "text field")
             .is_some_and(is_edited)
     }
 

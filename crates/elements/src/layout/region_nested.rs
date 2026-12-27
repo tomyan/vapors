@@ -15,78 +15,6 @@ use crate::layout::region_eval::{RegionEval, RegionShared};
 use crate::layout::tree::BoxTree;
 use crate::node_map::NodeMap;
 
-/// What the evaluator did: the scratch cost a region costs (E601 condition 2).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct NestedCounts {
-    /// Region layouts asked of it (cache misses of a root).
-    pub(crate) evaluations: usize,
-    /// Boxes built into the scratch list, summed over evaluations.
-    pub(crate) boxes_visited: usize,
-    /// Times the scratch list's storage grew.
-    pub(crate) allocations: usize,
-    /// Member walks: roots compared in full, their fingerprints alike.
-    pub(crate) member_walks: usize,
-    /// Records copied from an alike root's, members mapped by position,
-    /// in place of an evaluation (E606-RU, `region_reuse.rs`).
-    pub(crate) copies: usize,
-    /// Kept records `keep_regions` checked for a root no longer standing
-    /// as a region (`region_held.rs` `regions_gone`).
-    pub(crate) standing_checks: usize,
-    /// Times the kept regions were copied, being shared with the last
-    /// paint when this layout changed them (`region_held.rs`).
-    pub(crate) snapshot_clones: usize,
-    /// Members built by the evaluator: an ask with no build held.
-    pub(crate) member_builds: usize,
-    /// Asks served by the guard's member build (`region_nested_keep.rs`).
-    pub(crate) guard_builds_used: usize,
-    /// Most roots holding boxes at once, guard builds or kept trees.
-    pub(crate) held_roots_peak: usize,
-    /// Most bytes those boxes' storage held at once.
-    pub(crate) held_bytes_peak: usize,
-    /// Region roots compared with an earlier root found by the lookup
-    /// (`region_nested_reuse.rs`), reuse on.
-    pub(crate) comparisons: usize,
-    /// Subtrees looked up for alike answers within nested trees.
-    pub(crate) nested_lookups: usize,
-    /// Lanes laid out in nested trees, summed over evaluations.
-    pub(crate) nested_lanes: usize,
-    /// Guard builds dropped when their root's copy was noted.
-    pub(crate) dropped_at_copy: usize,
-    /// Builds and trees dropped at the end of the layout, never asked
-    /// for a final layout (a root that took a copy, for one).
-    pub(crate) kept_dropped_unasked: usize,
-    /// Asks the row program answered with no nested tree (`region_row.rs`).
-    pub(crate) programs: usize,
-    /// Of those, the asks answered from a root's kept shape, no member
-    /// box built (`region_nested_row.rs`).
-    pub(crate) unbuilt: usize,
-    /// Asks it left to the nested tree: the root is not a row in its form.
-    pub(crate) left_form: usize,
-    /// Asks it left to the nested tree: a row in its form, asked a way
-    /// it does not answer.
-    pub(crate) left_ask: usize,
-    /// Roots admitted as repeats of an earlier root of the same build,
-    /// with no guard build (`region_repeat.rs`).
-    pub(crate) repeats: usize,
-    /// Boxes of members and their texts the build guard built, taken
-    /// by this layout: built outside the main tree, so not in
-    /// `UpdateCounts::boxes_built` (`region_nested_keep.rs`).
-    pub(crate) guard_member_boxes: usize,
-    /// Members and runs the row program wrote into records: placed
-    /// there, not by the placement walk, so not in
-    /// `UpdateCounts::boxes_placed` (`region_nested_row.rs`).
-    pub(crate) row_members_recorded: usize,
-    /// Items the row program sized when it read a root's shape: a text
-    /// measured or a fixed size read, once a shape. The members' layout
-    /// work under the program: its answers after that are arithmetic,
-    /// and no member box is asked for a layout, so none is in
-    /// `UpdateCounts::layout_calls` (`region_nested_row.rs`).
-    pub(crate) row_items_sized: usize,
-    /// The members and runs of the records dropped because their root's
-    /// box is no longer a region root's (`region_held.rs` `keep_regions`).
-    pub(crate) members_forgotten: usize,
-}
-
 /// Lays regions out with a nested box tree over a scratch build.
 #[expect(
     clippy::struct_excessive_bools,
@@ -122,6 +50,11 @@ pub(crate) struct NestedBoxes<'s> {
     /// again, takes a copy or stops standing.
     pub(crate) rows: NodeMap<super::row::Shape>,
     held: keep_part::HeldRoots,
+    /// Each node-free root's last layout run, its inputs and answer,
+    /// kept across updates as `rows` are (`KeptBoxes::node_free_runs`):
+    /// a root asked the same again answers the same, its standing record
+    /// entered by that run (E712 proof mode).
+    pub(crate) node_free_runs: NodeMap<(LayoutInput, LayoutOutput)>,
 }
 
 impl<'s> NestedBoxes<'s> {
@@ -138,6 +71,7 @@ impl<'s> NestedBoxes<'s> {
             fingerprints: rustc_hash::FxHashMap::default(),
             keep: true,
             fingerprints_collide: false,
+            node_free_runs: NodeMap::default(),
             programs: true,
             rows: NodeMap::default(),
             held: keep_part::HeldRoots::default(),
@@ -171,6 +105,7 @@ impl<'s> NestedBoxes<'s> {
         (root, root_slot): (NodeId, usize),
     ) -> (RegionRecord, RegionContent) {
         let (mut members, mut content) = (Vec::new(), RegionContent::default());
+        let mut template = instance_part::template_walk(self.source, root);
         let mut member_of = vec![None; tree.boxes.len()];
         let mut parent_of = vec![None; tree.boxes.len()];
         for slot in 0..tree.boxes.len() {
@@ -184,7 +119,11 @@ impl<'s> NestedBoxes<'s> {
                 Content::Element(node) => {
                     member_of[slot] = Some(members.len());
                     content.order.push(Entry::Member(members.len()));
-                    members.push(self.member(tree, (node, slot), parent));
+                    let mut member = self.member(tree, (node, slot), parent);
+                    if let Some(walk) = template.as_mut() {
+                        instance_part::name_member(root, &mut member, walk, &mut content);
+                    }
+                    members.push(member);
                 }
                 Content::Text(_) => {
                     content.order.push(Entry::Run(content.runs.len()));
@@ -223,6 +162,7 @@ impl<'s> NestedBoxes<'s> {
             border: [own.layout.border.left, own.layout.border.top],
             takes_pointer: used.takes_pointer,
             visible: used.visible,
+            template: None,
         }
     }
 }
@@ -254,6 +194,11 @@ impl RegionEval for NestedBoxes<'_> {
         mut shared: RegionShared<'_>,
     ) -> LayoutOutput {
         self.counts.evaluations += 1;
+        #[cfg(feature = "e712-node-free")]
+        instance_part::note_ask(&inputs);
+        if let Some(output) = self.node_free_answer(root.0, &inputs) {
+            return output;
+        }
         if let Some(output) = self.kept_row_answer(root.0, &inputs) {
             return output;
         }
@@ -264,9 +209,14 @@ impl RegionEval for NestedBoxes<'_> {
         };
         let mut lanes = std::mem::take(&mut parts.lanes);
         let mut tree = parts.tree(boxes, shared, &mut lanes);
+        tree.row_programs =
+            crate::layout::boxes::instance::node_free(self.source, root.0).is_some();
         let output = tree.lay_out(TaffyId::from(0usize), inputs, block);
         let last = inputs.run_mode == RunMode::PerformLayout || !self.keep;
         if inputs.run_mode == RunMode::PerformLayout {
+            if crate::layout::boxes::instance::node_free(self.source, root.0).is_some() {
+                self.node_free_runs.insert(root.0, (inputs, output.clone()));
+            }
             let (record, content) = self.record(&mut tree, root);
             self.records.insert(root.0, record);
             self.contents.insert(root.0, content);
@@ -305,6 +255,15 @@ fn run_record(tree: &mut BoxTree<'_>, slot: usize, parent: Option<usize>) -> Run
         run,
     }
 }
+
+#[path = "region_nested_counts.rs"]
+mod counts_part;
+pub(crate) use counts_part::NestedCounts;
+
+#[path = "region_nested_instance.rs"]
+mod instance_part;
+#[cfg(feature = "e712-node-free")]
+pub(crate) use instance_part::{ASKS, PASS};
 
 #[path = "region_nested_reuse.rs"]
 mod reuse_part;

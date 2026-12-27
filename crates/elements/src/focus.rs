@@ -155,12 +155,8 @@ impl Document {
     /// Whether `node`'s tag and attributes let it take focus: a control,
     /// `a` with `href` or an element with `tabindex`, and not disabled.
     pub(crate) fn focus_candidate(&self, node: NodeId) -> bool {
-        let Some(tag) = self.tag(node) else {
-            return false;
-        };
-        let named = INTERACTIVE.contains(&tag) || self.is_link(node);
-        let indexed = matches!(self.attribute(node, "tabindex"), Some("0" | "-1"));
-        (named || indexed) && !self.is_disabled_control(node)
+        self.tag(node)
+            .is_some_and(|tag| focus_candidate_of(tag, |name| self.attribute(node, name)))
     }
 
     /// Whether `node` is a form control with a `disabled` attribute.
@@ -168,6 +164,25 @@ impl Document {
         self.tag(node).is_some_and(|tag| INTERACTIVE.contains(&tag))
             && self.attribute(node, "disabled").is_some()
     }
+}
+
+/// Whether an element of `tag` is a form control.
+pub(crate) fn is_control(tag: &str) -> bool {
+    INTERACTIVE.contains(&tag)
+}
+
+/// Whether an element of `tag`, with the attributes `attribute` reads,
+/// can take focus: a control, `a` with `href` or an element with
+/// `tabindex`, and not a disabled control. A node's and a template
+/// element's (`instance_restyle.rs`) answer.
+pub(crate) fn focus_candidate_of<'a>(
+    tag: &str,
+    attribute: impl Fn(&str) -> Option<&'a str>,
+) -> bool {
+    let control = INTERACTIVE.contains(&tag);
+    let named = control || (tag == "a" && attribute("href").is_some());
+    let indexed = matches!(attribute("tabindex"), Some("0" | "-1"));
+    (named || indexed) && !(control && attribute("disabled").is_some())
 }
 
 /// A `tabindex` the tree refuses: a positive one (it orders focus by

@@ -50,23 +50,39 @@ fn mount_text_row(dom: &Rc<RefCell<Document>>) -> TextRow {
     TextRow::mount(dom, body, TextRowProps { index: 0 })
 }
 
-#[test]
-fn a_top_level_text_row_mount_runs_effects_a_caught_panic_left_scheduled() {
+/// The counting effect's runs after a top-level mount of the row,
+/// mounted as an instance (E712) or node by node.
+fn runs_after_a_top_level_mount(instances: bool) -> usize {
     // Given
     let (dom, _body) = document();
+    dom.borrow_mut().set_instances(instances);
     let (owner, runs) = scheduled_after_a_caught_panic();
 
     // When
     let _row = mount_text_row(&dom);
 
-    // Then
+    let ran = runs.get();
+    owner.dispose();
+    let _ = owners();
+    ran
+}
+
+#[test]
+fn a_top_level_text_row_mount_runs_effects_a_caught_panic_left_scheduled() {
     assert_eq!(
-        runs.get(),
+        runs_after_a_top_level_mount(false),
         2,
         "the mount's holes flushed the scheduled effect; {FIX}"
     );
-    owner.dispose();
-    let _ = owners();
+}
+
+#[test]
+fn a_top_level_text_row_instance_mount_runs_effects_a_caught_panic_left_scheduled() {
+    assert_eq!(
+        runs_after_a_top_level_mount(true),
+        2,
+        "the instance's mount flushed the scheduled effect, as the hand-over runs in batch (crates/compiler/src/codegen/instance_emit.rs); {FIX}"
+    );
 }
 
 #[test]

@@ -45,6 +45,7 @@ pub(super) fn asked(doc: &mut Document, rows: usize, ask: impl FnOnce(&mut BoxTr
         alike: crate::layout::alike::Alike::default(),
         shells: crate::layout::block_shell::Shells::default(),
         regions: None,
+        row_programs: false,
     };
     ask(&mut tree, list);
 }

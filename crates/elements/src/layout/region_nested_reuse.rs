@@ -10,7 +10,11 @@ impl NestedBoxes<'_> {
     /// Whether `theirs`'s and `ours`'s members are alike: refused at once
     /// when reuse is off or their fingerprints differ, walked otherwise.
     pub(super) fn members_alike(&mut self, theirs: NodeId, ours: NodeId) -> bool {
-        if !self.reuse {
+        let node_free =
+            |root| crate::layout::boxes::instance::node_free(self.source, root).is_some();
+        // a node-free root's members are its record's, read from no node
+        // (E712 proof mode): never another root's
+        if !self.reuse || node_free(theirs) || node_free(ours) {
             return false;
         }
         self.counts.comparisons += 1;

@@ -48,6 +48,7 @@ impl Document {
             border: [layout_box.layout.border.left, layout_box.layout.border.top],
             takes_pointer: used.takes_pointer,
             visible: used.visible,
+            template: None,
         })
     }
 

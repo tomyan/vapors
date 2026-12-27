@@ -48,8 +48,7 @@ impl Document {
     pub(crate) fn in_disabled_button(&self, node: NodeId) -> bool {
         self.chain(node).into_iter().any(|n| {
             self.arena
-                .get(n, "in_disabled_button")
-                .element()
+                .element_of(n, "in_disabled_button")
                 .is_some_and(|e| {
                     matches!(&*e.tag, "button" | "input") && e.attributes.contains_key("disabled")
                 })
@@ -67,8 +66,8 @@ impl Document {
         let mut along: Vec<_> = self
             .chain(target)
             .into_iter()
-            .map(|node| match &self.arena.get(node, "dispatch").kind {
-                Kind::Element(element) => (
+            .map(|node| match self.dispatch_kind(node) {
+                Some(Kind::Element(element)) => (
                     node,
                     element
                         .listeners
@@ -77,12 +76,24 @@ impl Document {
                         .map(|(_, handler)| Rc::clone(handler))
                         .collect(),
                 ),
-                Kind::Text(_) => (node, Vec::new()),
+                // a text, or a node-free instance's descendant, which the
+                // judge lets hold no listener (E712 R3)
+                Some(Kind::Text(_)) | None => (node, Vec::new()),
             })
             .collect();
         // the window hears last, as the root's own entry
         along.extend(self.page_keys.heard(name).map(|heard| (self.root(), heard)));
         along
+    }
+}
+
+impl Document {
+    /// `node`'s kind, or `None` for a node-free instance's descendant.
+    fn dispatch_kind(&self, node: NodeId) -> Option<&Kind> {
+        match self.resolve(node, "dispatch") {
+            crate::dom_keyed::instance::queries::Resolved::Node(found) => Some(&found.kind),
+            crate::dom_keyed::instance::queries::Resolved::Reserved(_) => None,
+        }
     }
 }
 

@@ -202,6 +202,11 @@ impl Document {
             self.boxes.marks.mark(node);
         }
         self.keep_used(node, viewport, path);
+        // a node-free root's box holds its template elements' boxes, so a
+        // change to any of their styles marks it, as its own would
+        if self.is_node_free(node) && self.restyle_instance(node, viewport)? {
+            self.boxes.marks.mark(node);
+        }
         Ok(changed)
     }
 }

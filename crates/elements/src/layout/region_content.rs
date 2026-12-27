@@ -28,4 +28,7 @@ pub(crate) enum Entry {
 pub(crate) struct RegionContent {
     pub(crate) order: Vec<Entry>,
     pub(crate) runs: Vec<RunRecord>,
+    /// A node-free instance's members' template styles, by member (E712
+    /// proof mode); empty for every other region.
+    pub(crate) template_styles: Vec<std::rc::Rc<crate::style::Used>>,
 }

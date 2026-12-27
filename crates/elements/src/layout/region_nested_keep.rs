@@ -130,6 +130,7 @@ impl TreeParts {
             alike: self.alike,
             shells: self.shells,
             regions: None,
+            row_programs: false,
         }
     }
 
@@ -182,6 +183,7 @@ impl NestedBoxes<'_> {
         for (root, boxes) in built {
             // its box was built again: what was read of the last is stale
             self.rows.remove(&root);
+            self.node_free_runs.remove(&root);
             if boxes.is_empty() {
                 // a repeat (`GuardBuilt::hold_repeat`): no build to hold
                 self.counts.repeats += 1;

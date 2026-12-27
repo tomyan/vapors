@@ -62,6 +62,15 @@ impl Document {
         let painted = self.painted.as_ref().map(|p| &p.rects);
         check_entries(&self.boxes.regions);
         for record in self.boxes.regions.records() {
+            // a node-free instance's record has no fresh nodes to hold it
+            // to (E712 proof mode): its tests compare frames instead
+            if record
+                .members
+                .iter()
+                .any(|member| member.template.is_some())
+            {
+                continue;
+            }
             check_members(record, &fresh_members(self, record.root, &by_node));
             check_record(record, &source, &by_node);
             let at = painted.and_then(|rects| rects.get(&record.root)).copied();
@@ -137,7 +146,8 @@ fn check_members(record: &RegionRecord, fresh: &[NodeId]) {
 /// Panics when a member entry names no standing record that holds the
 /// member, or a record's member has no entry naming its root.
 fn check_entries(regions: &super::held::Regions) {
-    let members: usize = regions.records().map(|r| r.members.len()).sum();
+    let entered = |r: &RegionRecord| r.members.len();
+    let members: usize = regions.records().map(entered).sum();
     for record in regions.records() {
         for member in &record.members {
             let root = regions.root_of(member.node);

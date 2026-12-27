@@ -3,6 +3,7 @@
 //! tag or event the tree does not implement yet is accepted here and
 //! refused by `update` while it is in the document (see `check`).
 
+use crate::dom_keyed::instance::queries::Resolved;
 use vapors_dom::{
     BoundProperty, BoundValue, CompiledSheet, Dom, Handler, NodeId, PropertyValue, StyleKey,
 };
@@ -18,13 +19,7 @@ impl Dom for Document {
     }
 
     fn create_keyed_element(&mut self, key: &'static StyleKey) -> NodeId {
-        let attributes = self.keyed_texts.of(key);
-        let element = Element::keyed(key, attributes);
-        let node = self.arena.insert(Node::new(Kind::Element(element)));
-        if let Some(refusal) = self.sheets.keyed_refusal(key) {
-            self.refuse(node, format!("create_keyed_element: {refusal}"));
-        }
-        node
+        self.create_keyed_at(key, None)
     }
 
     fn create_fixed_text_element(&mut self, key: &'static StyleKey) -> NodeId {
@@ -63,7 +58,20 @@ impl Dom for Document {
             .region_hint = true;
     }
 
+    fn __instances(&self) -> bool {
+        self.instances.on
+    }
+
+    fn __mount_instance(
+        &mut self,
+        template: &'static vapors_dom::instance::Template,
+        record: vapors_dom::instance::Record,
+    ) -> NodeId {
+        self.mount_instance(template, record)
+    }
+
     fn toggle_classes(&mut self, node: NodeId, toggles: &[(&str, bool)]) {
+        self.make_ordinary_for(node, "toggle_classes");
         match self.toggled_class(node, toggles) {
             Ok(Some(class)) => self.write_attribute_text(node, "class", class),
             Ok(None) => {}
@@ -72,6 +80,7 @@ impl Dom for Document {
     }
 
     fn bind_style(&mut self, node: NodeId, property: BoundProperty, value: BoundValue) {
+        self.make_ordinary_for(node, "bind_style");
         match self.bound_style(node, property, value) {
             Ok(Some(style)) => self.write_attribute_text(node, "style", style),
             Ok(None) => {}
@@ -80,7 +89,10 @@ impl Dom for Document {
     }
 
     fn style_key(&self, node: NodeId) -> Option<&'static StyleKey> {
-        self.arena.get(node, "style_key").element()?.key
+        match self.resolve(node, "style_key") {
+            Resolved::Node(found) => found.element()?.key,
+            Resolved::Reserved(descendant) => descendant.key(),
+        }
     }
 
     /// Every mount calls it; only an event not declared before can
@@ -123,6 +135,7 @@ impl Dom for Document {
     /// `invalid_follows_a_max_narrowed_under_the_value` pins.
     /// Refused for an attribute the element's key fixes (`dom_keyed`).
     fn set_attribute(&mut self, node: NodeId, name: &str, value: &str) {
+        self.make_ordinary_for(node, "set_attribute");
         if let Some(refusal) = self.style_key(node).and_then(|key| key.refusal(name)) {
             return self.refuse(node, format!("set_attribute: {refusal}"));
         }
@@ -130,6 +143,7 @@ impl Dom for Document {
     }
 
     fn set_text(&mut self, node: NodeId, text: &str) {
+        self.make_ordinary_for(node, "set_text");
         self.note_change();
         if self.sheets.features.empty
             && let Some(parent) = self.parent(node)
@@ -174,6 +188,7 @@ impl Dom for Document {
     /// Also marks what the move restyles: the child, and both parents'
     /// children where the sheets make siblings matter.
     fn insert_before(&mut self, parent: NodeId, child: NodeId, before: Option<NodeId>) {
+        self.make_ordinary_around(parent, child, before);
         // A new node put under a parent outside the document is only placed: nothing in a
         // detached tree is styled, laid out, painted or mirrored. When its top goes into the
         // document, that insert records it as added (its subtree is gathered from it,
@@ -197,6 +212,7 @@ impl Dom for Document {
     /// Detaches the node and frees it with its subtree: its id and its
     /// descendants' ids are stale from here on, and using one panics.
     fn remove(&mut self, node: NodeId) {
+        self.make_ordinary_for(node, "remove");
         assert!(
             node != self.root() && node != self.body(),
             "remove: {node:?} is the document's <{}>, which components mount under and which is never removed",
@@ -240,6 +256,7 @@ impl Dom for Document {
     }
 
     fn listen(&mut self, node: NodeId, event: &str, handler: Handler) {
+        self.make_ordinary_for(node, "listen");
         self.checks.marked.insert(node);
         self.element_mut(node, "listen")
             .listeners
@@ -255,18 +272,20 @@ impl Dom for Document {
     }
 
     fn current_text(&self, node: NodeId) -> Option<&str> {
-        match &self.arena.get(node, "current_text").kind {
-            Kind::Text(text) => Some(text),
-            Kind::Element(_) => None,
+        match self.resolve(node, "current_text") {
+            Resolved::Node(found) => match &found.kind {
+                Kind::Text(text) => Some(text),
+                Kind::Element(_) => None,
+            },
+            Resolved::Reserved(descendant) => descendant.text(),
         }
     }
 
     fn current_attribute(&self, node: NodeId, name: &str) -> Option<&str> {
-        self.arena
-            .get(node, "current_attribute")
-            .element()?
-            .attributes
-            .get(name)
+        match self.resolve(node, "current_attribute") {
+            Resolved::Node(found) => found.element()?.attributes.get(name),
+            Resolved::Reserved(descendant) => descendant.attribute(name),
+        }
     }
 
     /// The properties map, which the person's edits also write: a typed
