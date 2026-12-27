@@ -288,11 +288,14 @@ impl Document {
 
     /// The parent of `node`, or `None` for the root and detached nodes.
     #[must_use]
+    #[inline]
     pub fn parent(&self, node: NodeId) -> Option<NodeId> {
-        match self.resolve(node, "parent") {
-            Resolved::Node(found) => found.parent,
-            Resolved::Reserved(descendant) => Some(descendant.parent()),
+        // with no id reserved every id names a node: the read it was
+        // before reserved ids, inlined where the engine walks
+        if !self.arena.any_reserved() {
+            return self.arena.parent_of(node, "parent");
         }
+        self.parent_resolved(node)
     }
 
     /// Every element under the root, the root first, in document order.

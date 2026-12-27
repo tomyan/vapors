@@ -31,11 +31,30 @@ pub(crate) struct Descendant<'a> {
 
 impl Document {
     /// What `id` names, or a panic naming `call` when it is unknown or
-    /// stale.
+    /// stale. Only the node case is inlined: with no id reserved a read
+    /// folds to the node lookup it made before reserved ids
+    /// (`Arena::reserved_of`), and a reserved id takes `resolve_reserved`.
+    #[inline]
     pub(crate) fn resolve(&self, id: NodeId, call: &str) -> Resolved<'_> {
-        let Some((root, index)) = self.arena.reserved_of(id, call) else {
-            return Resolved::Node(self.arena.get(id, call));
-        };
+        match self.arena.reserved_of(id, call) {
+            None => Resolved::Node(self.arena.get(id, call)),
+            Some((root, index)) => self.resolve_reserved(root, index, call),
+        }
+    }
+
+    /// [`Document::parent`] once an id is reserved.
+    #[inline(never)]
+    pub(crate) fn parent_resolved(&self, node: NodeId) -> Option<NodeId> {
+        match self.resolve(node, "parent") {
+            Resolved::Node(found) => found.parent,
+            Resolved::Reserved(descendant) => Some(descendant.parent()),
+        }
+    }
+
+    /// A reserved id's descendant: its root at slot `root`, its template
+    /// index `index`.
+    #[inline(never)]
+    fn resolve_reserved(&self, root: u32, index: u16, call: &str) -> Resolved<'_> {
         let root = self.arena.id_at(root);
         let element = self.arena.get(root, call).element();
         let instance = element.and_then(|e| e.instance.as_deref());

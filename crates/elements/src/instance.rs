@@ -151,6 +151,10 @@ impl Document {
 
     /// Whether `node` is the root of a node-free instance.
     pub(crate) fn is_node_free(&self, node: NodeId) -> bool {
+        // only the feature's `set_node_free_proof` mounts one
+        if !cfg!(feature = "e712-node-free") {
+            return false;
+        }
         let element = self.arena.get(node, "is_node_free").element();
         element
             .and_then(|e| e.instance.as_ref())
