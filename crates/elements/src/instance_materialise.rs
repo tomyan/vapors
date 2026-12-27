@@ -39,8 +39,15 @@ impl Document {
 
     /// Makes the node-free instance `node` belongs to ordinary when
     /// `node` is one of its descendants; any other node is left as it is.
+    /// An unknown or stale `node` panics naming `call`.
     #[cfg(feature = "e712-node-free")]
     pub(crate) fn make_ordinary_for(&mut self, node: NodeId, call: &str) {
+        // `reserved_of` skips the check while no id is reserved, and the
+        // mutation's own reads would then name another call
+        if !self.arena.any_reserved() {
+            let _ = self.arena.get(node, call);
+            return;
+        }
         if let Some((root, _)) = self.arena.reserved_of(node, call) {
             let root = self.arena.id_at(root);
             self.make_ordinary(root);
