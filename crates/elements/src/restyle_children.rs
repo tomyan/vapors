@@ -36,6 +36,28 @@ impl Document {
         }
     }
 
+    /// Marks what `child`, moved to another place under the same
+    /// `parent`, restyles. Its parent, ancestors, attributes, states and
+    /// bindings are those its kept styles were computed from; only its
+    /// siblings changed, so its subtree keeps its styles unless a
+    /// reaching compound can match it. `:has()` and `:empty` sheets, a
+    /// text node and a child with no kept style are marked as an insert.
+    pub(crate) fn mark_moved_within(&mut self, parent: NodeId, child: NodeId) {
+        let features = self.sheets.features;
+        let element = self.arena.get(child, "restyle").element().is_some();
+        if features.has || features.empty || !element || self.computed_style(child).is_none() {
+            return self.mark_children_changed(parent, child, true);
+        }
+        // a moved child's old walks say nothing about its new siblings
+        self.dirty.walked.forget(child);
+        let reached = ElementRef::new(&self.arena, child);
+        if features.siblings.any() && self.sheets.sibling_keys.may_restyle(&reached) {
+            self.dirty.subtree(child);
+        }
+        self.dirty.narrowed = true;
+        self.mark_siblings(child, features.siblings);
+    }
+
     /// Marks the siblings of `child` that `deps` reaches and the sheets'
     /// `SiblingKeys` can restyle: each alone, or with its subtree when a
     /// use is in a group before the subject's.
@@ -105,10 +127,12 @@ fn reached(element: ElementRef<'_>, deps: SiblingDeps, walked: &mut Walked) -> V
 /// changes after a walk skipped it is marked by that write
 /// (`mark_changed`). The walk that
 /// added the node went on to the end, or to a walked node past which
-/// the same holds. A child inserted since, a moved one included, is
-/// marked with its subtree and runs its own walk from its new place
-/// under the same sheets (and is dropped from `walked`,
-/// `Walked::forget`). A removal leaves no unmarked sibling.
+/// the same holds. A child inserted since, a moved one included, runs
+/// its own walk from its new place under the same sheets (and is
+/// dropped from `walked`, `Walked::forget`); it is marked with its
+/// subtree unless it moved under the same parent and no reaching
+/// compound can match it (`mark_moved_within`), so it is not a sibling
+/// the keys may restyle. A removal leaves no unmarked sibling.
 fn unwalked<'a>(
     from: ElementRef<'a>,
     step: fn(&ElementRef<'a>) -> Option<ElementRef<'a>>,

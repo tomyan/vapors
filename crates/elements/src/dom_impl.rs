@@ -199,6 +199,7 @@ impl Dom for Document {
             return;
         }
         self.note_replaced(child);
+        let within = self.parent(child) == Some(parent);
         if let Some(old) = self.parent(child) {
             self.boxes.note_removed(&self.arena, old, child);
             self.mark_moved_out(old, child, parent);
@@ -206,7 +207,11 @@ impl Dom for Document {
         self.arena.place("insert_before", parent, child, before);
         self.checks.added.push(child);
         self.boxes.note_inserted(parent, child);
-        self.mark_children_changed(parent, child, true);
+        if within {
+            self.mark_moved_within(parent, child);
+        } else {
+            self.mark_children_changed(parent, child, true);
+        }
     }
 
     /// Detaches the node and frees it with its subtree: its id and its
