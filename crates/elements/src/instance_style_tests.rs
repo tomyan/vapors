@@ -87,3 +87,23 @@ fn an_ancestor_class_that_changes_only_a_custom_property_lays_out_no_row_again()
     );
     assert_eq!(scene(&ours), scene(&theirs), "{FIX}");
 }
+
+#[cfg(feature = "e712-diag")]
+#[test]
+fn rows_whose_keys_have_no_compiled_winners_are_each_styled_and_none_kept_to_share() {
+    // Given: the test template's keys are hand-written, so each element
+    // is cascaded in full and none takes the share table's style
+    let (mut doc, _) = page("", true, 3);
+    let _ = crate::Document::e712_template_styles_taken();
+
+    // When
+    doc.update(viewport()).expect("updates");
+
+    // Then
+    assert_eq!(
+        crate::Document::e712_template_styles_taken(),
+        (3, 0),
+        "{FIX}"
+    );
+    assert_eq!(doc.node_free_template_entries(), 0, "{FIX}");
+}

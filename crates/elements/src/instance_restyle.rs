@@ -90,6 +90,8 @@ impl Document {
             let TemplateKind::Element(element) = &node.kind else {
                 continue;
             };
+            #[cfg(feature = "e712-diag")]
+            crate::dom_keyed::instance::ELEMENTS_STYLED.with(|n| n.set(n.get() + 1));
             let parent = usize::from(node.parent.expect("a template node under the root"));
             let parent = if parent == 0 {
                 root_parent.clone()
