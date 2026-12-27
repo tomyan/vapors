@@ -137,6 +137,11 @@ impl LayoutBox {
         Self::new(Content::Vacant, super::shared_style::default_style())
     }
 
+    /// Whether this is what a vacant slot holds.
+    pub(crate) fn is_vacant(&self) -> bool {
+        matches!(self.content, Content::Vacant)
+    }
+
     /// A box showing an image of `natural` size (CSS px), when it has
     /// one: a replaced box, which Taffy does not stretch, measured from its
     /// natural size and its limits (`replaced::size`). A checkbox has a

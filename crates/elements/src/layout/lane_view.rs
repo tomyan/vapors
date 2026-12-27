@@ -49,7 +49,8 @@ pub(super) trait LaneView {
     }
     /// `restore_starts` for the children whose slots `held` says still
     /// hold them: a child freed in the update that built its container
-    /// again leaves a vacant box, which no start is written into.
+    /// again leaves a vacant box, which no start is written into. A
+    /// slot `held` leaves out that holds a box is refused (`assert_freed`).
     fn restore_held_starts(
         &self,
         container: usize,
@@ -133,9 +134,12 @@ impl<K: LaneKind> LaneView for Lane<K> {
         let written = self
             .handles
             .keys()
-            .filter(|slot| !self.pending.contains_key(slot))
-            .filter(|&&slot| held(slot));
+            .filter(|slot| !self.pending.contains_key(slot));
         for &slot in written {
+            if !held(slot) {
+                assert_freed(container, slot, boxes);
+                continue;
+            }
             let Some(start) = Lane::frame_offset(self, slot) else {
                 continue;
             };
@@ -149,4 +153,16 @@ impl<K: LaneKind> LaneView for Lane<K> {
             layout_box.layout.location.y += narrow(start);
         }
     }
+}
+
+/// A child the caller says no longer holds its slot left the vacant box
+/// a freed slot holds (`Placed::take_box`, `slots_vacate.rs`); a panic
+/// naming the slots otherwise, as its start would be lost.
+fn assert_freed(container: usize, slot: usize, boxes: &[LayoutBox]) {
+    assert!(
+        boxes.get(slot).is_some_and(LayoutBox::is_vacant),
+        "the lane of the container in slot {container} skips slot {slot} as freed, but that slot \
+         holds a box: a box put back without its key (`Placed::hold`); reproduce with `cargo \
+         test -p vapors-elements`"
+    );
 }

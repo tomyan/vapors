@@ -182,8 +182,8 @@ fn assert_identity(doc: &Document, earlier: &[(u32, NodeId)], now: &[(u32, NodeI
 /// Runs `steps` from rows `first`; after each, the page shows what one
 /// built fresh shows, and its rows kept or dropped their nodes; at the
 /// end, the incremental result matches a full one, and some update built
-/// the list again, dropping its lane (else the steps miss
-/// `Placed::drop_lanes`). What each step showed.
+/// an element again (on this page, only the list's children change, so
+/// the list, dropping its lane). What each step showed.
 pub fn run(first: Vec<u32>, steps: &[Step]) -> Vec<Shown> {
     let owner = Owner::new();
     owner.set();
@@ -206,9 +206,9 @@ pub fn run(first: Vec<u32>, steps: &[Step]) -> Vec<Shown> {
         .collect();
     assert!(
         page.rebuilt.get() > 0,
-        "no update built the list again, so no lane holding freed rows was dropped: the \
-         steps no longer reach Placed::drop_lanes; reproduce with `cargo nextest run -p \
-         vapors-elements freed_lane_starts`"
+        "no update built an element again rather than edit its children \
+         (children_edits_declined), so the steps may no longer reach Placed::drop_lanes; \
+         reproduce with `cargo nextest run -p vapors-elements freed_lane_starts`"
     );
     assert_matches_full(&page.doc, VIEW(), "the last step");
     owner.dispose();

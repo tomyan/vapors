@@ -42,8 +42,8 @@ fn mixed_removals_of_runs_single_rows_and_both_ends_show_what_a_fresh_page_shows
 
 #[test]
 fn rows_inserted_in_the_update_that_frees_others_show_what_a_fresh_page_shows() {
-    // Given: removals and inserts in one update, then inserts that take
-    // the slots the last update freed
+    // Given: removals and inserts in one update, then inserts in the
+    // update after, when the slots the first freed may be taken again
     let steps = [
         Step::Items((0..5).chain(100..110).chain(15..30).collect(), true),
         Step::Items((200..215).chain(0..5).collect(), true),
