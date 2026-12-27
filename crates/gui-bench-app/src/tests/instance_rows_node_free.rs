@@ -92,13 +92,30 @@ pub(super) fn scene_of(mounted: &Mounted) -> String {
     out
 }
 
+/// A window height that holds every one of the [`ROWS`] rows.
+const TALL: f32 = 4000.0;
+
+/// Lays `mounted` out in a window `width` wide and [`TALL`]: a row of
+/// nodes that shows no part has no cell boxes and paints no item
+/// (`vapors-elements` `layout/row_defer.rs`), and a node-free row is
+/// always built, so the two scenes compare where every row shows.
+fn refresh_tall(mounted: &Mounted, width: f32) {
+    let viewport = vapors_elements::Viewport {
+        width,
+        height: TALL,
+        scale: 1.0,
+    };
+    let mut document = mounted.document.borrow_mut();
+    document.update(viewport).expect("the dashboard lays out");
+}
+
 #[test]
 fn a_node_free_row_paints_the_scene_its_nodes_paint_at_each_width_and_search_step() {
     for width in [1280.0, 900.0, 600.0] {
         // Given
         let (node_free, control) = (crate::app::mount_node_free(ROWS), mount_with(ROWS, true));
-        crate::headless::refresh_at(&node_free, width);
-        crate::headless::refresh_at(&control, width);
+        refresh_tall(&node_free, width);
+        refresh_tall(&control, width);
 
         // Then: mounted, and after each search step
         assert_eq!(
@@ -109,8 +126,8 @@ fn a_node_free_row_paints_the_scene_its_nodes_paint_at_each_width_and_search_ste
         for (step, text) in [("type n", "n"), ("clear", "")] {
             node_free.search.set(text.into());
             control.search.set(text.into());
-            crate::headless::refresh_at(&node_free, width);
-            crate::headless::refresh_at(&control, width);
+            refresh_tall(&node_free, width);
+            refresh_tall(&control, width);
             assert_eq!(
                 scene_of(&node_free),
                 scene_of(&control),
@@ -130,12 +147,20 @@ fn a_node_free_rows_cells_in_the_row_programs_form_are_laid_out_by_the_program()
     // When
     refresh(&node_free);
 
-    // Then: each shown row's two cells laid out by the program, once a
-    // layout; the debug build lays every region out a second time, with
-    // nothing shared, to check the kept records (`layout_check.rs`)
+    // Then: each shown row's two cells laid out by the program, once.
+    // The debug build lays every region out again in each pass, with
+    // nothing shared, to check the kept records (`layout_check.rs`),
+    // and the first update is two passes (`vapors-elements`
+    // `layout/row_defer.rs`): the list's head row is built as its own
+    // box alone in the first and in full in the second. Counted for 40
+    // rows in a debug build: 160 runs in the first pass, 80 in the
+    // second. The second pass is a cost of deferring rows where no
+    // row is deferred: about 2.5M of the 1,376.4M instructions of a
+    // node-free first mount at 3,000 rows under Callgrind (main's is
+    // 1,372.1M; `docs/perf/microbench.md`).
     let rows = node_free.document.borrow().node_free_roots();
     assert!(rows > 0, "no node-free row shown\n{FIX}");
-    let layouts = if cfg!(debug_assertions) { 2 } else { 1 };
+    let layouts = if cfg!(debug_assertions) { 3 } else { 1 };
     assert_eq!(
         Document::e712_program_runs_taken(),
         2 * rows * layouts,

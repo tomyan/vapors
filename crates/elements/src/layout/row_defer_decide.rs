@@ -190,7 +190,14 @@ impl Rows {
         if self.blocked || self.stays_built(used, node) {
             return None;
         }
-        let parent = arena.get(node, "row_defer").parent?;
+        let found = arena.get(node, "row_defer");
+        // a node-free instance root, asked like any child: refused
+        // before its list or its bound is read (`row_bound_form.rs`
+        // refuses one under a row)
+        if found.node_free_instance().is_some() {
+            return None;
+        }
+        let parent = found.parent?;
         if !self.listed_now(arena, used, parent) {
             return None;
         }

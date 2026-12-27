@@ -176,8 +176,8 @@ impl Document {
         if !self.row_defer.holds_hover() {
             self.rehover_kept();
         }
-        // text only the paint before this one held is unheld now; the
-        // trim runs before this update returns
+        // text that only a paint before this one held is unheld now;
+        // the trim runs before this update returns
         let painted = self.painted.as_ref().expect("a paint is kept");
         self.texts.painted(painted.shown_texts());
     }

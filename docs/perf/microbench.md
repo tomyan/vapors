@@ -520,31 +520,35 @@ Rows are sought, each update that changes something, inside the hull of the view
 intersection of the list's y clips, so a hit at any point inside those
 clips answers what a full build answers.
 
-`cargo xtask microbench`, judged build, alternating rounds, base main
+`cargo xtask microbench`, judged build, 3 alternating rounds, base main
 d184f5ab (template instances merged) and this work merged with it as
-the tree; it ends `microbench: pass`:
+the tree (a tree that differs from this section's commit in comments
+and this file only); it ends `microbench: pass`:
 
 | scenario | base | tree | change | verdict |
 |---|---:|---:|---:|---|
-| hide | 201,253,708 | 70,183,067 | -65.12% | held |
-| show | 274,172,064 | 175,472,667 | -35.99% | held |
-| unchanged | 14,991 | 13,440 | -10.34% | held |
-| renamed | 18,443,541 | 18,177,132 | -1.44% | held |
-| narrowed | 201,458,309 | 62,106,575 | -69.17% | held |
+| hide | 201,182,379 | 70,180,577 | -65.11% | held |
+| show | 273,892,281 | 175,467,967 | -35.93% | held |
+| unchanged | 14,967 | 13,440 | -10.20% | held |
+| renamed | 18,444,188 | 18,176,923 | -1.44% | held |
+| narrowed | 201,459,836 | 62,091,883 | -69.17% | held |
 
 The unchanged update (E721). Before its last change this work cost the
 unchanged update more than main: under Callgrind, 6 processes a side,
 14,483 to 14,497 instructions against main's 14,420 to 14,429, over the
-judge's 30 bp, and the judge withheld or failed that row. 12,248 of
-them are the shared-style sweep on both. The rise had three parts: the
+judge's 30 bp, and the judge withheld or failed that row in four runs
+of five at an earlier head of this work. 12,248 of each side's
+instructions are the shared-style sweep. The rise had three parts: the
 update's entry has two callers of its one pass, so the compiler made
 calls of what main has inline; the paint grew by a pointer, and the
 quiet update moved the paint out of the document and back, which is 4
 of its 9 calls of a libc copy routine and 1,532 of its instructions on
 main; and the checks this work adds, about 15. The quiet update now
-changes the paint where the document holds it and moves it nowhere. In
-one run directory, 2 processes each: main 14,444 to 14,446, this work
-before 14,555 to 14,569, now 12,931, with the copy routine at 200 where
+changes the paint where the document holds it and moves it nowhere. The two
+callers, the pointer and the added checks remain. In a second measurement, from one
+run directory after the merge with template instances, 2 processes
+each: main 14,444 to 14,446, this work before 14,555 to 14,569, now
+12,931, with the copy routine at 200 where
 main's is 1,730 to 1,732.
 
 The dashboard at 3,000 orders, step by step: instructions of each update
@@ -599,10 +603,20 @@ Costs:
 - **A scroll builds the rows that come on screen.** 600 px builds 169
   boxes (an order row has 14): 7.83M instructions, 1.8 ms, against
   main's 0.71M.
+- **First mount with node-free rows (feature `e712-node-free`, off by
+  default) costs 0.32% more than main.** No node-free row is deferred,
+  and the list's head row, a row of nodes, is: it is built alone in
+  the first pass and in full in a second. Under Callgrind, the
+  dashboard's first update at 3,000 orders in a judged build, 2
+  processes each: main 1,372.0M and 1,372.2M, this work 1,376.4M
+  twice; with the head row built at once (not made: 4 row tests
+  failed, one of them a comparison with the full build) 1,373.8M and 1,374.1M, so the
+  second pass is about 2.5M. The default build's first mount is 510.8M
+  against main's 1,365.1M.
 - **A fast jump drops more frames than main at 144 Hz, and this work
   does not fix that.** Each update of a jump builds the rows it shows
   for the first time: a 40,000 px jump at 3,000 orders is 12.88M
-  instructions against main's 3.63M, the same paint (3.87M against
+  instructions against main's 3.63M, about the same paint (3.87M against
   3.60M) and 8.36M of building and laying out rows, 2.30M of it shaping
   49 texts. It is one pass and lays no row out twice. In a compositor
   at 144 Hz (1280x800, 20 iterations a side, on a host that was not

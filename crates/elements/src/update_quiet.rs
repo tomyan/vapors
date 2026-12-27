@@ -22,7 +22,7 @@
 //! and gauges (the region counts and the members drawn among them), and
 //! what `update.rs` `shown_kept` does, on the paint where the document
 //! holds it. It returns before the last paint's
-//! regions are released (`update.rs` `update`), so that paint goes on
+//! regions are released (`update.rs` `update_pass`), so that paint goes on
 //! answering for region members. Debug builds run the full update instead,
 //! held to doing nothing by `check`, so a change made without a note
 //! fails in whichever test makes it; tests of the shortcut itself force
@@ -86,7 +86,7 @@ impl Document {
         debug_assert!(
             !matches!(kept.regions, crate::painted::members::SharedRegions::Taken),
             "the shortcut keeps a paint whose regions were released: it returns before `release_regions` \
-             (update.rs update); reproduce: cargo nextest run -p vapors-elements layout::region::quiet_tests"
+             (update.rs update_pass); reproduce: cargo nextest run -p vapors-elements layout::region::quiet_tests"
         );
         // no member is drawn, as where the full update keeps the paint
         // (`kept_paint.rs` `keep`)
