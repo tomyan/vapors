@@ -96,6 +96,30 @@ fn kept_element_styles_end_with_the_rows_that_hold_them() {
     assert_eq!(entries, 0, "entries kept with no row shown\n{FIX}");
 }
 
+#[test]
+fn rows_restyled_at_another_window_width_take_the_entries_kept_before() {
+    // Given: rows styled at one width, kept through a resize
+    let mounted = mount_node_free(ROWS);
+    refresh(&mounted);
+    crate::headless::refresh_at(&mounted, 900.0);
+    let restyled = mounted.document.borrow().update_counts().elements_restyled;
+    assert_eq!(
+        restyled, 0,
+        "the resize restyled: nothing here was kept\n{FIX}"
+    );
+
+    // When: a search step restyles every row at the new width
+    mounted.search.set("n".into());
+    crate::headless::refresh_at(&mounted, 900.0);
+    mounted.search.set(String::new());
+    crate::headless::refresh_at(&mounted, 900.0);
+
+    // Then
+    let (_, inputs) = elements_and_inputs(&mounted);
+    let entries = mounted.document.borrow().node_free_template_entries();
+    assert_eq!(entries, inputs, "one kept entry per distinct input\n{FIX}");
+}
+
 /// One step's edit, given to both mounts.
 fn apply(step: &str, mounted: &Mounted, sort: [f32; 2], row: [f32; 2]) {
     let click = |at| {

@@ -190,5 +190,7 @@ impl Document {
         let kept = self.kept.as_mut().expect("restyle sets it");
         kept.shared.compiled.insert(address, Err(why.to_owned()));
         kept.shared.shareable.remove(&address);
+        // a template whose rows shared may hold an element of the key
+        kept.shared.templates.clear();
     }
 }

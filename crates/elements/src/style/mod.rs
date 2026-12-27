@@ -44,6 +44,8 @@ mod compiled_rules;
 mod compiled_shareable;
 mod sizes;
 mod styles;
+mod template_share;
+pub(crate) use template_share::{Decided, ElementInputs, TemplateShare};
 mod surface;
 mod svg_paint_style;
 mod text_style;

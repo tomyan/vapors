@@ -8,19 +8,20 @@
 
 use std::rc::Rc;
 
-use vapors_dom::instance::TemplateKind;
+use vapors_dom::instance::{TemplateElement, TemplateKind};
 use vapors_dom::{NodeId, StyleKey};
 
 use crate::Viewport;
 use crate::document::Document;
-use crate::dom_keyed::instance::view::{StyleView, TemplateRef, view_elements};
+use crate::dom_keyed::instance::row::Row;
+use crate::dom_keyed::instance::view::{StyleView, TemplateRef};
 use crate::dom_keyed::instance::{Instance, InstanceStyles};
 use crate::error::ElementError;
 use crate::style::{Context, Counted, ElementStyles, ShareKeyRef, Used, UsedKey, used};
 use crate::update::environment;
 
 /// A template element's parent styles: computed and used.
-type Parent = (Option<Rc<Counted>>, Option<Rc<Used>>);
+pub(crate) type Parent = (Option<Rc<Counted>>, Option<Rc<Used>>);
 
 /// How a key's elements are styled (`plan_key`).
 enum Plan {
@@ -73,52 +74,71 @@ impl Document {
         styled.map(|_| changed)
     }
 
-    fn style_template(
+    /// Styles the template elements of the node-free instance rooted at
+    /// `root` in creation order, each one by one, or, where `share` holds
+    /// whether its template's interactive, from the kept styles of an
+    /// element of equal inputs when there is one
+    /// (`instance_restyle_share.rs`).
+    pub(crate) fn style_elements(
         &mut self,
         root: NodeId,
         instance: &Instance,
         viewport: Viewport,
+        share: Option<bool>,
     ) -> Result<InstanceStyles, ElementError> {
-        let texts = &mut self.keyed_texts;
-        let elements = view_elements(instance.template, &instance.record, |key| texts.of(key))
-            .map_err(ElementError::Refused)?;
         let kept = self.kept.as_ref().expect("restyle sets it");
         let root_parent: Parent = (kept.styles.rc(root).cloned(), kept.used.get(&root).cloned());
         let mut styles = InstanceStyles::sized(instance.template.nodes.len());
-        let interactive = holds_interactive(instance.template, &elements);
+        let mut row = Row::new(root, instance, share);
         for (index, node) in instance.template.nodes.iter().enumerate().skip(1) {
             let TemplateKind::Element(element) = &node.kind else {
                 continue;
             };
-            #[cfg(feature = "e712-diag")]
-            crate::dom_keyed::instance::ELEMENTS_STYLED.with(|n| n.set(n.get() + 1));
-            let parent = usize::from(node.parent.expect("a template node under the root"));
-            let parent = if parent == 0 {
-                root_parent.clone()
-            } else {
-                styles.parent(parent)
+            let parent = match usize::from(node.parent.expect("a template node under the root")) {
+                0 => root_parent.clone(),
+                parent => styles.parent(parent),
             };
-            let plan = self.plan_key(element.key)?;
-            let view = TemplateRef {
-                arena: &self.arena,
-                root,
-                template: instance.template,
-                record: &instance.record,
-                elements: &elements,
-                index: u16::try_from(index).expect("a template's nodes fit u16"),
+            let at = (
+                u16::try_from(index).expect("a template's nodes fit u16"),
+                element,
+            );
+            let (style, used) = match share {
+                Some(_) => self.shared_member(&mut row, at, &parent, viewport)?,
+                None => self.style_member(&mut row, at, &parent, viewport)?,
             };
-            let probed = StyleView::Template(view);
-            if let Some(why) =
-                (self.sheets.instance_risks).refusal(&probed, element.key, interactive)
-            {
-                return Err(ElementError::Refused(why));
-            }
-            let found = self.view_style(view, &plan, parent.0.as_ref(), viewport)?;
-            let style = self.keep_view_style(element.key, found, parent.0.clone())?;
-            let derived = self.template_used(&style, &parent, viewport)?;
-            styles.set(index, style, derived);
+            styles.set(index, style, used);
         }
         Ok(styles)
+    }
+
+    /// Template element `index` of `row` styled by the plan of its key,
+    /// as a node of that key is, refused where a node would be.
+    pub(crate) fn style_member(
+        &mut self,
+        row: &mut Row<'_>,
+        (index, element): (u16, &'static TemplateElement),
+        parent: &Parent,
+        viewport: Viewport,
+    ) -> Result<(Rc<Counted>, Rc<Used>), ElementError> {
+        row.compose(&mut self.keyed_texts)?;
+        let (elements, interactive) = row.views();
+        let plan = self.plan_key(element.key)?;
+        let view = TemplateRef {
+            arena: &self.arena,
+            root: row.root,
+            template: row.instance.template,
+            record: &row.instance.record,
+            elements,
+            index,
+        };
+        let probed = StyleView::Template(view);
+        if let Some(why) = (self.sheets.instance_risks).refusal(&probed, element.key, interactive) {
+            return Err(ElementError::Refused(why));
+        }
+        let found = self.view_style(view, &plan, parent.0.as_ref(), viewport)?;
+        let style = self.keep_view_style(element.key, found, parent.0.clone())?;
+        let derived = self.template_used(&style, parent, viewport)?;
+        Ok((style, derived))
     }
 
     /// What `key` asks of its elements' styling: its compiled rules, and
@@ -131,6 +151,15 @@ impl Document {
         let shares = self.shareable(key)?;
         let (rules, _) = self.compiled_key(key, winners)?;
         Ok(Plan::Compiled { rules, shares })
+    }
+
+    /// Whether every element of `key` takes the share table's style
+    /// (`instance_restyle_share.rs`).
+    pub(crate) fn member_shares(&mut self, key: &'static StyleKey) -> Result<bool, ElementError> {
+        Ok(matches!(
+            self.plan_key(key)?,
+            Plan::Compiled { shares: true, .. }
+        ))
     }
 
     /// One template element's style: the share table's, or computed by
@@ -259,23 +288,4 @@ impl Document {
             .insert(key, Rc::clone(&derived), pinned.0, pinned.1);
         Ok(derived)
     }
-}
-
-/// Whether a template element of `template` below its root, with the
-/// attributes `elements` gives it, is a control or can take focus
-/// (`focus.rs`): states then reach it that no other template element
-/// takes. The root is a node, and takes its own.
-fn holds_interactive(
-    template: &vapors_dom::instance::Template,
-    elements: &[Option<crate::dom_keyed::instance::view::ViewElement>],
-) -> bool {
-    let nodes = template.nodes.iter().zip(elements).skip(1);
-    nodes.into_iter().any(|(node, element)| {
-        let (TemplateKind::Element(made), Some(element)) = (&node.kind, element) else {
-            return false;
-        };
-        let tag = made.key.tag;
-        let focusable = crate::focus::focus_candidate_of(tag, |name| element.attributes.get(name));
-        crate::focus::is_control(tag) || focusable
-    })
 }
