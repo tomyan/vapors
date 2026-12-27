@@ -158,7 +158,7 @@ impl Document {
 /// and whether the parent will be a container once shown is unknown, so
 /// they are checked as blockified, and checked again when it is shown
 /// (its computed style changes, which restyles them).
-fn blockifies(display: taffy::Display) -> bool {
+pub(crate) fn blockifies(display: taffy::Display) -> bool {
     crate::style::is_container(display) || display == taffy::Display::None
 }
 

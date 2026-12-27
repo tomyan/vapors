@@ -18,6 +18,8 @@ impl Document {
         settling: Settling,
         unseated: &Unseated,
     ) -> LaidOutBoxes {
+        #[cfg(feature = "e712-node-free")]
+        crate::layout::region::nested::PASS.with(|pass| pass.set(pass.get() + 1));
         let text_marks = self.focused_text_marks(viewport.scale);
         let kept = self.kept.as_ref().expect("styled keeps the styles");
         let (arena, images, kept_boxes) = (&self.arena, &self.images, &mut self.boxes);
@@ -111,6 +113,7 @@ impl KeptBoxes {
             nested.fingerprints_collide = self.region_fingerprints_collide;
         }
         nested.rows = std::mem::take(&mut self.region_rows);
+        nested.node_free_runs = std::mem::take(&mut self.node_free_runs);
         nested.hold_guard_builds(std::mem::take(&mut self.guard_built));
         nested
     }
@@ -128,6 +131,7 @@ impl KeptBoxes {
         self.region_counts = nested.counts;
         self.region_counted = true;
         self.region_rows = std::mem::take(&mut nested.rows);
+        self.node_free_runs = std::mem::take(&mut nested.node_free_runs);
         let laid = (
             std::mem::take(&mut nested.records),
             std::mem::take(&mut nested.contents),

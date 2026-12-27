@@ -95,13 +95,22 @@ impl Emitter<'_> {
             "create_keyed_element"
         };
         self.line(format!("let {var} = dom.borrow_mut().{create}(&{name});"));
-        if (self.winners).is_some_and(|w| w.hover_fill(self.source.position(element.offset))) {
+        let hover_fill =
+            (self.winners).is_some_and(|w| w.hover_fill(self.source.position(element.offset)));
+        if hover_fill {
             self.line(format!("dom.borrow_mut().hint_hover_fill({var});"));
         }
         let position = self.source.position(element.offset);
-        if (self.winners).is_some_and(|w| w.region_marks.at.contains(&position)) {
+        let region_root = (self.winners).is_some_and(|w| w.region_marks.at.contains(&position));
+        if region_root {
             self.line(format!("dom.borrow_mut().__hint_region_root({var});"));
         }
+        self.instance_elements.push(super::instance_emit::Recorded {
+            key: name,
+            create,
+            hover_fill,
+            region_root,
+        });
         Ok(())
     }
 

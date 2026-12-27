@@ -23,6 +23,10 @@ path = "src/main.rs"
 # slices (s1 to s3) never change the root Cargo.lock, which the builder
 # push check refuses (only crates/ and docs/ may change): features may
 # change, packages may not. vapors-compiler is for s1's build.rs.
+[features]
+# E712 proof mode, off by default: see vapors-elements.
+e712-node-free = ["vapors-elements/e712-node-free"]
+
 [dependencies]
 vapors-app.workspace = true
 vapors-components.workspace = true

@@ -55,8 +55,12 @@ impl Document {
     ///
     /// # Errors
     /// [`AxError::Owned`]: a consumer is attached already.
+    ///
+    /// Makes every node-free instance (E712 proof mode) ordinary first:
+    /// the mirror reads its descendants as nodes.
     pub fn ax_mirror_attach(&mut self, owner: &'static str) -> Result<AxTaker, AxError> {
         self.ax.owner.none()?;
+        self.make_every_instance_ordinary();
         let id = ISSUED.fetch_add(1, Ordering::Relaxed) + 1;
         self.ax.owner.current = Some((id, owner));
         Ok(AxTaker { id })

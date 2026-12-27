@@ -92,6 +92,9 @@ pub(crate) fn region_root(source: &Source<'_>, node: NodeId) -> Option<bool> {
 // not grow by this region-only code (E674).
 #[inline(never)]
 fn hinted_root(source: &Source<'_>, node: NodeId) -> Option<bool> {
+    if let Some(instance) = crate::layout::boxes::instance::node_free(source, node) {
+        return Some(node_free_root(source, node, instance));
+    }
     // before the repeat lookup, which hashes the subtree: a hinted root
     // of another form costs a style read
     if rows_only() && !may_be_row(source.used, node) {
@@ -119,6 +122,54 @@ fn hinted_root(source: &Source<'_>, node: NodeId) -> Option<bool> {
     };
     refused(node, why);
     None
+}
+
+/// A node-free instance's root (E712 proof mode) stands as a region:
+/// its members are its template's boxes, held for its first ask, each
+/// judged by its template style as a node member is. A refusal panics:
+/// the proof mode has no node-by-node fallback for a row it mounted.
+fn node_free_root(
+    source: &Source<'_>,
+    root: NodeId,
+    instance: &crate::dom_keyed::instance::Instance,
+) -> bool {
+    use crate::layout::boxes::instance::{element_indices, used_of};
+    let refuse = |why: Refused| -> ! {
+        panic!(
+            "the node-free instance at {root:?} is refused as a region ({why:?}); the E712 proof mode lays out only admitted rows"
+        )
+    };
+    let used = source
+        .used
+        .get(&root)
+        .unwrap_or_else(|| refuse(Refused::Unresolved(root)));
+    root_style(root, used).unwrap_or_else(|why| refuse(why));
+    root_part(root, used).unwrap_or_else(|why| refuse(why));
+    let mut scratch = BuildScratch::new();
+    build_members(source, root, &mut scratch);
+    let element_boxes =
+        (scratch.boxes.iter().skip(1)).filter(|b| matches!(b.content, Content::Element(_)));
+    let indices = element_indices(instance);
+    let mut members = 0;
+    let positioned = super::guard_style::auto_layer(used);
+    for (own, &index) in element_boxes.zip(&indices) {
+        let member = super::guard_style::template_member(
+            (root, positioned),
+            used_of(instance, index),
+            Some(own),
+        );
+        member.unwrap_or_else(|why| refuse(why));
+        members += 1;
+    }
+    assert_eq!(
+        members,
+        indices.len(),
+        "every template element of {root:?} has its box (boxes_instance.rs)"
+    );
+    source
+        .guard_built
+        .hold(root, std::mem::take(&mut scratch.boxes));
+    false
 }
 
 /// Notes, for the tests, why `node` is no region root.

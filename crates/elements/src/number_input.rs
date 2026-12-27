@@ -31,7 +31,7 @@ const COARSE_STEPS: f64 = 10.0;
 impl Document {
     /// The field `node` is, when it is an `input type=number`.
     pub(crate) fn number_field(&self, node: NodeId) -> Option<Field> {
-        let element = self.arena.get(node, "number").element()?;
+        let element = self.arena.element_of(node, "number")?;
         if element.tag != "input" || !crate::check::is_type(element, "number") {
             return None;
         }

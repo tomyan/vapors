@@ -24,13 +24,16 @@ use deny::{deny_with, refused_deny};
 #[path = "steps_no_grid.rs"]
 mod no_grid;
 use no_grid::{elements_grid_off_ran, elements_no_grid, elements_no_grid_tests};
+#[path = "steps_node_free.rs"]
+mod node_free;
+use node_free::{node_free_lint, node_free_tests};
 
 #[path = "steps_applies.rs"]
 mod applies;
 pub use applies::OPTIONAL;
 use applies::{
-    Applies, BROWSER_PROFILE, DENY_STARTER, ELEMENTS_NO_GRID, Listed, NIGHTLY, NIGHTLY_ISSUES,
-    optional,
+    Applies, BROWSER_PROFILE, DENY_STARTER, E712_NODE_FREE, ELEMENTS_NO_GRID, Listed, NIGHTLY,
+    NIGHTLY_ISSUES, optional,
 };
 
 fn tools() -> Step {
@@ -187,6 +190,7 @@ fn ci_with(web_package: &str, offline: Option<&std::ffi::OsStr>) -> Vec<Listed> 
         optional(DENY_STARTER, deny_starter_with(offline)),
         clippy().into(),
         optional(ELEMENTS_NO_GRID, elements_no_grid()),
+        optional(E712_NODE_FREE, node_free_lint()),
         wasm(web_package).into(),
         wasm_release(web_package).into(),
     ];
@@ -239,6 +243,7 @@ fn lint_steps() -> Vec<Listed> {
         optional(BROWSER_PROFILE, browser_profile()),
         clippy().into(),
         optional(ELEMENTS_NO_GRID, elements_no_grid()),
+        optional(E712_NODE_FREE, node_free_lint()),
     ]
 }
 
@@ -269,6 +274,7 @@ fn unit_steps() -> Vec<Listed> {
         unit().into(),
         optional(ELEMENTS_NO_GRID, elements_no_grid_tests()),
         optional(ELEMENTS_NO_GRID, elements_grid_off_ran()),
+        optional(E712_NODE_FREE, node_free_tests()),
     ]
 }
 

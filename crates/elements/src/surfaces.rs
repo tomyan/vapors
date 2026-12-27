@@ -56,15 +56,14 @@ const UNNAMED: &str = "a gpu-surface draws the renderer its name attribute names
 /// Whether `node` is a `gpu-surface`.
 pub(crate) fn is_surface(arena: &Arena, node: NodeId) -> bool {
     arena
-        .get(node, "surfaces")
-        .element()
+        .element_of(node, "surfaces")
         .is_some_and(|element| element.tag == TAG)
 }
 
 /// `node`'s `name`, when it is a `gpu-surface` with a name that is not
 /// empty.
 pub(crate) fn name(arena: &Arena, node: NodeId) -> Option<&str> {
-    let element = arena.get(node, "surfaces").element()?;
+    let element = arena.element_of(node, "surfaces")?;
     if element.tag != TAG {
         return None;
     }

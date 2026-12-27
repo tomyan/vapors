@@ -42,6 +42,9 @@ pub(crate) struct Element {
     /// The declarations `style:` bindings made, in property order: the
     /// element's own slots, read as inline style (`bound_style`).
     pub(crate) bound: Vec<(vapors_dom::BoundProperty, String)>,
+    /// The template and record of the instance this element is the root
+    /// of (`instance.rs`, E712).
+    pub(crate) instance: Option<Box<crate::dom_keyed::instance::Instance>>,
 }
 
 impl Element {
@@ -63,6 +66,7 @@ impl Element {
             region_hint: false,
             refused: Vec::new(),
             bound: Vec::new(),
+            instance: None,
         }
     }
 
@@ -99,6 +103,13 @@ impl Node {
             previous: None,
             next: None,
         }
+    }
+
+    /// The reserved ids of a node-free instance rooted here (E712), in
+    /// template order after the root; none for any other node.
+    pub(crate) fn reserved_ids(&self) -> &[NodeId] {
+        let instance = self.element().and_then(|e| e.instance.as_deref());
+        instance.map_or(&[], |instance| &instance.reserved)
     }
 
     pub(crate) fn element(&self) -> Option<&Element> {

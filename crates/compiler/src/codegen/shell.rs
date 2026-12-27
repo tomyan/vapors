@@ -138,7 +138,7 @@ pub struct {name} {{
 
 /// `(a, b, roots)` returned from the owner's closure, and the struct
 /// literal fields that take them.
-fn field_lists(info: &ScriptInfo) -> (String, String) {
+pub(super) fn field_lists(info: &ScriptInfo) -> (String, String) {
     let fields: Vec<&str> = info
         .fields
         .iter()

@@ -13,6 +13,8 @@ mod features;
 mod grid_gate;
 #[cfg(feature = "grid")]
 mod grid_style;
+mod instance_risks;
+mod instance_subject;
 mod sibling_keys;
 
 pub(crate) use grid_gate::{is_container, is_grid};
@@ -67,9 +69,9 @@ pub use scene_used::SceneUsed;
 pub(crate) use scene_used::{SceneContext, scene_used};
 pub(crate) use scrollbar::Scrollbar;
 pub(crate) use share::Shared;
-pub(crate) use share_key::ShareKeyRef;
 #[cfg(test)]
 pub(crate) use share_key::keys_owned;
+pub(crate) use share_key::{ShareKey, ShareKeyRef};
 pub(crate) use styles::{Counted, Styles};
 pub(crate) use svg_paint_style::SvgPaint;
 pub(crate) use text_style::Face;
@@ -87,6 +89,8 @@ pub(crate) struct Sheets {
     cascade: Cascade,
     /// What the selectors use that widens a restyle.
     pub(crate) features: features::Features,
+    /// The rules a node-free instance's element cannot answer.
+    pub(crate) instance_risks: instance_risks::InstanceRisks,
     /// Which siblings the sibling-reaching selectors can restyle.
     pub(crate) sibling_keys: std::rc::Rc<SiblingKeys>,
     names: Vec<String>,
@@ -110,6 +114,7 @@ impl Sheets {
         // first, at USER_AGENT_SHEET
         Self {
             features: features::Features::default().with(&ua),
+            instance_risks: instance_risks::InstanceRisks::default().with(&ua),
             sibling_keys: std::rc::Rc::new(SiblingKeys::default().with(&ua)),
             cascade: Cascade::new().user_agent(ua),
             names: vec![USER_AGENT_NAME.to_owned()],
@@ -186,6 +191,7 @@ impl Sheets {
     /// `sheet`'s selectors in what widens a restyle.
     fn note_selectors(&mut self, sheet: &vapors_css::ast::Stylesheet) {
         self.features = self.features.with(sheet);
+        self.instance_risks = std::mem::take(&mut self.instance_risks).with(sheet);
         let keys = std::rc::Rc::make_mut(&mut self.sibling_keys);
         *keys = std::mem::take(keys).with(sheet);
     }
@@ -220,6 +226,38 @@ impl Sheets {
     }
 
     /// The computed style of `node`, whose parent's is `parent`.
+    /// [`Self::compute_element`] for any element the cascade can read:
+    /// a node-free instance's template element (`instance_view.rs`).
+    pub(crate) fn compute_view<E: vapors_css::selector::Element>(
+        &self,
+        element: &E,
+        parent: Option<&ComputedStyle>,
+        env: &Environment,
+    ) -> Result<ComputedStyle, ElementError> {
+        self.cascade
+            .compute(element, parent, env)
+            .map_err(|error| ElementError::Css {
+                sheet: self.names.join(" or "),
+                error,
+            })
+    }
+
+    /// The compiled computation of a key's element, for any element the
+    /// cascade can read (`instance_view.rs`).
+    pub(crate) fn compute_compiled_view<E: vapors_css::selector::Element>(
+        &self,
+        element: &E,
+        parent: Option<&ComputedStyle>,
+        (env, compiled): (&Environment, &vapors_css::cascade::CompiledRules),
+    ) -> Result<ComputedStyle, ElementError> {
+        self.cascade
+            .compute_compiled(element, parent, env, compiled)
+            .map_err(|error| ElementError::Css {
+                sheet: self.names.join(" or "),
+                error,
+            })
+    }
+
     pub(crate) fn compute_element(
         &self,
         arena: &Arena,

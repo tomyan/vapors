@@ -99,6 +99,7 @@ pub(super) fn on_tree(doc: &mut Document, ask: impl FnOnce(&mut BoxTree<'_>)) {
         alike: Alike::default(),
         shells: crate::layout::block_shell::Shells::default(),
         regions: None,
+        row_programs: false,
     });
 }
 

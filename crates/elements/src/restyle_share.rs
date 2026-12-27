@@ -104,7 +104,7 @@ impl Document {
     /// verification, so in every build the compiled answer is held
     /// against the matched rules' when it is made, before the key's first
     /// element, of whatever state, shares: a difference refuses the key.
-    fn shareable(&mut self, key: &'static StyleKey) -> Result<bool, ElementError> {
+    pub(crate) fn shareable(&mut self, key: &'static StyleKey) -> Result<bool, ElementError> {
         let address = std::ptr::from_ref(key) as usize;
         let kept = self.kept.as_ref().expect("restyle sets it");
         if let Some(decided) = kept.shared.shareable.get(&address) {

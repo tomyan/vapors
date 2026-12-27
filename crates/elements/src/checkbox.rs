@@ -53,10 +53,7 @@ impl Document {
     /// one.
     #[must_use]
     pub fn checked(&self, node: NodeId) -> Option<bool> {
-        self.arena
-            .get(node, "checked")
-            .element()
-            .and_then(checked_of)
+        self.arena.element_of(node, "checked").and_then(checked_of)
     }
 
     /// Sets a checkbox's state, restyling for `:checked`; whether it

@@ -119,7 +119,7 @@ pub(crate) fn build_shallow(
     placeholders.into_iter().flatten().collect()
 }
 
-#[allow(clippy::too_many_lines)] // the one box built from every style field layout reads
+#[allow(clippy::too_many_lines, clippy::cognitive_complexity)] // the one box built from every style field layout reads
 fn add_element(
     source: &Source<'_>,
     node: NodeId,
@@ -142,6 +142,10 @@ fn add_element(
         // root's own style decides. No other form is proven so: its
         // root keeps no width-free answer.
         boxes[index].width_free &= row;
+        return Some(index);
+    }
+    if let Some(instance) = instance::node_free(source, node) {
+        instance::add_template(source, (node, instance), index, boxes);
         return Some(index);
     }
     let mut run = Collector::new(style.text, style.visible);
@@ -304,6 +308,9 @@ fn add_run(run: Collector, parent: usize, boxes: &mut Vec<LayoutBox>) {
     ));
     boxes[parent].children.push(index);
 }
+
+#[path = "boxes_instance.rs"]
+pub(crate) mod instance;
 
 #[cfg(test)]
 #[path = "boxes_children_tests.rs"]

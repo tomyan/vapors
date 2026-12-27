@@ -31,10 +31,7 @@ pub(crate) fn is_switch(element: &Element) -> bool {
 impl crate::document::Document {
     /// Whether `node` is a switch.
     pub(crate) fn is_switch(&self, node: vapors_dom::NodeId) -> bool {
-        self.arena
-            .get(node, "switch")
-            .element()
-            .is_some_and(is_switch)
+        self.arena.element_of(node, "switch").is_some_and(is_switch)
     }
 }
 

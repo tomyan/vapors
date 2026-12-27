@@ -45,3 +45,8 @@ impl Document {
         Ok(Some(key.class_attribute(mask)))
     }
 }
+
+/// Instances (E712): a component mounted from its template as keyed
+/// elements, or as a node-free root holding the template and its record.
+#[path = "instance.rs"]
+pub(crate) mod instance;

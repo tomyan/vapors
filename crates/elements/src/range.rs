@@ -21,7 +21,7 @@ pub(crate) const NATURAL_SIZE: [f32; 2] = [129.0, 16.0];
 
 /// The range `node` is, when it is an `input type=range`.
 pub(crate) fn of_element(arena: &Arena, node: NodeId) -> Option<Range> {
-    let element = arena.get(node, "range").element()?;
+    let element = arena.element_of(node, "range")?;
     if element.tag != "input" || !crate::check::is_type(element, "range") {
         return None;
     }

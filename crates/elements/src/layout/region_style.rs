@@ -52,6 +52,41 @@ pub(crate) fn member(node: NodeId, used: &Used, own: Option<&LayoutBox>) -> Resu
     decoration(node, used)
 }
 
+/// `Ok` when a node-free instance's template element styled `used` may
+/// be painted from the record in tree order after its root (E712 proof
+/// mode): no stacking context, clip, outline or box-content painter. An
+/// auto-z positioned element is admitted under a positioned root, whose
+/// positioned descendants CSS paints in tree order after it; the
+/// proof's scene test holds the order to the node-by-node mount's.
+pub(crate) fn template_member(
+    (node, root_positioned): (NodeId, bool),
+    used: &Used,
+    own: Option<&LayoutBox>,
+) -> Result<(), Refused> {
+    let stacking = stacking_of_style(used);
+    if stacking.roots_context() {
+        return Err(Refused::Stacking(node));
+    }
+    if stacking.auto_layer() && !root_positioned {
+        return Err(Refused::Layer(node));
+    }
+    if own.is_some_and(|own| own.extras.is_some()) {
+        return Err(Refused::Painter(node));
+    }
+    if stacking.scrolls || clips(used) {
+        return Err(Refused::Clips(node));
+    }
+    if used.decoration.outline.is_some() {
+        return Err(Refused::Outline(node));
+    }
+    Ok(())
+}
+
+/// Whether `used` is positioned with no stacking context of its own.
+pub(crate) fn auto_layer(used: &Used) -> bool {
+    stacking_of_style(used).auto_layer()
+}
+
 /// Whether `used` clips its content.
 fn clips(used: &Used) -> bool {
     let overflow = used.layout.overflow;

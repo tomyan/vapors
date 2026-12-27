@@ -15,7 +15,7 @@ impl Document {
         let Some(painted) = self.painted.as_ref() else {
             return crate::Cursor::Default;
         };
-        self.hit(point)
+        self.hit_for("cursor", point)
             .map_or(crate::Cursor::Default, |node| self.cursor_of(painted, node))
     }
 
@@ -26,8 +26,17 @@ impl Document {
     /// (`Dom::watch_hits`), or the surface where it answers none.
     #[must_use]
     pub fn hit(&self, point: Point) -> Option<NodeId> {
+        self.hit_for("hit", point)
+    }
+
+    /// [`Document::hit`], `query` named where an id is refused.
+    fn hit_for(&self, query: &str, point: Point) -> Option<NodeId> {
         let painted = self.painted.as_ref()?;
         let element = painted.hit(point).filter(|node| self.contains(*node))?;
+        // a node-free instance's descendant (E712 R3) is no surface
+        if self.arena.reserved_of(element, query).is_some() {
+            return Some(element);
+        }
         Some(self.scene_hit(painted, element, point).unwrap_or(element))
     }
 

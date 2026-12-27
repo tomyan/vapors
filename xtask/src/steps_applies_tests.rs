@@ -5,10 +5,10 @@ use crate::config::Config;
 use crate::steps::{ci_with, deny_steps, lint_steps, unit_steps};
 
 /// touche's shape: none of the five has anything to check there.
-pub(super) const TOUCHE: &str = "[web]\npackage = \"touche-web\"\n[ci.steps]\n\"nightly\" = \"none: no nightly scaling runner\"\n\"nightly issues\" = \"none: no nightly scaling runner\"\n\"browser profile\" = \"none: no scripts/browser.sh\"\n\"deny starter\" = \"none: no skill starter\"\n\"elements without grid\" = \"none: no vapors-elements crate\"\n";
+pub(super) const TOUCHE: &str = "[web]\npackage = \"touche-web\"\n[ci.steps]\n\"nightly\" = \"none: no nightly scaling runner\"\n\"nightly issues\" = \"none: no nightly scaling runner\"\n\"browser profile\" = \"none: no scripts/browser.sh\"\n\"deny starter\" = \"none: no skill starter\"\n\"elements without grid\" = \"none: no vapors-elements crate\"\n\"e712 node-free\" = \"none: no vapors-elements crate\"\n";
 
 /// vapors' shape: every optional step runs.
-pub(super) const VAPORS: &str = "[ci.steps]\n\"nightly\" = \"run\"\n\"nightly issues\" = \"run\"\n\"browser profile\" = \"run\"\n\"deny starter\" = \"run\"\n\"elements without grid\" = \"run\"\n";
+pub(super) const VAPORS: &str = "[ci.steps]\n\"nightly\" = \"run\"\n\"nightly issues\" = \"run\"\n\"browser profile\" = \"run\"\n\"deny starter\" = \"run\"\n\"elements without grid\" = \"run\"\n\"e712 node-free\" = \"run\"\n";
 
 /// A root holding every file an optional step is checked for, each empty.
 pub(super) fn root_with_every_file(name: &str) -> crate::scratch::Scratch {
@@ -67,11 +67,13 @@ fn a_config_of_vapors_shape_runs_the_twenty_ci_steps_in_order() {
             "deny starter",
             "clippy",
             "elements without grid",
+            "e712 node-free",
             "wasm",
             "wasm release",
             "unit",
             "elements without grid tests",
             "elements without grid: grid_off",
+            "e712 node-free tests",
             "host",
             "gpu"
         ]
@@ -95,7 +97,8 @@ fn a_config_of_vapors_shape_runs_every_lint_and_deny_step() {
         [
             "unit",
             "elements without grid tests",
-            "elements without grid: grid_off"
+            "elements without grid: grid_off",
+            "e712 node-free tests"
         ]
     );
     assert_eq!(
@@ -110,7 +113,8 @@ fn a_config_of_vapors_shape_runs_every_lint_and_deny_step() {
             "nightly issues",
             "browser profile",
             "clippy",
-            "elements without grid"
+            "elements without grid",
+            "e712 node-free"
         ]
     );
     assert_eq!(deny, ["deny", "deny starter"]);
@@ -181,14 +185,18 @@ fn every_optional_step_is_listed_in_ci_and_nothing_else_is_optional() {
         .collect();
 
     // Then: "elements without grid" names three steps (the lint, the
-    // tests, and grid_off's run alone); every other optional step names one
-    let named = listed
-        .iter()
-        .filter(|name| **name == ELEMENTS_NO_GRID)
-        .count();
-    assert_eq!(named, 3, "{listed:?}");
-    let mut seen = false;
-    listed.retain(|name| *name != ELEMENTS_NO_GRID || !std::mem::replace(&mut seen, true));
+    // tests, and grid_off's run alone), "e712 node-free" two (the lint
+    // and the tests); every other optional step names one
+    let named = |step: &str| listed.iter().filter(|name| **name == step).count();
+    assert_eq!(named(ELEMENTS_NO_GRID), 3, "{listed:?}");
+    assert_eq!(named(E712_NODE_FREE), 2, "{listed:?}");
+    let mut seen = Vec::new();
+    listed.retain(|name| {
+        !seen.contains(name) && {
+            seen.push(*name);
+            true
+        }
+    });
     assert_eq!(listed, OPTIONAL);
 }
 
@@ -209,13 +217,15 @@ fn every_optional_step_is_checked_for_a_file_and_for_the_script_it_starts() {
 }
 
 /// The words of `step`'s command line that are paths: those holding a
-/// slash, but a nextest filter after `-E`, whose regexes hold slashes.
+/// slash, but a nextest filter after `-E`, whose regexes hold slashes,
+/// and a feature list after `--features`, whose `package/feature` names
+/// do.
 fn paths_given(step: &Step) -> Vec<&str> {
     let words: Vec<&str> = std::iter::once(&step.program)
         .chain(&step.args)
         .map(String::as_str)
         .collect();
-    let after_filter_flag = |at: usize| at > 0 && words[at - 1] == "-E";
+    let after_filter_flag = |at: usize| at > 0 && ["-E", "--features"].contains(&words[at - 1]);
     (0..words.len())
         .filter(|&at| words[at].contains('/') && !after_filter_flag(at))
         .map(|at| words[at])

@@ -33,11 +33,13 @@ fn ci_runs_fastest_checks_first() {
             "deny starter",
             "clippy",
             "elements without grid",
+            "e712 node-free",
             "wasm",
             "wasm release",
             "unit",
             "elements without grid tests",
             "elements without grid: grid_off",
+            "e712 node-free tests",
             "host",
             "gpu"
         ]
@@ -123,7 +125,8 @@ fn lint_checks_layers_builds_and_imports_after_files_and_before_clippy() {
             "nightly issues",
             "browser profile",
             "clippy",
-            "elements without grid"
+            "elements without grid",
+            "e712 node-free"
         ]
     );
 }

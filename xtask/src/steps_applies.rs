@@ -28,18 +28,21 @@ pub const BROWSER_PROFILE: &str = "browser profile";
 pub const DENY_STARTER: &str = "deny starter";
 /// vapors-elements built without its `grid` feature.
 pub const ELEMENTS_NO_GRID: &str = "elements without grid";
+/// vapors-elements and the gui-bench app built with `e712-node-free`.
+pub const E712_NODE_FREE: &str = "e712 node-free";
 
 /// Every optional step, by the name `[ci.steps]` gives it, in `ci`'s
 /// order: each is a check of files only some repositories have. A
 /// tier's own run is never one (the host tier's tests are xtask's own, so
 /// every copy has them); a tier may hold one besides, as the unit tier
 /// holds `elements without grid`'s tests.
-pub const OPTIONAL: [&str; 5] = [
+pub const OPTIONAL: [&str; 6] = [
     NIGHTLY,
     NIGHTLY_ISSUES,
     BROWSER_PROFILE,
     DENY_STARTER,
     ELEMENTS_NO_GRID,
+    E712_NODE_FREE,
 ];
 
 /// The files an optional step is checked for before it runs, from the
@@ -59,6 +62,10 @@ fn prerequisites(name: &str) -> &'static [&'static str] {
         BROWSER_PROFILE => &["scripts/browser-profile-check.sh", "scripts/browser.sh"],
         DENY_STARTER => &[STARTER_MANIFEST, STARTER_DENY],
         ELEMENTS_NO_GRID => &["crates/elements/Cargo.toml"],
+        E712_NODE_FREE => &[
+            "crates/elements/Cargo.toml",
+            "crates/gui-bench-app/Cargo.toml",
+        ],
         _ => &[],
     }
 }

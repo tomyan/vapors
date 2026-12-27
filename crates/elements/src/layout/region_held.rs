@@ -36,9 +36,11 @@ impl Regions {
     fn enter(&mut self, root: NodeId, record: RegionRecord, content: RegionContent) {
         let _replaced = self.forget(root);
         self.contents.insert(root, content);
-        record.members.iter().for_each(|member| {
+        // a node-free instance's members are named by their reserved
+        // ids (E712 R3), entered as any member is
+        for member in &record.members {
             self.roots.insert(member.node, root);
-        });
+        }
         self.records.insert(root, record);
     }
 
@@ -200,6 +202,7 @@ impl KeptBoxes {
         let gone = self.regions_gone(placed, unseated);
         for root in &gone {
             self.region_rows.remove(root);
+            self.node_free_runs.remove(root);
         }
         if laid.is_empty() && gone.is_empty() && owed.is_empty() {
             return;
