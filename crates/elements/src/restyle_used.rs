@@ -123,13 +123,18 @@ impl Document {
         let kept = self.kept.as_ref().expect("restyle sets it");
         ElementStyles {
             own: kept.styles.of(node),
-            parent: self.parent(node).map(|p| kept.styles.of(p)),
+            parent: self
+                .arena
+                .parent_of(node, "element_styles")
+                .map(|p| kept.styles.of(p)),
         }
     }
 
     fn parent_used(&self, node: NodeId) -> Option<&Rc<Used>> {
         let kept = self.kept.as_ref().expect("restyle sets it");
-        self.parent(node).and_then(|p| kept.used.get(&p))
+        self.arena
+            .parent_of(node, "parent_used")
+            .and_then(|p| kept.used.get(&p))
     }
 
     /// The oracle: `taken` must equal the used style derived for `node`

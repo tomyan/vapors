@@ -46,6 +46,10 @@ pub(crate) struct Arena {
     held: Option<VecDeque<Node>>,
     /// The reserved slots (`reserve`), counted apart from the nodes.
     reserved: usize,
+    /// The ids checked by `slot_of`, for the tests that pin what a read
+    /// costs.
+    #[cfg(test)]
+    pub(crate) lookups: std::cell::Cell<usize>,
     /// A removed subtree's nodes, for `walk_under` and `free_subtree`.
     pub(crate) walk: WalkList,
     /// `free_subtree`'s stack.
@@ -131,8 +135,29 @@ impl Arena {
     }
 
     /// The root's slot index and template index of a reserved id; `None`
-    /// for a node's id; a panic naming `call` for an unknown or stale id.
+    /// for a node's id. While any id is reserved, an unknown or stale id
+    /// panics naming `call`. With none reserved it answers `None` without
+    /// looking at the slot, and the caller's next read (`Arena::get`)
+    /// checks `id`, so a Dom read checks its id once, as it did before
+    /// reserved ids.
+    #[inline]
     pub(crate) fn reserved_of(&self, id: NodeId, call: &str) -> Option<(u32, u16)> {
+        if !self.any_reserved() {
+            return None;
+        }
+        self.reserved_slot(id, call)
+    }
+
+    /// Whether any id is reserved: none is in a build without node-free
+    /// instances.
+    #[inline]
+    pub(crate) fn any_reserved(&self) -> bool {
+        self.reserved != 0
+    }
+
+    /// [`Arena::reserved_of`] once an id is reserved.
+    #[inline(never)]
+    fn reserved_slot(&self, id: NodeId, call: &str) -> Option<(u32, u16)> {
         let (at, _) = self.slot_of(id, call);
         match self.slots[at].state {
             State::Reserved { root, index } => Some((root, index)),
@@ -215,6 +240,14 @@ impl Arena {
         }
     }
 
+    /// The parent of `node`, which must hold a node: the engine's walks
+    /// read it here, where the Dom read (`Document::parent`) also answers
+    /// a node-free instance's reserved ids.
+    #[inline]
+    pub(crate) fn parent_of(&self, node: NodeId, call: &str) -> Option<NodeId> {
+        self.get(node, call).parent
+    }
+
     /// Whether `node` names a live node.
     /// The nodes in the arena: inserted and not freed.
     #[cfg(feature = "e712-node-free")]
@@ -241,6 +274,8 @@ impl Arena {
     }
 
     fn slot_of(&self, node: NodeId, call: &str) -> (usize, u32) {
+        #[cfg(test)]
+        self.lookups.set(self.lookups.get() + 1);
         assert!(
             self.contains(node),
             "{call}: node {node:?} (slot {}, generation {}) is not in the document; it was removed, or never created by it",
