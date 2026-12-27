@@ -25,7 +25,7 @@ pub(crate) struct Dirty {
     /// Elements to restyle, and their children's subtrees only if their
     /// own style changes.
     pub(crate) elements: Vec<NodeId>,
-    /// A child was inserted or removed and its siblings marked by what
+    /// A child was inserted, removed or moved and its siblings marked by what
     /// the sheets reach (`restyle_children`): debug builds check the
     /// restyle against a fresh one (`restyle_check`).
     pub(crate) narrowed: bool,
