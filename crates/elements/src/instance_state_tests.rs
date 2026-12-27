@@ -1,5 +1,5 @@
 //! State rules that reach a node-free instance's member through more
-//! than one element's state (E712 delta review): refused at mount, by
+//! than one element's state: refused at mount, by
 //! the rule's name, whatever state the elements are in. A rule on the
 //! root's state that reaches a member is refused too: a known
 //! over-refusal, which falls back to ordinary rows.
@@ -7,7 +7,7 @@
 use vapors_dom::StyleKey;
 use vapors_dom::instance::{Template, TemplateNode};
 
-use super::style_tests::{FIX, ROW, SCOPE, element, refusal, refusal_of};
+use super::test_page::{FIX, ROW, SCOPE, element, refusal, refusal_of};
 
 static BAND: StyleKey = StyleKey {
     site: "crates/elements/tests/instance_state.wisp:2",

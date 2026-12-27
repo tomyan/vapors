@@ -72,16 +72,16 @@ impl InstanceStyles {
         self.used.get(index)?.as_ref()
     }
 
-    /// Whether every template element's computed style is `other`'s, as
-    /// a node's restyle compares its own (`restyle_pass.rs`
-    /// `restyle_one`): the used styles follow from them under one root.
+    /// Whether every template element's used style is `other`'s, by
+    /// pointer and then by value: the used style is what layout and paint
+    /// read, so a change only to the computed style (a custom property)
+    /// moves no box. A computed style is far larger to compare.
     pub(crate) fn same_as(&self, other: &Self) -> bool {
-        let same = |(a, b): (&Option<Rc<Counted>>, &Option<Rc<Counted>>)| match (a, b) {
-            (Some(a), Some(b)) => Rc::ptr_eq(a, b) || ***a == ***b,
+        let same = |(a, b): (&Option<Rc<Used>>, &Option<Rc<Used>>)| match (a, b) {
+            (Some(a), Some(b)) => Rc::ptr_eq(a, b) || a == b,
             (a, b) => a.is_none() && b.is_none(),
         };
-        self.computed.len() == other.computed.len()
-            && self.computed.iter().zip(&other.computed).all(same)
+        self.used.len() == other.used.len() && self.used.iter().zip(&other.used).all(same)
     }
 }
 
@@ -265,6 +265,10 @@ pub(crate) mod restyle;
 pub(crate) mod view;
 
 #[cfg(all(test, feature = "e712-node-free"))]
+#[path = "instance_test_page.rs"]
+mod test_page;
+
+#[cfg(all(test, feature = "e712-node-free"))]
 #[path = "instance_style_tests.rs"]
 mod style_tests;
 
@@ -275,3 +279,7 @@ mod focus_tests;
 #[cfg(all(test, feature = "e712-node-free"))]
 #[path = "instance_state_tests.rs"]
 mod state_tests;
+
+#[cfg(all(test, feature = "e712-node-free"))]
+#[path = "instance_risk_tests.rs"]
+mod risk_tests;

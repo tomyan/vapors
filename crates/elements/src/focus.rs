@@ -166,6 +166,11 @@ impl Document {
     }
 }
 
+/// Whether an element of `tag` is a form control.
+pub(crate) fn is_control(tag: &str) -> bool {
+    INTERACTIVE.contains(&tag)
+}
+
 /// Whether an element of `tag`, with the attributes `attribute` reads,
 /// can take focus: a control, `a` with `href` or an element with
 /// `tabindex`, and not a disabled control. A node's and a template

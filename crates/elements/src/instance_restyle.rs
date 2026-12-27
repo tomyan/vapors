@@ -85,7 +85,7 @@ impl Document {
         let kept = self.kept.as_ref().expect("restyle sets it");
         let root_parent: Parent = (kept.styles.rc(root).cloned(), kept.used.get(&root).cloned());
         let mut styles = InstanceStyles::sized(instance.template.nodes.len());
-        let focusable = holds_focusable(instance.template, &elements);
+        let interactive = holds_interactive(instance.template, &elements);
         for (index, node) in instance.template.nodes.iter().enumerate().skip(1) {
             let TemplateKind::Element(element) = &node.kind else {
                 continue;
@@ -106,7 +106,8 @@ impl Document {
                 index: u16::try_from(index).expect("a template's nodes fit u16"),
             };
             let probed = StyleView::Template(view);
-            if let Some(why) = (self.sheets.instance_risks).refusal(&probed, element.key, focusable)
+            if let Some(why) =
+                (self.sheets.instance_risks).refusal(&probed, element.key, interactive)
             {
                 return Err(ElementError::Refused(why));
             }
@@ -259,21 +260,20 @@ impl Document {
 }
 
 /// Whether a template element of `template` below its root, with the
-/// attributes `elements` gives it, can take focus (`focus.rs`
-/// `focus_candidate_of`); the root is a node, and takes its own.
-fn holds_focusable(
+/// attributes `elements` gives it, is a control or can take focus
+/// (`focus.rs`): states then reach it that no other template element
+/// takes. The root is a node, and takes its own.
+fn holds_interactive(
     template: &vapors_dom::instance::Template,
     elements: &[Option<crate::dom_keyed::instance::view::ViewElement>],
 ) -> bool {
-    template
-        .nodes
-        .iter()
-        .zip(elements)
-        .skip(1)
-        .any(|(node, element)| match (&node.kind, element) {
-            (TemplateKind::Element(made), Some(element)) => {
-                crate::focus::focus_candidate_of(made.key.tag, |name| element.attributes.get(name))
-            }
-            _ => false,
-        })
+    let nodes = template.nodes.iter().zip(elements).skip(1);
+    nodes.into_iter().any(|(node, element)| {
+        let (TemplateKind::Element(made), Some(element)) = (&node.kind, element) else {
+            return false;
+        };
+        let tag = made.key.tag;
+        let focusable = crate::focus::focus_candidate_of(tag, |name| element.attributes.get(name));
+        crate::focus::is_control(tag) || focusable
+    })
 }
