@@ -94,6 +94,10 @@ pub(crate) struct TemplateRef<'a> {
     pub(crate) record: &'a Record,
     pub(crate) elements: &'a [Option<ViewElement>],
     pub(crate) index: u16,
+    /// The states its template elements report: none, as they take
+    /// none, but for a probe of the rules that would read them
+    /// (`style/instance_risks.rs`).
+    pub(crate) states: States,
 }
 
 impl PartialEq for StyleView<'_> {
@@ -266,13 +270,14 @@ impl CssElement for StyleView<'_> {
         }
     }
 
-    /// A template element takes no pointer or focus state: the judge
-    /// admits no descendant whose style reads one (refused at mount,
-    /// `instance.rs`).
+    /// A template element takes no pointer or focus state: it cannot
+    /// take focus, and one a rule reading its hover or active state
+    /// reaches is refused when styled (`style/instance_risks.rs`), so
+    /// none but that probe reports one.
     fn states(&self) -> States {
         match self {
             Self::Node(node) => node.states(),
-            Self::Template(_) => States::NONE,
+            Self::Template(view) => view.states,
         }
     }
 

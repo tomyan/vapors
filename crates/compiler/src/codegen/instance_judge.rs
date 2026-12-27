@@ -80,11 +80,18 @@ pub(crate) fn judge(template: &Document) -> Result<Judged, Refusal> {
     Ok(walk.judged)
 }
 
-/// The judge's walk: the nodes and slots so far, and the holes seen.
+/// The toggles one record holds, as the bits of one `u64`
+/// (`vapors_dom::instance::RecordBuilder::toggle`): the whole template's,
+/// where a key's limit is one element's.
+const RECORD_TOGGLES: usize = crate::MAX_CLASS_DIRECTIVES;
+
+/// The judge's walk: the nodes and slots so far, and the holes and
+/// toggles seen.
 #[derive(Default)]
 struct Walk {
     judged: Judged,
     holes: usize,
+    toggles: usize,
 }
 
 impl Walk {
@@ -107,6 +114,10 @@ impl Walk {
         let slot = match kind(attribute) {
             AttributeKind::Class | AttributeKind::Style => return Ok(()),
             AttributeKind::ClassDirective(class) => {
+                if self.toggles == RECORD_TOGGLES {
+                    return Err(refuse("more than 64 toggles", at));
+                }
+                self.toggles += 1;
                 let name = bare(&attribute.value, at)?;
                 Slot::Toggle {
                     node,

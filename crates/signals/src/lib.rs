@@ -47,6 +47,7 @@ pub use effect::Effect;
 pub use error::{Error, Kind, NodeInfo};
 pub use executor::set_wake_hook;
 pub use flush::batch;
+#[doc(hidden)]
 pub use live::{LiveCounts, live_counts};
 pub use memo::Memo;
 #[doc(hidden)]

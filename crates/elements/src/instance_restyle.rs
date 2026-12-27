@@ -49,7 +49,7 @@ enum Found {
 
 impl Document {
     /// Styles the template elements of the node-free instance rooted at
-    /// `root`, whose own style is kept.
+    /// `root`, whose own style is kept; whether any one's style changed.
     ///
     /// # Errors
     /// A refusal its node-by-node mount would meet, or a CSS error.
@@ -57,7 +57,7 @@ impl Document {
         &mut self,
         root: NodeId,
         viewport: Viewport,
-    ) -> Result<(), ElementError> {
+    ) -> Result<bool, ElementError> {
         let element = self.element_mut(root, "restyle_instance");
         let mut instance = element
             .instance
@@ -67,9 +67,10 @@ impl Document {
         let held = styled
             .as_ref()
             .map_or_else(|_| InstanceStyles::default(), Clone::clone);
+        let changed = !instance.styles.same_as(&held);
         instance.styles = held;
         self.element_mut(root, "restyle_instance").instance = Some(instance);
-        styled.map(|_| ())
+        styled.map(|_| changed)
     }
 
     fn style_template(
@@ -102,7 +103,12 @@ impl Document {
                 record: &instance.record,
                 elements: &elements,
                 index: u16::try_from(index).expect("a template's nodes fit u16"),
+                states: vapors_css::tree::States::NONE,
             };
+            let in_state = |states| StyleView::Template(TemplateRef { states, ..view });
+            if let Some(why) = self.sheets.instance_risks.refusal(in_state) {
+                return Err(ElementError::Refused(why));
+            }
             let found = self.view_style(view, &plan, parent.0.as_ref(), viewport)?;
             let style = self.keep_view_style(element.key, found, parent.0.clone())?;
             let derived = self.template_used(&style, &parent, viewport)?;

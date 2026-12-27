@@ -21,6 +21,9 @@ fn the_scroll_target_over_a_row_removed_since_the_last_update_is_the_painted_one
     let after = mounted.document.borrow().scroll_target(point, down);
 
     // Then
-    assert!(before.is_some(), "the rows sit in a scroll container\n{FIX}");
+    assert!(
+        before.is_some(),
+        "the rows sit in a scroll container\n{FIX}"
+    );
     assert_eq!(after, before, "{FIX}");
 }

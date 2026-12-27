@@ -71,6 +71,18 @@ impl InstanceStyles {
     pub(crate) fn used(&self, index: usize) -> Option<&Rc<Used>> {
         self.used.get(index)?.as_ref()
     }
+
+    /// Whether every template element's computed style is `other`'s, as
+    /// a node's restyle compares its own (`restyle_pass.rs`
+    /// `restyle_one`): the used styles follow from them under one root.
+    pub(crate) fn same_as(&self, other: &Self) -> bool {
+        let same = |(a, b): (&Option<Rc<Counted>>, &Option<Rc<Counted>>)| match (a, b) {
+            (Some(a), Some(b)) => Rc::ptr_eq(a, b) || ***a == ***b,
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        self.computed.len() == other.computed.len()
+            && self.computed.iter().zip(&other.computed).all(same)
+    }
 }
 
 /// Whether mounts take instances, and the node list they share.
@@ -139,7 +151,9 @@ impl Document {
             // a node-free root stands as a region, its members the
             // template's boxes (layout/boxes_instance.rs)
             let root = self.template_element(template.root(), &record, false, None);
-            self.__hint_region_root(root);
+            (self.arena.get_mut(root, "mount_instance").element_mut())
+                .expect("a template's root is an element")
+                .region_hint = true;
             let reserved = self.reserve_descendants(root, template);
             self.attach(
                 root,
@@ -195,7 +209,7 @@ impl Document {
     }
 
     fn attach(&mut self, root: NodeId, instance: Instance) {
-        let element = self.arena.get_mut(root, "__mount_instance").element_mut();
+        let element = self.arena.get_mut(root, "mount_instance").element_mut();
         let element = element.expect("node 0 of a template is an element (Template::root)");
         element.instance = Some(Box::new(instance));
     }
@@ -217,11 +231,10 @@ impl Document {
         let made = made.expect("created element");
         made.fixed_text_site = matches!(element.create, Create::FixedText);
         made.baseline_row_site = matches!(element.create, Create::BaselineRow);
+        // the region hint generated code sets on the node it names
+        made.region_hint = element.region_root && regions;
         if element.hover_fill {
             self.hint_hover_fill(node);
-        }
-        if element.region_root && regions {
-            self.__hint_region_root(node);
         }
         for &(property, slot) in element.bound {
             self.bind_style(node, property, record.bound(slot));

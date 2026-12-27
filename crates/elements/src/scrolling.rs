@@ -24,9 +24,12 @@ impl Document {
         let mut element = painted.hit(point)?;
         // a node-free instance's descendant scrolls as its root does: a
         // region member is never a scroll container (it is refused one,
-        // `region_style.rs`), so its chain is its root's (E712 R3)
-        if let crate::dom_keyed::instance::queries::Resolved::Reserved(descendant) =
-            self.resolve(element, "scroll_target")
+        // `region_style.rs`), so its chain is its root's (E712 R3). A hit
+        // removed since the last update is not resolved: its painted
+        // chain answers, as it did before instances
+        if self.contains(element)
+            && let crate::dom_keyed::instance::queries::Resolved::Reserved(descendant) =
+                self.resolve(element, "scroll_target")
         {
             element = descendant.root;
         }

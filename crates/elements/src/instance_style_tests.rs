@@ -3,7 +3,9 @@
 //! refuse (E712 pre-PR review X3, X5) and the root's restyle that must
 //! reach the members' boxes (X4).
 
-use vapors_dom::instance::{Create, Record, RecordBuilder, Template, TemplateElement, TemplateKind, TemplateNode};
+use vapors_dom::instance::{
+    Create, Record, RecordBuilder, Template, TemplateElement, TemplateKind, TemplateNode,
+};
 use vapors_dom::{CompiledSheet, Dom, NodeId, StyleKey};
 use vapors_text::FontSystem;
 
@@ -89,7 +91,7 @@ fn page(css: &str, node_free: bool, rows: usize) -> (Document, Vec<NodeId>) {
     let body = doc.body();
     let roots = (0..rows)
         .map(|_| {
-            let root = doc.__mount_instance(&TEMPLATE, record(false));
+            let root = doc.mount_instance(&TEMPLATE, record(false));
             doc.append(body, root);
             root
         })
@@ -112,7 +114,11 @@ fn refusal(css: &str) -> String {
 
 #[test]
 fn a_state_rule_matching_a_member_refuses_naming_the_rule() {
-    for css in [".cell:hover { color: red; }", ".row .cell:active { color: red; }", ".cell:focus-within { color: red; }"] {
+    for css in [
+        ".cell:hover { color: red; }",
+        ".row .cell:active { color: red; }",
+        ".cell:hover:not(:active) { color: red; }",
+    ] {
         let why = refusal(css);
         let selector = css.split(" {").next().expect("a rule");
         assert!(why.contains(selector), "{css:?} refused as {why:?}\n{FIX}");
@@ -152,18 +158,27 @@ fn themed(css: &str) -> ((Document, Vec<NodeId>), (Document, Vec<NodeId>)) {
         doc.set_attribute(body, "class", "theme");
         doc.update(viewport()).expect("updates");
     }
-    assert_eq!(ours.node_free_roots(), 2, "nothing named a member: the rows stay node-free\n{FIX}");
+    assert_eq!(
+        ours.node_free_roots(),
+        2,
+        "nothing named a member: the rows stay node-free\n{FIX}"
+    );
     ((ours, our_roots), (theirs, their_roots))
 }
 
 #[test]
 fn an_ancestor_class_that_resizes_a_member_reaches_its_box() {
     // When
-    let ((ours, our_roots), (theirs, their_roots)) = themed(":global(.theme) .cell { width: 30px; }");
+    let ((ours, our_roots), (theirs, their_roots)) =
+        themed(":global(.theme) .cell { width: 30px; }");
 
     // Then
     let expected = cell_boxes(&theirs, &their_roots);
-    assert_eq!(expected[0].map(|b| b.width), Some(30.0), "the control's cell took the theme");
+    assert_eq!(
+        expected[0].map(|b| b.width),
+        Some(30.0),
+        "the control's cell took the theme"
+    );
     assert_eq!(cell_boxes(&ours, &our_roots), expected, "{FIX}");
 }
 
@@ -183,6 +198,10 @@ fn an_ancestor_class_that_repaints_a_member_reaches_its_paint() {
     let ((ours, _), (theirs, _)) = themed(css);
 
     // Then
-    assert_ne!(scene(&theirs), scene(&plain), "the control's cell took the theme");
+    assert_ne!(
+        scene(&theirs),
+        scene(&plain),
+        "the control's cell took the theme"
+    );
     assert_eq!(scene(&ours), scene(&theirs), "{FIX}");
 }

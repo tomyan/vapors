@@ -127,12 +127,13 @@ impl RecordBuilder {
     /// The next toggle.
     ///
     /// # Panics
-    /// Past 64 toggles, which no key holds (`MAX_TOGGLES`).
+    /// Past 64 toggles: the compiler's judge refuses a template of more
+    /// in all (`instance_judge.rs`), so generated code never asks.
     #[must_use]
     pub fn toggle(mut self, on: bool) -> Self {
         assert!(
             self.toggle_count < 64,
-            "a record holds at most 64 toggles, as a key does (MAX_TOGGLES)"
+            "a record holds at most 64 toggles; the compiler's instance judge refuses a template of more, so a record past them was not built by generated code"
         );
         self.toggles |= u64::from(on) << self.toggle_count;
         self.toggle_count += 1;

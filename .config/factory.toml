@@ -140,6 +140,7 @@ chain_hops = "3"
 "browser profile" = "run"
 "deny starter" = "run"
 "elements without grid" = "run"
+"e712 node-free" = "run"
 
 # `[gate] twin` names a sibling checkout whose xtask must equal this
 # one's (xtask/src/gate_twin.rs). vapors sets none: xtask changes land

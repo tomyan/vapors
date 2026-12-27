@@ -26,10 +26,13 @@ grid = ["taffy/grid"]
 # of kinds no element paints yet (S3a1's shapes until S4a). Enabled only
 # by dev-dependencies.
 test-support = []
-# E712 proof mode, off by default and local only (not for merge): an
-# instance mounts its root alone, its descendants with no node at all,
-# to measure what removing them saves before paint and layout answer
-# for them. Queries that would reach them panic (`instance.rs`).
+# E712 proof mode, off by default: an instance's root is a node and its
+# descendants have reserved ids and no node, styled, laid out, painted
+# and hit from the template. A query on one answers from the template,
+# makes the row ordinary first, or panics naming the call
+# (`instance_queries.rs`); a rule a template element cannot answer
+# refuses the instance (`style/instance_risks.rs`). `cargo xtask ci`
+# builds and tests it (the "e712 node-free" steps).
 e712-node-free = []
 
 [dependencies]

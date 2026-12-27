@@ -58,8 +58,9 @@ pub fn mount_node_free(rows: usize) -> Mounted {
 
 /// The dashboard a window shows: [`mount`], or in a build with the E712
 /// proof mode (feature `e712-node-free`) [`mount_node_free`], so the
-/// mode is timed in a full window; a query reaching a node-free row
-/// panics there as in the tests. Tests keep calling [`mount`].
+/// mode is timed in a full window; a query that cannot answer for a
+/// node-free row panics there as in the tests. Tests keep calling
+/// [`mount`].
 #[cfg(not(feature = "e712-node-free"))]
 fn window_mount(rows: usize) -> Mounted {
     mount(rows)

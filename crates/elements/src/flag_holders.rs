@@ -67,8 +67,9 @@ impl Document {
         let takers: Vec<NodeId> = chain
             .iter()
             .copied()
-            // a node-free instance's descendant holds no flag: none of its
-            // styles reads one (the judge refuses state-dependent winners)
+            // a node-free instance's descendant holds no flag: a rule that
+            // would read one refuses its instance when styled
+            // (`style/instance_risks.rs`)
             .filter(|node| self.arena.reserved_of(*node, "set_flag").is_none())
             .filter(|node| self.arena.get(*node, "set_flag").element().is_some())
             .collect();

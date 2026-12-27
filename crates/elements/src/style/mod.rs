@@ -13,6 +13,7 @@ mod features;
 mod grid_gate;
 #[cfg(feature = "grid")]
 mod grid_style;
+mod instance_risks;
 mod sibling_keys;
 
 pub(crate) use grid_gate::{is_container, is_grid};
@@ -87,6 +88,8 @@ pub(crate) struct Sheets {
     cascade: Cascade,
     /// What the selectors use that widens a restyle.
     pub(crate) features: features::Features,
+    /// The rules a node-free instance's element cannot answer.
+    pub(crate) instance_risks: instance_risks::InstanceRisks,
     /// Which siblings the sibling-reaching selectors can restyle.
     pub(crate) sibling_keys: std::rc::Rc<SiblingKeys>,
     names: Vec<String>,
@@ -110,6 +113,7 @@ impl Sheets {
         // first, at USER_AGENT_SHEET
         Self {
             features: features::Features::default().with(&ua),
+            instance_risks: instance_risks::InstanceRisks::default().with(&ua),
             sibling_keys: std::rc::Rc::new(SiblingKeys::default().with(&ua)),
             cascade: Cascade::new().user_agent(ua),
             names: vec![USER_AGENT_NAME.to_owned()],
@@ -186,6 +190,7 @@ impl Sheets {
     /// `sheet`'s selectors in what widens a restyle.
     fn note_selectors(&mut self, sheet: &vapors_css::ast::Stylesheet) {
         self.features = self.features.with(sheet);
+        self.instance_risks = std::mem::take(&mut self.instance_risks).with(sheet);
         let keys = std::rc::Rc::make_mut(&mut self.sibling_keys);
         *keys = std::mem::take(keys).with(sheet);
     }

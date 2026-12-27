@@ -178,9 +178,9 @@ fn a_window_tag_is_refused() {
 fn a_template_of_more_than_64_toggles_in_all_is_refused() {
     // Given: 7 elements of 10 toggles each, each within a key's 64; the
     // record keeps the whole template's toggles as the bits of one u64
-    let toggles: String = (0..10).map(|t| format!(" class:t{t}={{on}}")).collect();
-    let cells: String = (0..7).map(|_| format!("<span{toggles}>x</span>")).collect();
-    let template = format!("<div>{cells}</div>");
+    let toggles: Vec<String> = (0..10).map(|t| format!("class:t{t}={{on}}")).collect();
+    let cell = format!("<span {}>x</span>", toggles.join(" "));
+    let template = format!("<div>{}</div>", cell.repeat(7));
 
     // Then
     assert_eq!(refused(&template), "more than 64 toggles", "{FIX}");
