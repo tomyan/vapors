@@ -14,6 +14,7 @@ mod grid_gate;
 #[cfg(feature = "grid")]
 mod grid_style;
 mod instance_risks;
+mod instance_subject;
 mod sibling_keys;
 
 pub(crate) use grid_gate::{is_container, is_grid};

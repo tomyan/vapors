@@ -14,10 +14,9 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use vapors_css::ast::{Rule, Stylesheet};
-use vapors_css::selector::{
-    AttributeOperator, AttributeSelector, Compound, Element, PseudoClass, Selector, matches,
-    state_flags,
-};
+use vapors_css::selector::{Compound, Element, PseudoClass, Selector, matches, state_flags};
+
+use super::instance_subject::may_match;
 use vapors_css::tree::States;
 use vapors_dom::StyleKey;
 
@@ -63,11 +62,37 @@ struct Risk {
     named: String,
     /// Every state it tests.
     tested: States,
-    /// Its selector without its pointer tests, then without every state
-    /// test.
-    widened: [Selector; 2],
+    /// Its selector widened for each kind of member.
+    widened: Widened,
     /// The selectors of every `:has()` in it, widened alike.
-    relatives: Vec<[Selector; 2]>,
+    relatives: Vec<Widened>,
+}
+
+/// A selector without the tests of the states each kind of member could
+/// take.
+#[derive(Clone, Debug)]
+struct Widened {
+    /// Without its pointer tests.
+    pointer: Selector,
+    /// Without every state test.
+    every: Selector,
+}
+
+impl Widened {
+    fn of(selector: &Selector) -> Self {
+        Self {
+            pointer: widen(selector, Taken::Pointer),
+            every: widen(selector, Taken::Every),
+        }
+    }
+
+    /// The form for a member that could take the states `taken`.
+    fn for_taken(&self, taken: Taken) -> &Selector {
+        match taken {
+            Taken::Pointer => &self.pointer,
+            Taken::Every => &self.every,
+        }
+    }
 }
 
 impl InstanceRisks {
@@ -135,78 +160,26 @@ impl Risk {
                 .trim()
                 .to_owned(),
             tested,
-            widened: widen_both(&rule.selector),
-            relatives: relatives.iter().map(widen_both).collect(),
+            widened: Widened::of(&rule.selector),
+            relatives: relatives.iter().map(Widened::of).collect(),
         })
     }
 
     /// Whether any of its selectors' subjects could be an element of
     /// `key`. Widening drops pseudo-classes only, so either form answers.
     fn may_meet(&self, key: &StyleKey) -> bool {
-        let mut subjects =
-            std::iter::once(&self.widened[0]).chain(self.relatives.iter().map(|r| &r[0]));
+        let relatives = self.relatives.iter().map(|relative| &relative.pointer);
+        let mut subjects = std::iter::once(&self.widened.pointer).chain(relatives);
         subjects.any(|selector| may_match(selector, key))
     }
 
     /// Whether this rule reaches `element`, which could take the states
     /// `taken`.
     fn reaches(&self, element: &impl Element, taken: Taken) -> bool {
-        let form = taken as usize;
-        let by_state = taken.tested_by(self.tested) && matches(&self.widened[form], element);
-        by_state
-            || self
-                .relatives
-                .iter()
-                .any(|relative| matches(&relative[form], element))
+        let found = |widened: &Widened| matches(widened.for_taken(taken), element);
+        let by_state = taken.tested_by(self.tested) && found(&self.widened);
+        by_state || self.relatives.iter().any(found)
     }
-}
-
-/// Whether `selector`'s subject could be an element of `key`, by what a
-/// key fixes: its tag, its id, its classes (toggled ones included) and
-/// its scope. A cheap test before the full match; never false for an
-/// element the match would take.
-fn may_match(selector: &Selector, key: &StyleKey) -> bool {
-    let subject = (selector.compounds.last()).expect("a selector has a compound");
-    let tag =
-        (subject.tag.as_deref()).is_none_or(|tag| tag == "*" || tag.eq_ignore_ascii_case(key.tag));
-    let id = (subject.id.as_deref()).is_none_or(|id| attribute_of(key, "id") == Some(id));
-    let class = |class: &String| {
-        let class = class.as_str();
-        key.classes.contains(&class) || key.toggles.contains(&class)
-    };
-    let scoped = subject
-        .attributes
-        .iter()
-        .all(|attribute| in_scope(attribute, key));
-    tag && id && subject.classes.iter().all(class) && scoped
-}
-
-/// Whether `attribute` could hold on an element of `key`: false only for
-/// a test of the scope attribute's value that the key's scope fails.
-fn in_scope(attribute: &AttributeSelector, key: &StyleKey) -> bool {
-    let scope_value = attribute.name == vapors_dom::SCOPE_ATTRIBUTE
-        && attribute.operator == AttributeOperator::Equals;
-    let same = |scope: &str| {
-        if attribute.case_insensitive {
-            scope.eq_ignore_ascii_case(&attribute.value)
-        } else {
-            scope == attribute.value
-        }
-    };
-    !scope_value || key.scope.is_some_and(same)
-}
-
-/// The value `key` fixes for the attribute `name`.
-fn attribute_of<'a>(key: &'a StyleKey, name: &str) -> Option<&'a str> {
-    (key.attributes.iter()).find_map(|(n, value)| (*n == name).then_some(*value))
-}
-
-/// `selector` without its pointer tests, then without every state test.
-fn widen_both(selector: &Selector) -> [Selector; 2] {
-    [
-        widen(selector, Taken::Pointer),
-        widen(selector, Taken::Every),
-    ]
 }
 
 /// `selector` with every pseudo-class that tests one of `taken`'s
