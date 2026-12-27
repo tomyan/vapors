@@ -271,3 +271,7 @@ mod style_tests;
 #[cfg(all(test, feature = "e712-node-free"))]
 #[path = "instance_focus_tests.rs"]
 mod focus_tests;
+
+#[cfg(all(test, feature = "e712-node-free"))]
+#[path = "instance_state_tests.rs"]
+mod state_tests;

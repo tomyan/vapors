@@ -113,7 +113,7 @@ pub(super) fn page_of(
 }
 
 /// The refusal an update of `css`'s node-free page gives.
-fn refusal(css: &str) -> String {
+pub(super) fn refusal(css: &str) -> String {
     refusal_of(&TEMPLATE, css)
 }
 
@@ -151,8 +151,9 @@ fn a_has_rule_refuses_naming_the_rule() {
 
 #[test]
 fn a_state_rule_on_the_root_alone_is_answered() {
-    // the root is a node and takes the pointer's flags itself
-    let (mut doc, _) = page(".row:hover .cell { color: red; }", true, 2);
+    // the root is a node and takes the pointer's flags itself; the rule
+    // reaches no member
+    let (mut doc, _) = page(".row:hover { color: red; }", true, 2);
     assert!(doc.update(viewport()).is_ok(), "{FIX}");
 }
 
