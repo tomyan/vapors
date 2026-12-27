@@ -520,34 +520,32 @@ Rows are sought, each update that changes something, inside the hull of the view
 intersection of the list's y clips, so a hit at any point inside those
 clips answers what a full build answers.
 
-`cargo xtask microbench --base 2c7a742e`, judged build, 3 alternating
-rounds, with the last code change of this work as the tree:
+`cargo xtask microbench`, judged build, alternating rounds, base main
+d184f5ab (template instances merged) and this work merged with it as
+the tree; it ends `microbench: pass`:
 
 | scenario | base | tree | change | verdict |
 |---|---:|---:|---:|---|
-| hide | 198,554,630 | 67,287,339 | -66.11% | held |
-| show | 266,491,804 | 170,434,301 | -36.04% | held |
-| unchanged | 14,960 | 14,997 | +0.24% | withheld |
-| renamed | 14,432,701 | 14,189,273 | -1.68% | held |
-| narrowed | 201,004,261 | 62,000,592 | -69.15% | held |
+| hide | 201,253,708 | 70,183,067 | -65.12% | held |
+| show | 274,172,064 | 175,472,667 | -35.99% | held |
+| unchanged | 14,991 | 13,440 | -10.34% | held |
+| renamed | 18,443,541 | 18,177,132 | -1.44% | held |
+| narrowed | 201,458,309 | 62,106,575 | -69.17% | held |
 
-The unchanged row was withheld because the tree's round medians spread
-56 bp, over the judge's 50 bp. Four more judge runs of this work gave
-that row +0.26% (pass), +0.12% and +0.66% (both withheld on spread) and
-+0.82% (fail). Under Callgrind, one process a count, the unchanged
-update is 14,422 to 14,453 instructions on main (6 processes) and
-14,457 to 14,543 with this change (6 processes). 12,248 of them are the
-shared-style sweep on both. This change's own code is 42 more (12,714
-against 12,672): the update's entry asks whether any row is to be
-sought before its one pass, and that pass is a call. It also makes 13
-calls of a libc copy routine where main makes 9, two more in the pass
-and two more where the paint is kept. That routine's count follows the
-addresses it is given, 1,694 to 1,780 instructions here and 1,708 to
-1,732 on main, and the spread between processes is in it. In 5 of the
-6 processes this change's copies cost 34 to 48 more than main's, so
-the usual rise is 76 to 90 instructions (0.53% to 0.62%), over the
-30 bp limit of 43. The judge has not passed at the final code; the
-rise is this change's cost on an update that changes nothing.
+The unchanged update (E721). Before its last change this work cost the
+unchanged update more than main: under Callgrind, 6 processes a side,
+14,483 to 14,497 instructions against main's 14,420 to 14,429, over the
+judge's 30 bp, and the judge withheld or failed that row. 12,248 of
+them are the shared-style sweep on both. The rise had three parts: the
+update's entry has two callers of its one pass, so the compiler made
+calls of what main has inline; the paint grew by a pointer, and the
+quiet update moved the paint out of the document and back, which is 4
+of its 9 calls of a libc copy routine and 1,532 of its instructions on
+main; and the checks this work adds, about 15. The quiet update now
+changes the paint where the document holds it and moves it nowhere. In
+one run directory, 2 processes each: main 14,444 to 14,446, this work
+before 14,555 to 14,569, now 12,931, with the copy routine at 200 where
+main's is 1,730 to 1,732.
 
 The dashboard at 3,000 orders, step by step: instructions of each update
 under Callgrind, the update's time in a native run (the median of 5),
@@ -601,6 +599,21 @@ Costs:
 - **A scroll builds the rows that come on screen.** 600 px builds 169
   boxes (an order row has 14): 7.83M instructions, 1.8 ms, against
   main's 0.71M.
+- **A fast jump drops more frames than main at 144 Hz, and this work
+  does not fix that.** Each update of a jump builds the rows it shows
+  for the first time: a 40,000 px jump at 3,000 orders is 12.88M
+  instructions against main's 3.63M, the same paint (3.87M against
+  3.60M) and 8.36M of building and laying out rows, 2.30M of it shaping
+  49 texts. It is one pass and lays no row out twice. In a compositor
+  at 144 Hz (1280x800, 20 iterations a side, on a host that was not
+  quiet) a 400,000 px/s fling dropped 19.0 frames a second against
+  main's 9.2, with 5.5 ms of app CPU a frame against 4.4; at 60 Hz
+  neither drops a frame. Glides and 8,000 px/s flings showed no
+  difference outside the spread between sessions. The native frame loop
+  makes more frames than the display shows (1.4 to 2.6 commits a
+  refresh on both builds), so some of the rows a jump builds are for
+  frames the compositor discards; the document cannot tell which. The
+  figures are of this work before its merge with template instances.
 - **A scroll to the end or to the top also walks the paint order**
   once, as above: 22.0M and 14.5M, 4.5 ms and 3.1 ms.
 - **A read of a node under a deferred row lays that row out by itself**
