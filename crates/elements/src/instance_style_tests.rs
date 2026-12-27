@@ -67,12 +67,19 @@ fn an_ancestor_class_that_repaints_a_member_reaches_its_paint() {
 }
 
 #[test]
-fn an_ancestor_class_that_changes_only_a_custom_property_keeps_boxes_and_paint() {
+fn an_ancestor_class_that_changes_only_a_custom_property_lays_out_no_row_again() {
     // When: the theme sets a custom property no member's box or paint reads
     let ((ours, our_roots), (theirs, their_roots)) =
         themed(":global(.theme) .cell { --unread: 1px; }");
 
-    // Then
+    // Then: the members' used styles are unchanged, so no row's region
+    // is laid out again, and boxes and paint are the control's
+    let counts = ours.boxes.region_counts;
+    assert_eq!(
+        (counts.evaluations, counts.copies),
+        (0, 0),
+        "a row laid out again\n{FIX}"
+    );
     assert_eq!(
         cell_boxes(&ours, &our_roots),
         cell_boxes(&theirs, &their_roots),

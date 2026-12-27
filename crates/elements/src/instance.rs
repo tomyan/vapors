@@ -135,6 +135,20 @@ impl Document {
             .collect()
     }
 
+    /// Keeps on `root` the refusal of each template element's key below
+    /// it, as a node made from a key keeps its own (`node.rs` `keyed`):
+    /// the style probe trusts a key's shape.
+    fn refuse_member_shapes(&mut self, root: NodeId, template: &Template) {
+        for node in template.nodes.iter().skip(1) {
+            let TemplateKind::Element(made) = &node.kind else {
+                continue;
+            };
+            if let Some(why) = made.key.shape_refusal() {
+                self.refuse(root, format!("mount_instance: {why}"));
+            }
+        }
+    }
+
     /// Whether `node` is the root of a node-free instance.
     pub(crate) fn is_node_free(&self, node: NodeId) -> bool {
         let element = self.arena.get(node, "is_node_free").element();
@@ -155,6 +169,7 @@ impl Document {
                 .expect("a template's root is an element")
                 .region_hint = true;
             let reserved = self.reserve_descendants(root, template);
+            self.refuse_member_shapes(root, template);
             self.attach(
                 root,
                 Instance {

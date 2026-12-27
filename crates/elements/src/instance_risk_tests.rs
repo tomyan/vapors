@@ -6,7 +6,10 @@
 use vapors_dom::StyleKey;
 use vapors_dom::instance::{Template, TemplateNode};
 
-use super::test_page::{FIX, ROW, SCOPE, element, record, refusal_of, refusal_with};
+use super::test_page::{
+    FIX, ROW, SCOPE, element, page_of, record, refusal_of, refusal_with, viewport,
+};
+use crate::error::ElementError;
 
 const fn cell(
     tag: &'static str,
@@ -48,9 +51,11 @@ macro_rules! row_of {
 static NAMED: StyleKey = cell("div", &[], &[("id", "x")]);
 static TOGGLED: StyleKey = cell("div", &["on"], &[]);
 static DISABLED: StyleKey = cell("button", &[], &[("disabled", "")]);
+static TWICE_NAMED: StyleKey = cell("div", &[], &[("id", "x"), ("id", "y")]);
 static NAMED_ROW: Template = row_of!(&NAMED, &[]);
 static TOGGLED_ROW: Template = row_of!(&TOGGLED, &[("on", 1)]);
 static DISABLED_ROW: Template = row_of!(&DISABLED, &[]);
+static TWICE_NAMED_ROW: Template = row_of!(&TWICE_NAMED, &[]);
 
 /// The refusal of `css` names `rule`.
 fn names(why: &str, rule: &str) {
@@ -77,6 +82,8 @@ fn a_member_reached_by_a_class_it_toggles_on_is_refused() {
     );
 }
 
+/// The parser lowercases a type selector, so this pins the answer, not
+/// the subject test's own case-blind compare.
 #[test]
 fn a_member_reached_by_its_tag_in_any_case_is_refused() {
     names(
@@ -103,5 +110,32 @@ fn a_form_state_on_a_control_member_is_refused() {
             "button.cell { display: block; } button:disabled { color: red; }",
         ),
         "button:disabled",
+    );
+}
+
+#[test]
+fn a_rule_added_after_a_member_was_probed_is_still_refused() {
+    // Given: rows probed against sheets no rule of which reaches them
+    let (mut doc, _) = page_of(&NAMED_ROW, ".cell { color: blue; }", true, 2);
+    doc.update(viewport()).expect("nothing refused yet");
+
+    // When: a sheet adds a rule on the members' hover
+    doc.add_stylesheet("late", ".cell:hover { color: red; }")
+        .expect("added");
+
+    // Then
+    let Err(errors) = doc.update(viewport()) else {
+        panic!("the page updated with the rule added\n{FIX}");
+    };
+    let named = |error: &ElementError| matches!(error, ElementError::Refused(why) if why.contains("`.cell:hover`"));
+    assert!(errors.iter().any(named), "refused as {errors:?}\n{FIX}");
+}
+
+#[test]
+fn a_member_key_of_a_shape_a_node_would_refuse_is_refused_at_mount() {
+    let why = refusal_of(&TWICE_NAMED_ROW, "");
+    assert!(
+        why.starts_with("mount_instance: the StyleKey of <div>"),
+        "refused as {why:?}\n{FIX}"
     );
 }

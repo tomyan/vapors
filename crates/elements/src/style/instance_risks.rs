@@ -10,6 +10,9 @@
 //! over-refusal. A refused instance mounts node by node, where every
 //! rule is answered.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use vapors_css::ast::{Rule, Stylesheet};
 use vapors_css::selector::{
     AttributeOperator, AttributeSelector, Compound, Element, PseudoClass, Selector, matches,
@@ -18,27 +21,40 @@ use vapors_css::selector::{
 use vapors_css::tree::States;
 use vapors_dom::StyleKey;
 
-/// The states any template element could take: from the pointer.
-const POINTER: States = States::HOVER.union(States::ACTIVE);
+/// The states a template element is probed for.
+#[derive(Clone, Copy)]
+enum Taken {
+    /// Hover and active: any template element could take them.
+    Pointer,
+    /// Every state, where a template element below the root is a control
+    /// or can take focus (`focus.rs` `focus_candidate_of`). The instance
+    /// judge admits none (it refuses interactive tags and every attribute
+    /// but `class` and `style`); a hand-built template may hold one. No
+    /// list of states is kept, so a state added later is probed too.
+    Every,
+}
 
-/// Every state a node takes: tested where a template element below the
-/// root is a control or can take focus (`focus.rs`
-/// `focus_candidate_of`), which the instance judge admits none to (it
-/// refuses interactive tags and every attribute but `class` and
-/// `style`); a hand-built template may hold one.
-const EVERY: States = POINTER
-    .union(States::FOCUS)
-    .union(States::FOCUS_VISIBLE)
-    .union(States::FOCUS_WITHIN)
-    .union(States::CHECKED)
-    .union(States::DISABLED)
-    .union(States::ENABLED)
-    .union(States::INVALID);
+impl Taken {
+    /// Whether a selector testing `states` tests one of these.
+    fn tested_by(self, states: States) -> bool {
+        match self {
+            Self::Pointer => states.without(States::HOVER.union(States::ACTIVE)) != states,
+            Self::Every => states != States::NONE,
+        }
+    }
+}
 
-/// Every rule added so far that tests a state or holds `:has()`.
+/// Every rule added so far that tests a state or holds `:has()`, and,
+/// per key asked about, those whose subjects could be its elements.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct InstanceRisks {
     risks: Vec<Risk>,
+    /// The indices in `risks` whose selectors pass [`may_match`] for a
+    /// key, by the key's address. Only [`InstanceRisks::with`] changes
+    /// `risks`, and it drops these; the sheets are only added to (a scope
+    /// added again with other text is refused, `style/mod.rs`
+    /// `add_new_scoped`).
+    by_key: RefCell<HashMap<usize, Vec<usize>>>,
 }
 
 #[derive(Clone, Debug)]
@@ -55,9 +71,10 @@ struct Risk {
 }
 
 impl InstanceRisks {
-    /// These risks and `sheet`'s.
+    /// These risks and `sheet`'s; what was remembered per key is dropped.
     pub(crate) fn with(mut self, sheet: &Stylesheet) -> Self {
         self.risks.extend(sheet.rules.iter().filter_map(Risk::of));
+        self.by_key.get_mut().clear();
         self
     }
 
@@ -68,24 +85,43 @@ impl InstanceRisks {
     pub(crate) fn refusal(
         &self,
         element: &impl Element,
-        key: &StyleKey,
+        key: &'static StyleKey,
         interactive: bool,
     ) -> Option<String> {
-        let (taken, form) = if interactive {
-            (EVERY, 1)
+        let taken = if interactive {
+            Taken::Every
         } else {
-            (POINTER, 0)
+            Taken::Pointer
         };
-        let reaches = |risk: &&Risk| risk.reaches(element, key, taken, form);
-        self.risks.iter().find(reaches)?;
-        let named: Vec<String> = (self.risks.iter().filter(reaches))
+        let mut by_key = self.by_key.borrow_mut();
+        let address = std::ptr::from_ref(key) as usize;
+        let candidates = by_key.entry(address).or_insert_with(|| self.meeting(key));
+        let reaching = candidates.iter().map(|&at| &self.risks[at]);
+        let named: Vec<String> = (reaching.filter(|risk| risk.reaches(element, taken)))
             .map(|risk| format!("`{}`", risk.named))
             .collect();
-        Some(format!(
-            "a node-free instance's element is reached by the rules {}: each tests a state the element would take as a node, or finds it by :has(), which a template element cannot answer; mount the instance node by node",
-            named.join(", ")
-        ))
+        (!named.is_empty()).then(|| refused(&named))
     }
+
+    /// The indices of the risks whose selectors could find an element of
+    /// `key`.
+    fn meeting(&self, key: &StyleKey) -> Vec<usize> {
+        let meets = |(_, risk): &(usize, &Risk)| risk.may_meet(key);
+        self.risks
+            .iter()
+            .enumerate()
+            .filter(meets)
+            .map(|(at, _)| at)
+            .collect()
+    }
+}
+
+/// The refusal naming the rules `named`.
+fn refused(named: &[String]) -> String {
+    format!(
+        "a node-free instance's element is reached by the rules {}: each tests a state the element would take as a node, or finds it by :has(), which a template element cannot answer; mount the instance node by node",
+        named.join(", ")
+    )
 }
 
 impl Risk {
@@ -93,7 +129,7 @@ impl Risk {
     fn of(rule: &Rule) -> Option<Self> {
         let tested = state_flags(&rule.selector);
         let relatives = relatives_of(&rule.selector);
-        let risky = shares(tested, EVERY) || !relatives.is_empty();
+        let risky = tested != States::NONE || !relatives.is_empty();
         risky.then(|| Self {
             named: vapors_css::serialize::component_values(&rule.prelude)
                 .trim()
@@ -104,13 +140,24 @@ impl Risk {
         })
     }
 
-    /// Whether this rule reaches `element`, a template element of `key`
-    /// that could take the states `taken` (`form` indexing the widened
-    /// selectors that drop them).
-    fn reaches(&self, element: &impl Element, key: &StyleKey, taken: States, form: usize) -> bool {
-        let found = |selector: &Selector| may_match(selector, key) && matches(selector, element);
-        let by_state = shares(self.tested, taken) && found(&self.widened[form]);
-        by_state || self.relatives.iter().any(|relative| found(&relative[form]))
+    /// Whether any of its selectors' subjects could be an element of
+    /// `key`. Widening drops pseudo-classes only, so either form answers.
+    fn may_meet(&self, key: &StyleKey) -> bool {
+        let mut subjects =
+            std::iter::once(&self.widened[0]).chain(self.relatives.iter().map(|r| &r[0]));
+        subjects.any(|selector| may_match(selector, key))
+    }
+
+    /// Whether this rule reaches `element`, which could take the states
+    /// `taken`.
+    fn reaches(&self, element: &impl Element, taken: Taken) -> bool {
+        let form = taken as usize;
+        let by_state = taken.tested_by(self.tested) && matches(&self.widened[form], element);
+        by_state
+            || self
+                .relatives
+                .iter()
+                .any(|relative| matches(&relative[form], element))
     }
 }
 
@@ -156,22 +203,25 @@ fn attribute_of<'a>(key: &'a StyleKey, name: &str) -> Option<&'a str> {
 
 /// `selector` without its pointer tests, then without every state test.
 fn widen_both(selector: &Selector) -> [Selector; 2] {
-    [widen(selector, POINTER), widen(selector, EVERY)]
+    [
+        widen(selector, Taken::Pointer),
+        widen(selector, Taken::Every),
+    ]
 }
 
-/// `selector` with every pseudo-class that tests one of `states`, or
-/// holds a selector that does, removed: what it matches whatever state
-/// the elements are in, and more.
-fn widen(selector: &Selector, states: States) -> Selector {
+/// `selector` with every pseudo-class that tests one of `taken`'s
+/// states, or holds a selector that does, removed: what it matches
+/// whatever state the elements are in, and more.
+fn widen(selector: &Selector, taken: Taken) -> Selector {
     let mut widened = selector.clone();
     for compound in &mut widened.compounds {
-        (compound.pseudo_classes).retain(|pseudo| !pseudo_tests(pseudo, states));
+        (compound.pseudo_classes).retain(|pseudo| !taken.tested_by(pseudo_states(pseudo)));
     }
     widened
 }
 
-/// Whether `pseudo` tests one of `states`, itself or in a selector it holds.
-fn pseudo_tests(pseudo: &PseudoClass, states: States) -> bool {
+/// Every state `pseudo` tests, itself or in a selector it holds.
+fn pseudo_states(pseudo: &PseudoClass) -> States {
     let alone = Selector {
         compounds: vec![Compound {
             pseudo_classes: vec![pseudo.clone()],
@@ -179,12 +229,7 @@ fn pseudo_tests(pseudo: &PseudoClass, states: States) -> bool {
         }],
         combinators: Vec::new(),
     };
-    shares(state_flags(&alone), states)
-}
-
-/// Whether `a` and `b` hold a state in common.
-fn shares(a: States, b: States) -> bool {
-    a.without(b) != a
+    state_flags(&alone)
 }
 
 /// The selectors of every `:has()` in `selector`, nested ones included.
