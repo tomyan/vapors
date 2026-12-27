@@ -37,7 +37,9 @@ struct Points {
 }
 
 #[inline(never)]
-fn e712_edit(mounted: &Mounted, step: &str, at: &Points) {
+/// `target`: the node `edit-one-node` writes, found before the measured
+/// part.
+fn e712_edit(mounted: &Mounted, step: &str, at: &Points, target: Option<NodeId>) {
     match step {
         "type-z" => mounted.search.set("z".into()),
         "type-n" => mounted.search.set("n".into()),
@@ -53,7 +55,7 @@ fn e712_edit(mounted: &Mounted, step: &str, at: &Points) {
         "scroll-end" => scroll(mounted, at.orders, 1.0e6),
         "scroll-top" => scroll(mounted, at.orders, -1.0e6),
         "hover-row" => Document::pointer_moved(&mounted.document, at.row),
-        "edit-one-node" => edit_one_node(mounted),
+        "edit-one-node" => edit_one_node(mounted, target),
         "idle" => {}
         other => panic!("e712: unknown step {other}"),
     }
@@ -65,8 +67,8 @@ const EDITED: &str = "Edited";
 /// One row's status pill text set by a Dom call (W7 b): in the E712
 /// proof mode it names a node-free row's reserved id, which makes that
 /// row ordinary first (R4); node by node it is one text node's write.
-fn edit_one_node(mounted: &Mounted) {
-    let text = pill_text(&mounted.document.borrow());
+fn edit_one_node(mounted: &Mounted, target: Option<NodeId>) {
+    let text = target.expect("edit-one-node's target, found before the measured part");
     mounted.document.borrow_mut().set_text(text, EDITED);
 }
 
@@ -252,8 +254,9 @@ fn e712_work() {
     for cycle in 0..cycles {
         for step in STEPS {
             let rows = (step == "edit-one-node").then(|| order_rows(&mounted.document.borrow()));
+            let target = (step == "edit-one-node").then(|| pill_text(&mounted.document.borrow()));
             let start = Instant::now();
-            e712_measured(&mut || e712_edit(&mounted, step, &at));
+            e712_measured(&mut || e712_edit(&mounted, step, &at, target));
             let edit_ms = ms(start);
             let start = Instant::now();
             e712_measured(&mut || e712_update(&mounted));
