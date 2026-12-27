@@ -186,7 +186,8 @@ impl Placed {
     /// 11.2). A child freed in this update holds no key and a vacant box
     /// (`free_taken` ran, and no slot it freed is taken again before this
     /// drop), so its start is not put back. A slot past the keys is
-    /// left to `restore_held_starts`, which refuses it.
+    /// left to `restore_held_starts`, which refuses it when the lane
+    /// holds a start for it.
     pub(crate) fn drop_lanes(&mut self) {
         let mut lanes = self.lanes.borrow_mut();
         let keys = &self.slots.keys;
