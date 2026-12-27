@@ -34,6 +34,11 @@ test-support = []
 # refuses the instance (`style/instance_risks.rs`). `cargo xtask ci`
 # builds and tests it (the "e712 node-free" steps).
 e712-node-free = []
+# E712's diagnostics, for its proof checks only: counters written on
+# every layout pass and evaluation (the asks met, the row program's
+# runs). Kept out of e712-node-free so that a timed build of it carries
+# none of them; the "e712 node-free tests" step runs with this one.
+e712-diag = ["e712-node-free"]
 
 [dependencies]
 vapors-dom.workspace = true
