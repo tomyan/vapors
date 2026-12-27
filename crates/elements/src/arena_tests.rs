@@ -1,6 +1,5 @@
 //! The arena's slot (E712): a reserved state costs no byte per slot,
-//! and an engine read of a reserved id refuses naming its call (E716
-//! review T11).
+//! and an engine read of a reserved id refuses naming its call.
 
 use super::{Arena, Slot};
 use crate::node::Node;

@@ -1,8 +1,8 @@
 //! A mutating call that names a node-free row's descendant, or changes
-//! its root's children, first makes the row ordinary in place (E712 R4,
-//! E716 review T4): the descendants keep their reserved ids as nodes,
-//! the row stops being node-free, and the row's markup, styles and scene
-//! equal the control's after the same call. Removal stays synchronous.
+//! its root's children, first makes the row ordinary in place (E712
+//! R4): the descendants keep their reserved ids as nodes, the row stops
+//! being node-free, and the row's markup, styles and scene equal the
+//! control's after the same call. Removal stays synchronous.
 use super::instance_rows_node_free::{creation_order, scene_of};
 use crate::app::{Mounted, mount_with};
 use crate::headless::{by_class, refresh};

@@ -1,7 +1,7 @@
 //! A hit on a node-free row's own box names the row. The proof mode's
-//! refusals this file held answer now: P1 (`inner_html`) and P3 (hit,
-//! cursor, targets) since reserved ids (`instance_rows_queries.rs`,
-//! `instance_rows_pointer.rs`), P2 (the accessibility mirror) since R5
+//! refusals this file held answer now: `inner_html`, hit, cursor and
+//! targets since reserved ids (`instance_rows_queries.rs`,
+//! `instance_rows_pointer.rs`), the accessibility mirror since R5
 //! (`instance_rows_mirror.rs`).
 use crate::app::{Mounted, mount_with};
 use crate::headless::{by_class, refresh};

@@ -64,7 +64,7 @@ fn e712_edit(mounted: &Mounted, step: &str, at: &Points, target: Option<NodeId>)
 /// The text a step writes into one row's status pill.
 const EDITED: &str = "Edited";
 
-/// One row's status pill text set by a Dom call (W7 b): in the E712
+/// One row's status pill text set by a Dom call: in the E712
 /// proof mode it names a node-free row's reserved id, which makes that
 /// row ordinary first (R4); node by node it is one text node's write.
 fn edit_one_node(mounted: &Mounted, target: Option<NodeId>) {

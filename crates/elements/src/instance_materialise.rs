@@ -1,10 +1,10 @@
-//! A node-free instance made ordinary in place (E712 R4, E716 review
-//! T4): a mutating call that names one of its descendants, or changes
-//! its root's children, first builds the descendants as the ordinary
-//! mount builds them, each in its reserved slot so its id does not
-//! change, and inserts them under the root through the ordinary
-//! attached path, which marks what they restyle and rebuild. The row
-//! stays ordinary from then on.
+//! A node-free instance made ordinary in place (E712 R4): a mutating
+//! call that names one of its descendants, or changes its root's
+//! children, first builds the descendants as the ordinary mount builds
+//! them, each in its reserved slot so its id does not change, and
+//! inserts them under the root through the ordinary attached path,
+//! which marks what they restyle and rebuild. The row stays ordinary
+//! from then on.
 
 use vapors_dom::{NodeId, StyleKey};
 

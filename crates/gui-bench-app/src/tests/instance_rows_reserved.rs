@@ -1,7 +1,7 @@
-//! A node-free row's descendants hold reserved ids (E712 R1, E716
-//! review T3, T10): one per template node after the root, freed
-//! with the row in the same removal, refused by generation once freed
-//! (an engine read of one refuses by name: `arena_tests.rs`).
+//! A node-free row's descendants hold reserved ids (E712 R1): one per
+//! template node after the root, freed with the row in the same
+//! removal, refused by generation once freed (an engine read of one
+//! refuses by name: `arena_tests.rs`).
 use crate::app::Mounted;
 use crate::headless::refresh;
 use vapors_dom::NodeId;

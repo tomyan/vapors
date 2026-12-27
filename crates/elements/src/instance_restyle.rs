@@ -104,10 +104,10 @@ impl Document {
                 record: &instance.record,
                 elements: &elements,
                 index: u16::try_from(index).expect("a template's nodes fit u16"),
-                states: vapors_css::tree::States::NONE,
             };
-            let in_state = |states| StyleView::Template(TemplateRef { states, ..view });
-            if let Some(why) = self.sheets.instance_risks.refusal(in_state, focusable) {
+            let probed = StyleView::Template(view);
+            if let Some(why) = (self.sheets.instance_risks).refusal(&probed, element.key, focusable)
+            {
                 return Err(ElementError::Refused(why));
             }
             let found = self.view_style(view, &plan, parent.0.as_ref(), viewport)?;

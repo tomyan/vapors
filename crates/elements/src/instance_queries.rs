@@ -1,11 +1,11 @@
-//! The queries a node-free instance's descendants answer (E712 R2, the
-//! E716 review's resolver): an id is a node's, a reserved descendant's,
-//! or refused as unknown or stale (`Arena::slot_of`). A descendant
-//! answers from its instance's template and record, as its node would
-//! in the node-by-node mount: tag and key from the template, text from
-//! the literal or the record's hole, attributes as the mount composes
-//! them (`instance_view.rs`), parent and children by the template's
-//! parent links, its computed style from the instance's styles.
+//! The queries a node-free instance's descendants answer (E712 R2): an
+//! id is a node's, a reserved descendant's, or refused as unknown or
+//! stale (`Arena::slot_of`). A descendant answers from its instance's
+//! template and record, as its node would in the node-by-node mount:
+//! tag and key from the template, text from the literal or the record's
+//! hole, attributes as the mount composes them (`instance_view.rs`),
+//! parent and children by the template's parent links, its computed
+//! style from the instance's styles.
 
 use vapors_dom::instance::{TemplateKind, TemplateNode};
 use vapors_dom::{NodeId, StyleKey};

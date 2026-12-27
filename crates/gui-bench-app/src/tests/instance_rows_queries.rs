@@ -1,5 +1,5 @@
 //! A node-free row's descendants answer every query as their nodes do
-//! (E712 R2, E716 review T1, T2, T9): each id paired by its place in
+//! (E712 R2): each id paired by its place in
 //! `elements()` with a control mounted node by node, after mounting and
 //! each search step.
 use crate::app::{Mounted, mount_with};

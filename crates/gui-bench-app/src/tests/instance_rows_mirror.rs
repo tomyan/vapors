@@ -1,8 +1,8 @@
-//! The accessibility mirror over node-free rows (E712 R5, E716 review
-//! T7): attaching it makes every node-free row ordinary in place, a row
-//! mounted while it is attached mounts node by node, and what the
-//! mirror holds, attached or not, equals the control's. These replace
-//! the proof mode's P2 refusals.
+//! The accessibility mirror over node-free rows (E712 R5): attaching it
+//! makes every node-free row ordinary in place, a row mounted while it
+//! is attached mounts node by node, and what the mirror holds, attached
+//! or not, equals the control's. These replace the proof mode's refusal
+//! of the mirror.
 use crate::app::{Mounted, mount_with};
 use crate::headless::refresh;
 use vapors_dom::NodeId;

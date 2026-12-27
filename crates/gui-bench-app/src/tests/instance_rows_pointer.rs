@@ -1,5 +1,5 @@
 //! A node-free row's descendants take the pointer as their nodes do
-//! (E712 R3, E716 review T5, T6): a hit, the cursor and an event's
+//! (E712 R3): a hit, the cursor and an event's
 //! target name the descendant at the place the control's node holds in
 //! `elements()`, and hover leaves the same scene.
 use super::instance_rows_node_free::scene_of;

@@ -1,6 +1,6 @@
 //! A node-free instance with a focusable template element, which could
 //! take focus a template element never reports: refused by any rule that
-//! reads focus, the user agent's `:focus-visible` included (E712 W11).
+//! reads focus, the user agent's `:focus-visible` included (E712).
 //! Rows with none stay node-free (`instance_style_tests.rs`).
 
 use vapors_dom::StyleKey;

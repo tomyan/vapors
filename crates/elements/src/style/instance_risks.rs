@@ -1,26 +1,33 @@
 //! The rules a node-free instance's template element cannot answer
-//! (E712 D1): one whose match on the element turns on the element's
-//! pointer state (hover, active), which a template element never takes, and
-//! one whose `:has()` could find the element, which no ancestor's
-//! match sees. A template element either rule reaches is refused by
-//! name; its instance mounts node by node, where both are answered.
+//! (E712 D1): one that tests a state the element could take (hover or
+//! active; focus too where a template element can take focus) and
+//! matches it with its state tests removed, and one whose `:has()`
+//! could find the element. Removing a test only widens a match, so the
+//! refusal never misses an element a rule reaches; it also refuses a
+//! rule on the root's state that reaches a member (`.row:hover .cell`),
+//! which the root, a node, could answer: a known over-refusal. A refused
+//! instance mounts node by node, where every rule is answered.
 
 use vapors_css::ast::Stylesheet;
 use vapors_css::selector::{Compound, Element, PseudoClass, Selector, matches, state_flags};
 use vapors_css::tree::States;
+use vapors_dom::StyleKey;
 
 /// The states a template element would take from the pointer, which it
 /// never does; the other states are a form control's, and no template
 /// tag the instance judge admits is one.
-const POINTER: [States; 2] = [States::HOVER, States::ACTIVE];
+const POINTER: States = States::HOVER.union(States::ACTIVE);
 
-/// The states focus gives: probed only where a template element can take
+/// The states focus gives: tested only where a template element can take
 /// focus (`focus.rs` `focus_candidate_of`), which the instance judge
 /// admits none to (it refuses interactive tags and every attribute but
 /// `class` and `style`); a hand-built template may hold one.
-const FOCUS: [States; 3] = [States::FOCUS, States::FOCUS_VISIBLE, States::FOCUS_WITHIN];
+const FOCUS: States = States::FOCUS
+    .union(States::FOCUS_VISIBLE)
+    .union(States::FOCUS_WITHIN);
 
-/// Every rule added so far that reads a taken state or holds `:has()`.
+/// Every rule added so far that tests a pointer or focus state or holds
+/// `:has()`.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct InstanceRisks {
     risks: Vec<Risk>,
@@ -30,11 +37,13 @@ pub(crate) struct InstanceRisks {
 struct Risk {
     /// The rule's selector as written, for the refusal.
     named: String,
-    selector: Selector,
     /// Every state it tests.
     tested: States,
-    /// The selectors of every `:has()` in it.
-    relatives: Vec<Selector>,
+    /// Its selector without its pointer tests, then without its pointer
+    /// and focus tests.
+    widened: [Selector; 2],
+    /// The selectors of every `:has()` in it, widened alike.
+    relatives: Vec<[Selector; 2]>,
 }
 
 impl InstanceRisks {
@@ -42,57 +51,56 @@ impl InstanceRisks {
     pub(crate) fn with(mut self, sheet: &Stylesheet) -> Self {
         self.risks.extend(sheet.rules.iter().filter_map(|rule| {
             let tested = state_flags(&rule.selector);
-            let reads = POINTER.iter().chain(&FOCUS).any(|s| tested.contains(*s));
+            let reads = shares(tested, POINTER.union(FOCUS));
             let relatives = relatives_of(&rule.selector);
             (reads || !relatives.is_empty()).then(|| Risk {
                 named: vapors_css::serialize::component_values(&rule.prelude)
                     .trim()
                     .to_owned(),
-                selector: rule.selector.clone(),
                 tested,
-                relatives,
+                widened: widen_both(&rule.selector),
+                relatives: relatives.iter().map(widen_both).collect(),
             })
         }));
         self
     }
 
-    /// Why `element` cannot be answered without a node, if a rule says
-    /// so: `in_state` is the element with its template elements taking
-    /// the states given; `focusable`, whether one of them can take focus.
-    pub(crate) fn refusal<E: Element>(
+    /// Why `element`, a template element of `key`, cannot be answered
+    /// without a node, if a rule says so; `focusable`, whether one of its
+    /// instance's template elements can take focus.
+    pub(crate) fn refusal(
         &self,
-        in_state: impl Fn(States) -> E,
+        element: &impl Element,
+        key: &StyleKey,
         focusable: bool,
     ) -> Option<String> {
-        let taken: Vec<States> = match focusable {
-            true => POINTER.iter().chain(&FOCUS).copied().collect(),
-            false => POINTER.to_vec(),
+        let (taken, form) = if focusable {
+            (POINTER.union(FOCUS), 1)
+        } else {
+            (POINTER, 0)
         };
         self.risks
             .iter()
-            .find_map(|risk| risk.refusal(&in_state, &taken))
+            .find_map(|risk| risk.refusal(element, key, taken, form))
     }
 }
 
 impl Risk {
-    fn refusal<E: Element>(
+    fn refusal(
         &self,
-        in_state: &impl Fn(States) -> E,
-        taken: &[States],
+        element: &impl Element,
+        key: &StyleKey,
+        taken: States,
+        form: usize,
     ) -> Option<String> {
-        let states = subsets(&tested_of(taken, self.tested));
-        let outcomes: Vec<bool> = states
-            .iter()
-            .map(|s| matches(&self.selector, &in_state(*s)))
-            .collect();
-        if outcomes.iter().any(|o| *o != outcomes[0]) {
-            return Some(self.refused("its match turns on a state the element would take (hover, active, or focus where it can take focus)"));
+        let reaches = |selector: &Selector| may_match(selector, key) && matches(selector, element);
+        if shares(self.tested, taken) && reaches(&self.widened[form]) {
+            return Some(self.refused("it tests a state the element would take (hover, active, or focus where it can take focus)"));
         }
-        let found = self.relatives.iter().any(|relative| {
-            subsets(&tested_of(taken, state_flags(relative)))
-                .iter()
-                .any(|s| matches(relative, &in_state(*s)))
-        });
+        let found = self
+            .relatives
+            .iter()
+            .any(|relative| reaches(&relative[form]));
         found.then(|| self.refused("its :has() can find the element"))
     }
 
@@ -104,20 +112,67 @@ impl Risk {
     }
 }
 
-/// The states of `taken` that `tested` holds.
-fn tested_of(taken: &[States], tested: States) -> Vec<States> {
-    taken
-        .iter()
-        .copied()
-        .filter(|s| tested.contains(*s))
-        .collect()
+/// Whether `selector`'s subject could be an element of `key`, by what a
+/// key fixes: its tag, its classes (toggled ones included) and its
+/// scope. A cheap test before the full match; never false for an
+/// element the match would take.
+fn may_match(selector: &Selector, key: &StyleKey) -> bool {
+    let subject = selector
+        .compounds
+        .last()
+        .expect("a selector has a compound");
+    let tag = subject
+        .tag
+        .as_deref()
+        .is_none_or(|tag| tag == "*" || tag == key.tag);
+    let has = |class: &String| {
+        key.classes.contains(&class.as_str()) || key.toggles.contains(&class.as_str())
+    };
+    let scoped = subject.attributes.iter().all(|attribute| {
+        attribute.name != vapors_dom::SCOPE_ATTRIBUTE
+            || attribute.operator != vapors_css::selector::AttributeOperator::Equals
+            || key.scope == Some(attribute.value.as_str())
+    });
+    tag && subject.id.is_none() && subject.classes.iter().all(has) && scoped
 }
 
-/// Every union of `taken`'s states, none included.
-fn subsets(taken: &[States]) -> Vec<States> {
-    taken.iter().fold(vec![States::NONE], |all, state| {
-        all.iter().flat_map(|s| [*s, s.union(*state)]).collect()
-    })
+/// `selector` without its pointer tests, then without its pointer and
+/// focus tests.
+fn widen_both(selector: &Selector) -> [Selector; 2] {
+    [
+        widen(selector, POINTER),
+        widen(selector, POINTER.union(FOCUS)),
+    ]
+}
+
+/// `selector` with every pseudo-class that tests one of `states`, or
+/// holds a selector that does, removed: what it matches whatever state
+/// the elements are in, and more.
+fn widen(selector: &Selector, states: States) -> Selector {
+    let mut widened = selector.clone();
+    for compound in &mut widened.compounds {
+        compound
+            .pseudo_classes
+            .retain(|pseudo| !pseudo_tests(pseudo, states));
+    }
+    widened
+}
+
+/// Whether `pseudo` tests one of `states`, itself or in a selector it holds.
+fn pseudo_tests(pseudo: &PseudoClass, states: States) -> bool {
+    let alone = Selector {
+        compounds: vec![Compound {
+            pseudo_classes: vec![pseudo.clone()],
+            ..Compound::default()
+        }],
+        combinators: Vec::new(),
+    };
+    shares(state_flags(&alone), states)
+}
+
+/// Whether `a` and `b` hold a state in common.
+fn shares(a: States, b: States) -> bool {
+    a.without(b) != a
 }
 
 /// The selectors of every `:has()` in `selector`, nested ones included.
