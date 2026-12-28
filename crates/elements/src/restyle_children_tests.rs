@@ -51,8 +51,10 @@ fn insert_every_step(doc: &mut Document, rows: &[NodeId]) {
     }
 }
 
-/// The marks so far: single elements and subtree roots, each as pushed.
-fn marks(doc: &Document) -> (usize, usize) {
+/// The marks so far, removals' included (`restyle_removed_runs.rs`):
+/// single elements and subtree roots, each as pushed.
+fn marks(doc: &mut Document) -> (usize, usize) {
+    doc.mark_removed_runs();
     (doc.dirty.elements.len(), doc.dirty.roots.len())
 }
 
@@ -65,7 +67,7 @@ fn removing_rows_under_a_subject_nth_child_marks_each_later_row_once() {
     remove_every_step(&mut doc, &rows);
 
     // Then: at most every row once, where each removal re-marking the rows after it is ROWS * CHANGES / 2
-    let (elements, roots) = marks(&doc);
+    let (elements, roots) = marks(&mut doc);
     assert!(
         elements <= ROWS && roots == 0,
         "{elements} element and {roots} root marks for {CHANGES} removals of {ROWS} rows"
@@ -83,7 +85,7 @@ fn inserting_rows_under_a_subject_nth_child_marks_each_later_row_once() {
     // Then: each inserted row is a root, twice, by its class set
     // (`mark_changed`) and by its insert, and has no element mark; each
     // original row from the first insert's place on is marked once
-    let (elements, roots) = marks(&doc);
+    let (elements, roots) = marks(&mut doc);
     assert!(
         elements <= ROWS && roots == 2 * CHANGES,
         "{elements} element and {roots} root marks for {CHANGES} inserts among {ROWS} rows"
@@ -99,7 +101,7 @@ fn removing_rows_under_an_ancestor_nth_child_marks_each_later_subtree_once() {
     remove_every_step(&mut doc, &rows);
 
     // Then
-    let (elements, roots) = marks(&doc);
+    let (elements, roots) = marks(&mut doc);
     assert!(
         elements == 0 && roots <= ROWS,
         "{elements} element and {roots} root marks for {CHANGES} removals of {ROWS} rows"
@@ -115,7 +117,7 @@ fn removing_rows_under_nth_last_child_marks_each_earlier_row_once() {
     remove_every_step(&mut doc, &rows);
 
     // Then
-    let (elements, roots) = marks(&doc);
+    let (elements, roots) = marks(&mut doc);
     assert!(
         elements <= ROWS && roots == 0,
         "{elements} element and {roots} root marks for {CHANGES} removals of {ROWS} rows"
