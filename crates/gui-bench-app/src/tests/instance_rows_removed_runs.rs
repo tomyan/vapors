@@ -2,10 +2,9 @@
 //! each removed run of rows starts at most two sibling walks (counted by
 //! `Document::e712_removal_marks_taken`), the rows that stay keep their
 //! roots, each step styles every shown row as a fresh mount of its
-//! search does, and the damage covers every row that went or moved.
+//! search does, and the damage is declined as on main.
 use super::instance_rows_node_free::assert_styles_match;
 use crate::app::{Mounted, mount_node_free};
-use crate::dashboard::WINDOW;
 use crate::headless::refresh;
 use vapors_dom::NodeId;
 use vapors_elements::Document;
@@ -113,102 +112,42 @@ fn each_search_step_styles_every_shown_row_as_a_fresh_mount_of_its_search_does()
     }
 }
 
-/// The part of `node`'s border box inside the window, as
-/// `[left, top, right, bottom]`, if any.
-fn shown_box(mounted: &Mounted, node: NodeId) -> Option<[f32; 4]> {
-    let doc = mounted.document.borrow();
-    let rect = doc.painted()?.border_box(node)?;
-    let (left, top) = (rect.x.max(0.0), rect.y.max(0.0));
-    let (right, bottom) = (
-        (rect.x + rect.width).min(WINDOW.0),
-        (rect.y + rect.height).min(WINDOW.1),
-    );
-    (left < right && top < bottom).then_some([left, top, right, bottom])
-}
-
-/// Whether `rects` hold the corners, 1 px in, and the centre of `shown`.
-fn covered(rects: &[vapors_scene::Rect], shown: [f32; 4]) -> bool {
-    let [left, top, right, bottom] = shown;
-    let points = [
-        (left + 1.0, top + 1.0),
-        (right - 1.0, top + 1.0),
-        (left + 1.0, bottom - 1.0),
-        (right - 1.0, bottom - 1.0),
-        (f32::midpoint(left, right), f32::midpoint(top, bottom)),
-    ];
-    points.iter().all(|&(x, y)| {
-        rects
-            .iter()
-            .any(|r| r.left <= x && x <= r.right && r.top <= y && y <= r.bottom)
-    })
-}
-
-/// Main's damage for each step: declined, and why, or known (`None`).
-/// A step whose list changes height moves the page's scroll frames,
-/// which declines damage and draws in full.
-const DAMAGE: [(&str, Option<&str>); 2] = [("n", Some("FramesMoved")), ("z", Some("FramesMoved"))];
-
-/// The damage of `text`'s step from a fresh mount: the rects, or why
-/// the step declined to give any; and each row's shown box before.
-fn damage_of(
-    text: &str,
-) -> (
-    Mounted,
-    Vec<(NodeId, Option<[f32; 4]>)>,
-    Result<Vec<vapors_scene::Rect>, String>,
-) {
-    let mounted = mounted();
-    let before = roots(&mounted)
-        .into_iter()
-        .map(|root| (root, shown_box(&mounted, root)))
-        .collect();
-    let drawn = mounted
-        .document
-        .borrow()
-        .painted()
-        .expect("painted")
-        .revision();
-    let _ = search(&mounted, text);
-    let doc = mounted.document.borrow();
-    let damage = doc
-        .painted()
-        .expect("painted")
-        .damage_since(drawn)
-        .map(<[_]>::to_vec);
-    let decline = format!(
-        "{:?}",
-        doc.update_counts()
-            .damage_decline
-            .expect("a declined paint says why")
-    );
-    drop(doc);
-    (mounted, before, damage.ok_or(decline))
-}
+/// Each step's damage on main: declined, and why. A search step changes
+/// the list's height, which moves the page's scroll frames and draws in
+/// full; a change that gave known damage here would fail this test and
+/// need a coverage check in its place.
+const DECLINED: [(&str, &str); 2] = [("n", "FramesMoved"), ("z", "FramesMoved")];
 
 #[test]
-fn a_search_step_damages_every_shown_row_that_went_or_moved_or_declines_as_main_does() {
-    for (text, declined) in DAMAGE {
-        // Given, when
-        let (mounted, before, damage) = damage_of(text);
+fn a_search_step_declines_damage_as_main_does() {
+    for (text, declined) in DECLINED {
+        // Given
+        let mounted = mounted();
+        let drawn = mounted
+            .document
+            .borrow()
+            .painted()
+            .expect("painted")
+            .revision();
 
-        // Then: declined as on main, or covering each row that went or moved
-        assert_eq!(
-            damage.as_ref().err().map(String::as_str),
-            declined,
-            "search {text:?}\n{FIX}"
+        // When
+        let _ = search(&mounted, text);
+
+        // Then
+        let doc = mounted.document.borrow();
+        let known = doc
+            .painted()
+            .expect("painted")
+            .damage_since(drawn)
+            .is_some();
+        let decline = doc
+            .update_counts()
+            .damage_decline
+            .map(|why| format!("{why:?}"));
+        assert!(
+            !known,
+            "search {text:?}: known damage, no longer declined\n{FIX}"
         );
-        let Ok(damage) = damage else { continue };
-        for (root, old) in before {
-            let new = roots(&mounted)
-                .contains(&root)
-                .then(|| shown_box(&mounted, root))
-                .flatten();
-            for shown in [old, new].into_iter().flatten().filter(|_| new != old) {
-                assert!(
-                    covered(&damage, shown),
-                    "search {text:?}: row box {shown:?} outside the damage\n{FIX}"
-                );
-            }
-        }
+        assert_eq!(decline.as_deref(), Some(declined), "search {text:?}\n{FIX}");
     }
 }

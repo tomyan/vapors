@@ -1,7 +1,9 @@
 //! How many sibling walks removals started and how many siblings those
-//! walks marked, since last taken (`restyle_children.rs`): the tests' and
+//! walks marked, since last taken (`restyle_children.rs`, `restyle_removed_runs.rs`): the tests' and
 //! the proof mode's measure of the marks a removed run costs. Counted only
-//! in tests and with feature `e712-diag`; elsewhere `walked` does nothing.
+//! in tests and with feature `e712-diag`; elsewhere `count_walk` does
+//! nothing. A walk is one survivor's, in one direction, or one move
+//! out's, in both.
 
 #[cfg(any(test, feature = "e712-diag"))]
 thread_local! {
@@ -11,7 +13,7 @@ thread_local! {
 
 /// One walk a removal started, which marked `marked` siblings.
 #[cfg_attr(not(any(test, feature = "e712-diag")), allow(unused_variables))]
-pub(crate) fn walked(marked: usize) {
+pub(crate) fn count_walk(marked: usize) {
     #[cfg(any(test, feature = "e712-diag"))]
     {
         WALKS.with(|walks| walks.set(walks.get() + 1));

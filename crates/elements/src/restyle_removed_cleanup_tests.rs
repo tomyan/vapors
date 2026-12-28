@@ -44,7 +44,7 @@ fn keyed_rows(keys: Signal<Vec<usize>>, log: &Log) -> (Rc<RefCell<Document>>, Ow
         let (dom, log) = (Rc::clone(dom), Rc::clone(&log));
         on_cleanup(move || {
             log.borrow_mut()
-                .push((key, dom.borrow().parent(node) == Some(parent)))
+                .push((key, dom.borrow().parent(node) == Some(parent)));
         });
         vec![Root::Node(node)]
     };

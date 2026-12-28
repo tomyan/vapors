@@ -13,6 +13,7 @@ use vapors_dom::NodeId;
 use crate::document::Document;
 use crate::error::ElementError;
 use crate::restyle_children::Walked;
+use crate::restyle_children::removed_runs::Removed;
 use crate::style::{Styles, UsedMap};
 use crate::update::Viewport;
 
@@ -32,12 +33,15 @@ pub(crate) struct Dirty {
     /// The siblings an unbounded sibling walk reached this update
     /// (`restyle_children`).
     pub(crate) walked: Walked,
+    /// Elements removed since their runs were last marked
+    /// (`restyle_removed_runs.rs`).
+    pub(crate) removed: Vec<Removed>,
 }
 
 impl Dirty {
     /// Whether nothing is to be restyled.
     pub(crate) fn is_empty(&self) -> bool {
-        !self.all && self.roots.is_empty() && self.elements.is_empty()
+        !self.all && self.roots.is_empty() && self.elements.is_empty() && self.removed.is_empty()
     }
 
     /// Everything: a sheet was added.

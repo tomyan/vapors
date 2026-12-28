@@ -220,7 +220,7 @@ impl Dom for Document {
         );
         self.note_change();
         if let Some(parent) = self.parent(node) {
-            self.mark_children_changed(parent, node, false);
+            self.mark_removed(parent, node);
             self.boxes.note_removed(&self.arena, parent, node);
         }
         self.drop_focus_within(node);

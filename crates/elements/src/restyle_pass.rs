@@ -26,6 +26,11 @@ impl Document {
     /// the next update then restyles everything.
     pub(crate) fn restyle(&mut self, viewport: Viewport) -> Result<(), Vec<ElementError>> {
         let fresh = self.dirty.all || self.kept.as_ref().is_none_or(|k| k.stale_at(viewport));
+        // a fresh restyle restyles every element: removals' records go
+        // unmarked with the rest of `Dirty` (`restyle_marked`)
+        if !fresh {
+            self.mark_removed_runs();
+        }
         // Debug builds restyle the whole document again and compare it
         // with the kept styles (`restyle_check.rs`) after an element
         // insert or remove narrowed the restyle, and after a size

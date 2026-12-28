@@ -195,7 +195,6 @@ mod resize_event;
 mod restyle;
 mod restyle_check;
 mod restyle_children;
-mod restyle_removed_count;
 mod restyle_compiled;
 mod restyle_pass;
 mod restyle_scene;
