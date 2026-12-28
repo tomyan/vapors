@@ -144,7 +144,8 @@ impl Instance {
     /// The template indices of `parent`'s children, in order.
     pub(crate) fn child_indices(&self, parent: u16) -> impl Iterator<Item = u16> + '_ {
         let count = u16::try_from(self.template.nodes.len()).expect("a template's nodes fit u16");
-        (1..count).filter(move |&index| self.template.nodes[usize::from(index)].parent == Some(parent))
+        (1..count)
+            .filter(move |&index| self.template.nodes[usize::from(index)].parent == Some(parent))
     }
 
     /// The ids of template node `index`'s children, in order.

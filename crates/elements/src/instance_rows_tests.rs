@@ -51,7 +51,11 @@ fn a_node_free_row_is_deferred_where_the_same_row_of_nodes_is() {
     // Then: the rows off screen defer on both pages, and the node-free
     // rows stay node-free (bounded from their template)
     assert!(nodes.deferred_rows() > 100, "the control's rows defer");
-    assert_eq!(free.deferred_rows(), nodes.deferred_rows(), "the same rows defer");
+    assert_eq!(
+        free.deferred_rows(),
+        nodes.deferred_rows(),
+        "the same rows defer"
+    );
     assert_eq!(free.node_free_roots(), 200, "and each stays node-free");
 }
 
@@ -63,6 +67,10 @@ fn a_row_holding_a_node_free_instance_is_deferred_as_the_row_of_nodes_is() {
 
     // Then
     assert!(nodes.deferred_rows() > 100, "the control's rows defer");
-    assert_eq!(free.deferred_rows(), nodes.deferred_rows(), "the same rows defer");
+    assert_eq!(
+        free.deferred_rows(),
+        nodes.deferred_rows(),
+        "the same rows defer"
+    );
     assert_eq!(free.node_free_roots(), 200, "and each stays node-free");
 }

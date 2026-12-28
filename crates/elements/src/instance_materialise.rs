@@ -154,7 +154,10 @@ impl Document {
         let taken = (
             template,
             (*instance.record).clone(),
-            std::mem::take(&mut instance.reserved).iter().copied().collect(),
+            std::mem::take(&mut instance.reserved)
+                .iter()
+                .copied()
+                .collect(),
         );
         let element = self.arena.get_mut(root, "make_ordinary").element_mut();
         element.expect("checked above").region_hint = template.root().region_root;
