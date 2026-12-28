@@ -9,7 +9,7 @@ use crate::headless::refresh;
 use vapors_dom::NodeId;
 use vapors_elements::Document;
 
-pub(super) const FIX: &str = "see crates/elements/src/restyle_children.rs; reproduce: cargo nextest run -p vapors-gui-bench-app --features e712-diag removed_runs";
+const FIX: &str = "see crates/elements/src/restyle_children.rs; reproduce: cargo nextest run -p vapors-gui-bench-app --features e712-diag removed_runs";
 
 pub(super) const ROWS: usize = 40;
 
