@@ -69,13 +69,24 @@ impl Lanes {
     /// add them: a container built again and lent its cache is not laid
     /// out again (section 11.2).
     pub(crate) fn remove(&mut self, slot: usize, boxes: &mut [LayoutBox]) {
+        self.remove_held(slot, boxes, &|_| true);
+    }
+
+    /// `remove`, putting back the starts of the children whose slots
+    /// `held` says still hold them (`LaneView::restore_held_starts`).
+    pub(crate) fn remove_held(
+        &mut self,
+        slot: usize,
+        boxes: &mut [LayoutBox],
+        held: &dyn Fn(usize) -> bool,
+    ) {
         if let Some(lane) = self.block.remove(&slot) {
             self.changes += 1;
-            lane.restore_starts(slot, boxes);
+            lane.restore_held_starts(slot, boxes, held);
         }
         if let Some(lane) = self.flex.remove(&slot) {
             self.changes += 1;
-            lane.restore_starts(slot, boxes);
+            lane.restore_held_starts(slot, boxes, held);
         }
     }
 

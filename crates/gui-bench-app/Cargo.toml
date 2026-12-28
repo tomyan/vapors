@@ -26,6 +26,8 @@ path = "src/main.rs"
 [features]
 # E712 proof mode, off by default: see vapors-elements.
 e712-node-free = ["vapors-elements/e712-node-free"]
+# E712's diagnostics, for its proof checks only: see vapors-elements.
+e712-diag = ["e712-node-free", "vapors-elements/e712-diag"]
 
 [dependencies]
 vapors-app.workspace = true

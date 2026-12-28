@@ -26,7 +26,7 @@ mod no_grid;
 use no_grid::{elements_grid_off_ran, elements_no_grid, elements_no_grid_tests};
 #[path = "steps_node_free.rs"]
 mod node_free;
-use node_free::{node_free_lint, node_free_tests};
+use node_free::{node_free_diag_lint, node_free_lint, node_free_tests};
 
 #[path = "steps_applies.rs"]
 mod applies;
@@ -191,6 +191,7 @@ fn ci_with(web_package: &str, offline: Option<&std::ffi::OsStr>) -> Vec<Listed> 
         clippy().into(),
         optional(ELEMENTS_NO_GRID, elements_no_grid()),
         optional(E712_NODE_FREE, node_free_lint()),
+        optional(E712_NODE_FREE, node_free_diag_lint()),
         wasm(web_package).into(),
         wasm_release(web_package).into(),
     ];
@@ -244,6 +245,7 @@ fn lint_steps() -> Vec<Listed> {
         clippy().into(),
         optional(ELEMENTS_NO_GRID, elements_no_grid()),
         optional(E712_NODE_FREE, node_free_lint()),
+        optional(E712_NODE_FREE, node_free_diag_lint()),
     ]
 }
 

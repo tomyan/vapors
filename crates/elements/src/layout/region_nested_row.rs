@@ -113,7 +113,7 @@ impl NestedBoxes<'_> {
                 parent: None,
                 location: item.location,
                 size: item.size,
-                padding: [0.0; 4],
+                padding: item.padding,
                 border: [0.0; 2],
                 takes_pointer: used.takes_pointer,
                 visible: used.visible,
@@ -121,7 +121,9 @@ impl NestedBoxes<'_> {
             });
             if let Some((slot, size)) = item.text {
                 content.order.push(Entry::Run(content.runs.len()));
-                content.runs.push(run_record(&mut boxes[slot], at, size));
+                content
+                    .runs
+                    .push(run_record(&mut boxes[slot], at, (item.inset, size)));
             }
         }
         let record = RegionRecord {
@@ -133,14 +135,19 @@ impl NestedBoxes<'_> {
     }
 }
 
-/// The run of the text box `own`, moved out, at the origin of member `parent`.
-fn run_record(own: &mut LayoutBox, parent: usize, size: [f32; 2]) -> RunRecord {
+/// The run of the text box `own`, moved out, at `location` in member
+/// `parent` (its origin but in a pill).
+fn run_record(
+    own: &mut LayoutBox,
+    parent: usize,
+    (location, size): ([f32; 2], [f32; 2]),
+) -> RunRecord {
     let Content::Text(run) = std::mem::replace(&mut own.content, Content::Vacant) else {
         unreachable!("a row item's text is a text box (region_row.rs sized)");
     };
     RunRecord {
         parent: Some(parent),
-        location: [0.0; 2],
+        location,
         size,
         run,
     }

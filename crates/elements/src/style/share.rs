@@ -47,6 +47,9 @@ pub(crate) struct Shared {
     /// By key address: its compiled winners as this cascade's rules, or
     /// why they were refused (`restyle_compiled`).
     pub(crate) compiled: HashMap<usize, Result<crate::restyle_compiled::CompiledKey, String>>,
+    /// Node-free instances' template elements' styles by their inputs,
+    /// held weakly (`template_share.rs`).
+    pub(crate) templates: super::TemplateShare,
 }
 
 impl Shared {
@@ -69,12 +72,21 @@ impl Shared {
         self.entries.insert(key, entry);
     }
 
+    /// The node-free instances' template styles kept.
+    #[cfg(feature = "e712-node-free")]
+    pub(crate) fn templates_len(&self) -> usize {
+        self.templates.len()
+    }
+
     /// Drops every entry no element holds any more, used styles first:
     /// a used style's entry pins its computed style.
     pub(crate) fn sweep(&mut self) {
         self.used.sweep();
         self.entries
             .retain(|entry| Rc::strong_count(&entry.style) > 1);
+        // last: an entry here holds its styles weakly, and goes once
+        // the tables above and the rows have dropped them
+        self.templates.sweep();
     }
 }
 

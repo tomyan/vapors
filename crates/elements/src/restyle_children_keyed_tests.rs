@@ -14,11 +14,11 @@ use crate::document::Document;
 use crate::test_rows::viewport;
 
 /// The rows under the list.
-const ROWS: usize = 6;
+pub(super) const ROWS: usize = 6;
 
 /// A list of `ROWS` rows of class `r`, each with a cell of class `c`,
 /// mounted under `css` by one update; the list and its rows.
-fn mounted(css: &str) -> (Document, NodeId, Vec<NodeId>) {
+pub(super) fn mounted(css: &str) -> (Document, NodeId, Vec<NodeId>) {
     mounted_with(css, None)
 }
 
@@ -41,7 +41,7 @@ fn mounted_with(css: &str, other: Option<usize>) -> (Document, NodeId, Vec<NodeI
 }
 
 /// A detached row of class `r` with its cell.
-fn row(doc: &mut Document) -> NodeId {
+pub(super) fn row(doc: &mut Document) -> NodeId {
     let row = doc.create_element("div");
     doc.set_attribute(row, "class", "r");
     let cell = doc.create_element("span");
@@ -57,7 +57,7 @@ enum Change {
 }
 
 /// Where among the rows the change is.
-const PLACES: [usize; 3] = [0, ROWS / 2, ROWS - 1];
+pub(super) const PLACES: [usize; 3] = [0, ROWS / 2, ROWS - 1];
 
 /// Inserts a row before the row at `at`, or after the last for the
 /// last place; or removes the row at `at`.
@@ -73,7 +73,7 @@ fn change(doc: &mut Document, (list, rows): (NodeId, &[NodeId]), change: Change,
 }
 
 /// Every element's computed style, in document order.
-fn styles(doc: &Document) -> Vec<String> {
+pub(super) fn styles(doc: &Document) -> Vec<String> {
     elements(&doc.arena, doc.root())
         .into_iter()
         .map(|node| format!("{:?}", doc.computed_style(node)))
@@ -81,7 +81,7 @@ fn styles(doc: &Document) -> Vec<String> {
 }
 
 /// The narrowed update's styles against a full restyle of the same tree.
-fn assert_fresh(doc: &mut Document, case: &str) {
+pub(super) fn assert_fresh(doc: &mut Document, case: &str) {
     doc.update(viewport()).expect("updates");
     let narrowed = styles(doc);
     doc.forget_kept();
@@ -94,7 +94,7 @@ fn assert_fresh(doc: &mut Document, case: &str) {
 
 /// Each selector reaching siblings, with a subject that matches the
 /// rows and one that matches none of them.
-const SELECTORS: [(&str, &str); 7] = [
+pub(super) const SELECTORS: [(&str, &str); 7] = [
     (".r + .r", ".q + .q"),
     (".r ~ .r", ".q ~ .q"),
     (".r:nth-child(odd)", ".q:nth-child(odd)"),
@@ -115,6 +115,8 @@ fn each_case(css: &str, then: impl Fn(&mut Document, &str, usize)) {
                 .flat_map(|&row| [row, doc.children(row)[0]])
                 .collect();
             change(&mut doc, (list, &rows), kind, at);
+            // a removal's marks are made with its run's (`restyle_removed_runs.rs`)
+            doc.mark_removed_runs();
             let marks = doc.dirty.elements.iter().chain(&doc.dirty.roots);
             let marked = marks.filter(|node| retained.contains(node)).count();
             then(&mut doc, &format!("{css} {kind:?} at {at}"), marked);
@@ -189,6 +191,7 @@ fn a_reaching_compound_with_no_key_marks_the_siblings_as_before() {
 
         // When
         change(&mut doc, (list, &rows), Change::Remove, 0);
+        doc.mark_removed_runs();
 
         // Then: the row after the removed one is marked
         let marked = doc.dirty.elements.len() + doc.dirty.roots.len();

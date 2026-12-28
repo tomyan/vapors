@@ -271,8 +271,8 @@ impl Document {
 #[cfg(feature = "e712-node-free")]
 #[path = "instance_probe.rs"]
 mod probe;
-#[cfg(feature = "e712-node-free")]
-pub(crate) use probe::PROGRAM_RUNS;
+#[cfg(feature = "e712-diag")]
+pub(crate) use probe::{ELEMENTS_SHARED, ELEMENTS_STYLED, PROGRAM_RUNS};
 
 #[path = "instance_materialise.rs"]
 mod materialise;
@@ -280,12 +280,28 @@ mod materialise;
 pub(crate) mod queries;
 #[path = "instance_restyle.rs"]
 pub(crate) mod restyle;
+#[path = "instance_restyle_share.rs"]
+mod restyle_share;
+#[path = "instance_row.rs"]
+pub(crate) mod row;
 #[path = "instance_view.rs"]
 pub(crate) mod view;
 
 #[cfg(all(test, feature = "e712-node-free"))]
 #[path = "instance_test_page.rs"]
 mod test_page;
+
+#[cfg(all(test, feature = "e712-node-free"))]
+#[path = "instance_materialise_paint_tests.rs"]
+mod materialise_paint_tests;
+
+#[cfg(all(test, feature = "e712-diag"))]
+#[path = "instance_shared_page.rs"]
+mod shared_page;
+
+#[cfg(all(test, feature = "e712-diag"))]
+#[path = "instance_shared_refusal_tests.rs"]
+mod shared_refusal_tests;
 
 #[cfg(all(test, feature = "e712-node-free"))]
 #[path = "instance_style_tests.rs"]

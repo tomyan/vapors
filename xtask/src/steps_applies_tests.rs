@@ -42,7 +42,7 @@ fn checked_in() -> (Applies, std::path::PathBuf) {
 }
 
 #[test]
-fn a_config_of_vapors_shape_runs_the_twenty_ci_steps_in_order() {
+fn a_config_of_vapors_shape_runs_every_ci_step_in_order() {
     // Given
     let root = root_with_every_file("applies-vapors-ci");
     let applies = applies(VAPORS).expect("set");
@@ -68,6 +68,7 @@ fn a_config_of_vapors_shape_runs_the_twenty_ci_steps_in_order() {
             "clippy",
             "elements without grid",
             "e712 node-free",
+            "e712 node-free diagnostics",
             "wasm",
             "wasm release",
             "unit",
@@ -114,7 +115,8 @@ fn a_config_of_vapors_shape_runs_every_lint_and_deny_step() {
             "browser profile",
             "clippy",
             "elements without grid",
-            "e712 node-free"
+            "e712 node-free",
+            "e712 node-free diagnostics"
         ]
     );
     assert_eq!(deny, ["deny", "deny starter"]);
@@ -185,11 +187,12 @@ fn every_optional_step_is_listed_in_ci_and_nothing_else_is_optional() {
         .collect();
 
     // Then: "elements without grid" names three steps (the lint, the
-    // tests, and grid_off's run alone), "e712 node-free" two (the lint
-    // and the tests); every other optional step names one
+    // tests, and grid_off's run alone), "e712 node-free" three (the
+    // lint of each configuration and the tests); every other optional
+    // step names one
     let named = |step: &str| listed.iter().filter(|name| **name == step).count();
     assert_eq!(named(ELEMENTS_NO_GRID), 3, "{listed:?}");
-    assert_eq!(named(E712_NODE_FREE), 2, "{listed:?}");
+    assert_eq!(named(E712_NODE_FREE), 3, "{listed:?}");
     let mut seen = Vec::new();
     listed.retain(|name| {
         !seen.contains(name) && {

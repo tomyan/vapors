@@ -66,7 +66,7 @@ fn assert_marks_are_the_runtime_roots(doc: &Document, marks: usize) {
 }
 
 #[test]
-fn an_order_rows_two_marks_are_the_roots_the_runtime_chooses() {
+fn an_order_rows_three_marks_are_the_roots_the_runtime_chooses() {
     // When
     let (doc, _component) = mounted(
         false,
@@ -74,8 +74,9 @@ fn an_order_rows_two_marks_are_the_roots_the_runtime_chooses() {
         |_, _| {},
     );
 
-    // Then
-    assert_marks_are_the_runtime_roots(&doc.borrow(), 2);
+    // Then: the number, status (a rounded pill) and amount cells; the
+    // customer cell, whose rounded avatar is no pill, keeps its boxes
+    assert_marks_are_the_runtime_roots(&doc.borrow(), 3);
 }
 
 #[test]
@@ -130,13 +131,14 @@ fn removed<C>(mount: fn(&Rc<RefCell<Document>>, NodeId) -> C) -> (usize, usize, 
 }
 
 #[test]
-fn an_order_row_lays_out_four_fewer_boxes_with_regions_on() {
-    // When: two cells each lose a span and its text run (P1 census: 4 of 18)
+fn an_order_row_lays_out_six_fewer_boxes_with_regions_on() {
+    // When: the number and amount cells each lose a span and its text
+    // run (P1 census: 4 of 18), the status cell its pill and its run
     let (off, on, members) =
         removed(|doc, body| RegionOrderRow::mount(doc, body, RegionOrderRowProps::default()));
 
     // Then
-    assert_eq!((off - on, members), (4, 2), "{FIX}");
+    assert_eq!((off - on, members), (6, 3), "{FIX}");
 }
 
 #[test]

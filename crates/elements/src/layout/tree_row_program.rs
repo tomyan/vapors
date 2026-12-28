@@ -25,15 +25,16 @@ impl BoxTree<'_> {
         let answer = shape.answer(inputs).ok()?;
         if inputs.run_mode == RunMode::PerformLayout {
             self.write_items(&answer.items);
-            #[cfg(feature = "e712-node-free")]
+            #[cfg(feature = "e712-diag")]
             crate::dom_keyed::instance::PROGRAM_RUNS.with(|runs| runs.set(runs.get() + 1));
         }
         Some(answer.output)
     }
 
-    /// Each item at its place and size, its text at its origin at the
-    /// text's measure: what the nested record reads of them (location,
-    /// size; an item in the form has no padding or border).
+    /// Each item at its place and size with its padding, its text at
+    /// its inset in it at the text's measure: what the nested record
+    /// reads of them (location, size, padding; an item in the form has
+    /// no border).
     fn write_items(&mut self, items: &[Item]) {
         for (order, item) in (0u32..).zip(items) {
             let layout = Layout {
@@ -46,11 +47,21 @@ impl BoxTree<'_> {
                     width: item.size[0],
                     height: item.size[1],
                 },
+                padding: taffy::Rect {
+                    left: item.padding[0],
+                    right: item.padding[1],
+                    top: item.padding[2],
+                    bottom: item.padding[3],
+                },
                 ..Layout::new()
             };
             self.set_unrounded_layout(NodeId::from(item.at), &layout);
             if let Some((text, [width, height])) = item.text {
                 let layout = Layout {
+                    location: Point {
+                        x: item.inset[0],
+                        y: item.inset[1],
+                    },
                     size: Size { width, height },
                     ..Layout::new()
                 };

@@ -84,7 +84,8 @@ impl Walk<'_, '_> {
         }
         let position = self.source.position(element.offset);
         let root = lost(self.winners.region_root(position));
-        match worse(root, self.members(&element.children, position)) {
+        let items = leaves(&element.children);
+        match worse(root, self.members(&element.children, position, items)) {
             None => {
                 self.found.at.insert(position);
                 self.found.counts.marked += 1;
@@ -117,13 +118,15 @@ impl Walk<'_, '_> {
         counts.reasons.insert(reason);
     }
 
-    /// Why `nodes` cannot all be members, worst first; `None` when they can.
-    fn members(&self, nodes: &[Node], parent: (usize, usize)) -> Option<Lost> {
+    /// Why `nodes` cannot all be members, worst first; `None` when they
+    /// can. `items`: they are the candidate root's children and every
+    /// one is a leaf, so the root may be a row of items.
+    fn members(&self, nodes: &[Node], parent: (usize, usize), items: bool) -> Option<Lost> {
         let mut worst = None;
         for node in nodes {
             let lost = match node {
                 Node::Text(_) => None,
-                Node::Element(element) => self.member(element, parent),
+                Node::Element(element) => self.member(element, parent, items),
                 _ => Some(Lost::Refused("block")),
             };
             worst = worse(worst, lost);
@@ -131,11 +134,26 @@ impl Walk<'_, '_> {
         worst
     }
 
-    fn member(&self, element: &Element, parent: (usize, usize)) -> Option<Lost> {
+    fn member(&self, element: &Element, parent: (usize, usize), item: bool) -> Option<Lost> {
         let position = self.source.position(element.offset);
-        let own = lost(self.winners.region_member((position, &element.tag), parent));
-        worse(own, self.members(&element.children, position))
+        let judged = self
+            .winners
+            .region_member((position, &element.tag), parent, item);
+        worse(
+            lost(judged),
+            self.members(&element.children, position, false),
+        )
     }
+}
+
+/// Whether every element among `nodes` holds no element, and no block
+/// is among them: what a row of the row program's items is made of.
+fn leaves(nodes: &[Node]) -> bool {
+    nodes.iter().all(|node| match node {
+        Node::Text(_) => true,
+        Node::Element(element) => element.children.iter().all(|n| matches!(n, Node::Text(_))),
+        _ => false,
+    })
 }
 
 /// Why a judgement makes no mark; `None` when eligible.
@@ -183,6 +201,10 @@ mod tests;
 #[cfg(test)]
 #[path = "region_select_bench_tests.rs"]
 mod bench_tests;
+
+#[cfg(test)]
+#[path = "region_pill_tests.rs"]
+mod pill_tests;
 
 #[cfg(test)]
 #[path = "region_unmatched_tests.rs"]

@@ -55,14 +55,14 @@ pub(crate) fn paint_partial(
     let order = KeptOrder::updated(kept_order, (boxes, rects), input, changed, label_of);
     let frames = paint_frames::updated(&mut painted, &order, (boxes, input), (changed, kept));
     let frames_moved_now = frames.moved();
-    let lanes_moved = !changed.started.is_empty();
-    let (again, shifts) = to_paint(&order, (boxes, rects), (changed, kept), &mut painted, input);
+    let (again, shifts, left) =
+        to_paint(&order, (boxes, rects), (changed, kept), &mut painted, input);
     let every_box_kept = kept && painted.kept_boxes.len() == boxes.len();
     let unmoved = every_box_kept && !frames_moved_now && in_place(changed, &shifts, &order);
     let prior = hover.read(&painted, &again, unmoved);
     damage.moved(&painted.frames, (&frames, changed));
     damage.before(&painted, (&again, &shifts), changed, boxes.len());
-    dropped(&again, changed, boxes.len(), &mut painted);
+    dropped((&again, &left), changed, (boxes, &*input), &mut painted);
     let shifted: Vec<usize> = shifts.iter().map(|shift| shift.slot).collect();
     crate::kept_shift::apply(&mut painted, shifts, input.scale);
     crate::kept_maps::fill(&mut painted, (boxes, rects, &order), kept, changed);
@@ -83,7 +83,7 @@ pub(crate) fn paint_partial(
     crate::paint_lane_ink::note_painted(&mut painted, input, (walked(&order), &patched));
     if frames_moved_now {
         frames_moved(&mut painted);
-    } else if lanes_moved {
+    } else if !changed.started.is_empty() {
         lane_rows_moved(&mut painted, &changed.freed);
     }
     painted.damage = damage.finish((&painted, &order), input);
@@ -156,9 +156,17 @@ fn restarted(mut last: Painted, started: &Painted) -> (Painted, Option<KeptOrder
 }
 
 /// Drops the parts of the freed slots, of the slots painted `again`,
-/// and of any slot past the `len` boxes, freeing their ids and removing
-/// their entries.
-fn dropped(again: &[(usize, BoxFrom)], changed: &ChangedSlots, len: usize, painted: &mut Painted) {
+/// and of any slot past the boxes, freeing their ids and removing
+/// their entries; then notes the visibility of the boxes `left`
+/// unpainted, whose elements a dropped part may also have listed
+/// (`paint_skip::note_left`).
+fn dropped(
+    (again, left): (&[(usize, BoxFrom)], &[usize]),
+    changed: &ChangedSlots,
+    (boxes, input): (&[LayoutBox], &PaintInput<'_>),
+    painted: &mut Painted,
+) {
+    let len = boxes.len();
     let freed = changed.freed.iter().map(|(slot, _)| *slot);
     for slot in freed.chain(again.iter().map(|(slot, _)| *slot)) {
         if let Some(gone) = painted.kept_boxes.get_mut(slot).and_then(Option::take) {
@@ -171,6 +179,7 @@ fn dropped(again: &[(usize, BoxFrom)], changed: &ChangedSlots, len: usize, paint
         gone.drop_from(painted);
     }
     painted.kept_boxes.resize_with(len, || None);
+    crate::paint_skip::note_left(left, boxes, input, painted);
 }
 
 #[cfg(test)]

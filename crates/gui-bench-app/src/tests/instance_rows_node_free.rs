@@ -10,7 +10,7 @@ use vapors_dom::NodeId;
 use vapors_elements::Document;
 
 /// Where a failure here points, and how to rerun it.
-const FIX: &str = "see crates/elements/src/instance_restyle.rs, crates/elements/src/layout/boxes_instance.rs and crates/elements/src/layout/tree_row_program.rs; reproduce: cargo nextest run -p vapors-gui-bench-app --features e712-node-free instance_rows";
+const FIX: &str = "see crates/elements/src/instance_restyle.rs, crates/elements/src/layout/boxes_instance.rs and crates/elements/src/layout/tree_row_program.rs; reproduce: cargo nextest run -p vapors-gui-bench-app --features e712-diag instance_rows";
 
 const ROWS: usize = 40;
 
@@ -26,7 +26,7 @@ pub(super) fn creation_order(doc: &Document, root: NodeId) -> Vec<NodeId> {
     out
 }
 
-fn assert_styles_match(node_free: &Mounted, control: &Mounted, step: &str) {
+pub(super) fn assert_styles_match(node_free: &Mounted, control: &Mounted, step: &str) {
     let (free, plain) = (node_free.document.borrow(), control.document.borrow());
     let roots = free.node_free_root_ids();
     let rows = by_class(&plain, "order-row");
@@ -137,23 +137,29 @@ fn a_node_free_row_paints_the_scene_its_nodes_paint_at_each_width_and_search_ste
     }
 }
 
+/// An order row's cells in the row program's form: number, status, amount.
+#[cfg(feature = "e712-diag")]
+const CELLS: usize = 3;
+
+#[cfg(feature = "e712-diag")]
 #[test]
 fn a_node_free_rows_cells_in_the_row_programs_form_are_laid_out_by_the_program() {
-    // Given: each order row holds two cells in the program's form, the
-    // number and the amount (a node-built row's region roots there)
+    // Given: each order row holds three cells in the program's form,
+    // the number, the status (its pill a program item) and the amount
+    // (a node-built row's region roots there)
     let node_free = crate::app::mount_node_free(ROWS);
     let _ = Document::e712_program_runs_taken();
 
     // When
     refresh(&node_free);
 
-    // Then: each shown row's two cells laid out by the program, once.
+    // Then: each shown row's three cells laid out by the program, once.
     // The debug build lays every region out again in each pass, with
     // nothing shared, to check the kept records (`layout_check.rs`),
     // and the first update is two passes (`vapors-elements`
     // `layout/row_defer.rs`): the list's head row is built as its own
     // box alone in the first and in full in the second. Counted for 40
-    // rows in a debug build: 160 runs in the first pass, 80 in the
+    // rows in a debug build: 240 runs in the first pass, 120 in the
     // second. The second pass is a cost of deferring rows where no
     // row is deferred: about 2.5M of the 1,376.4M instructions of a
     // node-free first mount at 3,000 rows under Callgrind (main's is
@@ -163,11 +169,12 @@ fn a_node_free_rows_cells_in_the_row_programs_form_are_laid_out_by_the_program()
     let layouts = if cfg!(debug_assertions) { 3 } else { 1 };
     assert_eq!(
         Document::e712_program_runs_taken(),
-        2 * rows * layouts,
+        CELLS * rows * layouts,
         "{FIX}"
     );
 }
 
+#[cfg(feature = "e712-diag")]
 #[test]
 fn a_node_free_row_kept_through_a_search_step_is_not_laid_out_again() {
     // Given: rows laid out once
@@ -190,7 +197,7 @@ fn a_node_free_row_kept_through_a_search_step_is_not_laid_out_again() {
     let fresh = usize::from(cfg!(debug_assertions));
     assert_eq!(
         Document::e712_program_runs_taken(),
-        2 * rows * fresh,
+        CELLS * rows * fresh,
         "{FIX}"
     );
 }

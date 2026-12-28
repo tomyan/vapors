@@ -1,7 +1,9 @@
 //! The steps that build vapors-elements and the gui-bench app with
-//! E712's proof feature `e712-node-free`, which is off by default:
-//! `[ci.steps]` "e712 node-free" runs both or neither. Without them the
-//! feature's code and tests would build only where someone asks.
+//! E712's proof feature `e712-node-free`, and with its diagnostics
+//! `e712-diag`, both off by default: the lint of each configuration, and
+//! the tests with the diagnostics, which the proof's checks read.
+//! `[ci.steps]` "e712 node-free" runs all three or none. Without them
+//! the features' code and tests would build only where someone asks.
 
 use super::tiers::{TIER_ENV, unit_filter};
 use super::{Step, denying_warnings};
@@ -11,8 +13,13 @@ use super::{Step, denying_warnings};
 /// manifests to it (`steps_node_free_tests.rs`).
 const PACKAGES: [&str; 2] = ["vapors-elements", "vapors-gui-bench-app"];
 
-/// The feature, as cargo's `--features` takes it for both packages.
+/// The feature, as cargo's `--features` takes it for both packages: the
+/// configuration a timed build uses, linted as it is.
 const FEATURES: &str = "vapors-elements/e712-node-free,vapors-gui-bench-app/e712-node-free";
+
+/// The feature with its diagnostics (`e712-diag`), which the proof's
+/// tests read.
+const DIAG_FEATURES: &str = "vapors-elements/e712-diag,vapors-gui-bench-app/e712-diag";
 
 /// Both packages linted with the feature, tests included, as the
 /// workspace's clippy step lints them without it.
@@ -35,13 +42,34 @@ pub(super) fn node_free_lint() -> Step {
     )
 }
 
-/// Both packages' unit-tier tests with the feature, warnings denied, as
-/// the unit tier runs every package's without it.
+/// Both packages linted with the feature's diagnostics (`e712-diag`),
+/// tests included: the code only the proof's checks build.
+pub(super) fn node_free_diag_lint() -> Step {
+    let mut args = vec!["clippy"];
+    args.extend(packages());
+    args.extend([
+        "--all-targets",
+        "--features",
+        DIAG_FEATURES,
+        "--",
+        "-D",
+        "warnings",
+    ]);
+    Step::new(
+        "e712 node-free diagnostics",
+        "cargo",
+        &args,
+        "a lint only the diagnostics build has: fix it in the code under #[cfg(feature = \"e712-diag\")]",
+    )
+}
+
+/// Both packages' unit-tier tests with the feature and its diagnostics,
+/// warnings denied, as the unit tier runs every package's without them.
 pub(super) fn node_free_tests() -> Step {
     let filter = unit_filter();
     let mut args = vec!["nextest", "run"];
     args.extend(packages());
-    args.extend(["--features", FEATURES, "-E", &filter]);
+    args.extend(["--features", DIAG_FEATURES, "-E", &filter]);
     let mut step = denying_warnings(Step::new(
         "e712 node-free tests",
         "cargo",

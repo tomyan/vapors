@@ -23,6 +23,9 @@ mod form;
 #[path = "region_row_place.rs"]
 mod place;
 use form::{ItemForm, Row, item_form};
+// The record check, compiled for tests alone, asks at a slot.
+#[cfg(test)]
+pub(crate) use form::in_form_at;
 pub(crate) use form::{in_form, root_in_form};
 
 /// The row program does not answer this ask of a root in its form: a
@@ -39,6 +42,10 @@ pub(crate) struct Item {
     pub(crate) location: [f32; 2],
     pub(crate) size: [f32; 2],
     pub(crate) text: Option<(usize, [f32; 2])>,
+    /// Its padding (left, right, top, bottom) and where its text's box
+    /// starts in it: zero but for a pill.
+    pub(crate) padding: [f32; 4],
+    pub(crate) inset: [f32; 2],
 }
 
 /// The root's answer, and in a layout run where each item is.
@@ -57,6 +64,8 @@ struct Sized {
     text: Option<(usize, [f32; 2])>,
     baseline: Option<f32>,
     stretches: bool,
+    padding: [f32; 4],
+    inset: [f32; 2],
 }
 
 /// A root in the form, read once from its members' boxes: what the
@@ -156,11 +165,12 @@ impl Answer {
 }
 
 /// What a box at `location`, `size` large, whose own scrollable
-/// overflow runs from its origin to `own`, adds to its parent's
-/// (`compute_scrollable_overflow_contribution`, overflow visible). An
-/// item holding a text overflows by the text's box, which sits at the
-/// item's origin; an item holding nothing has none.
-fn reach(location: Point<f32>, size: Size<f32>, own: Size<f32>) -> Rect<f32> {
+/// overflow runs from `start` to `own`, both from its origin, adds to
+/// its parent's (`compute_scrollable_overflow_contribution`, overflow
+/// visible). An item holding a text overflows by the text's box, which
+/// starts at the text's inset: above the item when a pill is shorter
+/// than its text. An item holding nothing has none.
+fn reach(location: Point<f32>, size: Size<f32>, start: [f32; 2], own: Size<f32>) -> Rect<f32> {
     let end = Size {
         width: size.width.max(own.width),
         height: size.height.max(own.height),
@@ -169,15 +179,16 @@ fn reach(location: Point<f32>, size: Size<f32>, own: Size<f32>) -> Rect<f32> {
         return Rect::ZERO;
     }
     Rect {
-        left: location.x,
+        left: location.x + start[0].min(0.0),
         right: location.x + end.width,
-        top: location.y,
+        top: location.y + start[1].min(0.0),
         bottom: location.y + end.height,
     }
 }
 
 /// The item in `boxes[at]` sized, when it is in the form: a text item
-/// by its text's max-content measure.
+/// by its text's max-content measure, a pill by that inside its padding
+/// and its definite height.
 fn sized(
     boxes: &[LayoutBox],
     at: usize,
@@ -192,29 +203,59 @@ fn sized(
             text: None,
             baseline: None,
             stretches: false,
+            padding: [0.0; 4],
+            inset: [0.0; 2],
         }),
         ItemForm::Text(text) => {
-            let Content::Text(run) = &boxes[text].content else {
-                return None;
-            };
-            let (measure, baseline) = measure_text(
-                (&mut *shared.fonts, &mut *shared.cache),
-                shared.scale,
-                run,
-                Size::NONE,
-                Size {
-                    width: AvailableSpace::MaxContent,
-                    height: AvailableSpace::MaxContent,
-                },
-            );
+            let ([width, height], baseline) = measured(boxes, text, shared)?;
             Some(Sized {
                 at,
-                main: measure.width,
-                cross: measure.height,
-                text: Some((text, [measure.width, measure.height])),
+                main: width,
+                cross: height,
+                text: Some((text, [width, height])),
                 baseline,
                 stretches: stretch,
+                padding: [0.0; 4],
+                inset: [0.0; 2],
+            })
+        }
+        ItemForm::Pill(pill) => {
+            let ([width, height], baseline) = measured(boxes, pill.text, shared)?;
+            let [left, right, top, bottom] = pill.padding;
+            // its text centred across its content box, above it when taller
+            let down = top + (pill.content - height) / 2.0;
+            Some(Sized {
+                at,
+                main: left + width + right,
+                cross: top + pill.content + bottom,
+                text: Some((pill.text, [width, height])),
+                baseline: baseline.map(|baseline| down + baseline),
+                stretches: false,
+                padding: pill.padding,
+                inset: [left, down],
             })
         }
     }
+}
+
+/// The max-content size and first baseline of the text in `boxes[text]`.
+fn measured(
+    boxes: &[LayoutBox],
+    text: usize,
+    shared: &mut RegionShared<'_>,
+) -> Option<([f32; 2], Option<f32>)> {
+    let Content::Text(run) = &boxes[text].content else {
+        return None;
+    };
+    let (measure, baseline) = measure_text(
+        (&mut *shared.fonts, &mut *shared.cache),
+        shared.scale,
+        run,
+        Size::NONE,
+        Size {
+            width: AvailableSpace::MaxContent,
+            height: AvailableSpace::MaxContent,
+        },
+    );
+    Some(([measure.width, measure.height], baseline))
 }

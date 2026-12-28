@@ -1,4 +1,5 @@
 use super::super::KeptHits;
+use super::super::members::Shapes;
 
 #[test]
 #[should_panic(expected = "the kept hits note label 5 in frame 0, whose list holds no hit")]
@@ -90,7 +91,32 @@ fn a_relabel_moves_the_rounded_border_box_its_element_has() {
     hits.relabel(&[(5, 7), (6, 5)]);
 
     // Then
-    assert_eq!(hits.shaped.get(&7), Some(&shape));
+    assert_eq!(hits.shaped.get(&7), Some(&Shapes::Own(shape)));
+    assert_eq!(hits.shaped.get(&5), None);
+}
+
+#[test]
+fn a_relabel_moves_the_rounded_border_boxes_of_region_members() {
+    // Given: label 5 holds a root's hit and two rounded members', label
+    // 6 one hit, relabelled 5 to 7 and 6 to 5
+    let rect = crate::layout::BoxRect {
+        x: 0.0,
+        y: 0.0,
+        width: 10.0,
+        height: 10.0,
+    };
+    let shapes = [2, 3].map(|node| (vapors_dom::NodeId(node), rect, [4.0; 4]));
+    let mut hits = KeptHits::default();
+    let hit = |node| (0, (vapors_dom::NodeId(node), rect));
+    hits.put(5, [hit(1), hit(2), hit(3)].into_iter(), (None, None));
+    hits.put_member_shapes(5, &shapes);
+    hits.put(6, std::iter::once(hit(4)), (None, None));
+
+    // When
+    hits.relabel(&[(5, 7), (6, 5)]);
+
+    // Then
+    assert_eq!(hits.shaped.get(&7), Some(&Shapes::Members(shapes.to_vec())));
     assert_eq!(hits.shaped.get(&5), None);
 }
 

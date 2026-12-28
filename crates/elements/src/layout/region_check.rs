@@ -32,6 +32,7 @@ impl Document {
         self.admit_root(root)?;
         let root_slot = self.slot_of(root)?;
         let members = self.members_of(root)?;
+        self.rounded_only_in_a_row(root_slot, &members)?;
         let record = RegionRecord {
             root,
             root_slot,
@@ -41,6 +42,23 @@ impl Document {
             Some(node) => Err(Refused::Misplaced(node)),
             None => Ok(record),
         }
+    }
+
+    /// `Ok` unless a member has a rounded corner and the root, in slot
+    /// `root`, is no row in the row program's form, as the build guard
+    /// holds it (`region_style.rs` `rounded`).
+    fn rounded_only_in_a_row(&self, root: usize, members: &[Member]) -> Result<(), Refused> {
+        let rounded = |member: &&Member| {
+            let used = self.used_of(member.node);
+            used.is_some_and(super::guard_style::rounded)
+        };
+        let Some(member) = members.iter().find(rounded) else {
+            return Ok(());
+        };
+        if super::row::in_form_at(&self.boxes.placed.boxes, root) {
+            return Ok(());
+        }
+        Err(Refused::Rounded(member.node))
     }
 
     /// `root`'s descendant elements with boxes as members, each admitted.

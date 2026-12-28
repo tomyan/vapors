@@ -34,7 +34,11 @@ pub(crate) fn root_part(root: NodeId, used: &Used) -> Result<(), Refused> {
 
 /// `Ok` when a member styled `used`, its box `own` when it has one,
 /// needs no box state of its own: no stacking context or layer, no
-/// content a box-content painter draws, no clip, no decoration.
+/// content a box-content painter draws, no clip, no outline or shadow.
+/// Rounded corners are admitted here: region paint draws the member's
+/// fill with them and notes its shape for its hit (`region_paint.rs`);
+/// the guards then hold a root with a rounded member to the row
+/// program's form ([`rounded`]).
 pub(crate) fn member(node: NodeId, used: &Used, own: Option<&LayoutBox>) -> Result<(), Refused> {
     let stacking = stacking_of_style(used);
     if stacking.roots_context() {
@@ -82,6 +86,15 @@ pub(crate) fn template_member(
     Ok(())
 }
 
+/// Whether a member styled `used` has a rounded corner. A root holding
+/// such a member stands only as a row of the row program's items
+/// (`region_row_form.rs`); in any other form it keeps ordinary boxes, as
+/// every root with a rounded member did before they were admitted
+/// (lead E752).
+pub(crate) fn rounded(used: &Used) -> bool {
+    used.decoration.radii.iter().any(|&radius| radius > 0.0)
+}
+
 /// Whether `used` is positioned with no stacking context of its own.
 pub(crate) fn auto_layer(used: &Used) -> bool {
     stacking_of_style(used).auto_layer()
@@ -93,15 +106,11 @@ fn clips(used: &Used) -> bool {
     overflow.x != taffy::Overflow::Visible || overflow.y != taffy::Overflow::Visible
 }
 
-/// The decoration a member's own box must draw: outline, rounded
-/// corners, shadows.
+/// The decoration a member's own box must draw: an outline, shadows.
 fn decoration(node: NodeId, used: &Used) -> Result<(), Refused> {
     let decoration = &used.decoration;
     if decoration.outline.is_some() {
         return Err(Refused::Outline(node));
-    }
-    if decoration.radii.iter().any(|&radius| radius > 0.0) {
-        return Err(Refused::Rounded(node));
     }
     if !decoration.shadows.is_empty() {
         return Err(Refused::Shadow(node));

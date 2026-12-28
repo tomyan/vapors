@@ -73,9 +73,12 @@ impl KeptHits {
 
     /// Whether `point`'s hit square meets the rounded border box of
     /// `node`'s hit at `label` in `frame`; true when its border box is
-    /// square. Panics when
+    /// square. A region member's hit, at its root's label, is held to
+    /// the member's own rounded border box. Panics when
     /// the label's shape is another element's: an element's part holds
-    /// its own hit alone (`paint_own.rs`; an inline element's hits are its
+    /// its own hit alone but for its region members', and a rounded
+    /// element roots no region (`paint_own.rs`, `region_style.rs`
+    /// `root_part`; an inline element's hits are its
     /// text run's part's, which has no shape).
     fn in_own_shape(
         &self,
@@ -83,7 +86,7 @@ impl KeptHits {
         point: [f32; 2],
         frames: &Frames,
     ) -> bool {
-        let Some(&(shaped, border_box, radii)) = self.shaped.get(&label) else {
+        let Some(&(shaped, border_box, radii)) = self.shape_of(label, node) else {
             return true;
         };
         assert_eq!(

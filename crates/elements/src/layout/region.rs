@@ -245,6 +245,18 @@ mod shift_tests;
 mod selection_tests;
 
 #[cfg(test)]
+#[path = "region_rounded_tests.rs"]
+mod rounded_tests;
+
+#[cfg(test)]
+#[path = "region_rounded_refused_tests.rs"]
+mod rounded_refused_tests;
+
+#[cfg(test)]
+#[path = "region_row_pill_tests.rs"]
+mod row_pill_tests;
+
+#[cfg(test)]
 #[path = "region_row_tests.rs"]
 mod row_tests;
 

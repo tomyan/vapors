@@ -31,8 +31,14 @@ const BENCH: Viewport = Viewport {
     scale: 1.0,
 };
 const ORDERS: usize = 48;
-/// A span and its text in each of the number and amount cells.
-const MEMBERS_A_ROW: usize = 4;
+/// A span and its text in each of the number and amount cells, and the
+/// pill and its text in the status cell: the pill is rounded and in the
+/// row program's shape (`region_row_form.rs`), so its cell is a region.
+const MEMBERS_A_ROW: usize = 6;
+/// The number, status and amount cells.
+const ROOTS_A_ROW: usize = 3;
+/// The pill and its text.
+const STATUS_MEMBERS: usize = 2;
 
 /// Whether order `index` is refunded: every fourth from 1, as on the
 /// bench (dashboard.rs order).
@@ -138,7 +144,12 @@ fn assert_distinct(texts: &[String], count: usize) {
 fn assert_show_work(off: &Document, on: &Document, shown: usize) {
     assert_as_off(off, on, FIX);
     let counts = on.boxes.region_counts;
-    let members = shown * MEMBERS_A_ROW;
+    // This template gives every row one status label, so of the shown
+    // rows' status cells the first is built and each after it copies
+    // its record.
+    let copied = shown - 1;
+    let roots = shown * ROOTS_A_ROW - copied;
+    let members = shown * MEMBERS_A_ROW - copied * STATUS_MEMBERS;
     assert_eq!(
         (
             counts.member_builds,
@@ -146,7 +157,7 @@ fn assert_show_work(off: &Document, on: &Document, shown: usize) {
             counts.repeats,
             counts.copies
         ),
-        (0, 0, 0, 0),
+        (0, 0, copied, copied),
         "member work: built at an ask or repeated: {counts:?}; {FIX}"
     );
     assert_eq!(
@@ -157,20 +168,21 @@ fn assert_show_work(off: &Document, on: &Document, shown: usize) {
             counts.guard_builds_used,
             counts.kept_dropped_unasked
         ),
-        (members, members, 2 * shown, 2 * shown, 0),
+        (members, members, roots, roots, 0),
         "member work: {counts:?}; {FIX}"
     );
     assert_eq!(
         counts.evaluations,
-        EVALUATIONS_A_ROW * shown,
+        EVALUATIONS_A_ROW * shown - STATUS_ASKS * copied,
         "member work: {counts:?}; {FIX}"
     );
-    assert_sums(off, on);
+    assert_sums(off, on, copied * STATUS_MEMBERS);
 }
 
 /// Panics unless each main-tree count of `on` plus its member count is
-/// `off`'s.
-fn assert_sums(off: &Document, on: &Document) {
+/// `off`'s, `copied` members having been neither built nor placed:
+/// their roots copied an earlier record.
+fn assert_sums(off: &Document, on: &Document, copied: usize) {
     let (raw_off, raw_on, counts) = (
         off.update_counts(),
         on.update_counts(),
@@ -179,8 +191,8 @@ fn assert_sums(off: &Document, on: &Document) {
     let drawn = on.painted().expect("painted").members_drawn;
     assert_eq!(
         [
-            raw_on.boxes_built + counts.guard_member_boxes,
-            raw_on.boxes_placed + counts.row_members_recorded,
+            raw_on.boxes_built + counts.guard_member_boxes + copied,
+            raw_on.boxes_placed + counts.row_members_recorded + copied,
             raw_on.boxes_painted + drawn,
         ],
         [
@@ -196,9 +208,11 @@ fn assert_sums(off: &Document, on: &Document) {
     );
 }
 
-/// The asks a shown row's two roots take: the number's cell twice, the
-/// amount's once (`region_keep_tests.rs`).
-const EVALUATIONS_A_ROW: usize = 3;
+/// The asks a shown row's three roots take: the number's and the
+/// status's cells twice each, the amount's once (`region_keep_tests.rs`).
+const EVALUATIONS_A_ROW: usize = 5;
+/// The asks a status cell that copies a record does not take.
+const STATUS_ASKS: usize = 2;
 
 #[test]
 fn the_benchs_show_does_each_members_work_once_and_the_main_tree_loses_only_that() {
@@ -284,13 +298,15 @@ fn rows_hidden_after_the_show_forget_each_member_once() {
         raw_off.boxes_vacated,
         "on {raw_on:?}; off {raw_off:?}; {FIX}"
     );
-    let roots = 2 * (ORDERS - hidden);
+    // Every status cell holds one label: the first row's is built and
+    // holds a row's shape, each other copied its record and holds none.
+    let kept = ORDERS - hidden;
     assert_eq!(
         (
             on.boxes.regions.records().count(),
             on.boxes.region_rows.len()
         ),
-        (roots, roots),
+        (ROOTS_A_ROW * kept, (ROOTS_A_ROW - 1) * kept + 1),
         "{FIX}"
     );
 }

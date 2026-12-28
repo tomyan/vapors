@@ -185,8 +185,7 @@ impl Dom for Document {
         self.insert_before(parent, child, None);
     }
 
-    /// Also marks what the move restyles: the child, and both parents'
-    /// children where the sheets make siblings matter.
+    /// Also marks what the move restyles (`mark_moved_out`, `mark_inserted`).
     fn insert_before(&mut self, parent: NodeId, child: NodeId, before: Option<NodeId>) {
         self.make_ordinary_around(parent, child, before);
         // A new node put under a parent outside the document is only placed: nothing in a
@@ -199,14 +198,15 @@ impl Dom for Document {
             return;
         }
         self.note_replaced(child);
-        if let Some(old) = self.parent(child) {
+        let old = self.parent(child);
+        if let Some(old) = old {
             self.boxes.note_removed(&self.arena, old, child);
             self.mark_moved_out(old, child, parent);
         }
         self.arena.place("insert_before", parent, child, before);
         self.checks.added.push(child);
         self.boxes.note_inserted(parent, child);
-        self.mark_children_changed(parent, child, true);
+        self.mark_inserted(old, parent, child);
     }
 
     /// Detaches the node and frees it with its subtree: its id and its
@@ -220,7 +220,7 @@ impl Dom for Document {
         );
         self.note_change();
         if let Some(parent) = self.parent(node) {
-            self.mark_children_changed(parent, node, false);
+            self.mark_removed(parent, node);
             self.boxes.note_removed(&self.arena, parent, node);
         }
         self.drop_focus_within(node);

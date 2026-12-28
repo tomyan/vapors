@@ -77,15 +77,20 @@ impl Row {
                 width: item.main,
                 height,
             };
-            let own = item
-                .text
-                .map_or(Size::ZERO, |(_, [width, height])| Size { width, height });
-            overflow = overflow.union(reach(Point { x, y }, item_size, own));
+            // what its text reaches in it, from its text's inset
+            let own = item.text.map_or(Size::ZERO, |(_, [width, height])| Size {
+                width: item.inset[0] + width,
+                height: item.inset[1] + height,
+            });
+            let start = item.text.map_or([0.0; 2], |_| item.inset);
+            overflow = overflow.union(reach(Point { x, y }, item_size, start, own));
             placed.push(Item {
                 at: item.at,
                 location: [x, y],
                 size: [item.main, height],
                 text: item.text,
+                padding: item.padding,
+                inset: item.inset,
             });
             x += item.main;
         }

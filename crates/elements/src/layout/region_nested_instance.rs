@@ -110,7 +110,7 @@ fn same_run(asked: &LayoutInput, inputs: &LayoutInput) -> bool {
         && rest(asked) == rest(inputs)
 }
 
-#[cfg(feature = "e712-node-free")]
+#[cfg(feature = "e712-diag")]
 thread_local! {
     /// Each kind of ask the evaluator met, counted (E712 proof mode's
     /// diagnosis; taken by `Document::e712_asks_taken`).
@@ -120,7 +120,7 @@ thread_local! {
     pub(crate) static PASS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-#[cfg(feature = "e712-node-free")]
+#[cfg(feature = "e712-diag")]
 pub(super) fn note_ask(inputs: &LayoutInput) {
     let kind = |space: taffy::AvailableSpace| match space {
         taffy::AvailableSpace::Definite(_) => "definite",

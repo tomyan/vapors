@@ -56,7 +56,8 @@ pub(crate) fn members(root: NodeId, rect: BoxRect, input: &mut PaintInput<'_>, o
     }
 }
 
-/// A member's hit and cursor when it takes the pointer, then its decoration.
+/// A member's hit and cursor when it takes the pointer, with its rounded
+/// border box when it has one, then its decoration.
 fn member(
     (node, template): (NodeId, Option<&crate::style::Used>),
     rect: BoxRect,
@@ -68,6 +69,10 @@ fn member(
         let clip = input.clip.map(|clip| clip.rect);
         out.hits.push((node, crate::clip::within(clip, rect)));
         out.cursors.insert(node, used.cursor);
+        let radii = crate::clip_rounded::border_radii(rect, used.decoration.radii);
+        if radii.iter().any(|radius| *radius > 0.0) {
+            out.member_shapes.push((node, rect, radii));
+        }
     }
     crate::paint_own::paint_decoration_used((node, used), rect, input, out);
 }

@@ -132,6 +132,8 @@ pub(super) fn composed_with(doc: &Document, held: &Held, point: [f32; 2]) -> Opt
     let painted = doc.painted().expect("painted");
     let scale = painted.scale;
     let frames_children = |slot, origin| doc.lane_frames_children(slot, origin, scale);
+    let used = &doc.kept.as_ref().expect("updated").used;
+    let radii = |node| used[&node].decoration.radii;
     let region = Region {
         record: &held.record,
         label: held.label,
@@ -140,6 +142,7 @@ pub(super) fn composed_with(doc: &Document, held: &Held, point: [f32; 2]) -> Opt
         clip: held.clip,
         root_painted: held.painted,
         frames_children: &frames_children,
+        radii: &radii,
     };
     let rounding = |slot| painted.order.clips.rounding(slot);
     painted
