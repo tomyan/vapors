@@ -12,6 +12,10 @@ use walk_list::WalkList;
 #[path = "arena_walk_list.rs"]
 pub(crate) mod walk_list;
 
+#[path = "arena_reserved.rs"]
+mod reserved;
+use reserved::refuse_reserved;
+
 struct Slot {
     generation: u32,
     state: State,
@@ -79,42 +83,6 @@ impl Arena {
         id(index, 0)
     }
 
-    /// A slot for the descendant at `index` in the template of the
-    /// node-free instance rooted at `root`: an id with no node, freed
-    /// with the root (`free`).
-    pub(crate) fn reserve(&mut self, root: NodeId, index: u16) -> NodeId {
-        let state = State::Reserved {
-            root: index_of(root),
-            index,
-        };
-        self.reserved += 1;
-        if let Some(at) = self.free.pop() {
-            let slot = &mut self.slots[at as usize];
-            slot.state = state;
-            return id(at, slot.generation);
-        }
-        let at = u32::try_from(self.slots.len()).expect("fewer than 2^32 nodes");
-        self.slots.push(Slot {
-            generation: 0,
-            state,
-        });
-        id(at, 0)
-    }
-
-    /// Puts `node` in the reserved slot of `id`, which keeps its id: a
-    /// node-free instance made ordinary in place (E712 R4). Refuses an
-    /// id that is not reserved, naming it.
-    pub(crate) fn fill(&mut self, id: NodeId, node: Node) {
-        let (index, _) = self.slot_of(id, "fill");
-        let slot = &mut self.slots[index];
-        assert!(
-            matches!(slot.state, State::Reserved { .. }),
-            "Arena::fill: {id:?} holds a node, not a reserved descendant; only a node-free instance's reserved ids are filled (Document::make_ordinary)"
-        );
-        slot.state = State::Node(node);
-        self.reserved -= 1;
-    }
-
     /// The id of the node in slot `index` now; a panic when it holds none.
     pub(crate) fn id_at(&self, index: u32) -> NodeId {
         let slot = &self.slots[index as usize];
@@ -138,37 +106,6 @@ impl Arena {
         self.get(id, call).element()
     }
 
-    /// The root's slot index and template index of a reserved id; `None`
-    /// for a node's id. While any id is reserved, an unknown or stale id
-    /// panics naming `call`. With none reserved it answers `None` without
-    /// looking at the slot, and the caller's next read (`Arena::get`)
-    /// checks `id`, so a Dom read checks its id once, as it did before
-    /// reserved ids.
-    #[inline]
-    pub(crate) fn reserved_of(&self, id: NodeId, call: &str) -> Option<(u32, u16)> {
-        if !self.any_reserved() {
-            return None;
-        }
-        self.reserved_slot(id, call)
-    }
-
-    /// Whether any id is reserved: none is in a build without node-free
-    /// instances.
-    #[inline]
-    pub(crate) fn any_reserved(&self) -> bool {
-        self.reserved != 0
-    }
-
-    /// [`Arena::reserved_of`] once an id is reserved.
-    #[inline(never)]
-    fn reserved_slot(&self, id: NodeId, call: &str) -> Option<(u32, u16)> {
-        let (at, _) = self.slot_of(id, call);
-        match self.slots[at].state {
-            State::Reserved { root, index } => Some((root, index)),
-            _ => None,
-        }
-    }
-
     /// Frees the node's slot; its id is stale from now on. While holding,
     /// the node is kept to be dropped later; the slot is free at once
     /// either way, so the ids later nodes get do not depend on holding.
@@ -189,9 +126,7 @@ impl Arena {
             State::Free => unreachable!("checked by slot_of"),
         };
         // a node-free root's descendants go with it, in the same removal
-        for &reserved in freed.reserved_ids() {
-            self.free(reserved);
-        }
+        self.free_reserved(index_of(node), freed.reserved_ids());
         if let Some(held) = self.held.as_mut() {
             held.push_back(freed);
         }
@@ -290,18 +225,6 @@ impl Arena {
         );
         (index_of(node) as usize, generation_of(node))
     }
-}
-
-/// The panic of a node read through a reserved id: an engine path that
-/// meets a node-free instance's descendant names its call (E712).
-fn refuse_reserved(node: NodeId, call: &str, state: &State) -> ! {
-    let State::Reserved { root, index } = state else {
-        unreachable!("checked by slot_of");
-    };
-    panic!(
-        "{call}: {node:?} is the reserved id of template node {index} of the node-free instance rooted in slot \
-         {root}: it has no node, so this call has no answer; a query answers it from the instance's template"
-    )
 }
 
 /// The slot index of a node: the key of per-node side tables.
