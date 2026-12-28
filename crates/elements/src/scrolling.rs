@@ -3,6 +3,7 @@
 use vapors_dom::NodeId;
 
 use crate::document::Document;
+use crate::painted::Painted;
 
 impl Document {
     /// Scrolls by `delta` (CSS pixels; positive moves the content up and
@@ -33,10 +34,27 @@ impl Document {
         {
             element = descendant.root;
         }
-        let chain = painted.order.chains.from(element);
-        chain
+        self.scroll_chain(painted, element)
             .into_iter()
             .find(|container| self.scroll.can_move(*container, delta))
+    }
+
+    /// The scroll containers a scroll over `element` tries, innermost
+    /// first, as of the last update. A region member has no box of its
+    /// own, so it has no chain: its root's is its own, as a root neither
+    /// clips nor scrolls its members (`layout/region_style.rs`).
+    pub(crate) fn scroll_chain(&self, painted: &Painted, element: NodeId) -> Vec<NodeId> {
+        let Some(root) = self.boxes.regions.root_of(element) else {
+            return painted.order.chains.from(element);
+        };
+        // an empty chain also answers a node with no scroll container
+        // around it, so a root that lost its box is refused, not answered
+        assert!(
+            self.boxes.slot_of(root).is_some(),
+            "member {element:?}'s root {root:?} has no box; {}",
+            crate::layout::region::held::LOST
+        );
+        painted.order.chains.from(root)
     }
 
     /// Scrolls `container` alone by `delta`, never passing it out;
@@ -128,3 +146,10 @@ fn alpha_of(opacity: f32) -> u8 {
     let alpha = (opacity.clamp(0.0, 1.0) * f32::from(u8::MAX)).round() as u8;
     alpha
 }
+
+#[cfg(test)]
+#[path = "scrolling_member_page.rs"]
+mod member_page;
+#[cfg(test)]
+#[path = "scrolling_member_tests.rs"]
+mod member_tests;

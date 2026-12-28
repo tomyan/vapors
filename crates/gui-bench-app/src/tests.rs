@@ -60,6 +60,7 @@ mod long_search;
 mod menu;
 mod menu_anchor;
 mod order_parts;
+mod order_row_wheel;
 mod order_rows;
 mod orders_behaviour;
 mod orders_clip;
