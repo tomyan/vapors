@@ -31,21 +31,31 @@ use crate::tests::work_counts::{FEW, MANY, assert_pinned, assert_same_boxes};
 // status cells' members are laid out by the row program, not asked as
 // boxes. With the compiler's status-cell hints withdrawn on this tree
 // every pin before this repin holds again, in both modes.
+// HIDE and SHOW repinned with main's customer-cell regions (#790)
+// merged, 2026-12-28. The order row built in the window is 8 boxes, not
+// 12: its avatar, name and their two texts are region members. At both
+// sizes: boxes_built, boxes_placed and boxes_painted -4 (hide 14 -> 10,
+// 23 -> 19, 14 -> 10; show 34 -> 30 and 54 -> 50, 43 -> 39 and 63 -> 59,
+// 19 -> 15); layout_calls -21 (hide 61 -> 40, show 121 -> 100 and
+// 181 -> 160) and boxes_laid_out -15 (hide 37 -> 22, show 77 -> 62 and
+// 117 -> 102), the same at both sizes, from the rows meeting the window.
+// With the compiler's centred-text hints withdrawn on this tree every
+// pin before this repin holds again, in both modes.
 const HIDE: [(usize, Work); 2] = [
     (
         FEW,
         Work {
             rows_shown: 60,
             elements_restyled: 11,
-            boxes_built: 14,
-            layout_calls: 61,
-            boxes_laid_out: 37,
+            boxes_built: 10,
+            layout_calls: 40,
+            boxes_laid_out: 22,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 23,
-            boxes_painted: 14,
+            boxes_placed: 19,
+            boxes_painted: 10,
             boxes_shifted: 0,
             scene_items_built: 14,
         },
@@ -55,15 +65,15 @@ const HIDE: [(usize, Work); 2] = [
         Work {
             rows_shown: 120,
             elements_restyled: 11,
-            boxes_built: 14,
-            layout_calls: 61,
-            boxes_laid_out: 37,
+            boxes_built: 10,
+            layout_calls: 40,
+            boxes_laid_out: 22,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 23,
-            boxes_painted: 14,
+            boxes_placed: 19,
+            boxes_painted: 10,
             boxes_shifted: 0,
             scene_items_built: 14,
         },
@@ -139,15 +149,15 @@ const SHOW: [(usize, Work); 2] = [
         Work {
             rows_shown: 80,
             elements_restyled: 263,
-            boxes_built: 34,
-            layout_calls: 121,
-            boxes_laid_out: 77,
+            boxes_built: 30,
+            layout_calls: 100,
+            boxes_laid_out: 62,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 43,
-            boxes_painted: 19,
+            boxes_placed: 39,
+            boxes_painted: 15,
             boxes_shifted: 0,
             scene_items_built: 20,
         },
@@ -157,15 +167,15 @@ const SHOW: [(usize, Work); 2] = [
         Work {
             rows_shown: 160,
             elements_restyled: 523,
-            boxes_built: 54,
-            layout_calls: 181,
-            boxes_laid_out: 117,
+            boxes_built: 50,
+            layout_calls: 160,
+            boxes_laid_out: 102,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 63,
-            boxes_painted: 19,
+            boxes_placed: 59,
+            boxes_painted: 15,
             boxes_shifted: 0,
             scene_items_built: 20,
         },

@@ -76,10 +76,11 @@ fn storm(
 /// the scroller, which was 800 high, so the 3 are found gone only after
 /// this update's layout and are asked about in the next. At 800 high
 /// they are asked about, meet the window again, and are built with
-/// their 12 boxes each (14 before main's status-cell regions, #786: the
-/// pill and its text are region members; with the compiler's status-cell
-/// hints withdrawn it is 42 again).
-const BUILT: [usize; 3] = [0, 36, 0];
+/// their 8 boxes each: 14 before main's status-cell regions (#786), 12
+/// before its customer-cell regions (#790), whose members (the pill and
+/// its text; the avatar, the name and their two texts) are not boxes.
+/// With both hints withdrawn it is 42 again.
+const BUILT: [usize; 3] = [0, 24, 0];
 
 fn assert_styles_and_boxes_kept(rows: usize, seen: &[(&str, UpdateCounts)]) {
     for ((step, counts), built) in seen.iter().zip(BUILT) {

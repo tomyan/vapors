@@ -59,6 +59,10 @@ const UNCHANGED: [(usize, Work); 2] = [
 // boxes_placed 10 -> 7, boxes_painted 3 -> 1. A name changed in a row
 // on screen is not pinned on this page; elements holds it against a
 // full build (layout/row_defer_steps_tests.rs).
+// RENAMED with main's customer-cell regions (#790) merged, 2026-12-28:
+// unchanged from the off-screen rows pins above. The renamed row is off
+// screen and deferred, so the region members' changes do not reach it;
+// scene_items_built stays 1 (main's 3 is for a row painted again).
 const RENAMED: [(usize, Work); 2] = [
     (
         FEW,
@@ -75,7 +79,7 @@ const RENAMED: [(usize, Work); 2] = [
             boxes_placed: 7,
             boxes_painted: 1,
             boxes_shifted: 0,
-            scene_items_built: 3,
+            scene_items_built: 1,
         },
     ),
     (
@@ -93,7 +97,7 @@ const RENAMED: [(usize, Work); 2] = [
             boxes_placed: 7,
             boxes_painted: 1,
             boxes_shifted: 0,
-            scene_items_built: 3,
+            scene_items_built: 1,
         },
     ),
 ];
@@ -112,6 +116,12 @@ const RENAMED: [(usize, Work); 2] = [
 // and 998 -> 218, boxes_placed 418 -> 190 and 738 -> 270. Each grows by
 // 1 a row between the sizes, where layout_calls grew by 23 a row and
 // boxes_laid_out by 6: a row off screen is one box, laid out once.
+// NARROWED repinned with main's customer-cell regions (#790) merged,
+// 2026-12-28, at 80 and 160 orders: layout_calls 427 -> 387 and
+// 507 -> 467, boxes_laid_out 138 -> 130 and 218 -> 210, boxes_placed
+// 190 -> 186 and 270 -> 266: the same at both sizes, from the rows
+// meeting the window (the deferred rows lay out their own box alone).
+// With the centred-text hints withdrawn every pin before holds.
 const NARROWED: [(usize, Work); 2] = [
     (
         FEW,
@@ -119,13 +129,13 @@ const NARROWED: [(usize, Work); 2] = [
             rows_shown: 80,
             elements_restyled: 0,
             boxes_built: 0,
-            layout_calls: 427,
-            boxes_laid_out: 138,
+            layout_calls: 387,
+            boxes_laid_out: 130,
             children_edited: 0,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 0,
-            boxes_placed: 190,
+            boxes_placed: 186,
             boxes_painted: 99,
             boxes_shifted: 128,
             scene_items_built: 101,
@@ -137,13 +147,13 @@ const NARROWED: [(usize, Work); 2] = [
             rows_shown: 160,
             elements_restyled: 0,
             boxes_built: 0,
-            layout_calls: 507,
-            boxes_laid_out: 218,
+            layout_calls: 467,
+            boxes_laid_out: 210,
             children_edited: 0,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 0,
-            boxes_placed: 270,
+            boxes_placed: 266,
             boxes_painted: 179,
             boxes_shifted: 128,
             scene_items_built: 181,
