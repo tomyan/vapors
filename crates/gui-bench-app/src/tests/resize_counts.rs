@@ -79,7 +79,7 @@ fn storm(
 /// their 8 boxes each: 14 before main's status-cell regions (#786), 12
 /// before its customer-cell regions (#790), whose members (the pill and
 /// its text; the avatar, the name and their two texts) are not boxes.
-/// With both hints withdrawn it is 42 again.
+/// With #790's hints withdrawn it is 36 again, as before this repin.
 const BUILT: [usize; 3] = [0, 24, 0];
 
 fn assert_styles_and_boxes_kept(rows: usize, seen: &[(&str, UpdateCounts)]) {
