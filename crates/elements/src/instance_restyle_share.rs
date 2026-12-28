@@ -8,7 +8,7 @@
 //! compares, and no refusal depends on the element. Debug builds style
 //! every element that takes kept styles one by one as well and panic on
 //! a difference or a refusal of that element, naming the template and
-//! the element.
+//! the element, unless a test switched to the release path.
 
 use std::rc::Rc;
 
@@ -64,7 +64,10 @@ impl Document {
         };
         let kept = self.kept.as_ref().expect("restyle sets it");
         if let Some(taken) = kept.shared.templates.get(&inputs) {
-            if cfg!(debug_assertions) {
+            // off in a release build, where it compiles out, and in a
+            // debug build whose test switched to the release path
+            // (`verify_as_release`)
+            if cfg!(debug_assertions) && self.compare_every_element {
                 self.check_member(row, (index, element), parent, viewport, &taken)?;
             }
             #[cfg(feature = "e712-diag")]
