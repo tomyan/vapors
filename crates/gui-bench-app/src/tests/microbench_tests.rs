@@ -41,7 +41,7 @@ fn the_renamed_update_gives_the_middle_row_the_long_name() {
 }
 
 #[test]
-fn the_renamed_update_writes_to_the_text_it_was_prepared_with_and_searches_for_no_other() {
+fn the_renamed_update_writes_to_the_text_it_was_prepared_with() {
     // Given: an update prepared with the first row's name, not the middle's
     let mounted = with_rows(ORDERS);
     let first = name_text(&mounted, |_| 0);

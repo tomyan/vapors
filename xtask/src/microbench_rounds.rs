@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::cpu::Reservation;
-use super::diagnostic::diagnostics;
+use super::diagnostic::{diagnostics, one_search};
 use super::line::{Line, as_asked, lines};
 use super::timing::Process;
 use super::watch::{Watched, run_pinned};
@@ -113,10 +113,20 @@ fn finish(
     let reproduce = |why: String| format!("{why}; reproduce: {shown} {ORDERS} {RUNS}");
     let lines =
         as_asked(lines(&watched.output).map_err(reproduce)?, ORDERS, RUNS).map_err(reproduce)?;
-    for diagnostic in diagnostics(&watched.output).map_err(reproduce)? {
+    for diagnostic in side_diagnostics(name, &watched.output).map_err(reproduce)? {
         println!("microbench: {name} round {round}: {diagnostic}");
     }
     Ok((lines, watched))
+}
+
+/// The diagnostic lines of the `name` side's `output`. The tree's binary
+/// must print the search's once; the base may predate the diagnostic.
+fn side_diagnostics<'a>(name: &str, output: &'a str) -> Result<Vec<&'a str>, String> {
+    let found = diagnostics(output)?;
+    if name == "tree" {
+        one_search(&found)?;
+    }
+    Ok(found)
 }
 
 /// A plain run, as a step; only its output, result and wall time are
@@ -138,3 +148,7 @@ fn run_step(name: &str, shown: &str, round: usize) -> Watched {
         ..Watched::default()
     }
 }
+
+#[cfg(test)]
+#[path = "microbench_rounds_tests.rs"]
+mod tests;

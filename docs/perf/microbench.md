@@ -276,7 +276,9 @@ The command:
    update is the write of the name and the layout after it. The search
    reads every element's class, and its instructions are counted apart on a
    last line, `microbench-diagnostic name=renamed_search`, which the judge
-   prints for each process and judges nothing by. A line beginning
+   prints for each process and judges nothing by. A tree process that
+   does not print it exactly once is refused (the base may predate it). A
+   line beginning
    `microbench` that is neither a scenario's nor a diagnostic's, or a
    diagnostic line of another shape, is refused.
 5. Prints a row per scenario: the median over rounds of each round's

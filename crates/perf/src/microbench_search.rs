@@ -24,7 +24,9 @@ pub struct Searched {
 }
 
 /// Runs the search on `orders` orders `warmup` times unkept, then `runs`
-/// times kept, each on a fresh dashboard.
+/// times kept, each on a fresh dashboard, which is dropped after the
+/// count. No test holds this: a counter cannot be made without perf
+/// events, so only the line is tested.
 ///
 /// # Errors
 /// A counter read fails.
@@ -37,9 +39,8 @@ pub fn measure_search(
     for at in 0..warmup + runs {
         let search = Search::prepare(orders);
         let before = counter.read()?;
-        let found = search.act();
+        std::hint::black_box(search.act());
         let after = counter.read()?;
-        std::hint::black_box(found);
         drop(search);
         if at >= warmup {
             instructions.push(after - before);

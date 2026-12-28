@@ -8,6 +8,9 @@
 /// What a diagnostic line begins with.
 pub const LEAD: &str = "microbench-diagnostic ";
 
+/// The diagnostic every process built from this tree prints once.
+const SEARCH: &str = "name=renamed_search";
+
 /// The fields after [`LEAD`], in order; all but the name are counts.
 const FIELDS: [&str; 6] = [
     "name",
@@ -29,6 +32,25 @@ pub fn diagnostics(output: &str) -> Result<Vec<&str>, String> {
         .filter(|line| line.starts_with(LEAD))
         .map(|line| read(line).map(|()| line))
         .collect()
+}
+
+/// Refuses `found`, one process's diagnostic lines, unless exactly one
+/// is the renamed scenario's search.
+///
+/// # Errors
+/// No such line or several, saying how many.
+pub fn one_search(found: &[&str]) -> Result<(), String> {
+    let searches = found
+        .iter()
+        .filter(|line| line[LEAD.len()..].split(' ').next() == Some(SEARCH))
+        .count();
+    if searches == 1 {
+        return Ok(());
+    }
+    Err(format!(
+        "vapors-microbench printed {searches} `{LEAD}{SEARCH}` lines, not 1; fix: \
+         crates/perf/src/microbench_main.rs prints the search's line once, after the scenarios'"
+    ))
 }
 
 fn read(text: &str) -> Result<(), String> {

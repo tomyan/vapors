@@ -136,5 +136,5 @@ fn click_refunded(mounted: &Mounted) {
 }
 
 #[cfg(test)]
-#[path = "tests/microbench_rename_tests.rs"]
+#[path = "tests/microbench_tests.rs"]
 mod tests;
