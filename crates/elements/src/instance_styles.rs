@@ -1,0 +1,56 @@
+//! A node-free instance's styles: its template elements' computed and
+//! used styles, set by the restyle (`instance_restyle.rs`) and read by
+//! layout and paint in place of each element's own.
+
+use std::rc::Rc;
+
+use crate::style::{Counted, Used};
+
+/// A node-free instance's template elements' computed and used styles,
+/// by template index; `None` for a text node.
+#[derive(Clone, Default)]
+pub(crate) struct InstanceStyles {
+    computed: Vec<Option<Rc<Counted>>>,
+    used: Vec<Option<Rc<Used>>>,
+}
+
+impl InstanceStyles {
+    pub(crate) fn sized(nodes: usize) -> Self {
+        Self {
+            computed: vec![None; nodes],
+            used: vec![None; nodes],
+        }
+    }
+
+    pub(crate) fn set(&mut self, index: usize, computed: Rc<Counted>, used: Rc<Used>) {
+        self.computed[index] = Some(computed);
+        self.used[index] = Some(used);
+    }
+
+    /// The styles of the template element at `index`, a parent.
+    pub(crate) fn parent(&self, index: usize) -> (Option<Rc<Counted>>, Option<Rc<Used>>) {
+        (self.computed[index].clone(), self.used[index].clone())
+    }
+
+    /// The computed style of the template element at `index`.
+    pub(crate) fn computed(&self, index: usize) -> Option<&Rc<Counted>> {
+        self.computed.get(index)?.as_ref()
+    }
+
+    /// The used style of the template element at `index`.
+    pub(crate) fn used(&self, index: usize) -> Option<&Rc<Used>> {
+        self.used.get(index)?.as_ref()
+    }
+
+    /// Whether every template element's used style is `other`'s, by
+    /// pointer and then by value: the used style is what layout and paint
+    /// read, so a change only to the computed style (a custom property)
+    /// moves no box. A computed style is far larger to compare.
+    pub(crate) fn same_as(&self, other: &Self) -> bool {
+        let same = |(a, b): (&Option<Rc<Used>>, &Option<Rc<Used>>)| match (a, b) {
+            (Some(a), Some(b)) => Rc::ptr_eq(a, b) || a == b,
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        self.used.len() == other.used.len() && self.used.iter().zip(&other.used).all(same)
+    }
+}
