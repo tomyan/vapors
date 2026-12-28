@@ -22,21 +22,30 @@ use crate::tests::work_counts::{FEW, MANY, assert_pinned, assert_same_boxes};
 //   4 -> 14: 14 more built and painted, one order row's boxes
 //   (BOXES_PER_ORDER in search_vacate.rs), as the rows after a hidden
 //   one move up into the window.
+// HIDE repinned with main's status-cell regions (#786) merged,
+// 2026-12-28, at both sizes: boxes_built 16 -> 14, boxes_placed
+// 25 -> 23, boxes_painted 16 -> 14 (the order row moving into the window
+// is 12 boxes, its pill and the pill's text region members);
+// layout_calls 74 -> 61 and boxes_laid_out 44 -> 37, the same at both
+// sizes, so from the rows meeting the window, not the deferred rows: the
+// status cells' members are laid out by the row program, not asked as
+// boxes. With the compiler's status-cell hints withdrawn on this tree
+// every pin before this repin holds again, in both modes.
 const HIDE: [(usize, Work); 2] = [
     (
         FEW,
         Work {
             rows_shown: 60,
             elements_restyled: 11,
-            boxes_built: 16,
-            layout_calls: 74,
-            boxes_laid_out: 44,
+            boxes_built: 14,
+            layout_calls: 61,
+            boxes_laid_out: 37,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 25,
-            boxes_painted: 16,
+            boxes_placed: 23,
+            boxes_painted: 14,
             boxes_shifted: 0,
             scene_items_built: 14,
         },
@@ -46,15 +55,15 @@ const HIDE: [(usize, Work); 2] = [
         Work {
             rows_shown: 120,
             elements_restyled: 11,
-            boxes_built: 16,
-            layout_calls: 74,
-            boxes_laid_out: 44,
+            boxes_built: 14,
+            layout_calls: 61,
+            boxes_laid_out: 37,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 25,
-            boxes_painted: 16,
+            boxes_placed: 23,
+            boxes_painted: 14,
             boxes_shifted: 0,
             scene_items_built: 14,
         },
@@ -117,21 +126,28 @@ const HIDE: [(usize, Work); 2] = [
 // boxes_painted 72 -> 21 and scene_items_built 55 -> 20, the same at
 // both sizes. elements_restyled is unchanged: every row put in is
 // styled.
+// SHOW repinned with main's status-cell regions (#786) merged,
+// 2026-12-28, at 80 and 160 orders: boxes_built 36 -> 34 and 56 -> 54,
+// boxes_placed 45 -> 43 and 65 -> 63, boxes_painted 21 -> 19 (2 boxes
+// of the row built in the window are region members); layout_calls
+// 134 -> 121 and 194 -> 181, boxes_laid_out 84 -> 77 and 124 -> 117,
+// the same drop at both sizes, from the rows meeting the window. With
+// the status-cell hints withdrawn every pin before this repin holds.
 const SHOW: [(usize, Work); 2] = [
     (
         FEW,
         Work {
             rows_shown: 80,
             elements_restyled: 263,
-            boxes_built: 36,
-            layout_calls: 134,
-            boxes_laid_out: 84,
+            boxes_built: 34,
+            layout_calls: 121,
+            boxes_laid_out: 77,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 45,
-            boxes_painted: 21,
+            boxes_placed: 43,
+            boxes_painted: 19,
             boxes_shifted: 0,
             scene_items_built: 20,
         },
@@ -141,15 +157,15 @@ const SHOW: [(usize, Work); 2] = [
         Work {
             rows_shown: 160,
             elements_restyled: 523,
-            boxes_built: 56,
-            layout_calls: 194,
-            boxes_laid_out: 124,
+            boxes_built: 54,
+            layout_calls: 181,
+            boxes_laid_out: 117,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 65,
-            boxes_painted: 21,
+            boxes_placed: 63,
+            boxes_painted: 19,
             boxes_shifted: 0,
             scene_items_built: 20,
         },
