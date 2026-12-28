@@ -40,6 +40,7 @@ pub fn measure_search(
         let found = search.act();
         let after = counter.read()?;
         std::hint::black_box(found);
+        drop(search);
         if at >= warmup {
             instructions.push(after - before);
         }

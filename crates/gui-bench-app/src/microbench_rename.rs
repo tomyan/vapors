@@ -51,9 +51,10 @@ impl Search {
     }
 
     /// Makes the search and nothing else: the name text the renamed
-    /// scenario writes to.
+    /// scenario writes to. The dashboard is borrowed, so a caller that
+    /// counts this call does not count the dashboard's drop.
     #[must_use]
-    pub fn act(self) -> NodeId {
+    pub fn act(&self) -> NodeId {
         middle_name_text(&self.mounted)
     }
 }
