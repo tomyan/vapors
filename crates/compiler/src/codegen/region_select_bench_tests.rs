@@ -50,15 +50,15 @@ fn bench_marks(name: &str) -> RegionMarks {
 }
 
 #[test]
-fn an_order_row_marks_its_number_status_and_amount_cells() {
+fn an_order_row_marks_its_number_customer_status_and_amount_cells() {
     // When
     let found = bench_marks("order_row.wisp");
 
-    // Then: the cells holding one span each and the status cell, whose
-    // rounded pill is in the row program's shape; the customer cell's
-    // rounded avatar (a width, its text justified) and the positioned
-    // track are refused
-    assert_eq!(found.counts.marked, 3, "{:?}; {FIX}", found.counts);
+    // Then: the cells holding one span each, the status cell, whose
+    // rounded pill is in the row program's shape, and the customer
+    // cell, whose rounded avatar is a centred text; the positioned
+    // track is refused
+    assert_eq!(found.counts.marked, 4, "{:?}; {FIX}", found.counts);
 }
 
 #[test]

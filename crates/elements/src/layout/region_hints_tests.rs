@@ -66,7 +66,7 @@ fn assert_marks_are_the_runtime_roots(doc: &Document, marks: usize) {
 }
 
 #[test]
-fn an_order_rows_three_marks_are_the_roots_the_runtime_chooses() {
+fn an_order_rows_four_marks_are_the_roots_the_runtime_chooses() {
     // When
     let (doc, _component) = mounted(
         false,
@@ -74,9 +74,9 @@ fn an_order_rows_three_marks_are_the_roots_the_runtime_chooses() {
         |_, _| {},
     );
 
-    // Then: the number, status (a rounded pill) and amount cells; the
-    // customer cell, whose rounded avatar is no pill, keeps its boxes
-    assert_marks_are_the_runtime_roots(&doc.borrow(), 3);
+    // Then: the number, customer (a rounded avatar, a centred text, and
+    // the name), status (a rounded pill) and amount cells
+    assert_marks_are_the_runtime_roots(&doc.borrow(), 4);
 }
 
 #[test]
@@ -131,14 +131,15 @@ fn removed<C>(mount: fn(&Rc<RefCell<Document>>, NodeId) -> C) -> (usize, usize, 
 }
 
 #[test]
-fn an_order_row_lays_out_six_fewer_boxes_with_regions_on() {
+fn an_order_row_lays_out_ten_fewer_boxes_with_regions_on() {
     // When: the number and amount cells each lose a span and its text
-    // run (P1 census: 4 of 18), the status cell its pill and its run
+    // run (P1 census: 4 of 18), the status cell its pill and its run,
+    // the customer cell its avatar, its name and their two runs
     let (off, on, members) =
         removed(|doc, body| RegionOrderRow::mount(doc, body, RegionOrderRowProps::default()));
 
     // Then
-    assert_eq!((off - on, members), (6, 3), "{FIX}");
+    assert_eq!((off - on, members), (10, 5), "{FIX}");
 }
 
 #[test]

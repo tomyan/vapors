@@ -51,23 +51,32 @@ const UNCHANGED: [(usize, Work); 2] = [
         },
     ),
 ];
+// RENAMED repinned with the customer cell a region, 2026-12-28: its
+// avatar (a centred text item), its name and their two texts are members
+// and not main-tree boxes. The changed name is a member's text, so at
+// both sizes:
+// - boxes_built 2 -> 1, boxes_placed 10 -> 8, boxes_painted 3 -> 1,
+//   boxes_laid_out 21 -> 12, layout_calls 51 -> 35;
+// - scene_items_built 1 -> 3, a rise: the one box painted again is the
+//   cell, and a root's part holds its members' items, where the 3
+//   boxes painted before held 1.
 const RENAMED: [(usize, Work); 2] = [
     (
         FEW,
         Work {
             rows_shown: 80,
             elements_restyled: 0,
-            boxes_built: 2,
-            layout_calls: 51,
-            boxes_laid_out: 21,
+            boxes_built: 1,
+            layout_calls: 35,
+            boxes_laid_out: 12,
             children_edited: 0,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 0,
-            boxes_placed: 10,
-            boxes_painted: 3,
+            boxes_placed: 8,
+            boxes_painted: 1,
             boxes_shifted: 0,
-            scene_items_built: 1,
+            scene_items_built: 3,
         },
     ),
     (
@@ -75,17 +84,17 @@ const RENAMED: [(usize, Work); 2] = [
         Work {
             rows_shown: 160,
             elements_restyled: 0,
-            boxes_built: 2,
-            layout_calls: 51,
-            boxes_laid_out: 21,
+            boxes_built: 1,
+            layout_calls: 35,
+            boxes_laid_out: 12,
             children_edited: 0,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 0,
-            boxes_placed: 10,
-            boxes_painted: 3,
+            boxes_placed: 8,
+            boxes_painted: 1,
             boxes_shifted: 0,
-            scene_items_built: 1,
+            scene_items_built: 3,
         },
     ),
 ];
@@ -99,6 +108,11 @@ const RENAMED: [(usize, Work); 2] = [
 // layout/region_member_asks_tests.rs
 // (a_narrowing_that_asks_kept_roots_again_sizes_no_item), 4 a row there
 // too. Every other count is unchanged.
+//
+// Repinned again with the customer cell a region, 2026-12-28, at 80 and
+// 160 orders: layout_calls 2099 -> 1299 and 3939 -> 2339 (10 a row),
+// boxes_laid_out 518 -> 358 and 998 -> 678 (2 a row), boxes_placed
+// 418 -> 338 and 738 -> 578 (1 a row). Every other count is unchanged.
 const NARROWED: [(usize, Work); 2] = [
     (
         FEW,
@@ -106,13 +120,13 @@ const NARROWED: [(usize, Work); 2] = [
             rows_shown: 80,
             elements_restyled: 0,
             boxes_built: 0,
-            layout_calls: 2099,
-            boxes_laid_out: 518,
+            layout_calls: 1299,
+            boxes_laid_out: 358,
             children_edited: 0,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 0,
-            boxes_placed: 418,
+            boxes_placed: 338,
             boxes_painted: 99,
             boxes_shifted: 128,
             scene_items_built: 101,
@@ -124,13 +138,13 @@ const NARROWED: [(usize, Work); 2] = [
             rows_shown: 160,
             elements_restyled: 0,
             boxes_built: 0,
-            layout_calls: 3939,
-            boxes_laid_out: 998,
+            layout_calls: 2339,
+            boxes_laid_out: 678,
             children_edited: 0,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 0,
-            boxes_placed: 738,
+            boxes_placed: 578,
             boxes_painted: 179,
             boxes_shifted: 128,
             scene_items_built: 181,

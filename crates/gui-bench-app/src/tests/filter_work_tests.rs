@@ -98,21 +98,31 @@ const HIDE: [(usize, Work); 2] = [
 //   judged build: -2.05% at 80 orders, -1.75% at 160, -1.06% at 3,000
 //   (docs/perf/microbench.md, "Compact regions"). Follow-up kept there:
 //   a root's answer reused across rows whose items measure the same.
+//
+// Repinned again with the customer cell a region, 2026-12-28. Its avatar
+// (a centred text item), its name and their two texts are 4 members a
+// row. At 80 and 160 orders:
+// - boxes_built 242 -> 162 and 482 -> 322, boxes_placed 251 -> 171 and
+//   491 -> 331 (4 a row put in);
+// - boxes_painted 62 -> 42 (4 a row of the 5 rows painted);
+//   scene_items_built is unchanged at 55;
+// - layout_calls 929 -> 515 and 1768 -> 1015, boxes_laid_out 544 -> 250
+//   and 1015 -> 482: no sum holds these.
 const SHOW: [(usize, Work); 2] = [
     (
         FEW,
         Work {
             rows_shown: 80,
             elements_restyled: 263,
-            boxes_built: 242,
-            layout_calls: 929,
-            boxes_laid_out: 544,
+            boxes_built: 162,
+            layout_calls: 515,
+            boxes_laid_out: 250,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 251,
-            boxes_painted: 62,
+            boxes_placed: 171,
+            boxes_painted: 42,
             boxes_shifted: 0,
             scene_items_built: 55,
         },
@@ -122,15 +132,15 @@ const SHOW: [(usize, Work); 2] = [
         Work {
             rows_shown: 160,
             elements_restyled: 523,
-            boxes_built: 482,
-            layout_calls: 1768,
-            boxes_laid_out: 1015,
+            boxes_built: 322,
+            layout_calls: 1015,
+            boxes_laid_out: 482,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 491,
-            boxes_painted: 62,
+            boxes_placed: 331,
+            boxes_painted: 42,
             boxes_shifted: 0,
             scene_items_built: 55,
         },

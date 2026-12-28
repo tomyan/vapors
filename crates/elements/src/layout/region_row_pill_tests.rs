@@ -165,7 +165,7 @@ fn a_pills_text_and_font_changes_are_answered_by_the_program_as_with_regions_off
 }
 
 /// The scrollable overflow of `node`'s box as laid out.
-fn overflow_of(doc: &Document, node: vapors_dom::NodeId) -> taffy::Rect<f32> {
+pub(super) fn overflow_of(doc: &Document, node: vapors_dom::NodeId) -> taffy::Rect<f32> {
     let placed = &doc.boxes.placed;
     let slot = placed.slots.of(crate::layout::Key::Element(node));
     placed.boxes[slot.expect("a box")]

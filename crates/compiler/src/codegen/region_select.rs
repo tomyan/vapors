@@ -203,6 +203,9 @@ mod tests;
 mod bench_tests;
 
 #[cfg(test)]
+#[path = "region_centred_tests.rs"]
+mod centred_tests;
+#[cfg(test)]
 #[path = "region_pill_tests.rs"]
 mod pill_tests;
 

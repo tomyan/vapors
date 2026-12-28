@@ -120,23 +120,25 @@ fn a_node_free_row_paints_the_scene_its_nodes_paint_at_each_width_and_search_ste
     }
 }
 
-/// An order row's cells in the row program's form: number, status, amount.
+/// An order row's cells in the row program's form: number, customer,
+/// status, amount.
 #[cfg(feature = "e712-diag")]
-const CELLS: usize = 3;
+const CELLS: usize = 4;
 
 #[cfg(feature = "e712-diag")]
 #[test]
 fn a_node_free_rows_cells_in_the_row_programs_form_are_laid_out_by_the_program() {
-    // Given: each order row holds three cells in the program's form,
-    // the number, the status (its pill a program item) and the amount
-    // (a node-built row's region roots there)
+    // Given: each order row holds four cells in the program's form,
+    // the number, the customer (its avatar a centred text item), the
+    // status (its pill a program item) and the amount (a node-built
+    // row's region roots there)
     let node_free = crate::app::mount_node_free(ROWS);
     let _ = Document::e712_program_runs_taken();
 
     // When
     refresh(&node_free);
 
-    // Then: each shown row's three cells laid out by the program, once a
+    // Then: each shown row's four cells laid out by the program, once a
     // layout; the debug build lays every region out a second time, with
     // nothing shared, to check the kept records (`layout_check.rs`)
     let rows = node_free.document.borrow().node_free_roots();
