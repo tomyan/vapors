@@ -105,3 +105,49 @@ fn a_lent_box_takes_the_inputs_the_kept_box_was_asked_with_its_cache() {
     // Then
     assert_eq!(placed.boxes[0].asked.as_slice(), [HIDDEN_ASKED]);
 }
+
+/// One element box, a leaf, standing as a region root when `region`.
+fn leaf(region: bool) -> Vec<LayoutBox> {
+    let mut leaf = LayoutBox::new(
+        Content::Element(NodeId(7)),
+        std::rc::Rc::new(Style::default()),
+    );
+    leaf.region = region;
+    vec![leaf]
+}
+
+#[test]
+fn a_leaf_box_rebuilt_as_a_region_root_is_lent_nothing() {
+    // Given: the last update's box was a leaf with no region, as a
+    // deferred row's own box alone is; this update's box in its slot is
+    // the same leaf standing as a region root, as the row built is when
+    // it is a node-free root
+    let mut kept = KeptBoxes::default();
+    keep_every(&mut kept, Slots::default().place(leaf(false)));
+    let mut placed = kept.place(leaf(true));
+
+    // When
+    let lent = kept.lend(&mut placed, 1.0, &|_| true);
+
+    // Then: the region root is laid out, so its evaluator records it
+    assert_eq!(
+        lent, 0,
+        "a region root takes no answer its box gave as no region"
+    );
+}
+
+#[test]
+fn a_leaf_box_rebuilt_alike_is_lent_its_cache() {
+    // Given: the same leaf in both updates, a region root or not
+    for region in [false, true] {
+        let mut kept = KeptBoxes::default();
+        keep_every(&mut kept, Slots::default().place(leaf(region)));
+        let mut placed = kept.place(leaf(region));
+
+        // When
+        let lent = kept.lend(&mut placed, 1.0, &|_| true);
+
+        // Then
+        assert_eq!(lent, 1, "region {region}: the unchanged box is lent");
+    }
+}

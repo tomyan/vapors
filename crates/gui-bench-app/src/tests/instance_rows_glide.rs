@@ -12,7 +12,7 @@ use crate::headless::{by_class, click, refresh};
 use vapors_elements::Document;
 
 const FIX: &str = "deferred node-free rows built by a scroll after a sort and a filter stand as their regions \
-    (elements layout/region_held.rs, layout/row_defer.rs); reproduce: cargo nextest run -p vapors-gui-bench-app \
+    (elements layout/keep.rs lends no answer across a change of region, layout/region_held.rs); reproduce: cargo nextest run -p vapors-gui-bench-app \
     --features e712-node-free instance_rows_glide";
 
 /// Rows enough that the glide's 800 px ends far above the last.
