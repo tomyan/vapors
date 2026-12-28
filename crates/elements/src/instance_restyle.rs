@@ -69,7 +69,7 @@ impl Document {
             .as_ref()
             .map_or_else(|_| InstanceStyles::default(), Clone::clone);
         let changed = !instance.styles.same_as(&held);
-        instance.styles = held;
+        instance.styles = Rc::new(held);
         self.element_mut(root, "restyle_instance").instance = Some(instance);
         styled.map(|_| changed)
     }

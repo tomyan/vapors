@@ -71,9 +71,7 @@ fn add_children(
 
 /// The template indices of `parent`'s children, in order.
 fn children(instance: &Instance, parent: u16) -> impl Iterator<Item = u16> + '_ {
-    let count = u16::try_from(instance.template.nodes.len()).expect("a template's nodes fit u16");
-    (1..count)
-        .filter(move |&index| instance.template.nodes[usize::from(index)].parent == Some(parent))
+    instance.child_indices(parent)
 }
 
 /// Whether `element`'s one child is a text node, as a fixed-text site's

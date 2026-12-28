@@ -11,9 +11,11 @@ use vapors_dom::NodeId;
 use vapors_text::{FontBundle, TextBounder};
 
 use crate::arena::Arena;
+use crate::dom_keyed::instance::Instance;
 use crate::layout::Collector;
 use crate::node::Kind;
 use crate::style::{Used, UsedMap};
+use vapors_dom::instance::{TemplateElement, TemplateKind};
 
 #[path = "row_bound_edges.rs"]
 mod edges;
@@ -31,6 +33,16 @@ use shape::{Content, Height, Own, Reach, Shape};
 
 /// Why a row has no bound.
 pub(crate) type Refused = &'static str;
+
+/// An element the bound reads: a node of the arena, or a node-free
+/// instance's template element by index, whose box the node-by-node
+/// mount would make a node's (`boxes_instance.rs`).
+#[derive(Clone, Copy)]
+pub(super) enum At<'a> {
+    Node(NodeId),
+    /// The instance, the element's template index, and the element.
+    Member(&'a Instance, u16, &'a TemplateElement),
+}
 
 /// A row's bound, CSS pixels from its border box's top.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -60,7 +72,7 @@ impl<'a> Bounder<'a> {
         if used.layout.display == Display::None {
             return Err("a row with no box");
         }
-        let shape = self.element(row, used, None, true)?;
+        let shape = self.element(At::Node(row), used, None, true)?;
         let Height::Exact(height) = shape.height else {
             return Err("a row whose height is not definite");
         };
@@ -84,12 +96,15 @@ impl<'a> Bounder<'a> {
     /// between `top` and `bottom`).
     fn element(
         &mut self,
-        node: NodeId,
+        at: At<'a>,
         used: &'a Used,
         forced: Option<f32>,
         row: bool,
     ) -> Result<Shape, Refused> {
-        form::in_form(self.arena, node, used, row)?;
+        match at {
+            At::Node(node) => form::in_form(self.arena, node, used, row)?,
+            At::Member(_, _, element) => form::member_in_form(element, used)?,
+        }
         let style = &*used.layout;
         if edges::has_calc(style) {
             return Err("a calc() length");
@@ -102,7 +117,15 @@ impl<'a> Bounder<'a> {
             stacked: own.top,
             most: 0.0,
         };
-        self.children(node, used, &own, &mut content)?;
+        match at {
+            At::Member(instance, index, _) => {
+                self.members(instance, index, used, &own, &mut content)?
+            }
+            At::Node(node) => match self.arena.get(node, "row_bound").node_free_instance() {
+                Some(instance) => self.members(instance, 0, used, &own, &mut content)?,
+                None => self.children(node, used, &own, &mut content)?,
+            },
+        }
         let height = match own.height {
             Some(height) => Height::Exact(height),
             None => Height::AtMost(own.top + own.bottom + content.most),
@@ -120,7 +143,6 @@ impl<'a> Bounder<'a> {
         own: &Own,
         content: &mut Content,
     ) -> Result<(), Refused> {
-        let style = &*used.layout;
         let mut run = Collector::new(used.text, used.visible);
         for child in self.arena.each_child(node) {
             let element = match &self.arena.get(child, "row_bound").kind {
@@ -138,17 +160,79 @@ impl<'a> Bounder<'a> {
                 continue;
             }
             let ended = std::mem::replace(&mut run, Collector::new(used.text, used.visible));
-            if let Some(text) = self.text(ended, used)? {
-                content.add(own, &text);
-            }
-            if child_used.layout.position == Position::Absolute {
-                let reach = self.absolute(child, child_used, style, own)?;
-                content.reach.join(reach);
-            } else {
-                let flow = self.flow(child, child_used, style, own)?;
-                content.add(own, &flow);
+            self.child(ended, At::Node(child), (used, child_used), own, content)?;
+        }
+        self.ended(run, used, own, content)
+    }
+
+    /// Adds the template children of `parent`, a node-free instance's
+    /// root (0) or member, as `children` adds a node's: the members are
+    /// no children in the arena (`instance.rs`).
+    fn members(
+        &mut self,
+        instance: &'a Instance,
+        parent: u16,
+        used: &'a Used,
+        own: &Own,
+        content: &mut Content,
+    ) -> Result<(), Refused> {
+        let mut run = Collector::new(used.text, used.visible);
+        for index in instance.child_indices(parent) {
+            match &instance.template.nodes[usize::from(index)].kind {
+                TemplateKind::Literal(text) => run.push_text(text),
+                TemplateKind::Hole(slot) => run.push_text(instance.record.text(*slot)),
+                TemplateKind::Element(element) => {
+                    if crate::tags::is_scene_anchor(element.key.tag) {
+                        return Err("a scene anchor");
+                    }
+                    let child_used = instance.styles.used(usize::from(index));
+                    let child_used: &'a Used =
+                        child_used.ok_or("a node-free member with no used style")?;
+                    if child_used.layout.display == Display::None {
+                        continue;
+                    }
+                    let ended =
+                        std::mem::replace(&mut run, Collector::new(used.text, used.visible));
+                    let at = At::Member(instance, index, element);
+                    self.child(ended, at, (used, child_used), own, content)?;
+                }
             }
         }
+        self.ended(run, used, own, content)
+    }
+
+    /// Adds the text run `ended` before an element child `at`, and the
+    /// child: its reach past the box when absolute, its flow otherwise.
+    fn child(
+        &mut self,
+        ended: Collector,
+        at: At<'a>,
+        (used, child_used): (&'a Used, &'a Used),
+        own: &Own,
+        content: &mut Content,
+    ) -> Result<(), Refused> {
+        let style = &*used.layout;
+        if let Some(text) = self.text(ended, used)? {
+            content.add(own, &text);
+        }
+        if child_used.layout.position == Position::Absolute {
+            let reach = self.absolute(at, child_used, style, own)?;
+            content.reach.join(reach);
+        } else {
+            let flow = self.flow(at, child_used, style, own)?;
+            content.add(own, &flow);
+        }
+        Ok(())
+    }
+
+    /// Adds the last text run of a box styled `used`.
+    fn ended(
+        &mut self,
+        run: Collector,
+        used: &'a Used,
+        own: &Own,
+        content: &mut Content,
+    ) -> Result<(), Refused> {
         if let Some(text) = self.text(run, used)? {
             content.add(own, &text);
         }

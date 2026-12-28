@@ -9,10 +9,12 @@
 //! `a11y_tree.rs`) and an element with `tabindex` (a press's focus
 //! target, `focus.rs` `focusable`); and the root of an instance whose
 //! members have no node (`instance.rs`), which are not its children in
-//! the arena, so the bound would read it as empty.
+//! the arena: the bound reads its members from its template instead
+//! (`member_in_form`), and refuses a member outside the same form.
 
 use taffy::{AlignItemsKeyword, Display, FlexDirection, FlexWrap, Position, Style};
 use vapors_dom::NodeId;
+use vapors_dom::instance::{Create, TemplateElement};
 
 use super::Refused;
 use super::shape::Align;
@@ -23,9 +25,6 @@ use crate::style::Used;
 pub(super) fn in_form(arena: &Arena, node: NodeId, used: &Used, row: bool) -> Result<(), Refused> {
     let found = arena.get(node, "row_bound");
     let element = found.element().ok_or("a node that is not an element")?;
-    if found.node_free_instance().is_some() {
-        return Err("the root of an instance whose members have no node");
-    }
     if !PLAIN_TAGS.contains(&&*element.tag) {
         return Err("an element that may be replaced or a control");
     }
@@ -36,6 +35,33 @@ pub(super) fn in_form(arena: &Arena, node: NodeId, used: &Used, row: bool) -> Re
         return Err("an element that can take focus");
     }
     style_in_form(used, row)
+}
+
+/// Refuses a node-free instance's template element outside the form,
+/// as `in_form` refuses a node: its tag and its fixed attributes are its
+/// key's (a member's attributes change only by its toggles and bound
+/// styles, which reach the form through its used style). A baseline
+/// text row and a region root below the row are refused: neither is
+/// laid out here as the node-by-node mount lays it out.
+pub(super) fn member_in_form(element: &TemplateElement, used: &Used) -> Result<(), Refused> {
+    if element.create == Create::BaselineRow {
+        return Err("a node-free member that is a baseline text row");
+    }
+    if element.region_root {
+        return Err("a node-free member that is a region root");
+    }
+    let key = element.key;
+    if !PLAIN_TAGS.contains(&key.tag) {
+        return Err("an element that may be replaced or a control");
+    }
+    let named = |name: &str| key.attributes.iter().any(|(at, _)| *at == name);
+    if named("role") {
+        return Err("an element with an accessibility role");
+    }
+    if named("tabindex") {
+        return Err("an element that can take focus");
+    }
+    style_in_form(used, false)
 }
 
 /// Refuses a style outside the form; `row` is the row itself, which may

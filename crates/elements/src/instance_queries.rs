@@ -141,6 +141,12 @@ impl Instance {
         }
     }
 
+    /// The template indices of `parent`'s children, in order.
+    pub(crate) fn child_indices(&self, parent: u16) -> impl Iterator<Item = u16> + '_ {
+        let count = u16::try_from(self.template.nodes.len()).expect("a template's nodes fit u16");
+        (1..count).filter(move |&index| self.template.nodes[usize::from(index)].parent == Some(parent))
+    }
+
     /// The ids of template node `index`'s children, in order.
     pub(crate) fn children_of(&self, root: NodeId, index: usize) -> Vec<NodeId> {
         let parent = Some(u16::try_from(index).expect("a template of fewer than 2^16 nodes"));

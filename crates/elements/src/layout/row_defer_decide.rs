@@ -51,6 +51,9 @@ pub(crate) struct Rows {
     pub(super) left: FxHashSet<NodeId>,
     /// Rows built as their own box alone.
     pub(super) deferred: FxHashMap<NodeId, Deferred>,
+    /// The deferred rows whose records hold a node-free instance, checked
+    /// current at each pass (`stale_instances`).
+    instanced: FxHashSet<NodeId>,
     /// The row each element under a deferred row is under: made when a
     /// reader first asks, dropped when the deferred rows change.
     under: Option<FxHashMap<NodeId, NodeId>>,
@@ -121,17 +124,36 @@ impl Rows {
 
     pub(super) fn take_deferred(&mut self) -> Vec<NodeId> {
         self.under = None;
+        self.instanced.clear();
         self.order.all_stale(&self.lists);
         self.deferred.drain().map(|(row, _)| row).collect()
     }
 
     /// Forgets `row` as deferred; whether it was.
     pub(super) fn built_now(&mut self, row: NodeId) -> bool {
+        self.instanced.remove(&row);
         let was = self.deferred.remove(&row).is_some();
         if was {
             self.under = None;
         }
         was
+    }
+
+    /// The deferred rows whose node-free instances are no longer as their
+    /// records hold them (restyled, made ordinary or freed), each built
+    /// now: no record answers for values its instance no longer has.
+    pub(super) fn stale_instances(&mut self, arena: &Arena) -> Vec<NodeId> {
+        let deferred = &self.deferred;
+        let stale = |row: &&NodeId| {
+            deferred
+                .get(*row)
+                .is_some_and(|row| !row.record.current(arena))
+        };
+        let rows: Vec<NodeId> = self.instanced.iter().filter(stale).copied().collect();
+        for &row in &rows {
+            self.built_now(row);
+        }
+        rows
     }
 
     /// The deferred row `node` is an element under.
@@ -190,14 +212,9 @@ impl Rows {
         if self.blocked || self.stays_built(used, node) {
             return None;
         }
-        let found = arena.get(node, "row_defer");
-        // a node-free instance root, asked like any child: refused
-        // before its list or its bound is read (`row_bound_form.rs`
-        // refuses one under a row)
-        if found.node_free_instance().is_some() {
-            return None;
-        }
-        let parent = found.parent?;
+        // a node-free instance root is bounded and recorded from its
+        // template (`row_bound.rs`, `row_record_members.rs`)
+        let parent = arena.get(node, "row_defer").parent?;
         if !self.listed_now(arena, used, parent) {
             return None;
         }
@@ -207,6 +224,9 @@ impl Rows {
         #[cfg(test)]
         {
             self.decisions += 1;
+        }
+        if row.record.has_instances() {
+            self.instanced.insert(node);
         }
         self.forget_under(&row.record);
         let known = self.left.remove(&node);

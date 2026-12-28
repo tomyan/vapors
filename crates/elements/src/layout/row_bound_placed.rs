@@ -2,12 +2,11 @@
 //! box, an in-flow element, and an absolutely positioned one.
 
 use taffy::{Display, Position, Style};
-use vapors_dom::NodeId;
 
 use super::edges::{border, inset, margins, own_edges};
 use super::form::align_of;
 use super::shape::{Align, Flow, Height, Own, Reach, Shape};
-use super::{Bounder, Refused};
+use super::{At, Bounder, Refused};
 use crate::layout::Collector;
 use crate::style::Used;
 
@@ -45,7 +44,7 @@ impl<'a> Bounder<'a> {
     /// An in-flow child of a box styled `parent`.
     pub(super) fn flow(
         &mut self,
-        child: NodeId,
+        child: At<'a>,
         used: &'a Used,
         parent: &Style,
         own: &Own,
@@ -77,7 +76,7 @@ impl<'a> Bounder<'a> {
     /// must be its containing block and have a definite height.
     pub(super) fn absolute(
         &mut self,
-        child: NodeId,
+        child: At<'a>,
         used: &'a Used,
         parent: &Style,
         own: &Own,

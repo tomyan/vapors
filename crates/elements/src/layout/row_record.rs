@@ -5,7 +5,9 @@
 //! size the page gave the row, and the answer is what building every
 //! box would have given (`row_defer_tests.rs`). Nothing written to the
 //! tree after the update changes it, so a read before the next update
-//! answers as of the last one.
+//! answers as of the last one. A node-free instance, the row or one
+//! under it, is held by its shared values (`row_record_members.rs`),
+//! its members made only when a reader asks.
 
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -20,6 +22,10 @@ use crate::layout::{Content, LayoutBox, Source, lay_out_alone};
 use crate::node::{Element, Kind, Node};
 use crate::slot_list::SlotList;
 use crate::style::{Used, UsedMap};
+
+#[path = "row_record_members.rs"]
+mod members;
+use members::Shared;
 
 /// One node under a row; `parent` is its parent's place in the record,
 /// `None` under the row itself.
@@ -52,6 +58,9 @@ pub(crate) struct Place {
 pub(crate) struct RowRecord {
     row: Rc<Used>,
     entries: Vec<Entry>,
+    /// Each node-free instance, with the entry of its root (`None` for
+    /// the row itself): its members are no entries.
+    instances: Vec<(Option<usize>, Shared)>,
     /// The row's boxes as last laid out, with what they were laid out for.
     places: Option<(LaidFor, Rc<[Place]>)>,
 }
@@ -65,6 +74,10 @@ impl RowRecord {
     /// style: the row is then built.
     pub(crate) fn of(arena: &Arena, used: &UsedMap, row: NodeId) -> Option<Self> {
         let mut entries = Vec::new();
+        let mut instances = Vec::new();
+        if let Some(instance) = arena.get(row, "row_record").node_free_instance() {
+            instances.push((None, Shared::of(row, instance)));
+        }
         let mut stack: Vec<(NodeId, Option<usize>)> = Vec::new();
         push_children(arena, row, None, &mut stack);
         while let Some((node, parent)) = stack.pop() {
@@ -73,6 +86,9 @@ impl RowRecord {
                 Kind::Text(text) => EntryKind::Text(text.as_str().into()),
                 Kind::Element(element) => {
                     let style = Rc::clone(used.get(&node)?);
+                    if let Some(instance) = element.instance.as_deref().filter(|i| i.node_free) {
+                        instances.push((Some(at), Shared::of(node, instance)));
+                    }
                     if style.layout.display != taffy::Display::None {
                         push_children(arena, node, Some(at), &mut stack);
                     }
@@ -85,14 +101,33 @@ impl RowRecord {
         Some(Self {
             row,
             entries,
+            instances,
             places: None,
         })
+    }
+
+    /// Whether it holds a node-free instance.
+    pub(crate) fn has_instances(&self) -> bool {
+        !self.instances.is_empty()
+    }
+
+    /// Whether each node-free instance it holds is still `arena`'s, with
+    /// the values it holds.
+    pub(crate) fn current(&self, arena: &Arena) -> bool {
+        self.instances
+            .iter()
+            .all(|(_, shared)| shared.current(arena))
     }
 
     /// The elements under the row, each with its place among the entries.
     pub(crate) fn elements(&self) -> impl Iterator<Item = NodeId> + '_ {
         let element = |entry: &&Entry| matches!(entry.kind, EntryKind::Element(..));
-        self.entries.iter().filter(element).map(|entry| entry.node)
+        let nodes = self.entries.iter().filter(element).map(|entry| entry.node);
+        nodes.chain(
+            self.instances
+                .iter()
+                .flat_map(|(_, shared)| shared.elements()),
+        )
     }
 
     /// Where the row's boxes are when the row's border box is `size`
@@ -132,6 +167,10 @@ impl RowRecord {
             };
             append(&mut arena, parent, node);
             made.push(node);
+        }
+        for (at, shared) in &self.instances {
+            let parent = at.map_or(root, |at| made[at]);
+            shared.add((&mut arena, &mut used), &mut names, parent, append);
         }
         let images = crate::images::Images::default();
         let source = Source {

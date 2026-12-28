@@ -6,9 +6,11 @@
 
 use taffy::{Display, Overflow, Position};
 use vapors_dom::NodeId;
+use vapors_dom::instance::TemplateKind;
 
 use super::Rows;
 use crate::arena::Arena;
+use crate::dom_keyed::instance::Instance;
 use crate::node::Kind;
 use crate::style::UsedMap;
 
@@ -96,6 +98,10 @@ pub(super) fn only_absolute_children(arena: &Arena, used: &UsedMap, node: NodeId
     let Some((_, Position::Static | Position::Relative)) = placed(node) else {
         return false;
     };
+    // a node-free root's children are its template's (`instance.rs`)
+    if let Some(instance) = arena.get(node, "row_defer").node_free_instance() {
+        return members_absolute(instance);
+    }
     arena
         .each_child(node)
         .all(|child| match &arena.get(child, "row_defer").kind {
@@ -105,6 +111,26 @@ pub(super) fn only_absolute_children(arena: &Arena, used: &UsedMap, node: NodeId
                 Some((Display::None, _) | (_, Position::Absolute))
             ),
         })
+}
+
+/// [`only_absolute_children`] of a node-free instance's root, read from
+/// its template: each text blank, each element absolute or not shown.
+fn members_absolute(instance: &Instance) -> bool {
+    instance.child_indices(0).all(
+        |index| match &instance.template.nodes[usize::from(index)].kind {
+            TemplateKind::Literal(text) => text.trim().is_empty(),
+            TemplateKind::Hole(slot) => instance.record.text(*slot).trim().is_empty(),
+            TemplateKind::Element(_) => {
+                instance
+                    .styles
+                    .used(usize::from(index))
+                    .is_some_and(|used| {
+                        used.layout.display == Display::None
+                            || used.layout.position == Position::Absolute
+                    })
+            }
+        },
+    )
 }
 
 /// `from` and the boxes above it that clip its y, as far as an
