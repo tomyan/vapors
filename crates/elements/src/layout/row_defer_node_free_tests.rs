@@ -22,6 +22,7 @@ const SCOPE: &str = "vapors-elements/tests/row_defer_node_free.wisp";
 const KEYED: &str = ".frow { position: relative; height: 40px; box-sizing: border-box; border-bottom: 1px solid #ccc; } \
     .fname { position: absolute; top: 0; left: 4px; height: 20px; font-size: 12px; } \
     .fcell { position: absolute; top: 25px; left: 150px; width: 10px; height: 10px; background-color: rgb(1 2 3); } \
+    .fpill { height: 8px; border-radius: 4px; font-size: 6px; background-color: rgb(7 8 9); } \
     .freach { position: absolute; top: -35px; left: 150px; width: 10px; height: 10px; background-color: rgb(4 5 6); }";
 // `.alt .fname` gives the height `.fname` has: toggling `alt` on the list
 // restyles each name to the style it had (`change.rs`, E788)
@@ -261,3 +262,5 @@ fn deferred_node_free_rows_built_by_a_scroll_show_what_the_full_build_shows() {
 
 #[path = "row_defer_node_free_change_tests.rs"]
 mod change;
+#[path = "row_defer_node_free_region_tests.rs"]
+mod region;
