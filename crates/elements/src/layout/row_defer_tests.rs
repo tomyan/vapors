@@ -18,6 +18,9 @@ mod a11y;
 mod hover;
 #[path = "row_defer_nested_tests.rs"]
 mod nested;
+#[cfg(feature = "e712-node-free")]
+#[path = "row_defer_node_free_tests.rs"]
+mod node_free;
 #[path = "row_defer_own_clip_tests.rs"]
 mod own_clip;
 #[path = "row_defer_passes_tests.rs"]

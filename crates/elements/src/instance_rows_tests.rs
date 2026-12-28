@@ -1,6 +1,6 @@
 //! Node-free instances in the rows of a long list: the off-screen row
-//! deferral (`layout/row_defer.rs`) bounds a row from its descendants
-//! in the arena, where a node-free instance has none.
+//! deferral (`layout/row_defer.rs`) bounds a node-free instance from its
+//! template, as it bounds a row of nodes from its arena children.
 
 use vapors_dom::{CompiledSheet, Dom, NodeId};
 use vapors_text::FontSystem;
@@ -43,26 +43,26 @@ fn list(node_free: bool, nested: bool) -> Document {
 }
 
 #[test]
-fn a_node_free_row_is_not_deferred_where_the_same_row_of_nodes_is() {
+fn a_node_free_row_is_deferred_where_the_same_row_of_nodes_is() {
     // Given, When
     let free = list(true, false);
     let nodes = list(false, false);
 
-    // Then: the rows of nodes off screen are deferred, and no node-free
-    // row is: nothing bounds its members
+    // Then: the rows off screen defer on both pages, and the node-free
+    // rows stay node-free (bounded from their template)
     assert!(nodes.deferred_rows() > 100, "the control's rows defer");
-    assert_eq!(free.deferred_rows(), 0, "no node-free row is deferred");
+    assert_eq!(free.deferred_rows(), nodes.deferred_rows(), "the same rows defer");
     assert_eq!(free.node_free_roots(), 200, "and each stays node-free");
 }
 
 #[test]
-fn a_row_holding_a_node_free_instance_is_not_deferred() {
+fn a_row_holding_a_node_free_instance_is_deferred_as_the_row_of_nodes_is() {
     // Given, When: plain rows, each with an instance in an absolute box
     let free = list(true, true);
     let nodes = list(false, true);
 
     // Then
     assert!(nodes.deferred_rows() > 100, "the control's rows defer");
-    assert_eq!(free.deferred_rows(), 0, "no row over a node-free root");
+    assert_eq!(free.deferred_rows(), nodes.deferred_rows(), "the same rows defer");
     assert_eq!(free.node_free_roots(), 200, "and each stays node-free");
 }
