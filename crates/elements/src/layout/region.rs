@@ -253,6 +253,9 @@ mod rounded_tests;
 mod rounded_refused_tests;
 
 #[cfg(test)]
+#[path = "region_row_centred_tests.rs"]
+mod row_centred_tests;
+#[cfg(test)]
 #[path = "region_row_pill_tests.rs"]
 mod row_pill_tests;
 

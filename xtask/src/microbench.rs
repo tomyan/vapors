@@ -14,6 +14,8 @@
 mod build;
 #[path = "microbench_cpu.rs"]
 mod cpu;
+#[path = "microbench_diagnostic.rs"]
+mod diagnostic;
 #[path = "microbench_line.rs"]
 mod line;
 #[path = "microbench_rounds.rs"]

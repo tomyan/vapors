@@ -2,8 +2,9 @@
 //! single-line flex row with no padding, border, limits or clip, whose
 //! items neither grow nor carry decoration of their own and are a box of
 //! a definite size holding nothing, an auto-sized block holding one
-//! text, or a pill: a flex item of a definite height, with padding, its
-//! one text centred across it. Lengths are plain pixels; a percentage,
+//! text, a pill (a flex item of a definite height, with padding, its one
+//! text centred across it), or a centred text: a flex item of a definite
+//! size whose one text is centred both ways. Lengths are plain pixels; a percentage,
 //! keyword or calc is outside the form.
 
 use taffy::{
@@ -73,11 +74,22 @@ impl Row {
 }
 
 /// What an item in the form holds: nothing, at a definite size, or one
-/// text (its box's index), alone or in a pill.
+/// text (its box's index), alone, in a pill or centred in a box of a
+/// definite size.
 pub(super) enum ItemForm {
-    Fixed { main: f32, cross: f32 },
+    Fixed {
+        main: f32,
+        cross: f32,
+    },
     Text(usize),
     Pill(Pill),
+    /// A flex item of a definite size, unpadded, whose one text (its
+    /// box index) is centred along and across it.
+    Centred {
+        text: usize,
+        main: f32,
+        cross: f32,
+    },
 }
 
 /// A flex item of a definite height whose one text is centred across
@@ -91,8 +103,8 @@ pub(super) struct Pill {
 }
 
 /// The item in `boxes[at]`, when it is in the form: a box of a definite
-/// size with nothing in it, an auto-sized block holding one text, or a
-/// pill.
+/// size with nothing in it, an auto-sized block holding one text, a pill,
+/// or a centred text.
 pub(super) fn item_form(boxes: &[LayoutBox], at: usize) -> Option<ItemForm> {
     let own = &boxes[at];
     let style = &*own.style;
@@ -103,7 +115,6 @@ pub(super) fn item_form(boxes: &[LayoutBox], at: usize) -> Option<ItemForm> {
         && own.hoisted.is_empty()
         && own.natural.is_none()
         && own.extras.is_none()
-        && !own.fixed_text
         && !own.baseline_row_site
         && style.position == default.position
         && style.inset == default.inset
@@ -120,6 +131,18 @@ pub(super) fn item_form(boxes: &[LayoutBox], at: usize) -> Option<ItemForm> {
     );
     let holds_text = |text: usize| matches!(boxes[text].content, Content::Text(_));
     let unpadded = style.padding == default.padding && style.border == default.border;
+    if let ((Some(main), Some(cross)), &[text]) = (size, own.children.as_slice())
+        && unpadded
+        && holds_text(text)
+        && centres(style)
+    {
+        return Some(ItemForm::Centred { text, main, cross });
+    }
+    // a fixed-text box (`fixed_text.rs`) of a definite size holds one
+    // text: the centred text is the one form it can take
+    if own.fixed_text {
+        return None;
+    }
     match (size, own.children.as_slice()) {
         ((Some(main), Some(cross)), []) if unpadded => Some(ItemForm::Fixed { main, cross }),
         ((None, None), &[text]) if unpadded && style.display == Display::Block => {
@@ -130,6 +153,19 @@ pub(super) fn item_form(boxes: &[LayoutBox], at: usize) -> Option<ItemForm> {
         }
         _ => None,
     }
+}
+
+/// Whether `style` is a single-line flex row that centres its items
+/// along and across it, each alignment with the default overflow safety.
+fn centres(style: &Style) -> bool {
+    let default: Style = Style::DEFAULT;
+    style.display == Display::Flex
+        && style.flex_direction == FlexDirection::Row
+        && style.flex_wrap == FlexWrap::NoWrap
+        && style.align_items.keyword == AlignItemsKeyword::Center
+        && style.align_items.safety == default.align_items.safety
+        && style.justify_content.keyword == AlignContentKeyword::Center
+        && style.justify_content.safety == default.justify_content.safety
 }
 
 /// The pill a flex item styled `style`, `height` high, makes of its one

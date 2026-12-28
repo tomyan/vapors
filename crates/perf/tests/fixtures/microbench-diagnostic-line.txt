@@ -1,0 +1,1 @@
+microbench-diagnostic name=renamed_search orders=3000 runs=3 instructions_median=20 instructions_min=10 instructions_max=30

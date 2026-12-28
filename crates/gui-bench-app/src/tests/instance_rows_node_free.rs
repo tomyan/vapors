@@ -137,29 +137,31 @@ fn a_node_free_row_paints_the_scene_its_nodes_paint_at_each_width_and_search_ste
     }
 }
 
-/// An order row's cells in the row program's form: number, status, amount.
+/// An order row's cells in the row program's form: number, customer,
+/// status, amount.
 #[cfg(feature = "e712-diag")]
-const CELLS: usize = 3;
+const CELLS: usize = 4;
 
 #[cfg(feature = "e712-diag")]
 #[test]
 fn a_node_free_rows_cells_in_the_row_programs_form_are_laid_out_by_the_program() {
-    // Given: each order row holds three cells in the program's form,
-    // the number, the status (its pill a program item) and the amount
-    // (a node-built row's region roots there)
+    // Given: each order row holds four cells in the program's form,
+    // the number, the customer (its avatar a centred text item), the
+    // status (its pill a program item) and the amount (a node-built
+    // row's region roots there)
     let node_free = crate::app::mount_node_free(ROWS);
     let _ = Document::e712_program_runs_taken();
 
     // When
     refresh(&node_free);
 
-    // Then: each shown row's three cells laid out by the program, once.
+    // Then: each shown row's four cells laid out by the program, once.
     // The debug build lays every region out again in each pass, with
     // nothing shared, to check the kept records (`layout_check.rs`),
     // and the first update is two passes (`vapors-elements`
     // `layout/row_defer.rs`): the list's head row is built as its own
     // box alone in the first and in full in the second. Counted for 40
-    // rows in a debug build: 240 runs in the first pass, 120 in the
+    // rows in a debug build: 320 runs in the first pass, 160 in the
     // second. The second pass is a cost of deferring rows where no
     // row is deferred: about 2.5M of the 1,376.4M instructions of a
     // node-free first mount at 3,000 rows under Callgrind (main's is

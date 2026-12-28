@@ -272,6 +272,15 @@ The command:
    Linux perf events) and the wall time around the scenario's update alone
    (`Prepared::act`). A run whose work counts differ from the first run's is
    refused.
+   The renamed scenario finds the row it renames while it prepares, so its
+   update is the write of the name and the layout after it. The search
+   reads every element's class, and its instructions are counted apart on a
+   last line, `microbench-diagnostic name=renamed_search`, which the judge
+   prints for each process and judges nothing by. A tree process that
+   does not print it exactly once is refused (the base may predate it). A
+   line beginning
+   `microbench` that is neither a scenario's nor a diagnostic's, or a
+   diagnostic line of another shape, is refused.
 5. Prints a row per scenario: the median over rounds of each round's
    instruction median for base and tree (nearest rank, so of 4 rounds the
    lower middle one), the change, each side's spread
@@ -658,3 +667,34 @@ Every search step and every scroll of these traces is drawn whole, on
 main and with this change alike (`damage_decline` `FramesMoved`, or
 `OrderWalked` at the list's ends); the name changes are not. The trace
 of which updates were drawn whole is the same on both.
+
+## The renamed scenario's update without its search (2026-12-28)
+
+Until this change the renamed scenario searched for its row inside the
+counted update: `by_class` reads every element's class, which at 3000
+orders was about 19.4M of the act's 19.9M instructions under Callgrind.
+A change that left the update alone moved the judged number by 3.11%
+through that search. Both binaries made the same 4,160,172 compares from
+`Attributes::get`, with the same lengths (98% of them 5 bytes), results
+and contents, at different addresses. glibc's AVX2 `memcmp` takes a longer
+path for lengths 2 to 31 when the two operands' page offsets or-ed
+together are over 0xfe0, and that held for 48,057 of the calls in one
+binary and 2,323,437 in the other.
+
+The scenario now finds its row while it prepares (layer 2, step 4). On
+3000 orders, judged build, medians over 4 rounds:
+
+| renamed | instructions |
+|---|---:|
+| before: search, write and layout | 19,030,566 |
+| after: write and layout | 443,399 |
+| the search, on the diagnostic line | 18,587,321 |
+
+The first judge run of the change compares the two shapes by name, so it
+reports the scenario 97.67% lower; from the next base on both sides hold
+the same shape. The other scenarios moved by at most 0.08%, and the work
+pins did not change.
+
+With a 5,000-turn loop added to the write, the judge reported renamed
+443,405 to 463,361 (+4.50%, ROSE) and failed. The same 19,956
+instructions are 0.10% of the old whole act, under the 0.30% limit.

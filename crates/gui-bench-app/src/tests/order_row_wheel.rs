@@ -1,7 +1,7 @@
 //! A wheel over an order row's cell content scrolls the list,
-//! whether the content is a region member (the number, the status pill)
-//! or an ordinary box (the avatar), and a click there hits inside the
-//! cell.
+//! each cell's content a region member (the number, the avatar, the
+//! name, the status pill, the amount), and a click there hits inside
+//! the cell.
 
 use crate::headless::{by_class, rect, with_rows};
 
@@ -38,6 +38,7 @@ fn a_wheel_over_a_cells_content_scrolls_the_list_and_a_hit_there_is_inside_the_c
         ("c-number", 5.0),
         ("c-status", 15.0),
         ("c-customer", 14.0),
+        ("c-customer", 60.0),
         ("c-amount", 100.0),
     ] {
         // When

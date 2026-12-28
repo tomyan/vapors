@@ -90,7 +90,10 @@ pub(crate) fn template_member(
 /// such a member stands only as a row of the row program's items
 /// (`region_row_form.rs`); in any other form it keeps ordinary boxes, as
 /// every root with a rounded member did before they were admitted
-/// (lead E752).
+/// (lead E752). The form is read from styles alone, so standing in it
+/// does not mean the row program answers the root: an ask outside the
+/// program's, or a centred text measured wider than its box, is
+/// answered by the nested evaluator with the rounded member in it.
 pub(crate) fn rounded(used: &Used) -> bool {
     used.decoration.radii.iter().any(|&radius| radius > 0.0)
 }

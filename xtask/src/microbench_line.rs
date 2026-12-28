@@ -17,6 +17,11 @@ const FIXED: [&str; 8] = [
     "wall_us_p95",
 ];
 
+/// Whether `line` is a diagnostic's (`microbench_diagnostic.rs`).
+fn is_diagnostic(line: &str) -> bool {
+    line.starts_with(super::diagnostic::LEAD)
+}
+
 /// One scenario's line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Line {
@@ -34,15 +39,17 @@ pub struct Line {
     pub work: Vec<(String, u64)>,
 }
 
-/// Every `microbench` line of `output`, in order; other lines (build
-/// notes, warnings) are passed over.
+/// Every `microbench` line of `output`, in order. Diagnostic lines are
+/// left to `microbench_diagnostic.rs`, and lines that do not begin
+/// `microbench` (build notes, warnings) are passed over.
 ///
 /// # Errors
-/// A `microbench` line that does not read as one, naming it and why.
+/// A `microbench` line that does not read as one, or a line that begins
+/// `microbench` and is neither kind, naming it and why.
 pub fn lines(output: &str) -> Result<Vec<Line>, String> {
     output
         .lines()
-        .filter(|line| line.starts_with("microbench "))
+        .filter(|line| line.starts_with("microbench") && !is_diagnostic(line))
         .map(line)
         .collect()
 }
@@ -69,6 +76,12 @@ pub fn as_asked(lines: Vec<Line>, orders: u64, runs: u64) -> Result<Vec<Line>, S
 /// A field missing, out of order, not `key=value`, or with a value that
 /// is not a count (but the scenario's), naming the line.
 pub fn line(text: &str) -> Result<Line, String> {
+    if !text.starts_with("microbench ") {
+        return Err(refusal(
+            text,
+            "begins with neither `microbench ` nor a diagnostic's lead",
+        ));
+    }
     let pairs = pairs(text)?;
     let fixed = fixed(text, &pairs)?;
     let count = |value: &str| count(text, value);

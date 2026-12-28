@@ -75,7 +75,7 @@ const RENAMED: [(usize, Work); 2] = [
             boxes_placed: 7,
             boxes_painted: 1,
             boxes_shifted: 0,
-            scene_items_built: 1,
+            scene_items_built: 3,
         },
     ),
     (
@@ -93,7 +93,7 @@ const RENAMED: [(usize, Work); 2] = [
             boxes_placed: 7,
             boxes_painted: 1,
             boxes_shifted: 0,
-            scene_items_built: 1,
+            scene_items_built: 3,
         },
     ),
 ];

@@ -3,6 +3,11 @@ use super::*;
 /// The line vapors-perf's own test holds its output to.
 const FIXTURE: &str = include_str!("../../crates/perf/tests/fixtures/microbench-line.txt");
 
+/// The diagnostic line `vapors-microbench` prints after its scenarios'
+/// (`crates/perf/src/microbench_search.rs`), which holds no scenario.
+const DIAGNOSTIC: &str =
+    include_str!("../../crates/perf/tests/fixtures/microbench-diagnostic-line.txt");
+
 #[test]
 fn the_fixture_reads_as_its_fields() {
     // Given, When
@@ -83,6 +88,34 @@ fn lines_of_the_orders_and_runs_asked_for_are_kept_and_others_refused() {
         refused.starts_with(
             "a microbench line for hide ran 3000 orders and 3 runs, not the 3000 and 15"
         ),
+        "{refused}"
+    );
+}
+
+#[test]
+fn the_diagnostic_line_is_no_scenarios_line() {
+    // Given
+    let output = format!("{FIXTURE}{DIAGNOSTIC}");
+
+    // When
+    let read = lines(&output).expect("reads");
+
+    // Then
+    assert_eq!(read.len(), 1);
+    assert_eq!(read[0].scenario, "hide");
+}
+
+#[test]
+fn a_line_beginning_microbench_of_neither_kind_is_refused() {
+    // Given
+    let output = format!("{FIXTURE}microbench-other name=x\n");
+
+    // When
+    let refused = lines(&output).expect_err("refused");
+
+    // Then
+    assert!(
+        refused.contains("begins with neither") && refused.contains("microbench-other name=x"),
         "{refused}"
     );
 }

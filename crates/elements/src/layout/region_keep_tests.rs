@@ -69,21 +69,22 @@ fn a_message_card_is_built_once_for_its_size_query_and_final_layout() {
 
 #[test]
 fn order_rows_hold_each_root_until_its_final_layout() {
-    // Given / When: 3 rows, c-number and c-status asked twice, c-amount once
+    // Given / When: 3 rows, c-number, c-customer and c-status asked
+    // twice, c-amount once
     let counts = counted("orders", 3);
 
-    // Then: the first row's three roots are served by the guard's
+    // Then: the first row's four roots are served by the guard's
     // builds; the two rows after repeat them, hold no guard build
     // (`region_repeat.rs`), and are built once each at their first ask
-    assert_eq!(counts.evaluations, 15, "{counts:?}; {FIX}");
+    assert_eq!(counts.evaluations, 21, "{counts:?}; {FIX}");
     assert_eq!(
         (counts.repeats, counts.member_builds),
-        (6, 6),
+        (8, 8),
         "a root's members are built once: {counts:?}; {FIX}"
     );
-    assert_eq!(counts.guard_builds_used, 3, "{FIX}");
+    assert_eq!(counts.guard_builds_used, 4, "{FIX}");
     assert_eq!(
-        counts.held_roots_peak, 3,
+        counts.held_roots_peak, 4,
         "every guard build held at the layout's start; {FIX}"
     );
     assert!(counts.held_bytes_peak > 0, "{FIX}");
