@@ -4,8 +4,9 @@
 //! own slots) takes that element's kept styles, so each distinct input
 //! is styled once; and through every step each row's styles and the
 //! scene are those of the rows mounted node by node.
-use super::instance_rows_node_free::{assert_styles_match, scene_of};
+use super::instance_rows_node_free::{assert_styles_match, refresh_tall, scene_of};
 use crate::app::{Mounted, mount_node_free, mount_with};
+use crate::dashboard::WINDOW;
 use crate::headless::{centre_of, refresh};
 use std::collections::HashSet;
 use vapors_elements::Document;
@@ -142,9 +143,12 @@ fn apply(step: &str, mounted: &Mounted, sort: [f32; 2], row: [f32; 2]) {
 #[test]
 fn shared_template_styles_match_the_rows_mounted_node_by_node_through_each_step() {
     // Given
+    // laid out where every row shows: a row of nodes off screen is
+    // deferred and paints nothing, a node-free row is built
+    // (`refresh_tall`), so the two scenes compare whole
     let (node_free, control) = (mount_node_free(ROWS), mount_with(ROWS, true));
-    refresh(&node_free);
-    refresh(&control);
+    refresh_tall(&node_free, WINDOW.0);
+    refresh_tall(&control, WINDOW.0);
     let (sort, row) = (
         centre_of(&control, "sort", 0),
         centre_of(&control, "order-row", 3),
@@ -164,8 +168,8 @@ fn shared_template_styles_match_the_rows_mounted_node_by_node_through_each_step(
         // When
         apply(step, &node_free, sort, row);
         apply(step, &control, sort, row);
-        refresh(&node_free);
-        refresh(&control);
+        refresh_tall(&node_free, WINDOW.0);
+        refresh_tall(&control, WINDOW.0);
 
         // Then
         assert_styles_match(&node_free, &control, step);

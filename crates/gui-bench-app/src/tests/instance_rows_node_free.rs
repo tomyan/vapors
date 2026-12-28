@@ -99,7 +99,7 @@ const TALL: f32 = 4000.0;
 /// nodes that shows no part has no cell boxes and paints no item
 /// (`vapors-elements` `layout/row_defer.rs`), and a node-free row is
 /// always built, so the two scenes compare where every row shows.
-fn refresh_tall(mounted: &Mounted, width: f32) {
+pub(super) fn refresh_tall(mounted: &Mounted, width: f32) {
     let viewport = vapors_elements::Viewport {
         width,
         height: TALL,
