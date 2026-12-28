@@ -26,6 +26,7 @@ mod headless;
 mod list;
 mod live;
 pub mod microbench;
+mod microbench_rename;
 mod microbench_work;
 mod order_parts;
 include!(concat!(env!("OUT_DIR"), "/wisp.rs"));
