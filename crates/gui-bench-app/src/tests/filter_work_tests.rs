@@ -70,6 +70,23 @@ const HIDE: [(usize, Work); 2] = [
 // regions off, no member is built at an ask (member_builds,
 // boxes_visited), and the asks and items sized (evaluations,
 // row_items_sized) are 3 and 2 a row shown.
+//
+// Repinned again with rounded pills as row items (E752), 2026-12-27.
+// Each row's status cell stands as a row region too: its pill, rounded
+// and in the row program's shape, and the pill's text are its 2 members.
+// Against main 95601c86, at 80 and 160 orders:
+// - boxes_built 282 -> 242 and 562 -> 482, boxes_placed 291 -> 251 and
+//   571 -> 491 (2 a row put in);
+// - boxes_painted 72 -> 62 (2 a row of the 5 rows painted);
+//   scene_items_built is unchanged at 55;
+// - layout_calls 955 -> 929 and 1794 -> 1768, boxes_laid_out 560 -> 544
+//   and 1031 -> 1015: 26 and 16 fewer at both sizes; no sum holds these.
+// With the status cells' hints withdrawn in the same build every count
+// is the earlier pin, so the status cell is the whole of the change. The
+// shown orders are all refunded and their status cells hold one string,
+// so one is built and each other copies its record: the test named above
+// holds each main-tree count plus its member count plus the copied
+// members to the count with regions off, with 5 asks a row built.
 // - layout_calls 1019 -> 955 and 1850 -> 1794, boxes_laid_out 567 -> 560
 //   and 969 -> 1031: no sum holds these. The members are not asked; each
 //   root is asked in their place and its one text item sized once
@@ -87,15 +104,15 @@ const SHOW: [(usize, Work); 2] = [
         Work {
             rows_shown: 80,
             elements_restyled: 263,
-            boxes_built: 282,
-            layout_calls: 955,
-            boxes_laid_out: 560,
+            boxes_built: 242,
+            layout_calls: 929,
+            boxes_laid_out: 544,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 291,
-            boxes_painted: 72,
+            boxes_placed: 251,
+            boxes_painted: 62,
             boxes_shifted: 0,
             scene_items_built: 55,
         },
@@ -105,15 +122,15 @@ const SHOW: [(usize, Work); 2] = [
         Work {
             rows_shown: 160,
             elements_restyled: 523,
-            boxes_built: 562,
-            layout_calls: 1794,
-            boxes_laid_out: 1031,
+            boxes_built: 482,
+            layout_calls: 1768,
+            boxes_laid_out: 1015,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 571,
-            boxes_painted: 72,
+            boxes_placed: 491,
+            boxes_painted: 62,
             boxes_shifted: 0,
             scene_items_built: 55,
         },

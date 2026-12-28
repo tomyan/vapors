@@ -26,14 +26,22 @@ pub(super) const VIEWPORT: Viewport = Viewport {
 /// Rows of two absolute flex cells, as a list row's number and amount
 /// cells are: one sized by its text, one 120 px wide with its text at
 /// the end. `.tight` is narrower than any amount; `.padded` items carry
-/// padding; `.pair` holds two items with a gap.
+/// padding; `.pair` holds two items with a gap. `.pill` is a list row's
+/// status pill: a flex item of a definite height with padding, rounded,
+/// its one text centred across it; the classes after it take it out of
+/// that shape one way each.
 const CSS: &str = "body { margin: 0 } .row { position: relative; height: 52px } \
     .cell { position: absolute; top: 0; height: 51px; display: flex; align-items: center; font-size: 14px } \
     .number { left: 24px } .amount { left: 300px; width: 120px; justify-content: flex-end; font-weight: 600 } \
     .tight { left: 300px; width: 8px } .pair { left: 24px; gap: 12px } .top { align-items: flex-start } \
     .stretch { align-items: stretch } .centre { left: 300px; width: 200px; justify-content: center } \
     .padded { padding: 2px } .dot { width: 6px; height: 6px } .bar { display: flex } \
-    .grow { position: static; flex: 1; justify-content: center }";
+    .grow { position: static; flex: 1; justify-content: center } \
+    .pill { height: 22px; padding: 0 10px; border-radius: 11px; display: flex; align-items: center; \
+        font-size: 12px; background-color: #446 } \
+    .vpad { padding: 3px 10px } .content { box-sizing: content-box } .short { height: 10px } \
+    .starts { align-items: flex-start } .ends { justify-content: flex-end } .bordered { border: 1px solid #000 } \
+    .auto { height: auto } .wraps { flex-wrap: wrap } .big { font-size: 17px } .square { border-radius: 0 } .low { height: 8px }";
 
 /// A hinted cell of class `class` under `row`, holding an item of class
 /// `item` for each of `texts`, and a 6 px `.dot` with no text for each
@@ -96,7 +104,7 @@ pub(super) fn number_and_amount(doc: &mut Document, row: NodeId, at: usize) {
 /// The page with regions off and on, updated at each of `widths`, the
 /// two compared after every update; the counts of the last update with
 /// regions on, and how many records stand.
-fn counts_as_off(
+pub(super) fn counts_as_off(
     rows: usize,
     widths: &[f32],
     cells: impl Fn(&mut Document, NodeId, usize) + Copy,

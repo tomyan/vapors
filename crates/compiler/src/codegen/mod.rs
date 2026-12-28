@@ -37,6 +37,7 @@ mod passes;
 mod prop_suggestion;
 mod props_index;
 mod region_judge;
+mod region_pill;
 mod region_select;
 mod region_unmatched;
 mod render_dynamic;

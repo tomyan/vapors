@@ -8,19 +8,29 @@ use crate::document::Document;
 
 impl Document {
     /// The roots of the regions within `within`, in tree order: each the
-    /// largest subtree a record forms for with at least one member, the
-    /// rest keeping their ordinary boxes (rounded, positioned, clipping
-    /// elements and the like, as the guard refuses).
+    /// largest subtree a record forms for with at least one member and
+    /// whose root's part can hold its members' hits (`root_part`: not a
+    /// rounded root), the rest keeping their ordinary boxes (positioned,
+    /// clipping elements and the like, as the guard refuses).
     pub(crate) fn region_roots(&self, within: NodeId) -> Vec<NodeId> {
         let mut roots = Vec::new();
         let mut stack = vec![within];
         while let Some(node) = stack.pop() {
             match self.region_record(node) {
-                Ok(record) if !record.members.is_empty() => roots.push(node),
+                Ok(record) if !record.members.is_empty() && self.part_holds_members(node) => {
+                    roots.push(node);
+                }
                 _ => stack.extend(self.element_children(node).into_iter().rev()),
             }
         }
         roots
+    }
+
+    /// Whether the part of a root `node` can hold its members' hits, as
+    /// the build guard asks (`region_style.rs` `root_part`).
+    fn part_holds_members(&self, node: NodeId) -> bool {
+        let used = self.kept.as_ref().and_then(|kept| kept.used.get(&node));
+        used.is_some_and(|used| super::guard_style::root_part(node, used).is_ok())
     }
 
     /// `node`'s children that are elements, in order.

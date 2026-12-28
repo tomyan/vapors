@@ -35,6 +35,8 @@ pub(crate) struct Region<'a> {
     pub(crate) root_painted: bool,
     /// The shared lane framing rule (`Document::lane_frames_children`).
     pub(crate) frames_children: &'a dyn Fn(usize, f64) -> bool,
+    /// A member's border radii as its style gives them, CSS px.
+    pub(crate) radii: &'a dyn Fn(NodeId) -> [f32; 4],
 }
 
 /// Whether the region answers a point, and its local hit if so.
@@ -84,6 +86,7 @@ impl KeptHits {
             return RegionAnswer::Ordinary;
         }
         let on_page = |rect: BoxRect| frames.hit(region.frame, rect);
+        let uncut_on_page = |rect: BoxRect| frames.on_page(region.frame, rect);
         let rounded_holds = |at: [f32; 2]| {
             frames.round_holds(region.frame, at)
                 && self.label_rounding_holds((region.label, region.frame), at, (frames, rounding))
@@ -94,6 +97,8 @@ impl KeptHits {
             on_page: &on_page,
             rounded_holds: &rounded_holds,
             frames_children: region.frames_children,
+            radii: region.radii,
+            uncut_on_page: &uncut_on_page,
         };
         match region.record.local_hit(point, &place) {
             Ok(local) => RegionAnswer::Local(local),

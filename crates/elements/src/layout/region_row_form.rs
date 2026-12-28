@@ -1,9 +1,10 @@
 //! The row program's form (`region_row.rs`), read from styles alone: a
 //! single-line flex row with no padding, border, limits or clip, whose
-//! items neither grow nor carry decoration of their own and are either a
-//! box of a definite size holding nothing or an auto-sized block holding
-//! one text. Lengths are plain pixels; a percentage, keyword or calc is
-//! outside the form.
+//! items neither grow nor carry decoration of their own and are a box of
+//! a definite size holding nothing, an auto-sized block holding one
+//! text, or a pill: a flex item of a definite height, with padding, its
+//! one text centred across it. Lengths are plain pixels; a percentage,
+//! keyword or calc is outside the form.
 
 use taffy::{
     AlignContentKeyword, AlignItemsKeyword, Display, FlexDirection, FlexWrap, Size, Style,
@@ -72,21 +73,33 @@ impl Row {
 }
 
 /// What an item in the form holds: nothing, at a definite size, or one
-/// text (its box's index).
+/// text (its box's index), alone or in a pill.
 pub(super) enum ItemForm {
     Fixed { main: f32, cross: f32 },
     Text(usize),
+    Pill(Pill),
+}
+
+/// A flex item of a definite height whose one text is centred across
+/// it, inside padding: its text's box, its padding (left, right, top,
+/// bottom) and its content box's height.
+#[derive(Clone, Copy)]
+pub(super) struct Pill {
+    pub(super) text: usize,
+    pub(super) padding: [f32; 4],
+    pub(super) content: f32,
 }
 
 /// The item in `boxes[at]`, when it is in the form: a box of a definite
-/// size with nothing in it, or an auto-sized block holding one text.
+/// size with nothing in it, an auto-sized block holding one text, or a
+/// pill.
 pub(super) fn item_form(boxes: &[LayoutBox], at: usize) -> Option<ItemForm> {
     let own = &boxes[at];
     let style = &*own.style;
     let default: Style = Style::DEFAULT;
     let plain = matches!(own.content, Content::Element(_))
         && matches!(style.display, Display::Block | Display::Flex)
-        && undecorated(style)
+        && unlimited(style)
         && own.hoisted.is_empty()
         && own.natural.is_none()
         && own.extras.is_none()
@@ -105,13 +118,52 @@ pub(super) fn item_form(boxes: &[LayoutBox], at: usize) -> Option<ItemForm> {
         auto_or_length(style.size.width).ok()?,
         auto_or_length(style.size.height).ok()?,
     );
+    let holds_text = |text: usize| matches!(boxes[text].content, Content::Text(_));
+    let unpadded = style.padding == default.padding && style.border == default.border;
     match (size, own.children.as_slice()) {
-        ((Some(main), Some(cross)), []) => Some(ItemForm::Fixed { main, cross }),
-        ((None, None), &[text]) if style.display == Display::Block => {
-            matches!(boxes[text].content, Content::Text(_)).then_some(ItemForm::Text(text))
+        ((Some(main), Some(cross)), []) if unpadded => Some(ItemForm::Fixed { main, cross }),
+        ((None, None), &[text]) if unpadded && style.display == Display::Block => {
+            holds_text(text).then_some(ItemForm::Text(text))
+        }
+        ((None, Some(height)), &[text]) if holds_text(text) => {
+            pill(style, text, height).map(ItemForm::Pill)
         }
         _ => None,
     }
+}
+
+/// The pill a flex item styled `style`, `height` high, makes of its one
+/// text: a single-line row that starts its text at its main start and
+/// centres it across, with no border and plain padding no taller than
+/// its height.
+fn pill(style: &Style, text: usize, height: f32) -> Option<Pill> {
+    let default: Style = Style::DEFAULT;
+    let centres = style.display == Display::Flex
+        && style.flex_direction == FlexDirection::Row
+        && style.flex_wrap == FlexWrap::NoWrap
+        && style.align_items.keyword == AlignItemsKeyword::Center
+        && style.align_items.safety == default.align_items.safety
+        && style.justify_content == default.justify_content
+        && style.border == default.border;
+    if !centres {
+        return None;
+    }
+    let sides = style.padding;
+    let padding = [
+        length(sides.left.into_raw())?,
+        length(sides.right.into_raw())?,
+        length(sides.top.into_raw())?,
+        length(sides.bottom.into_raw())?,
+    ];
+    let content = match style.box_sizing {
+        taffy::BoxSizing::ContentBox => height,
+        taffy::BoxSizing::BorderBox => height - padding[2] - padding[3],
+    };
+    (content >= 0.0).then_some(Pill {
+        text,
+        padding,
+        content,
+    })
 }
 
 /// Whether a root of `style` may be a row in the form: asked of its used
@@ -123,7 +175,13 @@ pub(crate) fn root_in_form(style: &Style) -> bool {
 /// Whether the root in `boxes[0]`, its members' boxes after it, is a row
 /// in the form, read from styles alone (no text is measured).
 pub(crate) fn in_form(boxes: &[LayoutBox]) -> bool {
-    let root = &boxes[0];
+    in_form_at(boxes, 0)
+}
+
+/// Whether the root in `boxes[root]` is a row in the form, its items
+/// its children wherever they are in `boxes`.
+pub(crate) fn in_form_at(boxes: &[LayoutBox], root: usize) -> bool {
+    let root = &boxes[root];
     Row::of(root).is_some()
         && root
             .children
@@ -135,9 +193,14 @@ pub(crate) fn in_form(boxes: &[LayoutBox]) -> bool {
 /// containment, and sizes itself as the default does.
 fn undecorated(style: &Style) -> bool {
     let default: Style = Style::DEFAULT;
-    style.padding == default.padding
-        && style.border == default.border
-        && style.min_size == default.min_size
+    style.padding == default.padding && style.border == default.border && unlimited(style)
+}
+
+/// Whether `style` has no limits, ratio, clip or containment, and sizes
+/// itself as the default does, whatever its padding and border.
+fn unlimited(style: &Style) -> bool {
+    let default: Style = Style::DEFAULT;
+    style.min_size == default.min_size
         && style.max_size == default.max_size
         && style.aspect_ratio.is_none()
         && style.overflow == default.overflow

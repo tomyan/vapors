@@ -23,8 +23,10 @@ const PINS: Pins = Pins {
 /// vacated plus forgotten equals the count with regions off is held in
 /// vapors-elements, on this row's template and not on this page, by
 /// `layout/region_bench_show_tests.rs`
-/// (`rows_hidden_after_the_show_forget_each_member_once`).
-const BOXES_PER_ORDER: usize = 14;
+/// (`rows_hidden_after_the_show_forget_each_member_once`). 12 with
+/// rounded pills as row items (E752), 2026-12-27: the status cell's pill
+/// and its text are members too, 6 members a row forgotten.
+const BOXES_PER_ORDER: usize = 12;
 
 /// The dashboard of `rows` orders laid out, then `query` typed.
 fn typed(rows: usize, query: &str) -> Mounted {

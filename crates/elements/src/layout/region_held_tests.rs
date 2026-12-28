@@ -154,6 +154,8 @@ fn local_hit_refuses_to_answer_for_a_held_record_moved_to_where_a_lane_frames() 
         on_page: &identity,
         rounded_holds: &always,
         frames_children: &frames_children,
+        radii: &|_| [0.0; 4],
+        uncut_on_page: &identity,
     };
 
     // When

@@ -8,7 +8,7 @@ use vapors_scene::Scene;
 use crate::few::Few;
 use crate::layout::BoxRect;
 use crate::painted::Painted;
-use crate::painting::Painting;
+use crate::painting::{MemberShape, Painting};
 use crate::style::Cursor;
 
 /// What one step put into a paint; its items name ids its paint's
@@ -23,9 +23,10 @@ pub(crate) struct Part {
     /// Every element paints its cursor, `auto` included.
     cursors: Few<(NodeId, Cursor)>,
     visible: Few<NodeId>,
-    /// Its inline elements' rects, range tracks and text origins, and its
-    /// element's own rounded border box's radii, when it has any: three
-    /// empty lists are 72 bytes a slot.
+    /// Its inline elements' rects, range tracks and text origins, its
+    /// element's own rounded border box's radii and its region members'
+    /// rounded border boxes, when it has any: three empty lists are 72
+    /// bytes a slot.
     rare: Option<Box<Rare>>,
 }
 
@@ -37,6 +38,8 @@ struct Rare {
     text_origins: Vec<(NodeId, [f32; 2])>,
     /// Its element's own hit's border-box radii (`Painting::own_radii`).
     own_radii: Option<(NodeId, [f32; 4])>,
+    /// Its region members' rounded border boxes (`Painting::member_shapes`).
+    member_shapes: Vec<MemberShape>,
 }
 
 /// What a part with no rarer entries reads for them.
@@ -45,6 +48,7 @@ static NO_RARE: Rare = Rare {
     ranges: Vec::new(),
     text_origins: Vec::new(),
     own_radii: None,
+    member_shapes: Vec::new(),
 };
 
 impl Rare {
@@ -54,13 +58,15 @@ impl Rare {
         let none = painting.rects.is_empty()
             && painting.ranges.is_empty()
             && painting.text_origins.is_empty()
-            && painting.own_radii.is_none();
+            && painting.own_radii.is_none()
+            && painting.member_shapes.is_empty();
         (!none).then(|| {
             Box::new(Self {
                 rects: painting.rects.drain().collect(),
                 ranges: painting.ranges.drain().collect(),
                 text_origins: painting.text_origins.drain().collect(),
                 own_radii: painting.own_radii.take(),
+                member_shapes: std::mem::take(&mut painting.member_shapes),
             })
         })
     }
@@ -89,6 +95,22 @@ impl Part {
     /// fitted, CSS px.
     pub(crate) fn own_radii(&self) -> Option<(NodeId, [f32; 4])> {
         self.rare().own_radii
+    }
+
+    /// Its region members' rounded border boxes, in paint order.
+    pub(crate) fn member_shapes(&self) -> &[MemberShape] {
+        &self.rare().member_shapes
+    }
+
+    /// Puts each member shape's border box at its rect in `rects`, in
+    /// order: a shifted region part's (`kept_region_shift.rs`).
+    pub(crate) fn set_member_shape_rects(&mut self, rects: &[BoxRect]) {
+        let Some(rare) = self.rare.as_deref_mut() else {
+            return;
+        };
+        for (shape, rect) in rare.member_shapes.iter_mut().zip(rects) {
+            shape.1 = *rect;
+        }
     }
 
     /// Whether its rarer entries are boxed apart.
