@@ -7,6 +7,8 @@
 //! `Document::set_instances(false)` makes every later mount build node
 //! by node, so the two can be compared.
 
+use std::rc::Rc;
+
 use vapors_dom::instance::{Create, Record, Template, TemplateElement, TemplateKind};
 
 use vapors_dom::{Dom, NodeId};
