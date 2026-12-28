@@ -56,7 +56,7 @@ impl<'a> Skips<'a> {
 
     /// Whether box `slot`, to be painted from `from`, is left unpainted;
     /// it is noted when it is.
-    pub(crate) fn skip(&mut self, slot: usize, from: &BoxFrom, painted: &mut Painted) -> bool {
+    pub(crate) fn skip(&mut self, slot: usize, from: &BoxFrom, painted: &Painted) -> bool {
         let lane = match &self.input.skip {
             Some(exactly) => exactly.get(&slot).copied(),
             // a box painted before is painted again, or its old part
@@ -71,7 +71,6 @@ impl<'a> Skips<'a> {
             slot,
             text: matches!(self.boxes[slot].content, Content::Text(_)),
         });
-        self.note_visible(slot, painted);
         true
     }
 
@@ -89,31 +88,30 @@ impl<'a> Skips<'a> {
         hidden.then_some(lane)
     }
 
-    /// Puts an element left unpainted among the visible ones or takes it
-    /// out, as painting it would.
-    fn note_visible(&self, slot: usize, painted: &mut Painted) {
-        if let Content::Element(node) = self.boxes[slot].content {
-            if self.input.used[&node].visible {
-                painted.visible.insert(node);
-            } else {
-                painted.visible.remove(&node);
-            }
-        }
+    /// The slots of the boxes this paint leaves unpainted.
+    pub(crate) fn left(&self) -> Vec<usize> {
+        self.found.iter().map(|left| left.slot).collect()
     }
 
     /// The boxes an earlier paint left unpainted whose row is near now,
     /// each with what it is painted from, but those in `again`. This
-    /// paint's are listed with the ones still unpainted.
+    /// paint's are listed with the ones still unpainted. The elements of
+    /// the boxes painted now that an earlier paint left are taken out of
+    /// the visible ones, for their parts to enter again (`unnoted`).
     pub(crate) fn revealed(
         mut self,
         again: &[(usize, BoxFrom)],
         painted: &mut Painted,
     ) -> Vec<(usize, BoxFrom)> {
         let asked = again.iter().map(|&(slot, _)| slot);
-        for slot in asked.chain(self.found.iter().map(|left| left.slot)) {
+        let held = |slot: &usize| painted.unpainted.holds(*slot);
+        let painted_now: Vec<usize> = asked.filter(held).collect();
+        let found = self.found.iter().map(|left| left.slot);
+        for slot in found.chain(painted_now.iter().copied()) {
             painted.unpainted.clear(slot);
         }
         let mut slots = self.taken_near(painted);
+        self.unnoted(painted_now.iter().chain(&slots), painted);
         painted.unpainted.list(&self.found, self.boxes.len());
         slots.sort_unstable();
         let clips = &self.order.clips;
@@ -122,6 +120,19 @@ impl<'a> Skips<'a> {
             (slot, BoxFrom::of((self.boxes, self.rects), clip, slot))
         };
         slots.into_iter().map(from).collect()
+    }
+
+    /// Takes the elements of the boxes at `slots`, which an earlier paint
+    /// left unpainted and this one paints, out of the visible ones: an
+    /// unpainted box has no part whose leaving would take them out, and
+    /// the part painting them makes enters them again if they are still
+    /// visible (`paint_own.rs`).
+    fn unnoted<'s>(&self, slots: impl Iterator<Item = &'s usize>, painted: &mut Painted) {
+        for &slot in slots {
+            if let Content::Element(node) = self.boxes[slot].content {
+                painted.visible.remove(&node);
+            }
+        }
     }
 
     /// The boxes of the rows near now, taken off `painted`'s list. Only
@@ -142,6 +153,29 @@ fn is_painted(painted: &Painted, slot: usize) -> bool {
     painted.kept_boxes.get(slot).is_some_and(Option::is_some)
 }
 
+/// Puts each element of the boxes at `left`, which this paint leaves
+/// unpainted, among the visible ones or takes it out, as painting it
+/// would. It runs after the dropped parts leave (`paint_partial.rs`): a
+/// dropped part may list the same element, as a node-free row's part
+/// lists its members, which are elements of their own once the row is
+/// made ordinary, and its leaving takes them out by id.
+pub(crate) fn note_left(
+    left: &[usize],
+    boxes: &[LayoutBox],
+    input: &PaintInput<'_>,
+    painted: &mut Painted,
+) {
+    for &slot in left {
+        if let Content::Element(node) = boxes[slot].content {
+            if input.used[&node].visible {
+                painted.visible.insert(node);
+            } else {
+                painted.visible.remove(&node);
+            }
+        }
+    }
+}
+
 /// Forgets the unpainted boxes whose slots are `freed`: they have no part
 /// whose drop would take their entries out.
 pub(crate) fn freed(painted: &mut Painted, freed: &[(usize, Key)]) {
@@ -156,6 +190,9 @@ pub(crate) fn freed(painted: &mut Painted, freed: &[(usize, Key)]) {
     }
 }
 
+#[cfg(test)]
+#[path = "paint_skip_hide_near_tests.rs"]
+mod hide_near;
 #[cfg(test)]
 #[path = "paint_skip_tests.rs"]
 mod tests;
