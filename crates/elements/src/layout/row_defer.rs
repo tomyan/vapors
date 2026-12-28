@@ -176,6 +176,12 @@ impl Document {
         self.row_defer.rows.borrow().deferred()
     }
 
+    /// Whether `row` is built as its own box alone after the last update.
+    #[cfg(test)]
+    pub(crate) fn is_deferred(&self, row: NodeId) -> bool {
+        self.row_defer.rows.borrow().is_deferred(row)
+    }
+
     /// How many updates took more than one pass.
     #[cfg(test)]
     pub(crate) fn updates_repeated(&self) -> usize {

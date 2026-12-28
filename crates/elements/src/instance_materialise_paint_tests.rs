@@ -103,10 +103,12 @@ fn div(doc: &mut Document, parent: NodeId, class: &str) -> NodeId {
     node
 }
 
-/// The node-free list, updated once.
-fn page() -> (Document, Vec<NodeId>) {
+/// The node-free list, updated once, its rows off screen deferred when
+/// `defer` (`layout/row_defer.rs`).
+fn page(defer: bool) -> (Document, Vec<NodeId>) {
     let mut doc = Document::new(FontSystem::bundle_only());
     doc.set_node_free_proof(true);
+    doc.defer_rows(defer);
     doc.add_style(CompiledSheet::for_tests(SCOPE, KEYED));
     let body = doc.body();
     let scroller = div(&mut doc, body, "scroller");
@@ -127,7 +129,7 @@ fn page() -> (Document, Vec<NodeId>) {
 #[test]
 fn an_accessibility_consumer_attached_after_a_paint_keeps_the_paint_a_new_one_makes() {
     // Given
-    let (mut doc, rows) = page();
+    let (mut doc, rows) = page(true);
 
     // When: attaching makes every instance ordinary
     let _ = doc.ax_mirror_attach("materialise-paint").expect("attaches");
@@ -152,9 +154,9 @@ fn an_accessibility_consumer_attached_after_a_paint_keeps_the_paint_a_new_one_ma
 /// Writes an attribute to row `row`'s name, which makes that row's
 /// instance ordinary, and updates: the update's kept-paint check holds.
 /// Returns whether the row's new boxes were left unpainted.
-fn write_member_of(row: usize) -> bool {
+fn write_member_of(row: usize, defer: bool) -> bool {
     // Given
-    let (mut doc, rows) = page();
+    let (mut doc, rows) = page(defer);
 
     // When
     let name = doc.children(rows[row])[0];
@@ -203,7 +205,10 @@ fn left_unpainted(doc: &Document, row: NodeId) -> bool {
 
 #[test]
 fn a_member_of_a_far_row_written_after_a_paint_keeps_the_paint_a_new_one_makes() {
-    let left = write_member_of(ROWS - 1);
+    // rows not deferred: with deferral the far row, once ordinary, is
+    // built as its own box alone and has no new boxes to leave
+    // unpainted (`defer_tests.rs` holds that case)
+    let left = write_member_of(ROWS - 1, false);
     assert!(
         left,
         "the last row lies far below the view: its new boxes are left unpainted; {FIX}"
@@ -212,9 +217,12 @@ fn a_member_of_a_far_row_written_after_a_paint_keeps_the_paint_a_new_one_makes()
 
 #[test]
 fn a_member_of_a_row_in_view_written_after_a_paint_keeps_the_paint_a_new_one_makes() {
-    let left = write_member_of(0);
+    let left = write_member_of(0, true);
     assert!(
         !left,
         "the first row is in view: its new boxes are painted; {FIX}"
     );
 }
+
+#[path = "instance_materialise_paint_defer_tests.rs"]
+mod defer;
