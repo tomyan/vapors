@@ -11,9 +11,9 @@ use vapors_elements::Document;
 
 const FIX: &str = "see crates/elements/src/restyle_children.rs; reproduce: cargo nextest run -p vapors-gui-bench-app --features e712-diag removed_runs";
 
-const ROWS: usize = 40;
+pub(super) const ROWS: usize = 40;
 
-fn mounted() -> Mounted {
+pub(super) fn mounted() -> Mounted {
     let mounted = mount_node_free(ROWS);
     refresh(&mounted);
     mounted
@@ -68,8 +68,8 @@ fn typing_n_starts_at_most_two_sibling_walks_per_removed_run() {
         "the fixture removes disjoint runs: {runs}\n{FIX}"
     );
     assert!(
-        walks <= 2 * runs,
-        "{walks} sibling walks ({marked} marks) for {runs} runs\n{FIX}"
+        (1..=2 * runs).contains(&walks),
+        "{walks} sibling walks ({marked} marks) for {runs} runs: none means the removals marked nothing over node-free rows\n{FIX}"
     );
 }
 
