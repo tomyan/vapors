@@ -486,3 +486,34 @@ Two differences are costs:
   dimensions; `region_transfer_tests.rs`
   `rows_whose_numbers_measure_the_same_each_paint_their_own_string`
   holds that each row paints its own string).
+
+## The renamed scenario's update without its search (2026-12-28)
+
+Until this change the renamed scenario searched for its row inside the
+counted update: `by_class` reads every element's class, which at 3000
+orders was about 19.4M of the act's 19.9M instructions under Callgrind.
+A change that left the update alone moved the judged number by 3.11%
+through that search. Both binaries made the same 4,160,172 compares from
+`Attributes::get`, with the same lengths (98% of them 5 bytes), results
+and contents, at different addresses. glibc's AVX2 `memcmp` takes a longer
+path for lengths 2 to 31 when the two operands' page offsets or-ed
+together are over 0xfe0, and that held for 48,057 of the calls in one
+binary and 2,323,437 in the other.
+
+The scenario now finds its row while it prepares (layer 2, step 4). On
+3000 orders, judged build, medians over 4 rounds:
+
+| renamed | instructions |
+|---|---:|
+| before: search, write and layout | 19,030,566 |
+| after: write and layout | 443,399 |
+| the search, on the diagnostic line | 18,587,321 |
+
+The first judge run of the change compares the two shapes by name, so it
+reports the scenario 97.67% lower; from the next base on both sides hold
+the same shape. The other scenarios moved by at most 0.08%, and the work
+pins did not change.
+
+With a 5,000-turn loop added to the write, the judge reported renamed
+443,405 to 463,361 (+4.50%, ROSE) and failed. The same 19,956
+instructions are 0.10% of the old whole act, under the 0.30% limit.
