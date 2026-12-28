@@ -36,6 +36,8 @@ mod instance_rows_queries;
 #[cfg(feature = "e712-node-free")]
 mod instance_rows_refusals;
 #[cfg(feature = "e712-diag")]
+mod instance_rows_removed_reuse;
+#[cfg(feature = "e712-diag")]
 mod instance_rows_removed_runs;
 #[cfg(feature = "e712-node-free")]
 mod instance_rows_reserved;
