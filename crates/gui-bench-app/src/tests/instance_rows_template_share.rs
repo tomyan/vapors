@@ -173,6 +173,10 @@ fn shared_template_styles_match_the_rows_mounted_node_by_node_through_each_step(
 
         // Then
         assert_styles_match(&node_free, &control, step);
-        assert_eq!(scene_of(&node_free), scene_of(&control), "{step}\n{FIX}");
+        let scene = scene_of(&node_free);
+        let texts = scene.matches("Text(").count();
+        eprintln!("{step}: {texts} texts compared");
+        assert!(texts > 0, "{step}: the compared scene draws text\n{FIX}");
+        assert_eq!(scene, scene_of(&control), "{step}\n{FIX}");
     }
 }
