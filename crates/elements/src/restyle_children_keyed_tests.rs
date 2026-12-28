@@ -81,7 +81,7 @@ pub(super) fn styles(doc: &Document) -> Vec<String> {
 }
 
 /// The narrowed update's styles against a full restyle of the same tree.
-fn assert_fresh(doc: &mut Document, case: &str) {
+pub(super) fn assert_fresh(doc: &mut Document, case: &str) {
     doc.update(viewport()).expect("updates");
     let narrowed = styles(doc);
     doc.forget_kept();
@@ -115,6 +115,8 @@ fn each_case(css: &str, then: impl Fn(&mut Document, &str, usize)) {
                 .flat_map(|&row| [row, doc.children(row)[0]])
                 .collect();
             change(&mut doc, (list, &rows), kind, at);
+            // a removal's marks are made with its run's (`restyle_removed_runs.rs`)
+            doc.mark_removed_runs();
             let marks = doc.dirty.elements.iter().chain(&doc.dirty.roots);
             let marked = marks.filter(|node| retained.contains(node)).count();
             then(&mut doc, &format!("{css} {kind:?} at {at}"), marked);
@@ -189,6 +191,7 @@ fn a_reaching_compound_with_no_key_marks_the_siblings_as_before() {
 
         // When
         change(&mut doc, (list, &rows), Change::Remove, 0);
+        doc.mark_removed_runs();
 
         // Then: the row after the removed one is marked
         let marked = doc.dirty.elements.len() + doc.dirty.roots.len();
