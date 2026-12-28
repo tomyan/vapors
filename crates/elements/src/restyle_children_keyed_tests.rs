@@ -81,7 +81,7 @@ pub(super) fn styles(doc: &Document) -> Vec<String> {
 }
 
 /// The narrowed update's styles against a full restyle of the same tree.
-fn assert_fresh(doc: &mut Document, case: &str) {
+pub(super) fn assert_fresh(doc: &mut Document, case: &str) {
     doc.update(viewport()).expect("updates");
     let narrowed = styles(doc);
     doc.forget_kept();

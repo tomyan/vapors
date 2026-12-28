@@ -34,7 +34,10 @@ impl Document {
         // a text node moves no element among its siblings
         if self.arena.get(child, "restyle").element().is_some() {
             self.dirty.narrowed = true;
-            self.mark_siblings(child, features.siblings);
+            let marked = self.mark_siblings(child, features.siblings);
+            if !added {
+                crate::restyle_removed_count::walked(marked);
+            }
         }
     }
 
@@ -78,20 +81,24 @@ impl Document {
     /// Marks the siblings of `child` that `deps` reaches and the sheets'
     /// `SiblingKeys` can restyle: each alone, or with its subtree when a
     /// use is in a group before the subject's.
-    fn mark_siblings(&mut self, child: NodeId, deps: SiblingDeps) {
+    /// How many it marked.
+    fn mark_siblings(&mut self, child: NodeId, deps: SiblingDeps) -> usize {
         let element = ElementRef::new(&self.arena, child);
         let keys = std::rc::Rc::clone(&self.sheets.sibling_keys);
+        let mut marked = 0;
         for node in reached(element, deps, &mut self.dirty.walked) {
             // a sibling no reaching compound can match keeps its style
             if !keys.may_restyle(&ElementRef::new(&self.arena, node)) {
                 continue;
             }
+            marked += 1;
             if deps.descendants {
                 self.dirty.subtree(node);
             } else {
                 self.dirty.element(node);
             }
         }
+        marked
     }
 }
 
@@ -190,3 +197,11 @@ mod keyed_tests;
 #[cfg(test)]
 #[path = "restyle_moved_tests.rs"]
 mod moved_tests;
+
+#[cfg(test)]
+#[path = "restyle_removed_runs_tests.rs"]
+mod removed_runs_tests;
+
+#[cfg(test)]
+#[path = "restyle_removed_cleanup_tests.rs"]
+mod removed_cleanup_tests;
