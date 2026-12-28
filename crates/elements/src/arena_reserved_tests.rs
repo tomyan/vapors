@@ -152,6 +152,36 @@ fn a_removed_roots_slots_are_reused_last_reserved_first_and_the_root_last() {
 }
 
 #[test]
+#[should_panic(expected = "tag: node NodeId(")]
+fn a_read_of_a_freed_reserved_id_while_another_instance_holds_ids_panics_naming_the_read() {
+    // Given: ids still reserved, so the read looks its id up as reserved
+    let (mut doc, instances) = page(2);
+    doc.remove(instances[0][0]);
+
+    // When
+    let _ = doc.tag(instances[0][2]);
+}
+
+#[test]
+fn a_refusal_partway_leaves_the_ids_before_it_freed_and_counted() {
+    // Given: a root whose second listed id's slot was given a node
+    let (mut doc, instances) = page(1);
+    let ids = &instances[0];
+    doc.arena
+        .fill(ids[2], Node::new(Kind::Element(Element::new("div"))));
+    let reserved = doc.reserved_slots();
+
+    // When
+    let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| doc.remove(ids[0])));
+
+    // Then: the first id freed and counted, the third still reserved
+    assert!(refused.is_err(), "the release took a node's slot\n{FIX}");
+    assert!(!doc.arena.contains(ids[1]), "{FIX}");
+    assert!(doc.arena.contains(ids[3]), "{FIX}");
+    assert_eq!(doc.reserved_slots(), reserved - 1, "{FIX}");
+}
+
+#[test]
 #[should_panic(expected = "but its slot holds a node")]
 fn a_reserved_id_whose_slot_holds_a_node_is_refused_when_its_root_is_freed() {
     // Given: a root still listing an id whose slot was given a node
