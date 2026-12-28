@@ -5,9 +5,10 @@
 //! when a reader asks (`RowRecord::laid_out`, `RowRecord::elements`).
 //! Each pass checks that the values are still the instance's, by its
 //! root's id (generation included) and by pointer
-//! (`Rows::stale_instances`): a restyle replaces the styles whole, a
-//! materialisation ends the node-free state, and a removal frees the
-//! root, so a record of any of them is no longer current.
+//! (`Rows::check_instances`, which refuses an unmarked mismatch): a
+//! restyle replaces the styles whole, a materialisation ends the
+//! node-free state, and a removal frees the root, so a record of any of
+//! them is no longer current.
 
 use std::rc::Rc;
 
@@ -97,7 +98,7 @@ impl Shared {
                 let style = self.styles.used(index).unwrap_or_else(|| {
                     panic!(
                         "a deferred row's node-free member {index} of {} has no used style: a record is current \
-                         only while its instance's styles are the ones it holds (Rows::stale_instances)",
+                         only while its instance's styles are the ones it holds (Rows::check_instances)",
                         self.template.site
                     )
                 });

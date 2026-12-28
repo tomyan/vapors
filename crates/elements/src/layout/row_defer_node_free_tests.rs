@@ -22,10 +22,12 @@ const SCOPE: &str = "vapors-elements/tests/row_defer_node_free.wisp";
 const KEYED: &str = ".frow { position: relative; height: 40px; box-sizing: border-box; border-bottom: 1px solid #ccc; } \
     .fname { position: absolute; top: 0; left: 4px; height: 20px; font-size: 12px; } \
     .fcell { position: absolute; top: 25px; left: 150px; width: 10px; height: 10px; background-color: rgb(1 2 3); } \
-    .fpill { height: 8px; border-radius: 4px; font-size: 6px; background-color: rgb(7 8 9); } \
+    .fregion { position: absolute; top: 4px; left: 150px; width: 120px; height: 16px; } \
+    .fregionlow { position: absolute; top: 22px; left: 150px; width: 120px; height: 16px; } \
+    .fpill { height: 14px; border-radius: 7px; font-size: 8px; background-color: rgb(7 8 9); } \
     .freach { position: absolute; top: -35px; left: 150px; width: 10px; height: 10px; background-color: rgb(4 5 6); }";
 // `.alt .fname` gives the height `.fname` has: toggling `alt` on the list
-// restyles each name to the style it had (`change.rs`, E788)
+// restyles each name to the style it had (`change.rs`)
 const PAGE: &str = ".scroller { height: 220px; overflow-y: auto; } .list { overflow: hidden; } \
     .alt .fname { height: 20px; } .hot .fname { color: rgb(200 0 0); }";
 const ROWS: usize = 60;
@@ -178,89 +180,13 @@ const FIX: &str = "a node-free row is deferred as its row of nodes is, and a rea
     shows (row_defer_decide.rs, row_bound.rs, row_record.rs); reproduce: cargo nextest run -p vapors-elements \
     --features e712-node-free row_defer::tests::node_free";
 
-#[test]
-fn a_node_free_row_is_deferred_where_the_same_row_of_nodes_is() {
-    // Given, When
-    let (free, nodes) = (page(true, true), page(false, true));
-
-    // Then
-    assert!(
-        deferred(&nodes) > ROWS / 2,
-        "the control's rows defer\n{FIX}"
-    );
-    assert_eq!(
-        deferred(&free),
-        deferred(&nodes),
-        "the same rows defer\n{FIX}"
-    );
-    assert_eq!(
-        free.doc.borrow().node_free_roots(),
-        ROWS,
-        "and each stays node-free\n{FIX}"
-    );
-}
-
-#[test]
-fn a_deferring_node_free_page_shows_what_the_full_build_shows() {
-    // Given, When
-    let (full, skip) = pages();
-
-    // Then: boxes, padding corners and visibility of every member,
-    // the hits on a grid, the hover and the focus
-    assert!(deferred(&skip) > ROWS / 2, "rows are deferred\n{FIX}");
-    assert_same(VIEWPORT, &full, &skip, "the first update");
-}
-
-#[test]
-fn a_node_free_row_whose_member_leaves_it_is_built_as_its_row_of_nodes_is() {
-    // Given, When: each row's cell 35px above it, so the first row below
-    // the window (rows 40px, the scroller 220px) shows its cell
-    let full = page_of(&REACHING, true, false);
-    let (skip, nodes) = (
-        page_of(&REACHING, true, true),
-        page_of(&REACHING, false, true),
-    );
-    let scene = |page: &Page| {
-        format!(
-            "{:?}",
-            page.doc
-                .borrow()
-                .painted()
-                .expect("updated")
-                .scene()
-                .to_scene()
-        )
-    };
-
-    // Then: no row is deferred, as no row of nodes is, and the cells show
-    assert_eq!(
-        deferred(&nodes),
-        0,
-        "the bound refuses a member outside its row\n{FIX}"
-    );
-    assert_eq!(
-        deferred(&skip),
-        0,
-        "and the node-free row's member is read\n{FIX}"
-    );
-    assert_eq!(scene(&full), scene(&skip), "the scenes\n{FIX}");
-    assert_same(VIEWPORT, &full, &skip, "the first update");
-}
-
-#[test]
-fn deferred_node_free_rows_built_by_a_scroll_show_what_the_full_build_shows() {
-    // Given
-    let (mut full, mut skip) = pages();
-
-    // When, Then
-    for y in [100.0, 1000.0, 0.0] {
-        both(&mut full, &mut skip, &format!("a scroll to {y}"), |page| {
-            scroll(page, y)
-        });
-    }
-}
-
 #[path = "row_defer_node_free_change_tests.rs"]
 mod change;
+#[path = "row_defer_node_free_deferral_tests.rs"]
+mod deferral;
+#[path = "row_defer_node_free_input_tests.rs"]
+mod input;
 #[path = "row_defer_node_free_region_tests.rs"]
 mod region;
+#[path = "row_defer_node_free_screen.rs"]
+mod screen;

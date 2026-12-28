@@ -52,7 +52,7 @@ pub(crate) struct Rows {
     /// Rows built as their own box alone.
     pub(super) deferred: FxHashMap<NodeId, Deferred>,
     /// The deferred rows whose records hold a node-free instance, checked
-    /// current at each pass (`stale_instances`).
+    /// current at each pass (`check_instances`).
     instanced: FxHashSet<NodeId>,
     /// The row each element under a deferred row is under: made when a
     /// reader first asks, dropped when the deferred rows change.

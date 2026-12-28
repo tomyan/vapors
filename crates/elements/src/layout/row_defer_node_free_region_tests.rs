@@ -1,6 +1,6 @@
 //! Node-free rows whose cells the compiler marks region roots, as the
-//! order rows' avatar, pill and bar cells are (E786: every order row
-//! was refused for them). A node-free root stands as one region and
+//! order rows' avatar, pill and bar cells are, for which every order row
+//! was refused before such members were bounded. A node-free root stands as one region and
 //! builds its members as the template's boxes, each member's mark
 //! unused (`instance.rs` `mount_instance`, `boxes_instance.rs`); the
 //! deferring page is held to the full build in what it draws, where the
@@ -11,8 +11,18 @@ use vapors_dom::instance::{Create, Template, TemplateElement, TemplateKind, Temp
 use vapors_dom::{StyleKey, Winners};
 
 use super::super::{Page, VIEWPORT, assert_same, both, deferred, scroll};
-use super::{CELL, FIX, NAME, ROW, ROWS, SCOPE, element, page_of};
+use super::screen::on_screen;
+use super::{FIX, NAME, ROW, ROWS, SCOPE, element, page_of};
 use crate::document::Document;
+
+/// The cell holding the pill: wide enough that the pill's text is one
+/// line, and high enough in the row that the line it bounds ends
+/// inside it (at top 22px the bound reached 42px of a 40px row).
+static REGION_CELL: StyleKey = StyleKey {
+    site: "crates/elements/tests/row_defer_node_free.wisp:6",
+    classes: &["fregion"],
+    ..PILL
+};
 
 static PILL: StyleKey = StyleKey {
     site: "crates/elements/tests/row_defer_node_free.wisp:5",
@@ -27,10 +37,18 @@ static PILL: StyleKey = StyleKey {
 };
 
 /// `<div class="frow"><div class="fname">{name}</div>
-/// <div class="fcell"(region root)><div class="fpill">{name}</div></div></div>`
+/// <div class="fregion"(region root)><div class="fpill">{name}</div></div></div>`
 static REGIONED: Template = Template {
     site: "crates/elements/tests/row_defer_node_free.wisp",
-    nodes: &[
+    nodes: &REGIONED_NODES,
+};
+
+static REGIONED_NODES: [TemplateNode; 6] = regioned_nodes(&REGION_CELL);
+
+/// A row of a name and a cell marked a region root holding a pill,
+/// the cell keyed by `cell`.
+const fn regioned_nodes(cell: &'static StyleKey) -> [TemplateNode; 6] {
+    [
         TemplateNode {
             parent: None,
             kind: element(&ROW),
@@ -46,7 +64,7 @@ static REGIONED: Template = Template {
         TemplateNode {
             parent: Some(0),
             kind: TemplateKind::Element(TemplateElement {
-                key: &CELL,
+                key: cell,
                 create: Create::Keyed,
                 hover_fill: false,
                 region_root: true,
@@ -62,8 +80,8 @@ static REGIONED: Template = Template {
             parent: Some(4),
             kind: TemplateKind::Hole(0),
         },
-    ],
-};
+    ]
+}
 
 /// The node-free page with every box built and the deferring one.
 fn pages() -> (Page, Page) {
@@ -95,10 +113,17 @@ fn a_node_free_row_whose_cell_is_marked_a_region_root_is_deferred_as_its_row_of_
     );
 
     // Then
+    let why = |page: &Page| {
+        let doc = page.doc.borrow();
+        let bound = doc.row_bound(page.rows[ROWS - 1]);
+        format!("{:?}", bound.map(|bound| (bound.boxes, bound.height)))
+    };
     assert!(
         deferred(&nodes) > ROWS / 2,
-        "rows of nodes defer: {}",
-        deferred(&nodes)
+        "rows of nodes defer: {}; the last row's bound: nodes {:?}, node-free {:?}",
+        deferred(&nodes),
+        why(&nodes),
+        why(&free)
     );
     assert_eq!(
         deferred(&free),
@@ -111,19 +136,16 @@ fn a_node_free_row_whose_cell_is_marked_a_region_root_is_deferred_as_its_row_of_
 fn deferred_node_free_rows_with_region_marked_cells_draw_and_answer_as_the_full_build() {
     // Given
     let (mut full, mut skip) = pages();
-    let scene = |page: &Page| {
-        format!(
-            "{:?}",
-            page.doc
-                .borrow()
-                .painted()
-                .expect("updated")
-                .scene()
-                .to_scene()
-        )
-    };
+    // what the view shows: a full build paints the rows below the
+    // scroller too, which the deferring page leaves deferred
+    let scene = |page: &Page| on_screen(&page.doc.borrow());
 
-    // Then: at first, then with deferred rows scrolled in and out
+    // Then: at first, then with deferred rows scrolled in and out (the
+    // rows shown at 1000px, from row 25, deferred until then)
+    assert!(
+        skip.doc.borrow().is_deferred(skip.rows[25]),
+        "row 25 deferred\n{FIX}"
+    );
     assert_same(VIEWPORT, &full, &skip, "the first update");
     assert_eq!(scene(&full), scene(&skip), "the first scene\n{FIX}");
     for y in [1000.0, 100.0, 0.0] {
@@ -173,3 +195,6 @@ fn the_pointer_over_a_pill_in_a_region_marked_cell_finds_it_as_the_full_build_do
         }
     }
 }
+
+#[path = "row_defer_node_free_overflow_tests.rs"]
+mod overflow;
