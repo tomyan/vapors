@@ -26,6 +26,8 @@ pub(crate) struct Moved {
     pub(crate) texts: Vec<BoxRect>,
     /// Each hit's rect, in the part's order.
     pub(crate) hits: Vec<BoxRect>,
+    /// Each rounded member's border box, in the part's order.
+    pub(crate) shapes: Vec<BoxRect>,
 }
 
 impl Moved {
@@ -35,6 +37,7 @@ impl Moved {
     pub(crate) fn set_hits(&self, kept: &mut KeptBox) {
         let nodes = kept.own.hits.iter().map(|(node, _)| *node);
         kept.own.hits = nodes.zip(self.hits.iter().copied()).collect();
+        kept.own.set_member_shape_rects(&self.shapes);
     }
 }
 
@@ -71,8 +74,13 @@ pub(crate) fn moved(
     };
     let texts = places.texts(part, content, scale)?;
     let hits = places.hits(part)?;
+    let shapes = places.shapes(part)?;
     let outline = part.outline().items().iter().all(whole_item);
-    outline.then_some(Moved { texts, hits })
+    outline.then_some(Moved {
+        texts,
+        hits,
+        shapes,
+    })
 }
 
 impl Places<'_> {
@@ -119,6 +127,19 @@ impl Places<'_> {
             width: run.size[0],
             height: run.size[1],
         }
+    }
+
+    /// Each rounded member's new border box, when each of the part's
+    /// member shapes is its member's old border box.
+    fn shapes(&self, part: &KeptBox) -> Option<Vec<BoxRect>> {
+        let rect = |when: usize, node: NodeId| {
+            let at = self.record.members.iter().position(|m| m.node == node)?;
+            Some(self.at[when].1[at])
+        };
+        let moved = |&(node, old, _): &(NodeId, BoxRect, [f32; 4])| {
+            (rect(0, node)? == old).then(|| rect(1, node)).flatten()
+        };
+        part.own.member_shapes().iter().map(moved).collect()
     }
 
     /// Each hit's new rect, when each of the part's hits is its node's

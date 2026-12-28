@@ -9,6 +9,10 @@ use crate::layout::BoxRect;
 use crate::node_map::{NodeMap, NodeSet};
 use crate::style::Cursor;
 
+/// A region member's rounded border box: the member, its border box in
+/// its root's frame and its fitted radii, CSS px.
+pub(crate) type MemberShape = (NodeId, BoxRect, [f32; 4]);
+
 /// One step's paint, being written.
 #[derive(Default)]
 pub(crate) struct Painting {
@@ -27,6 +31,11 @@ pub(crate) struct Painting {
     /// fitted, in CSS px, when any is above 0: a point in a cut-off
     /// corner misses it, as Chromium hits a box by its rounded border box.
     pub(crate) own_radii: Option<(NodeId, [f32; 4])>,
+    /// Each region member painted here whose own hit's border box is
+    /// rounded: the member, that border box in the box's frame and its
+    /// radii, fitted, CSS px (`layout/region_paint.rs`). Its hit holds a
+    /// point only inside that shape, as an element's own does.
+    pub(crate) member_shapes: Vec<MemberShape>,
     /// The members and runs of a region painted in its root's part
     /// (`layout/region_paint.rs`): boxes `boxes_drawn` does not count.
     pub(crate) members: usize,

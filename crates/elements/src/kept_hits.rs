@@ -46,8 +46,10 @@ pub(crate) struct KeptHits {
     rounded: FxHashMap<Label, usize>,
     /// The element, border box and fitted radii of each label's box whose
     /// border box is rounded: its own hit holds a point only inside that
-    /// shape, as Chromium hits it (`kept_hits_query.rs`).
-    shaped: FxHashMap<Label, Shape>,
+    /// shape, as Chromium hits it (`kept_hits_query.rs`). A region
+    /// root's label holds its rounded members' instead
+    /// (`kept_hits_members.rs`).
+    shaped: FxHashMap<Label, members::Shapes>,
 }
 
 /// An element's rounded border box: the element, its border box in its
@@ -69,6 +71,7 @@ impl KeptHits {
         let mut hits = Self::default();
         for (label, kept) in scene.labelled_parts() {
             hits.put(label, framed(kept), (rounded_by(kept), shape(kept)));
+            hits.put_member_shapes(label, kept.own.member_shapes());
         }
         hits
     }
@@ -117,7 +120,7 @@ impl KeptHits {
             self.rounded.insert(label, slot);
         }
         if let Some(shape) = shape {
-            self.shaped.insert(label, shape);
+            self.shaped.insert(label, members::Shapes::Own(shape));
         }
         for hit in hits {
             let list = self.by_frame.entry(hit.0).or_default();
@@ -194,6 +197,8 @@ impl KeptHits {
             changed.extend(hits());
             let under = (kept.and_then(rounded_by), kept.and_then(shape));
             self.put(label, hits(), under);
+            let members = kept.map_or(&[][..], |kept| kept.own.member_shapes());
+            self.put_member_shapes(label, members);
         }
         changed
     }
@@ -287,6 +292,8 @@ fn box_label(drawn: &DrawnSteps, slot: usize) -> Option<Label> {
     steps.find_map(|(label, step)| matches!(step, Step::Box(_)).then_some(label))
 }
 
+#[path = "kept_hits_members.rs"]
+mod members;
 #[path = "kept_hits_query.rs"]
 mod query;
 #[path = "kept_hits_splice.rs"]

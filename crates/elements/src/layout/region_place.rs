@@ -30,6 +30,11 @@ pub(crate) struct RegionPlace<'a> {
     /// slot with its content at an origin along the axis
     /// (`Document::lane_frames_children`).
     pub(crate) frames_children: &'a dyn Fn(usize, f64) -> bool,
+    /// A member's border radii as its style gives them, CSS px, and a
+    /// rect in the root's frame on the page, uncut (`Frames::on_page`):
+    /// a member's hit holds a point only inside its rounded border box.
+    pub(crate) radii: &'a dyn Fn(NodeId) -> [f32; 4],
+    pub(crate) uncut_on_page: &'a dyn Fn(BoxRect) -> BoxRect,
 }
 
 impl RegionRecord {
@@ -78,8 +83,8 @@ impl RegionRecord {
     /// point `point`, the root painted at `place`; that is, the last
     /// member in tree order that is visible, takes the pointer and whose
     /// rect, cut by the root's clip and put on the page, holds the point
-    /// by today's edge rule (`kept_hits::holds`), inside the rounded clips
-    /// over the root. Members are in flow (layers are refused), so tree
+    /// by today's edge rule (`kept_hits::holds`), inside its own rounded
+    /// border box and the rounded clips over the root. Members are in flow (layers are refused), so tree
     /// order is paint order. Anything painted after the root is the
     /// caller's to weigh, by the root's paint label.
     ///
@@ -100,8 +105,12 @@ impl RegionRecord {
             let cut = crate::clip::within(place.clip, rect);
             crate::kept_hits::holds(&(place.on_page)(cut), point)
         };
+        let in_shape = |node: NodeId, rect: BoxRect| {
+            let radii = crate::clip_rounded::border_radii(rect, (place.radii)(node));
+            crate::clip_rounded::meets_pixel((place.uncut_on_page)(rect), radii, point)
+        };
         let hit = |(member, rect): &(&super::Member, BoxRect)| {
-            member.visible && member.takes_pointer && holds(*rect)
+            member.visible && member.takes_pointer && holds(*rect) && in_shape(member.node, *rect)
         };
         let members = self.members.iter().zip(rects);
         Ok(members.rev().find(hit).map(|(member, _)| member.node))

@@ -65,4 +65,15 @@ impl Winners<'_> {
         };
         Some(&token.kind)
     }
+
+    /// Every component value the declaration at `place` sets (a
+    /// shorthand's are all of its longhands'); `None` for a place
+    /// outside the analysis' sheets (the literal `style`).
+    pub(in crate::codegen) fn place_values(
+        &self,
+        place: &Place,
+    ) -> Option<&[vapors_css::ast::ComponentValue]> {
+        let sheet = &self.analysis.sheets.get(place.sheet)?.1;
+        Some(&sheet.rules[place.rule].declarations[place.declaration].value)
+    }
 }

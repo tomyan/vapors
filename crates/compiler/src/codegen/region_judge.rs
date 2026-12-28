@@ -35,21 +35,30 @@ const PLAIN_TAGS: &[&str] = &[
     "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6",
 ];
 
-/// Each guard longhand but `display`, and the one keyword it may take
-/// (`None`: a zero length).
-const KEYWORDS: &[(PropertyId, Option<&str>)] = &[
-    (POSITION, Some("static")),
-    (Z_INDEX, Some("auto")),
-    (OVERFLOW_X, Some("visible")),
-    (OVERFLOW_Y, Some("visible")),
-    (OUTLINE_STYLE, Some("none")),
-    (BOX_SHADOW, Some("none")),
-    (TRANSITION_PROPERTY, Some("none")),
-    (ANIMATION_NAME, Some("none")),
-    (BORDER_TOP_LEFT_RADIUS, None),
-    (BORDER_TOP_RIGHT_RADIUS, None),
-    (BORDER_BOTTOM_LEFT_RADIUS, None),
-    (BORDER_BOTTOM_RIGHT_RADIUS, None),
+/// Each guard longhand of a member but `display` and the corner radii,
+/// and the one keyword it may take.
+const KEYWORDS: &[(PropertyId, &str)] = &[
+    (POSITION, "static"),
+    (Z_INDEX, "auto"),
+    (OVERFLOW_X, "visible"),
+    (OVERFLOW_Y, "visible"),
+    (OUTLINE_STYLE, "none"),
+    (BOX_SHADOW, "none"),
+    (TRANSITION_PROPERTY, "none"),
+    (ANIMATION_NAME, "none"),
+];
+
+/// The corner radii. Each is zero on a root: a rounded root's part
+/// holds its own hit alone (the run-time guard's `root_part`). A member
+/// may be rounded where the walk says its root would be a row of items
+/// and it is a pill (`region_pill.rs`): the run-time guard holds a root with a
+/// rounded member to the row program's form
+/// (`elements/src/layout/region_style.rs` `rounded`).
+const RADII: [PropertyId; 4] = [
+    BORDER_TOP_LEFT_RADIUS,
+    BORDER_TOP_RIGHT_RADIUS,
+    BORDER_BOTTOM_LEFT_RADIUS,
+    BORDER_BOTTOM_RIGHT_RADIUS,
 ];
 
 /// The `display` values that lay an element out as a box of its own.
@@ -72,26 +81,34 @@ const ITEM_PARENTS: &[&str] = &["flex", "grid", "inline-flex", "inline-grid"];
 impl Winners<'_> {
     /// The element at `position`, tag `tag`, judged as a region member.
     /// The element at `position` judged as a region root: the run-time
-    /// guard (`admit_root`) refuses only a root that clips or scrolls.
+    /// guard (`admit_root`) refuses a root that clips or scrolls, or
+    /// whose corners are rounded.
     pub(super) fn region_root(&self, position: (usize, usize)) -> Judged {
         if !self.judges(position) {
             return Judged::Unjudgeable;
         }
+        if let Some(name) = self.bound_among(position, RADII.into_iter()) {
+            return Judged::Refused(name);
+        }
         let overflow =
             [OVERFLOW_X, OVERFLOW_Y].map(|id| self.longhand_keyword(position, id, &["visible"]));
-        overflow
-            .into_iter()
+        let radii = RADII.map(|id| self.longhand_zero(position, id));
+        let mut judged = overflow.into_iter().chain(radii);
+        judged
             .find(|j| *j != Judged::Eligible)
             .unwrap_or(Judged::Eligible)
     }
 
     /// A flex or grid item is blockified (CSS Display 3, 2.7), so an
     /// inline-level element under `parent` has a box when `parent`'s
-    /// constant `display` lays its children out as items.
+    /// constant `display` lays its children out as items. `item` says
+    /// that the element would be an item of a root whose children are
+    /// all leaves: where a rounded member may stand, when it is a pill.
     pub(super) fn region_member(
         &self,
         (position, tag): ((usize, usize), &str),
         parent: (usize, usize),
+        item: bool,
     ) -> Judged {
         if !self.judges(position) {
             return Judged::Unjudgeable;
@@ -111,12 +128,23 @@ impl Winners<'_> {
         if display != Judged::Eligible {
             return display;
         }
-        let judged = KEYWORDS.iter().map(|&(id, keyword)| match keyword {
-            Some(word) => self.longhand_keyword(position, id, &[word]),
-            None => self.longhand_zero(position, id),
-        });
+        let rounded = self.rounded(position);
+        if rounded != Judged::Eligible && !(item && self.pill(position, parent)) {
+            return rounded;
+        }
+        let mut judged = KEYWORDS
+            .iter()
+            .map(|&(id, word)| self.longhand_keyword(position, id, &[word]));
         judged
-            .into_iter()
+            .find(|j| *j != Judged::Eligible)
+            .unwrap_or(Judged::Eligible)
+    }
+
+    /// Eligible when every corner radius at `position` is undeclared or
+    /// zero; else the first that is not, refused or variable.
+    fn rounded(&self, position: (usize, usize)) -> Judged {
+        let mut radii = RADII.map(|id| self.longhand_zero(position, id)).into_iter();
+        radii
             .find(|j| *j != Judged::Eligible)
             .unwrap_or(Judged::Eligible)
     }
@@ -139,9 +167,23 @@ impl Winners<'_> {
 
     /// A guard longhand a `style:` binding of the element sets at run time.
     fn bound_guard(&self, position: (usize, usize)) -> Option<&'static str> {
-        let guards = KEYWORDS.iter().map(|&(id, _)| id).chain([DISPLAY]);
+        let guards = KEYWORDS
+            .iter()
+            .map(|&(id, _)| id)
+            .chain([DISPLAY])
+            .chain(RADII);
+        self.bound_among(position, guards)
+    }
+
+    /// The first of `longhands` a `style:` binding of the element sets
+    /// at run time.
+    fn bound_among(
+        &self,
+        position: (usize, usize),
+        longhands: impl Iterator<Item = PropertyId>,
+    ) -> Option<&'static str> {
         let bound = self.bound(position);
-        guards
+        longhands
             .map(PropertyId::name)
             .find(|name| bound.iter().any(|b| b.css_name() == *name))
     }
@@ -149,7 +191,12 @@ impl Winners<'_> {
     /// `id` at `position` is undeclared (its initial value is the
     /// eligible one for every guard longhand but `display`), or one
     /// keyword among `words` (`region_unmatched.rs`).
-    fn longhand_keyword(&self, position: (usize, usize), id: PropertyId, words: &[&str]) -> Judged {
+    pub(super) fn longhand_keyword(
+        &self,
+        position: (usize, usize),
+        id: PropertyId,
+        words: &[&str],
+    ) -> Judged {
         let word = |t: &TokenKind| matches!(t, TokenKind::Ident(n) if words.iter().any(|w| n.eq_ignore_ascii_case(w)));
         match self.effective(position, id) {
             Effective::Variable => Judged::Variable(id.name()),
@@ -160,7 +207,7 @@ impl Winners<'_> {
     }
 
     /// `id` at `position` is undeclared, or one zero.
-    fn longhand_zero(&self, position: (usize, usize), id: PropertyId) -> Judged {
+    pub(super) fn longhand_zero(&self, position: (usize, usize), id: PropertyId) -> Judged {
         let zero = |t: &TokenKind| matches!(t, TokenKind::Number { value, .. } | TokenKind::Dimension { value, .. } if *value == 0.0);
         match self.effective(position, id) {
             Effective::Variable => Judged::Variable(id.name()),

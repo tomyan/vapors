@@ -43,7 +43,7 @@ impl KeptHits {
             .filter_map(|&(old, new)| Some((new, self.rounded.remove(&old)?)))
             .collect();
         self.rounded.extend(rounded);
-        let shaped: Vec<(Label, super::Shape)> = relabelled
+        let shaped: Vec<(Label, super::members::Shapes)> = relabelled
             .iter()
             .filter_map(|&(old, new)| Some((new, self.shaped.remove(&old)?)))
             .collect();

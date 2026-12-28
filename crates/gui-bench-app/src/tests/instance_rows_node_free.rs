@@ -120,18 +120,23 @@ fn a_node_free_row_paints_the_scene_its_nodes_paint_at_each_width_and_search_ste
     }
 }
 
+/// An order row's cells in the row program's form: number, status, amount.
+#[cfg(feature = "e712-diag")]
+const CELLS: usize = 3;
+
 #[cfg(feature = "e712-diag")]
 #[test]
 fn a_node_free_rows_cells_in_the_row_programs_form_are_laid_out_by_the_program() {
-    // Given: each order row holds two cells in the program's form, the
-    // number and the amount (a node-built row's region roots there)
+    // Given: each order row holds three cells in the program's form,
+    // the number, the status (its pill a program item) and the amount
+    // (a node-built row's region roots there)
     let node_free = crate::app::mount_node_free(ROWS);
     let _ = Document::e712_program_runs_taken();
 
     // When
     refresh(&node_free);
 
-    // Then: each shown row's two cells laid out by the program, once a
+    // Then: each shown row's three cells laid out by the program, once a
     // layout; the debug build lays every region out a second time, with
     // nothing shared, to check the kept records (`layout_check.rs`)
     let rows = node_free.document.borrow().node_free_roots();
@@ -139,7 +144,7 @@ fn a_node_free_rows_cells_in_the_row_programs_form_are_laid_out_by_the_program()
     let layouts = if cfg!(debug_assertions) { 2 } else { 1 };
     assert_eq!(
         Document::e712_program_runs_taken(),
-        2 * rows * layouts,
+        CELLS * rows * layouts,
         "{FIX}"
     );
 }
@@ -167,7 +172,7 @@ fn a_node_free_row_kept_through_a_search_step_is_not_laid_out_again() {
     let fresh = usize::from(cfg!(debug_assertions));
     assert_eq!(
         Document::e712_program_runs_taken(),
-        2 * rows * fresh,
+        CELLS * rows * fresh,
         "{FIX}"
     );
 }

@@ -205,22 +205,27 @@ fn admitted(
     if rows_only() && !may_be_row(source.used, root) {
         return Err(Refused::NotARow(root));
     }
-    let members = admits(source, root, scratch)?;
+    let (members, rounded) = admits(source, root, scratch)?;
     let row = super::row::in_form(&scratch.boxes);
     if rows_only() && !row {
         return Err(Refused::NotARow(root));
     }
-    Ok((members, row))
+    match rounded {
+        Some(member) if !row => Err(Refused::Rounded(member)),
+        _ => Ok((members, row)),
+    }
 }
 
-/// How many members `root`'s subtree holds when it may be a region;
-/// else the first reason it may not. `scratch` is left holding the
-/// members' boxes as built.
-pub(crate) fn admits(
+/// How many members `root`'s subtree holds when it may be a region, and
+/// a member of them with a rounded corner, if any (the caller holds
+/// such a root to the row form, `region_style.rs` `rounded`); else the
+/// first reason it may not. `scratch` is left holding the members'
+/// boxes as built.
+fn admits(
     source: &Source<'_>,
     root: NodeId,
     scratch: &mut BuildScratch,
-) -> Result<usize, Refused> {
+) -> Result<(usize, Option<NodeId>), Refused> {
     let used = source.used.get(&root).ok_or(Refused::Unresolved(root))?;
     root_style(root, used)?;
     root_part(root, used)?;
@@ -228,7 +233,11 @@ pub(crate) fn admits(
     judge(source, root, &scratch.boxes)
 }
 
-fn judge(source: &Source<'_>, root: NodeId, boxes: &[LayoutBox]) -> Result<usize, Refused> {
+fn judge(
+    source: &Source<'_>,
+    root: NodeId,
+    boxes: &[LayoutBox],
+) -> Result<(usize, Option<NodeId>), Refused> {
     if let Some(crowded) = boxes.iter().find(|b| b.children.len() >= FRAMED_CHILDREN) {
         return Err(Refused::Framable(crowded.element_in(0).unwrap_or(root)));
     }
@@ -239,7 +248,7 @@ fn judge(source: &Source<'_>, root: NodeId, boxes: &[LayoutBox]) -> Result<usize
             _ => None,
         })
         .collect();
-    let mut members = 0;
+    let (mut members, mut rounded) = (0, None);
     let mut stack: Vec<NodeId> = source.arena.each_child(root).collect();
     while let Some(node) = stack.pop() {
         if source.arena.get(node, "region build").element().is_none() {
@@ -251,8 +260,11 @@ fn judge(source: &Source<'_>, root: NodeId, boxes: &[LayoutBox]) -> Result<usize
         }
         let own = by_node.get(&node).ok_or(Refused::Inline(node))?;
         member(node, used, Some(own))?;
+        if super::guard_style::rounded(used) {
+            rounded.get_or_insert(node);
+        }
         members += 1;
         stack.extend(source.arena.each_child(node));
     }
-    Ok(members)
+    Ok((members, rounded))
 }

@@ -9,7 +9,7 @@ use crate::source::Source;
 use crate::styles::CrateSheets;
 
 /// Where a failure here points, and how to rerun it.
-const FIX: &str = "see crates/compiler/src/codegen/region_select.rs and region_judge.rs; reproduce: cargo nextest run -p vapors-compiler region_select";
+pub(super) const FIX: &str = "see crates/compiler/src/codegen/region_select.rs and region_judge.rs; reproduce: cargo nextest run -p vapors-compiler region_select";
 
 /// A second component, so that the crate has other sheets to judge with.
 const OTHER: (&str, &str) = (
@@ -40,7 +40,7 @@ pub(super) fn marks_in(files: &[(&str, &str)]) -> RegionMarks {
 }
 
 /// The marks of `card.wisp` holding `style` and `template`.
-fn card(style: &str, template: &str) -> RegionMarks {
+pub(super) fn card(style: &str, template: &str) -> RegionMarks {
     marks_in(&[
         ("card.wisp", &format!("<style>{style}</style>\n{template}")),
         OTHER,
@@ -110,6 +110,26 @@ fn a_rounded_member_refuses_and_its_plain_parent_below_the_root_is_marked() {
     assert_eq!(
         found.at.iter().copied().collect::<Vec<_>>(),
         vec![(2, 27)],
+        "{FIX}"
+    );
+    assert!(
+        found.counts.reasons.contains("border-top-left-radius"),
+        "{FIX}"
+    );
+}
+
+#[test]
+fn a_rounded_root_is_refused_and_its_child_subtree_is_marked() {
+    // When
+    let found = card(
+        ".r { border-radius: 4px; }",
+        "<div class=\"r\"><div><div></div></div></div>",
+    );
+
+    // Then
+    assert_eq!(
+        found.at.iter().copied().collect::<Vec<_>>(),
+        vec![(2, 16)],
         "{FIX}"
     );
     assert!(
