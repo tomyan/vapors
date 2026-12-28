@@ -95,17 +95,23 @@ impl<'a> Skips<'a> {
 
     /// The boxes an earlier paint left unpainted whose row is near now,
     /// each with what it is painted from, but those in `again`. This
-    /// paint's are listed with the ones still unpainted.
+    /// paint's are listed with the ones still unpainted. The elements of
+    /// the boxes painted now that an earlier paint left are taken out of
+    /// the visible ones, for their parts to enter again (`unnoted`).
     pub(crate) fn revealed(
         mut self,
         again: &[(usize, BoxFrom)],
         painted: &mut Painted,
     ) -> Vec<(usize, BoxFrom)> {
         let asked = again.iter().map(|&(slot, _)| slot);
-        for slot in asked.chain(self.found.iter().map(|left| left.slot)) {
+        let held = |slot: &usize| painted.unpainted.holds(*slot);
+        let painted_now: Vec<usize> = asked.filter(held).collect();
+        let found = self.found.iter().map(|left| left.slot);
+        for slot in found.chain(painted_now.iter().copied()) {
             painted.unpainted.clear(slot);
         }
         let mut slots = self.taken_near(painted);
+        self.unnoted(painted_now.iter().chain(&slots), painted);
         painted.unpainted.list(&self.found, self.boxes.len());
         slots.sort_unstable();
         let clips = &self.order.clips;
@@ -114,6 +120,19 @@ impl<'a> Skips<'a> {
             (slot, BoxFrom::of((self.boxes, self.rects), clip, slot))
         };
         slots.into_iter().map(from).collect()
+    }
+
+    /// Takes the elements of the boxes at `slots`, which an earlier paint
+    /// left unpainted and this one paints, out of the visible ones: an
+    /// unpainted box has no part whose leaving would take them out, and
+    /// the part painting them makes enters them again if they are still
+    /// visible (`paint_own.rs`).
+    fn unnoted<'s>(&self, slots: impl Iterator<Item = &'s usize>, painted: &mut Painted) {
+        for &slot in slots {
+            if let Content::Element(node) = self.boxes[slot].content {
+                painted.visible.remove(&node);
+            }
+        }
     }
 
     /// The boxes of the rows near now, taken off `painted`'s list. Only
@@ -171,6 +190,9 @@ pub(crate) fn freed(painted: &mut Painted, freed: &[(usize, Key)]) {
     }
 }
 
+#[cfg(test)]
+#[path = "paint_skip_hide_near_tests.rs"]
+mod hide_near;
 #[cfg(test)]
 #[path = "paint_skip_tests.rs"]
 mod tests;
