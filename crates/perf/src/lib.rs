@@ -41,6 +41,7 @@ pub mod llc_line;
 pub mod microbench_args;
 pub mod microbench_line;
 pub mod microbench_run;
+pub mod microbench_search;
 pub mod mount;
 pub mod mount_memory;
 pub mod mount_run;
