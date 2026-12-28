@@ -41,14 +41,14 @@ pub(super) fn in_form(arena: &Arena, node: NodeId, used: &Used, row: bool) -> Re
 /// as `in_form` refuses a node: its tag and its fixed attributes are its
 /// key's (a member's attributes change only by its toggles and bound
 /// styles, which reach the form through its used style). A baseline
-/// text row and a region root below the row are refused: neither is
-/// laid out here as the node-by-node mount lays it out.
+/// text row is refused: it is not laid out here as the mount lays it
+/// out. A member the compiler marks a region root is read as any
+/// other: a node-free root stands as one region and builds each member
+/// as the template's box, the mark unused (`instance.rs`
+/// `mount_instance`, `boxes_instance.rs`).
 pub(super) fn member_in_form(element: &TemplateElement, used: &Used) -> Result<(), Refused> {
     if element.create == Create::BaselineRow {
         return Err("a node-free member that is a baseline text row");
-    }
-    if element.region_root {
-        return Err("a node-free member that is a region root");
     }
     let key = element.key;
     if !PLAIN_TAGS.contains(&key.tag) {
