@@ -23,7 +23,10 @@ const KEYED: &str = ".frow { position: relative; height: 40px; box-sizing: borde
     .fname { position: absolute; top: 0; left: 4px; height: 20px; font-size: 12px; } \
     .fcell { position: absolute; top: 25px; left: 150px; width: 10px; height: 10px; background-color: rgb(1 2 3); } \
     .freach { position: absolute; top: -35px; left: 150px; width: 10px; height: 10px; background-color: rgb(4 5 6); }";
-const PAGE: &str = ".scroller { height: 220px; overflow-y: auto; } .list { overflow: hidden; }";
+// `.alt .fname` gives the height `.fname` has: toggling `alt` on the list
+// restyles each name to the style it had (`change.rs`, E788)
+const PAGE: &str = ".scroller { height: 220px; overflow-y: auto; } .list { overflow: hidden; } \
+    .alt .fname { height: 20px; }";
 const ROWS: usize = 60;
 
 const fn key(site: &'static str, classes: &'static [&'static str]) -> StyleKey {

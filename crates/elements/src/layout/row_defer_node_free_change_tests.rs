@@ -179,3 +179,47 @@ fn a_pointer_over_a_node_free_member_hovers_it_and_a_press_there_answers_as_the_
         );
     }
 }
+
+#[test]
+fn an_unchanged_restyle_of_deferred_node_free_rows_shows_what_the_full_build_shows_and_asks_them_again()
+ {
+    // Given
+    let (mut full, mut skip) = pages();
+    let deferred_before = deferred(&skip);
+    let decided_before = skip.doc.borrow().rows_decided();
+    let last = skip.rows[ROWS - 1];
+    let name_style = |page: &Page| page.doc.borrow().instance_used_debug(last, 1);
+    let style_before = name_style(&skip);
+    assert!(
+        style_before.is_some(),
+        "the last row's name is styled, node-free"
+    );
+
+    // When: the list's class changes; each name restyles to the same style
+    both(&mut full, &mut skip, "the list's class toggled", |page| {
+        page.doc
+            .borrow_mut()
+            .set_attribute(page.list, "class", "list alt");
+    });
+
+    // Then: the same as the full build, the names' styles unchanged
+    assert_eq!(
+        name_style(&skip),
+        style_before,
+        "the restyle changed nothing\n{FIX}"
+    );
+    assert_eq!(
+        deferred(&skip),
+        deferred_before,
+        "the same rows deferred\n{FIX}"
+    );
+    // the stale guard (`Rows::stale_instances`) builds each deferred row
+    // whose instance's styles are new, though equal: each is asked again
+    // (E788 pins this before any change to it)
+    let decided = skip.doc.borrow().rows_decided() - decided_before;
+    eprintln!("an unchanged restyle: {decided} rows decided again of {deferred_before} deferred");
+    assert!(
+        decided >= deferred_before,
+        "the deferred rows asked again: {decided} of {deferred_before}\n{FIX}"
+    );
+}
