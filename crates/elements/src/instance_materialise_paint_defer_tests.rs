@@ -40,18 +40,16 @@ fn readers(doc: &Document, row: NodeId) -> Vec<String> {
     nodes(doc, row).into_iter().map(read).collect()
 }
 
-/// The scene's items within the row's border box, a text as its string,
-/// origin and glyph colours (its id numbers an allocation). Refuses a
-/// row with no text drawn.
+/// The scene's items overlapping the row's border box, a text as its
+/// string, origin and glyph colours (its id numbers an allocation).
+/// Refuses a row with no text drawn, naming the box and every text the
+/// scene draws.
 fn drawn(doc: &Document, row: NodeId) -> Vec<String> {
     let painted = doc.painted().expect("painted");
     let at = painted.border_box(row).expect("the row has a box");
-    let within = |item: &vapors_scene::Item| {
+    let within = |item: &&vapors_scene::Item| {
         let b = item.bounds();
-        b.top >= at.y
-            && b.bottom <= at.y + at.height
-            && b.left >= at.x
-            && b.right <= at.x + at.width
+        b.top < at.y + at.height && b.bottom > at.y && b.left < at.x + at.width && b.right > at.x
     };
     let line = |item: &vapors_scene::Item| match item {
         vapors_scene::Item::Text { text, origin, .. } => {
@@ -61,14 +59,16 @@ fn drawn(doc: &Document, row: NodeId) -> Vec<String> {
         }
         other => format!("{other:?}"),
     };
-    let items = painted.scene().items().map(|(item, _)| item);
-    let lines: Vec<String> = items
-        .filter(|item| within(item))
-        .map(|item| line(&item))
+    let items: Vec<vapors_scene::Item> = painted.scene().items().map(|(item, _)| item).collect();
+    let lines: Vec<String> = items.iter().filter(within).map(line).collect();
+    let texts: Vec<String> = items
+        .iter()
+        .filter(|item| matches!(item, vapors_scene::Item::Text { .. }))
+        .map(|item| format!("{} bounds {:?}", line(item), item.bounds()))
         .collect();
     assert!(
         lines.iter().any(|line| line.starts_with("Text ")),
-        "the row draws its name; {FIX}"
+        "the row at {at:?} draws its name; the scene's texts: {texts:#?}\n{FIX}"
     );
     lines
 }
@@ -97,7 +97,13 @@ fn a_far_row_written_after_a_paint_is_deferred_and_answers_as_with_no_row_deferr
     scroll_to_end(&mut full);
     scroll_to_end(&mut skip);
 
-    // Then: built, its readers and its drawing equal
+    // Then: at the same offset, built, its readers and its drawing equal
+    let offset = |doc: &Document| doc.scroll_offset(doc.children(doc.body())[0]);
+    assert_eq!(
+        offset(&full),
+        offset(&skip),
+        "the same scroll offset; {FIX}"
+    );
     assert!(
         !skip.is_deferred(skip_row),
         "the row in view is built; {FIX}"
