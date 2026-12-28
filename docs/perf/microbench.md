@@ -272,6 +272,13 @@ The command:
    Linux perf events) and the wall time around the scenario's update alone
    (`Prepared::act`). A run whose work counts differ from the first run's is
    refused.
+   The renamed scenario finds the row it renames while it prepares, so its
+   update is the write of the name and the layout after it. The search
+   reads every element's class, and its instructions are counted apart on a
+   last line, `microbench-diagnostic name=renamed_search`, which the judge
+   prints for each process and judges nothing by. A line beginning
+   `microbench` that is neither a scenario's nor a diagnostic's, or a
+   diagnostic line of another shape, is refused.
 5. Prints a row per scenario: the median over rounds of each round's
    instruction median for base and tree (nearest rank, so of 4 rounds the
    lower middle one), the change, each side's spread

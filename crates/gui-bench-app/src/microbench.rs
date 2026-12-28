@@ -4,9 +4,13 @@
 //! [`Work`] (`tests/filter_work.rs`, `tests/layout_work.rs`), and
 //! vapors-perf's `vapors-microbench` counts its instructions and times it.
 use crate::app::Mounted;
-use crate::headless::{by_class, centre_of, click, refresh, refresh_at, with_rows};
+use crate::headless::{centre_of, click, refresh, refresh_at, with_rows};
+pub use crate::microbench_rename::Search;
+#[cfg(test)]
+pub(crate) use crate::microbench_rename::rename_middle_row;
+use crate::microbench_rename::{middle_name_text, set_long_name};
 pub use crate::microbench_work::Work;
-use vapors_dom::Dom;
+use vapors_dom::NodeId;
 
 /// The refunded status's checkbox, as the benchmark clicks it.
 pub(crate) const REFUNDED: usize = 3;
@@ -14,10 +18,6 @@ pub(crate) const REFUNDED: usize = 3;
 /// The window width the narrowing lays out at: 80 px under the spec's
 /// 1280 (`dashboard::WINDOW`).
 pub(crate) const NARROW: f32 = 1200.0;
-
-/// The middle row's new customer name: longer than any the dashboard
-/// generates, so its cell is wider and the name's text is laid out again.
-const LONG_NAME: &str = "Alexandria Montgomery-Smythe";
 
 /// One update the microbench measures.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,16 +65,29 @@ impl Scenario {
         if self == Self::Show {
             click_refunded(&mounted);
         }
-        Prepared {
-            scenario: self,
-            mounted,
-        }
+        let update = match self {
+            Self::Hide | Self::Show => Update::ClickRefunded,
+            Self::Unchanged => Update::Refresh,
+            Self::Renamed => Update::Rename(middle_name_text(&mounted)),
+            Self::Narrowed => Update::Narrow,
+        };
+        Prepared { update, mounted }
     }
+}
+
+/// A scenario's update, with what it acts on already found: the search
+/// for the row to rename walks every row, and is no part of the update.
+enum Update {
+    ClickRefunded,
+    Refresh,
+    /// The name's text node, which gets the long name.
+    Rename(NodeId),
+    Narrow,
 }
 
 /// A dashboard just before its scenario's update.
 pub struct Prepared {
-    scenario: Scenario,
+    update: Update,
     mounted: Mounted,
 }
 
@@ -84,14 +97,14 @@ impl Prepared {
     #[must_use]
     pub fn act(self) -> Done {
         let mounted = self.mounted;
-        match self.scenario {
-            Scenario::Hide | Scenario::Show => click_refunded(&mounted),
-            Scenario::Unchanged => refresh(&mounted),
-            Scenario::Renamed => {
-                rename_middle_row(&mounted);
+        match self.update {
+            Update::ClickRefunded => click_refunded(&mounted),
+            Update::Refresh => refresh(&mounted),
+            Update::Rename(text) => {
+                set_long_name(&mounted, text);
                 refresh(&mounted);
             }
-            Scenario::Narrowed => refresh_at(&mounted, NARROW),
+            Update::Narrow => refresh_at(&mounted, NARROW),
         }
         Done { mounted }
     }
@@ -122,15 +135,6 @@ fn click_refunded(mounted: &Mounted) {
     click(mounted, centre_of(mounted, "check", REFUNDED));
 }
 
-/// Sets the middle order row's customer name to [`LONG_NAME`].
-pub(crate) fn rename_middle_row(mounted: &Mounted) {
-    let mut doc = mounted.document.borrow_mut();
-    let names = by_class(&doc, "order-name");
-    let name = names[names.len() / 2];
-    let text = doc
-        .children(name)
-        .into_iter()
-        .next()
-        .expect("the name's text");
-    doc.set_text(text, LONG_NAME);
-}
+#[cfg(test)]
+#[path = "tests/microbench_rename_tests.rs"]
+mod tests;
