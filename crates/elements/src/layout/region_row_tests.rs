@@ -29,7 +29,8 @@ pub(super) const VIEWPORT: Viewport = Viewport {
 /// padding; `.pair` holds two items with a gap. `.pill` is a list row's
 /// status pill: a flex item of a definite height with padding, rounded,
 /// its one text centred across it; the classes after it take it out of
-/// that shape one way each.
+/// that shape one way each. `.badge` is a list row's avatar: a rounded
+/// flex item of a definite size, its one text centred both ways.
 const CSS: &str = "body { margin: 0 } .row { position: relative; height: 52px } \
     .cell { position: absolute; top: 0; height: 51px; display: flex; align-items: center; font-size: 14px } \
     .number { left: 24px } .amount { left: 300px; width: 120px; justify-content: flex-end; font-weight: 600 } \
@@ -41,7 +42,10 @@ const CSS: &str = "body { margin: 0 } .row { position: relative; height: 52px } 
         font-size: 12px; background-color: #446 } \
     .vpad { padding: 3px 10px } .content { box-sizing: content-box } .short { height: 10px } \
     .starts { align-items: flex-start } .ends { justify-content: flex-end } .bordered { border: 1px solid #000 } \
-    .auto { height: auto } .wraps { flex-wrap: wrap } .big { font-size: 17px } .square { border-radius: 0 } .low { height: 8px }";
+    .auto { height: auto } .wraps { flex-wrap: wrap } .big { font-size: 17px } .square { border-radius: 0 } .low { height: 8px } \
+    .badge { flex: none; width: 28px; height: 28px; border-radius: 14px; font-size: 11px; display: flex; \
+    align-items: center; justify-content: center; background-color: #4f46e5 } .tall { font-size: 40px } \
+    .start { justify-content: flex-start } .bare { padding: 0 }";
 
 /// A hinted cell of class `class` under `row`, holding an item of class
 /// `item` for each of `texts`, and a 6 px `.dot` with no text for each

@@ -31,14 +31,17 @@ const BENCH: Viewport = Viewport {
     scale: 1.0,
 };
 const ORDERS: usize = 48;
-/// A span and its text in each of the number and amount cells, and the
-/// pill and its text in the status cell: the pill is rounded and in the
-/// row program's shape (`region_row_form.rs`), so its cell is a region.
-const MEMBERS_A_ROW: usize = 6;
-/// The number, status and amount cells.
-const ROOTS_A_ROW: usize = 3;
-/// The pill and its text.
-const STATUS_MEMBERS: usize = 2;
+/// A span and its text in each of the number and amount cells, the
+/// pill and its text in the status cell, and the avatar (a centred text
+/// item), the name and their two texts in the customer cell: all in the
+/// row program's shape (`region_row_form.rs`), so each cell is a region.
+const MEMBERS_A_ROW: usize = 10;
+/// The number, customer, status and amount cells.
+const ROOTS_A_ROW: usize = 4;
+/// The status and customer cells, whose strings every row shares.
+const COPIED_ROOTS: usize = 2;
+/// The pill and its text, and the customer cell's four.
+const COPIED_MEMBERS: usize = 6;
 
 /// Whether order `index` is refunded: every fourth from 1, as on the
 /// bench (dashboard.rs order).
@@ -144,12 +147,12 @@ fn assert_distinct(texts: &[String], count: usize) {
 fn assert_show_work(off: &Document, on: &Document, shown: usize) {
     assert_as_off(off, on, FIX);
     let counts = on.boxes.region_counts;
-    // This template gives every row one status label, so of the shown
-    // rows' status cells the first is built and each after it copies
-    // its record.
-    let copied = shown - 1;
+    // This template gives every row one status label and one customer,
+    // so of the shown rows' status and customer cells the first of each
+    // is built and each after it copies its record.
+    let copied = (shown - 1) * COPIED_ROOTS;
     let roots = shown * ROOTS_A_ROW - copied;
-    let members = shown * MEMBERS_A_ROW - copied * STATUS_MEMBERS;
+    let members = shown * MEMBERS_A_ROW - (shown - 1) * COPIED_MEMBERS;
     assert_eq!(
         (
             counts.member_builds,
@@ -160,6 +163,7 @@ fn assert_show_work(off: &Document, on: &Document, shown: usize) {
         (0, 0, copied, copied),
         "member work: built at an ask or repeated: {counts:?}; {FIX}"
     );
+    // Items sized: the built customer cell's two, each other root's one.
     assert_eq!(
         (
             counts.guard_member_boxes,
@@ -168,15 +172,15 @@ fn assert_show_work(off: &Document, on: &Document, shown: usize) {
             counts.guard_builds_used,
             counts.kept_dropped_unasked
         ),
-        (members, members, roots, roots, 0),
+        (members, members, roots + 1, roots, 0),
         "member work: {counts:?}; {FIX}"
     );
     assert_eq!(
         counts.evaluations,
-        EVALUATIONS_A_ROW * shown - STATUS_ASKS * copied,
+        EVALUATIONS_A_ROW * shown - COPIED_ASKS * copied,
         "member work: {counts:?}; {FIX}"
     );
-    assert_sums(off, on, copied * STATUS_MEMBERS);
+    assert_sums(off, on, (shown - 1) * COPIED_MEMBERS);
 }
 
 /// Panics unless each main-tree count of `on` plus its member count is
@@ -208,11 +212,12 @@ fn assert_sums(off: &Document, on: &Document, copied: usize) {
     );
 }
 
-/// The asks a shown row's three roots take: the number's and the
-/// status's cells twice each, the amount's once (`region_keep_tests.rs`).
-const EVALUATIONS_A_ROW: usize = 5;
-/// The asks a status cell that copies a record does not take.
-const STATUS_ASKS: usize = 2;
+/// The asks a shown row's four roots take: the number's, the customer's
+/// and the status's cells twice each, the amount's once
+/// (`region_keep_tests.rs`).
+const EVALUATIONS_A_ROW: usize = 7;
+/// The asks a status or customer cell that copies a record does not take.
+const COPIED_ASKS: usize = 2;
 
 #[test]
 fn the_benchs_show_does_each_members_work_once_and_the_main_tree_loses_only_that() {
@@ -298,15 +303,18 @@ fn rows_hidden_after_the_show_forget_each_member_once() {
         raw_off.boxes_vacated,
         "on {raw_on:?}; off {raw_off:?}; {FIX}"
     );
-    // Every status cell holds one label: the first row's is built and
-    // holds a row's shape, each other copied its record and holds none.
+    // Every status cell holds one label and every customer cell one
+    // customer: the first row's of each is built and holds a row's
+    // shape, each other copied its record and holds none.
     let kept = ORDERS - hidden;
+    let held = (
+        on.boxes.regions.records().count(),
+        on.boxes.region_rows.len(),
+    );
+    let built = ROOTS_A_ROW - COPIED_ROOTS;
     assert_eq!(
-        (
-            on.boxes.regions.records().count(),
-            on.boxes.region_rows.len()
-        ),
-        (ROOTS_A_ROW * kept, (ROOTS_A_ROW - 1) * kept + 1),
+        held,
+        (ROOTS_A_ROW * kept, built * kept + COPIED_ROOTS),
         "{FIX}"
     );
 }

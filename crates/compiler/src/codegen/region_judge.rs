@@ -51,7 +51,8 @@ const KEYWORDS: &[(PropertyId, &str)] = &[
 /// The corner radii. Each is zero on a root: a rounded root's part
 /// holds its own hit alone (the run-time guard's `root_part`). A member
 /// may be rounded where the walk says its root would be a row of items
-/// and it is a pill (`region_pill.rs`): the run-time guard holds a root with a
+/// and it is a pill (`region_pill.rs`) or a centred text
+/// (`region_centred.rs`): the run-time guard holds a root with a
 /// rounded member to the row program's form
 /// (`elements/src/layout/region_style.rs` `rounded`).
 const RADII: [PropertyId; 4] = [
@@ -103,7 +104,8 @@ impl Winners<'_> {
     /// inline-level element under `parent` has a box when `parent`'s
     /// constant `display` lays its children out as items. `item` says
     /// that the element would be an item of a root whose children are
-    /// all leaves: where a rounded member may stand, when it is a pill.
+    /// all leaves: where a rounded member may stand, when it is a pill
+    /// or a centred text.
     pub(super) fn region_member(
         &self,
         (position, tag): ((usize, usize), &str),
@@ -129,7 +131,8 @@ impl Winners<'_> {
             return display;
         }
         let rounded = self.rounded(position);
-        if rounded != Judged::Eligible && !(item && self.pill(position, parent)) {
+        let shaped = item && (self.pill(position, parent) || self.centred_text(position, parent));
+        if rounded != Judged::Eligible && !shaped {
             return rounded;
         }
         let mut judged = KEYWORDS

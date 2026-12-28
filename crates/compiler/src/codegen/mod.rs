@@ -36,6 +36,7 @@ mod paint_attributes;
 mod passes;
 mod prop_suggestion;
 mod props_index;
+mod region_centred;
 mod region_judge;
 mod region_pill;
 mod region_select;

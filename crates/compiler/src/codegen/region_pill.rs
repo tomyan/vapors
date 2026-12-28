@@ -92,7 +92,7 @@ impl Winners<'_> {
     }
 
     /// Whether `id` at `position` is one length in pixels.
-    fn pixels(&self, position: (usize, usize), id: PropertyId) -> bool {
+    pub(super) fn pixels(&self, position: (usize, usize), id: PropertyId) -> bool {
         matches!(self.effective(position, id), Effective::Token(token) if token.is_some_and(px))
     }
 }

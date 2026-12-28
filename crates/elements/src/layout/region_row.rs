@@ -188,7 +188,7 @@ fn reach(location: Point<f32>, size: Size<f32>, start: [f32; 2], own: Size<f32>)
 
 /// The item in `boxes[at]` sized, when it is in the form: a text item
 /// by its text's max-content measure, a pill by that inside its padding
-/// and its definite height.
+/// and its definite height, a centred text by its definite size.
 fn sized(
     boxes: &[LayoutBox],
     at: usize,
@@ -219,6 +219,9 @@ fn sized(
                 inset: [0.0; 2],
             })
         }
+        ItemForm::Centred { text, main, cross } => {
+            centred(at, [main, cross], text, measured(boxes, text, shared)?)
+        }
         ItemForm::Pill(pill) => {
             let ([width, height], baseline) = measured(boxes, pill.text, shared)?;
             let [left, right, top, bottom] = pill.padding;
@@ -236,6 +239,32 @@ fn sized(
             })
         }
     }
+}
+
+/// A centred text item `size` large: its text, measured `[width,
+/// height]` with its first baseline, centred both ways, above its box
+/// when taller. A text wider than its box may wrap in it: `None`, and
+/// the root is left to the nested evaluator.
+fn centred(
+    at: usize,
+    [main, cross]: [f32; 2],
+    text: usize,
+    ([width, height], baseline): ([f32; 2], Option<f32>),
+) -> Option<Sized> {
+    if width > main {
+        return None;
+    }
+    let inset = [(main - width) / 2.0, (cross - height) / 2.0];
+    Some(Sized {
+        at,
+        main,
+        cross,
+        text: Some((text, [width, height])),
+        baseline: baseline.map(|baseline| inset[1] + baseline),
+        stretches: false,
+        padding: [0.0; 4],
+        inset,
+    })
 }
 
 /// The max-content size and first baseline of the text in `boxes[text]`.
