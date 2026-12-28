@@ -50,6 +50,10 @@ pub(crate) struct Arena {
     /// costs.
     #[cfg(test)]
     pub(crate) lookups: std::cell::Cell<usize>,
+    /// The calls of `free`, for the tests that pin a root's reserved ids
+    /// freed in its call.
+    #[cfg(test)]
+    pub(crate) frees: std::cell::Cell<usize>,
     /// A removed subtree's nodes, for `walk_under` and `free_subtree`.
     pub(crate) walk: WalkList,
     /// `free_subtree`'s stack.
@@ -169,6 +173,8 @@ impl Arena {
     /// the node is kept to be dropped later; the slot is free at once
     /// either way, so the ids later nodes get do not depend on holding.
     pub(crate) fn free(&mut self, node: NodeId) {
+        #[cfg(test)]
+        self.frees.set(self.frees.get() + 1);
         let (index, _) = self.slot_of(node, "free");
         let slot = &mut self.slots[index];
         let freed = std::mem::replace(&mut slot.state, State::Free);
@@ -314,3 +320,7 @@ fn id(index: u32, generation: u32) -> NodeId {
 #[cfg(test)]
 #[path = "arena_tests.rs"]
 mod tests;
+
+#[cfg(all(test, feature = "e712-node-free"))]
+#[path = "arena_reserved_tests.rs"]
+mod reserved_tests;
