@@ -41,18 +41,28 @@ impl Shared {
         }
     }
 
-    /// Whether `arena` still holds `root`, node-free, with these values.
-    pub(super) fn current(&self, arena: &Arena) -> bool {
-        if !arena.contains(self.root) {
-            return false;
-        }
+    /// The root, which the document marks when it changes the instance.
+    pub(super) fn root(&self) -> NodeId {
+        self.root
+    }
+
+    /// What of these values `arena`'s instance at `root` no longer has,
+    /// when its root is still held; `None` when all are its own.
+    pub(super) fn mismatch(&self, arena: &Arena) -> Option<&'static str> {
         let found = arena.get(self.root, "row_record");
-        found.node_free_instance().is_some_and(|instance| {
-            std::ptr::eq(instance.template, self.template)
-                && Rc::ptr_eq(&instance.record, &self.record)
-                && Rc::ptr_eq(&instance.styles, &self.styles)
-                && Rc::ptr_eq(&instance.reserved, &self.reserved)
-        })
+        let Some(instance) = found.node_free_instance() else {
+            return Some("the instance is no longer node-free");
+        };
+        if !std::ptr::eq(instance.template, self.template) {
+            return Some("another template");
+        }
+        if !Rc::ptr_eq(&instance.record, &self.record) {
+            return Some("another record");
+        }
+        if !Rc::ptr_eq(&instance.styles, &self.styles) {
+            return Some("other styles");
+        }
+        (!Rc::ptr_eq(&instance.reserved, &self.reserved)).then_some("other reserved ids")
     }
 
     /// The members that are elements, by reserved id, in template order.

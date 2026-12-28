@@ -226,13 +226,11 @@ impl Document {
                 self.boxes.marks.mark(row);
             }
         }
-        // a deferred row whose node-free instance changed is built again
-        // and asked again; a freed one is forgotten with its list's order
-        for row in rows.stale_instances(&self.arena) {
-            if self.arena.contains(row) {
-                self.boxes.marks.mark(row);
-            }
-        }
+        // a deferred row whose node-free instance changed is marked, and
+        // built again by this pass (`Rows::check_instances` refuses one
+        // that is not)
+        let marks = &self.boxes.marks;
+        rows.check_instances(&self.arena, |node| marks.touches(node));
         // a list that lost rows may be one no longer: its rows are asked again
         for row in rows.no_longer_listed(&self.arena) {
             self.boxes.marks.mark(row);

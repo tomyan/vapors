@@ -139,21 +139,38 @@ impl Rows {
         was
     }
 
-    /// The deferred rows whose node-free instances are no longer as their
-    /// records hold them (restyled, made ordinary or freed), each built
-    /// now: no record answers for values its instance no longer has.
-    pub(super) fn stale_instances(&mut self, arena: &Arena) -> Vec<NodeId> {
-        let deferred = &self.deferred;
-        let stale = |row: &&NodeId| {
-            deferred
-                .get(*row)
-                .is_some_and(|row| !row.record.current(arena))
-        };
-        let rows: Vec<NodeId> = self.instanced.iter().filter(stale).copied().collect();
-        for &row in &rows {
-            self.built_now(row);
+    /// Refuses a deferred row whose node-free instance changed (restyled
+    /// or made ordinary) with no mark on the row or the instance's root:
+    /// every change to an instance marks one (`restyle_pass.rs`, the
+    /// inserts of `make_ordinary`), so this pass builds the row again and
+    /// records it afresh. A freed root's row goes with its marks or its
+    /// list's order (`row_defer_order.rs`).
+    ///
+    /// # Panics
+    /// Naming the row, the root and what differs, when a change reached
+    /// an instance unmarked: its row's record would answer for values
+    /// the instance no longer has.
+    pub(super) fn check_instances(&self, arena: &Arena, marked: impl Fn(NodeId) -> bool) {
+        for &row in &self.instanced {
+            let Some(deferred) = self.deferred.get(&row) else {
+                continue;
+            };
+            if marked(row) {
+                continue;
+            }
+            if let Some((root, why)) = deferred
+                .record
+                .mismatched(arena)
+                .find(|(root, _)| !marked(*root))
+            {
+                panic!(
+                    "deferred row {row:?} holds node-free instance {root:?} with {why}, and neither is marked: \
+                     a change to the instance left no mark, so the row's record answers for old values \
+                     (row_defer_decide.rs check_instances, restyle_pass.rs); reproduce: cargo nextest run \
+                     -p vapors-elements --features e712-node-free row_defer::tests::node_free"
+                );
+            }
         }
-        rows
     }
 
     /// The deferred row `node` is an element under.

@@ -27,7 +27,7 @@ const KEYED: &str = ".frow { position: relative; height: 40px; box-sizing: borde
 // `.alt .fname` gives the height `.fname` has: toggling `alt` on the list
 // restyles each name to the style it had (`change.rs`, E788)
 const PAGE: &str = ".scroller { height: 220px; overflow-y: auto; } .list { overflow: hidden; } \
-    .alt .fname { height: 20px; }";
+    .alt .fname { height: 20px; } .hot .fname { color: rgb(200 0 0); }";
 const ROWS: usize = 60;
 
 const fn key(site: &'static str, classes: &'static [&'static str]) -> StyleKey {

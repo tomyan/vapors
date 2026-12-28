@@ -223,3 +223,43 @@ fn an_unchanged_restyle_of_deferred_node_free_rows_shows_what_the_full_build_sho
         "the deferred rows asked again: {decided} of {deferred_before}\n{FIX}"
     );
 }
+
+#[test]
+fn a_changed_member_style_of_deferred_node_free_rows_shows_as_the_full_build_once_they_are_built() {
+    // Given
+    let (mut full, mut skip) = pages();
+    let deferred_before = deferred(&skip);
+    let scene = |page: &Page| {
+        format!(
+            "{:?}",
+            page.doc
+                .borrow()
+                .painted()
+                .expect("updated")
+                .scene()
+                .to_scene()
+        )
+    };
+
+    // When: each name's colour changes, nothing else of the rows; the
+    // restyle marks each instance's root (`restyle_pass.rs`), which
+    // `Rows::check_instances` holds it to
+    both(&mut full, &mut skip, "the names' colour changed", |page| {
+        page.doc
+            .borrow_mut()
+            .set_attribute(page.list, "class", "list hot");
+    });
+
+    // Then: rows defer still, and draw the new colour when built
+    assert_eq!(
+        deferred(&skip),
+        deferred_before,
+        "the same rows deferred\n{FIX}"
+    );
+    for y in [1000.0, 2000.0] {
+        both(&mut full, &mut skip, &format!("scrolled to {y}"), |page| {
+            super::super::scroll(page, y)
+        });
+        assert_eq!(scene(&full), scene(&skip), "the scene at {y}\n{FIX}");
+    }
+}

@@ -111,12 +111,17 @@ impl RowRecord {
         !self.instances.is_empty()
     }
 
-    /// Whether each node-free instance it holds is still `arena`'s, with
-    /// the values it holds.
-    pub(crate) fn current(&self, arena: &Arena) -> bool {
-        self.instances
-            .iter()
-            .all(|(_, shared)| shared.current(arena))
+    /// Each node-free instance it holds whose root `arena` still holds
+    /// with values other than the ones held: the root and what differs.
+    pub(crate) fn mismatched<'a>(
+        &'a self,
+        arena: &'a Arena,
+    ) -> impl Iterator<Item = (NodeId, &'static str)> + 'a {
+        let held = |shared: &&Shared| arena.contains(shared.root());
+        let instances = self.instances.iter().map(|(_, shared)| shared);
+        instances
+            .filter(held)
+            .filter_map(move |shared| Some((shared.root(), shared.mismatch(arena)?)))
     }
 
     /// The elements under the row, each with its place among the entries.
