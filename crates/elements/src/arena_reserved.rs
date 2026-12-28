@@ -82,18 +82,20 @@ impl Arena {
     /// leave them. Refuses an id that is stale, or whose slot holds a
     /// node or another root's reservation, naming it.
     pub(super) fn free_reserved(&mut self, root: u32, ids: &[NodeId]) {
+        self.free.reserve(ids.len());
         for &reserved in ids {
-            let (at, _) = self.slot_of(reserved, "Arena::free");
+            let (at, _) = self.slot_of(reserved, "free");
             let slot = &mut self.slots[at];
             if !matches!(slot.state, State::Reserved { root: of, .. } if of == root) {
                 refuse_unreserved(reserved, root, &slot.state);
             }
             slot.state = State::Free;
             slot.generation = slot.generation.wrapping_add(1);
+            // each id's slot, count and free-list place together, so a
+            // refusal leaves the ids before it freed in full
+            self.free.push(index_of(reserved));
+            self.reserved -= 1;
         }
-        self.free
-            .extend(ids.iter().map(|&reserved| index_of(reserved)));
-        self.reserved -= ids.len();
     }
 }
 
@@ -108,7 +110,7 @@ fn refuse_unreserved(reserved: NodeId, root: u32, state: &State) -> ! {
         State::Free => unreachable!("checked by slot_of"),
     };
     panic!(
-        "Arena::free: {reserved:?} is a reserved id of the node-free instance rooted in slot {root}, but its \
+        "free: {reserved:?} is a reserved id of the node-free instance rooted in slot {root}, but its \
          slot holds {held}: a reserved id leaves its slot only with its root, or when the instance is made \
          ordinary, which takes the ids from the root (Document::make_ordinary); reproduce: cargo nextest run \
          -p vapors-elements --features e712-node-free arena::reserved_tests"

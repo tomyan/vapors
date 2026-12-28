@@ -1,7 +1,8 @@
 //! A node-free instance's reserved ids freed with its root (E712), as
 //! freeing each alone would free them: in the same removal, each id
 //! stale at once, their slots reused in the same order, and an id whose
-//! slot no longer holds that root's reservation refused, naming it.
+//! slot no longer holds that root's reservation (it holds a node, or
+//! another root's) refused, naming it.
 
 use vapors_dom::instance::{
     Create, Record, RecordBuilder, Template, TemplateElement, TemplateKind, TemplateNode,
@@ -9,12 +10,12 @@ use vapors_dom::instance::{
 use vapors_dom::{Dom, NodeId, StyleKey};
 use vapors_text::FontSystem;
 
-use super::{generation_of, id, index_of};
+use super::{State, generation_of, id, index_of};
 use crate::document::Document;
 use crate::node::{Element, Kind, Node};
 
 /// Where a failure here points, and how to rerun it.
-const FIX: &str = "see crates/elements/src/arena.rs (Arena::free and the reserved ids it frees with a root); reproduce: cargo nextest run -p vapors-elements --features e712-node-free arena::reserved_tests";
+const FIX: &str = "see crates/elements/src/arena_reserved.rs (free_reserved, the reserved ids Arena::free frees with a root); reproduce: cargo nextest run -p vapors-elements --features e712-node-free arena::reserved_tests";
 
 static ROW: StyleKey = key(&["row"]);
 static CELL: StyleKey = key(&["cell"]);
@@ -119,7 +120,7 @@ fn a_removed_roots_reserved_ids_are_stale_at_once_and_no_other_instances_are() {
 }
 
 #[test]
-#[should_panic(expected = "is not in the document")]
+#[should_panic(expected = "tag: node NodeId(")]
 fn a_read_of_a_reserved_id_after_its_root_was_removed_panics_naming_the_read() {
     // Given
     let (mut doc, instances) = page(1);
@@ -151,13 +152,29 @@ fn a_removed_roots_slots_are_reused_last_reserved_first_and_the_root_last() {
 }
 
 #[test]
-#[should_panic(expected = "Arena::free: NodeId(")]
+#[should_panic(expected = "but its slot holds a node")]
 fn a_reserved_id_whose_slot_holds_a_node_is_refused_when_its_root_is_freed() {
     // Given: a root still listing an id whose slot was given a node
     let (mut doc, instances) = page(1);
     let listed = instances[0][2];
     doc.arena
         .fill(listed, Node::new(Kind::Element(Element::new("div"))));
+
+    // When
+    doc.remove(instances[0][0]);
+}
+
+#[test]
+#[should_panic(expected = "but its slot holds template node 1 of the instance rooted in slot")]
+fn a_reserved_id_whose_slot_holds_another_roots_reservation_is_refused_when_its_root_is_freed() {
+    // Given: a root listing an id whose slot names another instance's
+    // root: no Dom call makes one, so the slot is set here
+    let (mut doc, instances) = page(2);
+    let (listed, other) = (instances[0][2], instances[1][0]);
+    doc.arena.slots[index_of(listed) as usize].state = State::Reserved {
+        root: index_of(other),
+        index: 1,
+    };
 
     // When
     doc.remove(instances[0][0]);
