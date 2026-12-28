@@ -130,6 +130,8 @@ fn a_wheel_over_a_node_free_member_scrolls_its_list() {
 
     let (point, name) = over_name(&skip);
     assert_eq!(over_name(&full).0, point, "the name's place\n{FIX}");
+    // the same pointer over both, so their hovers agree
+    Document::pointer_moved(&full.doc, point);
     Document::pointer_moved(&skip.doc, point);
     assert_eq!(
         skip.doc.borrow().pointer.hovered,
