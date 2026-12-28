@@ -291,6 +291,14 @@ pub(crate) mod view;
 #[path = "instance_test_page.rs"]
 mod test_page;
 
+#[cfg(all(test, feature = "e712-diag"))]
+#[path = "instance_shared_page.rs"]
+mod shared_page;
+
+#[cfg(all(test, feature = "e712-diag"))]
+#[path = "instance_shared_refusal_tests.rs"]
+mod shared_refusal_tests;
+
 #[cfg(all(test, feature = "e712-node-free"))]
 #[path = "instance_style_tests.rs"]
 mod style_tests;

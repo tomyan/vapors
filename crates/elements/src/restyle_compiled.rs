@@ -73,7 +73,9 @@ impl Document {
     }
 
     /// The test's switch to the release path: only the first element of
-    /// each key in each state is compared, as in a release build.
+    /// each key in each state is compared, and a node-free template
+    /// element takes kept styles unchecked (`instance_restyle_share.rs`),
+    /// as in a release build.
     /// RELAXED: no test tier builds release, so the release path is
     /// reached by this switch in a debug build; retired when a tier runs
     /// the elements tests on the release profile.
