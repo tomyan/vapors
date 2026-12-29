@@ -190,3 +190,5 @@ mod input;
 mod region;
 #[path = "row_defer_node_free_screen.rs"]
 mod screen;
+#[path = "row_defer_node_free_unmarked_tests.rs"]
+mod unmarked;
