@@ -32,6 +32,8 @@ mod rules;
 mod sizes;
 #[path = "row_defer_steps_tests.rs"]
 mod steps;
+#[path = "row_defer_splice_tests.rs"]
+mod splice;
 #[path = "row_defer_window_tests.rs"]
 mod window;
 
