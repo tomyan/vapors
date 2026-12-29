@@ -72,7 +72,7 @@ impl Node {
     /// The node-free instance rooted at this node, if it is one.
     pub(crate) fn node_free_instance(&self) -> Option<&Instance> {
         let instance = self.element()?.instance.as_deref()?;
-        instance.node_free.then_some(instance)
+        instance.is_node_free().then_some(instance)
     }
 }
 
@@ -95,7 +95,7 @@ impl<'a> Descendant<'a> {
     pub(crate) fn text(&self) -> Option<&'a str> {
         match &self.node().kind {
             TemplateKind::Literal(text) => Some(text),
-            TemplateKind::Hole(slot) => Some(self.instance.record.text(*slot)),
+            TemplateKind::Hole(slot) => Some(self.instance.record().text(*slot)),
             TemplateKind::Element(_) => None,
         }
     }
@@ -125,7 +125,7 @@ impl<'a> Descendant<'a> {
 
     pub(crate) fn computed(&self) -> Option<&'a vapors_css::cascade::ComputedStyle> {
         self.instance
-            .styles
+            .styles()?
             .computed(self.index)
             .map(|style| &***style)
     }
@@ -137,7 +137,7 @@ impl Instance {
         if index == 0 {
             root
         } else {
-            self.reserved[index - 1]
+            self.reserved()[index - 1]
         }
     }
 
@@ -169,7 +169,7 @@ impl Instance {
     fn view(&self, index: usize) -> Option<&ViewElement> {
         let views = self.views.get_or_init(|| {
             let keyed = |key| crate::keyed_texts::built(key);
-            view_elements(self.template, &self.record, keyed).unwrap_or_else(|refusal| {
+            view_elements(self.template, self.record(), keyed).unwrap_or_else(|refusal| {
                 panic!("a mounted node-free instance's attributes refuse ({refusal}): its mount composed them")
             })
         });

@@ -33,12 +33,14 @@ pub(super) struct Shared {
 impl Shared {
     /// `instance`'s values, rooted at `root`.
     pub(super) fn of(root: NodeId, instance: &Instance) -> Self {
+        let values = (instance.node_free())
+            .expect("Shared::of: a node-free instance (RowRecord::of takes no other)");
         Self {
             root,
             template: instance.template,
-            record: Rc::clone(&instance.record),
-            styles: Rc::clone(&instance.styles),
-            reserved: Rc::clone(&instance.reserved),
+            record: Rc::clone(&values.record),
+            styles: Rc::clone(&values.styles),
+            reserved: Rc::clone(&values.reserved),
         }
     }
 
@@ -57,13 +59,16 @@ impl Shared {
         if !std::ptr::eq(instance.template, self.template) {
             return Some("another template");
         }
-        if !Rc::ptr_eq(&instance.record, &self.record) {
+        let Some(values) = instance.node_free() else {
+            return Some("the instance is no longer node-free");
+        };
+        if !Rc::ptr_eq(&values.record, &self.record) {
             return Some("another record");
         }
-        if !Rc::ptr_eq(&instance.styles, &self.styles) {
+        if !Rc::ptr_eq(&values.styles, &self.styles) {
             return Some("other styles");
         }
-        (!Rc::ptr_eq(&instance.reserved, &self.reserved)).then_some("other reserved ids")
+        (!Rc::ptr_eq(&values.reserved, &self.reserved)).then_some("other reserved ids")
     }
 
     /// The members that are elements, by reserved id, in template order.

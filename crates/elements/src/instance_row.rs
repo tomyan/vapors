@@ -46,7 +46,7 @@ impl<'i> Row<'i> {
             return Ok(());
         }
         let template = self.instance.template;
-        let elements = view_elements(template, &self.instance.record, |key| texts.of(key))
+        let elements = view_elements(template, self.instance.record(), |key| texts.of(key))
             .map_err(ElementError::Refused)?;
         let interactive = holds_interactive(template, &elements);
         assert!(

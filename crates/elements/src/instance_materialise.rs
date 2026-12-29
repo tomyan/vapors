@@ -147,18 +147,12 @@ impl Document {
         let instance = element.and_then(|e| e.instance.as_deref_mut());
         let instance =
             instance.expect("a node-free root holds its instance (Document::mount_instance)");
-        instance.node_free = false;
-        instance.styles = std::rc::Rc::default();
+        let reserved: Box<[NodeId]> = instance.reserved().into();
+        let record = instance.record().clone();
+        instance.values = super::Values::Ordinary(record.clone());
         instance.views = std::cell::OnceCell::new();
         let template = instance.template;
-        let taken = (
-            template,
-            (*instance.record).clone(),
-            std::mem::take(&mut instance.reserved)
-                .iter()
-                .copied()
-                .collect(),
-        );
+        let taken = (template, record, reserved);
         let element = self.arena.get_mut(root, "make_ordinary").element_mut();
         element.expect("checked above").region_hint = template.root().region_root;
         taken

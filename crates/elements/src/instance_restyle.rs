@@ -74,10 +74,12 @@ impl Document {
         let held = styled
             .as_ref()
             .map_or_else(|_| InstanceStyles::default(), Clone::clone);
-        let moved = !instance.styles.same_as(&held);
-        let changed = moved || !instance.styles.same_in_full(&held);
+        let values = (instance.node_free_mut())
+            .expect("restyle_instance: a node-free root holds node-free values");
+        let moved = !values.styles.same_as(&held);
+        let changed = moved || !values.styles.same_in_full(&held);
         if changed {
-            instance.styles = Rc::new(held);
+            values.styles = Rc::new(held);
         }
         self.element_mut(root, "restyle_instance").instance = Some(instance);
         // a change to computed styles alone moves no box: only a deferred
@@ -139,7 +141,7 @@ impl Document {
             arena: &self.arena,
             root: row.root,
             template: row.instance.template,
-            record: &row.instance.record,
+            record: row.instance.record(),
             elements,
             index,
         };

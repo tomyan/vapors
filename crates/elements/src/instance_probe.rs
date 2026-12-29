@@ -75,7 +75,7 @@ impl Document {
     #[must_use]
     pub fn instance_used_debug(&self, root: NodeId, index: usize) -> Option<String> {
         let element = self.arena.get(root, "instance_used_debug").element()?;
-        let used = element.instance.as_ref()?.styles.used(index)?;
+        let used = element.instance.as_ref()?.styles()?.used(index)?;
         Some(format!("{used:?}"))
     }
 
@@ -110,10 +110,12 @@ impl Document {
             let kept = self.kept.as_ref()?;
             (kept.styles.rc(root).cloned(), kept.used.get(&root).cloned())
         } else {
-            instance.styles.parent(parent)
+            instance
+                .styles()
+                .map_or((None, None), |styles| styles.parent(parent))
         };
         let address = |style: Option<usize>| style.unwrap_or(0);
-        let record = &instance.record;
+        let record = instance.record();
         let toggles: Vec<bool> = element
             .toggles
             .iter()

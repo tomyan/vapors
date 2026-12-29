@@ -19,18 +19,9 @@ use crate::document::Document;
 /// its values.
 pub(crate) struct Instance {
     pub(crate) template: &'static Template,
-    /// Its values; shared with a deferred row's record
-    /// (`layout/row_record.rs`), which holds no copy of a member.
-    pub(crate) record: Rc<Record>,
-    /// Whether its descendants have no node (the E712 proof mode).
-    pub(crate) node_free: bool,
-    /// Its template elements' styles, when node-free
-    /// (`instance_restyle.rs`); replaced whole by a restyle, so a
-    /// deferred row's record holding the last ones tells them apart.
-    pub(crate) styles: Rc<InstanceStyles>,
-    /// When node-free, the reserved id of each template node after the
-    /// root, in template order (`Arena::reserve`); freed with the root.
-    pub(crate) reserved: Rc<[NodeId]>,
+    /// Its values: the record, and when node-free its styles and
+    /// reserved ids (`instance_values.rs`).
+    pub(crate) values: Values,
     /// Its template elements' attributes as their nodes would hold them,
     /// composed at the first query (`instance_queries.rs`): the record
     /// does not change after mount.
@@ -41,6 +32,9 @@ pub(crate) struct Instance {
 #[path = "instance_styles.rs"]
 mod styles;
 pub(crate) use styles::InstanceStyles;
+#[path = "instance_values.rs"]
+mod values;
+pub(crate) use values::{NodeFree, Values};
 
 /// Whether mounts take instances, and the node list they share.
 pub(crate) struct Instances {
@@ -115,7 +109,7 @@ impl Document {
         let element = self.arena.get(node, "is_node_free").element();
         element
             .and_then(|e| e.instance.as_ref())
-            .is_some_and(|i| i.node_free)
+            .is_some_and(|i| i.is_node_free())
     }
 
     /// The root of a new instance of `template` holding `record`, not
@@ -135,10 +129,11 @@ impl Document {
                 root,
                 Instance {
                     template,
-                    record: Rc::new(record),
-                    node_free: true,
-                    styles: Rc::default(),
-                    reserved: reserved.into(),
+                    values: Values::NodeFree(NodeFree {
+                        record: Rc::new(record),
+                        styles: Rc::default(),
+                        reserved: reserved.into(),
+                    }),
                     views: std::cell::OnceCell::new(),
                 },
             );
@@ -159,10 +154,7 @@ impl Document {
             root,
             Instance {
                 template,
-                record: Rc::new(record),
-                node_free: false,
-                styles: Rc::default(),
-                reserved: Rc::default(),
+                values: Values::Ordinary(record),
                 views: std::cell::OnceCell::new(),
             },
         );

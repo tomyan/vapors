@@ -21,7 +21,7 @@ pub(crate) fn node_free<'a>(source: &Source<'a>, node: NodeId) -> Option<&'a Ins
     element
         .instance
         .as_deref()
-        .filter(|instance| instance.node_free)
+        .filter(|instance| instance.is_node_free())
 }
 
 /// The template's boxes and runs under the root's box `index`, in the
@@ -45,7 +45,7 @@ fn add_children(
     for child in children(instance, parent) {
         match &instance.template.nodes[usize::from(child)].kind {
             TemplateKind::Literal(text) => run.push_text(text),
-            TemplateKind::Hole(slot) => run.push_text(instance.record.text(*slot)),
+            TemplateKind::Hole(slot) => run.push_text(instance.record().text(*slot)),
             TemplateKind::Element(element) => {
                 let used = used_of(instance, child);
                 if used.layout.display == Display::None {
@@ -90,7 +90,10 @@ fn only_text(instance: &Instance, element: u16) -> bool {
 
 /// The used style of template element `index`.
 pub(crate) fn used_of(instance: &Instance, index: u16) -> &Rc<Used> {
-    instance.styles.used(usize::from(index)).unwrap_or_else(|| {
+    let used = instance
+        .styles()
+        .and_then(|styles| styles.used(usize::from(index)));
+    used.unwrap_or_else(|| {
         panic!(
             "a node-free instance's element {index} has no used style at layout: restyle_instance styles \
              every template element after its root (instance_restyle.rs)"
@@ -123,7 +126,7 @@ pub(crate) fn out_of_flow_only(instance: &Instance) -> bool {
     children(instance, 0).all(
         |child| match &instance.template.nodes[usize::from(child)].kind {
             TemplateKind::Literal(text) => text.trim_ascii().is_empty(),
-            TemplateKind::Hole(slot) => instance.record.text(*slot).trim_ascii().is_empty(),
+            TemplateKind::Hole(slot) => instance.record().text(*slot).trim_ascii().is_empty(),
             TemplateKind::Element(_) => {
                 let layout = &used_of(instance, child).layout;
                 layout.display == Display::None || layout.position == taffy::Position::Absolute

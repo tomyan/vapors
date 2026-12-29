@@ -180,12 +180,13 @@ impl<'a> Bounder<'a> {
         for index in instance.child_indices(parent) {
             match &instance.template.nodes[usize::from(index)].kind {
                 TemplateKind::Literal(text) => run.push_text(text),
-                TemplateKind::Hole(slot) => run.push_text(instance.record.text(*slot)),
+                TemplateKind::Hole(slot) => run.push_text(instance.record().text(*slot)),
                 TemplateKind::Element(element) => {
                     if crate::tags::is_scene_anchor(element.key.tag) {
                         return Err("a scene anchor");
                     }
-                    let child_used = instance.styles.used(usize::from(index));
+                    let child_used =
+                        (instance.styles()).and_then(|styles| styles.used(usize::from(index)));
                     let child_used: &'a Used =
                         child_used.ok_or("a node-free member with no used style")?;
                     if child_used.layout.display == Display::None {

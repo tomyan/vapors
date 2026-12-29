@@ -60,7 +60,7 @@ impl Document {
             element,
             parent: (parent.0.as_ref(), parent.1.as_ref()),
             scale: viewport.scale,
-            record: &row.instance.record,
+            record: row.instance.record(),
         };
         let kept = self.kept.as_ref().expect("restyle sets it");
         if let Some(taken) = kept.shared.templates.get(&inputs) {

@@ -119,16 +119,14 @@ fn members_absolute(instance: &Instance) -> bool {
     instance.child_indices(0).all(
         |index| match &instance.template.nodes[usize::from(index)].kind {
             TemplateKind::Literal(text) => text.trim().is_empty(),
-            TemplateKind::Hole(slot) => instance.record.text(*slot).trim().is_empty(),
-            TemplateKind::Element(_) => {
-                instance
-                    .styles
-                    .used(usize::from(index))
-                    .is_some_and(|used| {
-                        used.layout.display == Display::None
-                            || used.layout.position == Position::Absolute
-                    })
-            }
+            TemplateKind::Hole(slot) => instance.record().text(*slot).trim().is_empty(),
+            TemplateKind::Element(_) => instance
+                .styles()
+                .and_then(|styles| styles.used(usize::from(index)))
+                .is_some_and(|used| {
+                    used.layout.display == Display::None
+                        || used.layout.position == Position::Absolute
+                }),
         },
     )
 }

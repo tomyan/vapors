@@ -86,7 +86,8 @@ impl RowRecord {
                 Kind::Text(text) => EntryKind::Text(text.as_str().into()),
                 Kind::Element(element) => {
                     let style = Rc::clone(used.get(&node)?);
-                    if let Some(instance) = element.instance.as_deref().filter(|i| i.node_free) {
+                    if let Some(instance) = element.instance.as_deref().filter(|i| i.is_node_free())
+                    {
                         instances.push((Some(at), Shared::of(node, instance)));
                     }
                     if style.layout.display != taffy::Display::None {

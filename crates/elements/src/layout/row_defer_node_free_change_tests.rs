@@ -152,7 +152,8 @@ fn a_deferred_node_free_rows_instance_changed_with_no_mark_is_refused_naming_the
             .element_mut()
             .expect("an element");
         let instance = element.instance.as_mut().expect("a node-free root");
-        instance.styles = std::rc::Rc::new((*instance.styles).clone());
+        let values = instance.node_free_mut().expect("node-free values");
+        values.styles = std::rc::Rc::new((*values.styles).clone());
         doc.note_change();
     }
     skip.doc.borrow_mut().update(VIEWPORT).expect("updates");
@@ -176,16 +177,14 @@ fn a_deferred_node_free_rows_member_restyled_otherwise_with_no_mark_is_refused_n
             .element_mut()
             .expect("an element");
         let instance = element.instance.as_mut().expect("a node-free root");
-        let mut styles = (*instance.styles).clone();
+        let values = instance.node_free_mut().expect("node-free values");
+        let mut styles = (*values.styles).clone();
         let (Some(computed), Some(used)) = styles.parent(3) else {
             panic!("the cell is styled");
         };
         styles.set(1, computed, used);
-        assert!(
-            !styles.same_as(&instance.styles),
-            "the name's style changed"
-        );
-        instance.styles = std::rc::Rc::new(styles);
+        assert!(!styles.same_as(&values.styles), "the name's style changed");
+        values.styles = std::rc::Rc::new(styles);
         doc.note_change();
     }
     skip.doc.borrow_mut().update(VIEWPORT).expect("updates");
