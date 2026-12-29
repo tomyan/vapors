@@ -29,10 +29,12 @@ const MIN_ROWS: usize = 16;
 /// Inner rows a list of them has: one list each.
 const INNER: usize = MIN_ROWS;
 const CYCLES: usize = 3;
-/// An outer row 200px tall whose wrapper holds 16 node-free rows of
-/// 40px, in flow or, under `.abs`, absolute.
+/// An outer row whose wrapper holds 16 node-free rows of 40px, in flow
+/// or, under `.abs`, absolute; the row as tall as the wrapper, since a
+/// row whose boxes reach past its own height is not deferred
+/// (`row_defer_decide.rs` `reach_of`).
 const CSS: &str = ".scroller { height: 220px; overflow-y: auto; } .list { overflow: hidden; } \
-    .orow { position: relative; height: 200px; } \
+    .orow { position: relative; height: 640px; } \
     .abs .iscroll { position: absolute; top: 0; left: 0; width: 300px; }";
 
 /// An outer row appended to `list`, holding [`INNER`] node-free rows
