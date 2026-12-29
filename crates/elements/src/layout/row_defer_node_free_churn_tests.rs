@@ -1,10 +1,16 @@
-//! Node-free rows in a clipped list inside each row of an outer
-//! container. While the container has fewer rows than a list needs
-//! (`row_defer_list.rs` `MIN_ROWS`), the inner lists' rows off their
-//! window defer. One row more makes the container a list: its rows off
-//! screen defer and forget the inner rows deferred under them
-//! (`row_defer_moves.rs` `forget_under`). A row forgotten so is no longer
-//! checked on each pass (`check_instances`), whether or not it is freed.
+//! Node-free rows in a list inside each row of an outer list. While an
+//! outer row's wrapper is in flow the outer row is no row
+//! (`row_defer_list.rs` `only_absolute_children`), and the inner list,
+//! clipped by the outer one, defers its rows off screen. With the
+//! wrapper made absolute the outer rows off screen defer and forget the
+//! inner rows deferred under them (`row_defer_moves.rs` `forget_under`).
+//! A row forgotten so is no longer checked on each pass
+//! (`check_instances`), whether or not it is freed.
+//!
+//! An inner list in an absolute box would need a clip of its own to be a
+//! list (`x_clipped` stops at an unclipped box out of flow), and a clip
+//! below a row refuses the row (`row_bound_form.rs`): no fixture has
+//! the inner rows deferred under an outer row that may defer at once.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -17,18 +23,17 @@ use super::{FIX, KEYED, SCOPE, TEMPLATE, div, record};
 use crate::document::Document;
 
 /// The fewest element children a list has (`row_defer_list.rs`
-/// `MIN_ROWS`, private to it). The test checks it: the inner rows defer
-/// only if their containers are lists, and the outer rows only if one
-/// row more makes theirs one.
+/// `MIN_ROWS`, private to it). The test checks it: no outer row defers
+/// and the inner rows do only if both containers are lists.
 const MIN_ROWS: usize = 16;
 /// Inner rows a list of them has: one list each.
 const INNER: usize = MIN_ROWS;
 const CYCLES: usize = 3;
-/// An outer row 200px tall holds a list clipped to 80px: 2 of its 40px
-/// node-free rows show, the rest defer while the container is no list.
+/// An outer row 200px tall whose wrapper holds 16 node-free rows of
+/// 40px, in flow or, under `.abs`, absolute.
 const CSS: &str = ".scroller { height: 220px; overflow-y: auto; } .list { overflow: hidden; } \
     .orow { position: relative; height: 200px; } \
-    .iscroll { position: absolute; top: 0; left: 0; width: 300px; height: 80px; overflow: hidden; }";
+    .abs .iscroll { position: absolute; top: 0; left: 0; width: 300px; }";
 
 /// An outer row appended to `list`, holding [`INNER`] node-free rows
 /// with records from `first` on.
@@ -42,20 +47,21 @@ fn outer_row(doc: &mut Document, list: NodeId, first: usize) -> NodeId {
     row
 }
 
-/// The container's rows freed and `MIN_ROWS - 1` new ones mounted in
-/// their place, from cycle `cycle`'s records.
+/// The list's rows freed and [`MIN_ROWS`] new ones mounted in their
+/// place, from cycle `cycle`'s records, their wrappers in flow.
 fn remount(page: &mut Page, cycle: usize) {
     let mut doc = page.doc.borrow_mut();
+    doc.set_attribute(page.list, "class", "list");
     for row in page.rows.drain(..) {
         doc.remove(row);
     }
     let base = cycle * MIN_ROWS * INNER;
-    page.rows = (0..MIN_ROWS - 1)
+    page.rows = (0..MIN_ROWS)
         .map(|at| outer_row(&mut doc, page.list, base + at * INNER))
         .collect();
 }
 
-/// A page of a container one row short of a list, with every box built
+/// A page of the outer list, its wrappers in flow, with every box built
 /// or rows deferred; updated once.
 fn page(defer: bool) -> Page {
     let mut doc = Document::new(FontSystem::bundle_only());
@@ -77,14 +83,24 @@ fn page(defer: bool) -> Page {
     page
 }
 
-/// One row added, making the container a list, over two updates.
-fn made_a_list(full: &mut Page, skip: &mut Page, cycle: usize) {
-    let first = (cycle * MIN_ROWS + MIN_ROWS - 1) * INNER;
-    both(full, skip, "a row added", |page| {
-        let row = outer_row(&mut page.doc.borrow_mut(), page.list, first);
-        page.rows.push(row);
+/// The wrappers made absolute, so the outer rows may defer, over two
+/// updates.
+fn wrappers_absolute(full: &mut Page, skip: &mut Page) {
+    both(full, skip, "the wrappers made absolute", |page| {
+        let list = page.list;
+        page.doc
+            .borrow_mut()
+            .set_attribute(list, "class", "list abs");
     });
     both(full, skip, "an update after it", |_| {});
+}
+
+fn outer_deferred(page: &Page) -> usize {
+    let doc = page.doc.borrow();
+    page.rows
+        .iter()
+        .filter(|row| doc.is_deferred(**row))
+        .count()
 }
 
 #[test]
@@ -92,19 +108,21 @@ fn inner_node_free_rows_forgotten_when_their_outer_row_defers_are_not_kept_as_ch
     // Given
     let (mut full, mut skip) = (page(false), page(true));
     let inner_deferred = skip.doc.borrow().deferred_rows();
+    assert_eq!(outer_deferred(&skip), 0, "no outer row defers\n{FIX}");
     assert!(
         inner_deferred > INNER,
         "inner rows defer: {inner_deferred}\n{FIX}"
     );
 
-    // When: the container made a list, then its rows freed and mounted
-    // afresh one short, cycle after cycle
+    // When: the outer rows made deferrable, then freed and mounted afresh
+    // with their wrappers in flow, cycle after cycle
     for cycle in 0..CYCLES {
-        made_a_list(&mut full, &mut skip, cycle);
-        let deferred = skip.doc.borrow().deferred_rows();
+        wrappers_absolute(&mut full, &mut skip);
+        let (outer, all) = (outer_deferred(&skip), skip.doc.borrow().deferred_rows());
+        assert!(outer > 0, "the outer rows defer: {outer}\n{FIX}");
         assert!(
-            (1..inner_deferred).contains(&deferred),
-            "the outer rows defer, in place of the inner rows' {inner_deferred}: {deferred}\n{FIX}"
+            all < inner_deferred,
+            "the inner rows no longer defer: {all} of {inner_deferred}\n{FIX}"
         );
         both(&mut full, &mut skip, "the rows mounted afresh", |page| {
             remount(page, cycle + 1);
