@@ -92,8 +92,8 @@ fn an_unchanged_restyle_of_deferred_node_free_rows_shows_what_the_full_build_sho
         deferred_before,
         "the same rows deferred\n{FIX}"
     );
-    // a restyle replaces each instance's styles, equal or not, and marks
-    // its root (`restyle_pass.rs`): each deferred row is asked again
+    // the list's class write marks the list (`dom_write.rs`), so its
+    // subtree is built again and each deferred row is asked again
     let decided = skip.doc.borrow().rows_decided() - decided_before;
     eprintln!("an unchanged restyle: {decided} rows decided again of {deferred_before} deferred");
     assert!(
@@ -153,6 +153,39 @@ fn a_deferred_node_free_rows_instance_changed_with_no_mark_is_refused_naming_the
             .expect("an element");
         let instance = element.instance.as_mut().expect("a node-free root");
         instance.styles = std::rc::Rc::new((*instance.styles).clone());
+        doc.note_change();
+    }
+    skip.doc.borrow_mut().update(VIEWPORT).expect("updates");
+}
+
+#[test]
+#[should_panic(expected = "neither is marked")]
+fn a_deferred_node_free_rows_member_restyled_otherwise_with_no_mark_is_refused_naming_the_row() {
+    // Given: the last row deferred
+    let (_, skip) = pages();
+    let last = skip.rows[ROWS - 1];
+    assert!(deferred(&skip) > ROWS / 2, "rows defer");
+
+    // When: its name given its cell's styles, a real change, and nothing
+    // marked, as a restyle that forgot its mark would leave it
+    {
+        let mut doc = skip.doc.borrow_mut();
+        let element = doc
+            .arena
+            .get_mut(last, "test")
+            .element_mut()
+            .expect("an element");
+        let instance = element.instance.as_mut().expect("a node-free root");
+        let mut styles = (*instance.styles).clone();
+        let (Some(computed), Some(used)) = styles.parent(3) else {
+            panic!("the cell is styled");
+        };
+        styles.set(1, computed, used);
+        assert!(
+            !styles.same_as(&instance.styles),
+            "the name's style changed"
+        );
+        instance.styles = std::rc::Rc::new(styles);
         doc.note_change();
     }
     skip.doc.borrow_mut().update(VIEWPORT).expect("updates");

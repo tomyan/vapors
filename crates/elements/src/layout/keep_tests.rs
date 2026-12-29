@@ -151,3 +151,22 @@ fn a_leaf_box_rebuilt_alike_is_lent_its_cache() {
         assert_eq!(lent, 1, "region {region}: the unchanged box is lent");
     }
 }
+
+#[test]
+fn a_region_root_rebuilt_as_a_leaf_with_no_region_is_lent_nothing() {
+    // Given: the last update's box stood as a region root; this update's
+    // box in its slot is the same leaf with no region, as a row built
+    // and then deferred again is
+    let mut kept = KeptBoxes::default();
+    keep_every(&mut kept, Slots::default().place(leaf(true)));
+    let mut placed = kept.place(leaf(false));
+
+    // When
+    let lent = kept.lend(&mut placed, 1.0, &|_| true);
+
+    // Then
+    assert_eq!(
+        lent, 0,
+        "a box with no region takes no answer its region root gave"
+    );
+}

@@ -51,6 +51,10 @@ enum Found {
 impl Document {
     /// Styles the template elements of the node-free instance rooted at
     /// `root`, whose own style is kept; whether any one's style changed.
+    /// Styles equal in full keep the instance's shared styles, so a
+    /// deferred row's record still holds them (`row_record_members.rs`
+    /// `mismatch` compares by pointer); other styles replace them and the
+    /// caller marks the root, so the row is decided again.
     ///
     /// # Errors
     /// A refusal its node-by-node mount would meet, or a CSS error.
@@ -68,8 +72,10 @@ impl Document {
         let held = styled
             .as_ref()
             .map_or_else(|_| InstanceStyles::default(), Clone::clone);
-        let changed = !instance.styles.same_as(&held);
-        instance.styles = Rc::new(held);
+        let changed = !instance.styles.same_in_full(&held);
+        if changed {
+            instance.styles = Rc::new(held);
+        }
         self.element_mut(root, "restyle_instance").instance = Some(instance);
         styled.map(|_| changed)
     }

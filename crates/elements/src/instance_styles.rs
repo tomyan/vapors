@@ -53,4 +53,19 @@ impl InstanceStyles {
         };
         self.used.len() == other.used.len() && self.used.iter().zip(&other.used).all(same)
     }
+
+    /// Whether every template element's used and computed style is
+    /// `other`'s, by pointer and then by value: what the instance can be
+    /// kept with, since `Document::computed_style` reads the computed
+    /// style, custom properties included. The computed styles are
+    /// compared only when the used ones are equal.
+    pub(crate) fn same_in_full(&self, other: &Self) -> bool {
+        let same = |(a, b): (&Option<Rc<Counted>>, &Option<Rc<Counted>>)| match (a, b) {
+            (Some(a), Some(b)) => Rc::ptr_eq(a, b) || ***a == ***b,
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        self.same_as(other)
+            && self.computed.len() == other.computed.len()
+            && self.computed.iter().zip(&other.computed).all(same)
+    }
 }
