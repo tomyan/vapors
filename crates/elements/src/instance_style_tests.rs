@@ -67,8 +67,7 @@ fn an_ancestor_class_that_repaints_a_member_reaches_its_paint() {
 }
 
 #[test]
-fn an_ancestor_class_that_changes_only_a_custom_property_lays_out_each_row_once_and_shows_as_the_control()
- {
+fn a_custom_property_change_alone_evaluates_each_node_free_rows_region_once_and_copies_none() {
     // When: the theme sets a custom property no member's box or paint reads
     let ((ours, our_roots), (theirs, their_roots)) =
         themed(":global(.theme) .cell { --unread: 1px; }");
