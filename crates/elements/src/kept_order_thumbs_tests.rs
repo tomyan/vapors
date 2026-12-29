@@ -128,5 +128,5 @@ fn a_thumb_already_after_the_last_box_inside_its_container_stays() {
     assert_eq!(out, steps);
     assert_eq!(labels, vec![10, 20, 30, 40, 50, 0, 0]);
     assert_eq!(runs, vec![5..7]);
-    assert!(removed.is_empty());
+    assert_eq!(removed, Vec::new());
 }

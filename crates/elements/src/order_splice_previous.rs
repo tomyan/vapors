@@ -26,7 +26,7 @@
 
 use rustc_hash::FxHashSet;
 
-use super::{Children, Declined, Kept, Place, flow_and_stacked, placed};
+use super::{Children, Declined, Kept, Noted, Place, flow_and_stacked, placed};
 use crate::layout::LayoutBox;
 use crate::paint_order::{Stacking, Stackings, Step};
 
@@ -66,7 +66,7 @@ impl Children<'_> {
     pub(super) fn after_previous_layer(
         &self,
         (boxes, stackings): (&[LayoutBox], &Stackings),
-        (kept, place, thumbs): (&Kept<'_>, Place<'_>, &mut Vec<(usize, Declined)>),
+        (kept, place, thumbs): (&Kept<'_>, Place<'_>, &mut Noted),
         start: usize,
     ) -> Result<usize, Declined> {
         let layer = self.previous_layer(boxes, stackings, start)?;

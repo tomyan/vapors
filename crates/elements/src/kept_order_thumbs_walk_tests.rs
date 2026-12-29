@@ -56,18 +56,18 @@ fn put_back(
         .map(|(steps, _, _)| steps)
 }
 
-/// The kept steps before, with the `freed` slots' steps taken out, and
-/// the steps walked after.
-fn freed(
-    before: &[Option<usize>],
-    freed: &[usize],
-    set: &[(usize, Stacking)],
-) -> (
+/// The kept steps and labels with the freed steps taken out, the steps
+/// walked after, and the boxes and stackings after.
+type Freed = (
     (Vec<Step>, Vec<Label>),
     Vec<Step>,
     Vec<LayoutBox>,
     Stackings,
-) {
+);
+
+/// The kept steps before, with the `freed` slots' steps taken out, and
+/// the steps walked after.
+fn freed(before: &[Option<usize>], freed: &[usize], set: &[(usize, Stacking)]) -> Freed {
     let stackings = stackings(before.len(), set);
     let kept = walk(&tree(before), &stackings);
     let mut after = before.to_vec();

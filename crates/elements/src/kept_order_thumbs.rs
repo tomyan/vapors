@@ -17,6 +17,10 @@ use crate::paint_order::{Stacking, Step};
 use crate::splice_decline::SpliceDecline;
 use crate::stacking::Stackings;
 
+/// The steps and labels with the thumbs put back, and the runs of
+/// unlabelled positions.
+pub(crate) type PutBack = (Vec<Step>, Vec<Label>, Vec<Range<usize>>);
+
 /// `steps` and `labels` with the thumb of each of the `noted` scroll
 /// containers put where a walk puts it (`thumb_order.rs`), the thumbs
 /// taken out added to `removed`; and the runs of unlabelled positions
@@ -29,7 +33,7 @@ pub(crate) fn put_back(
     noted: &[(usize, SpliceDecline)],
     (boxes, stackings): (&[LayoutBox], &Stackings),
     removed: &mut Vec<(Label, Step)>,
-) -> Result<(Vec<Step>, Vec<Label>, Vec<Range<usize>>), SpliceDecline> {
+) -> Result<PutBack, SpliceDecline> {
     let moves = targets(&steps, noted, (boxes, stackings))?;
     let (steps, labels) = moved((steps, labels), &moves, removed);
     let runs = unlabelled_runs(&labels);
@@ -61,9 +65,10 @@ fn targets(
         };
         let inside = last[scroller].map(|to| (to, steps[to].index()));
         let place = Place { at, inside };
-        let found_at = target(steps, scroller, place, (&parents, stackings)).ok_or(reason)?;
-        if let Some(to) = found_at {
-            found.push((at, to));
+        match target(steps, scroller, place, (&parents, stackings)) {
+            Target::Stays => {}
+            Target::After(to) => found.push((at, to)),
+            Target::Unknown => return Err(reason),
         }
     }
     found.sort_by_key(|&(at, to)| (to, at));
@@ -81,8 +86,8 @@ struct Place {
 /// Where the thumb of `scroller` goes, by the walk's rule: at its
 /// natural place (the end of its context when it roots one; else just
 /// after its own box and in-flow descendants) or just after the last box
-/// inside it, whichever is later: `Some(None)` when it stays, `None`
-/// when that place is not known from the steps, which declines: when a
+/// inside it, whichever is later; `Unknown` when that place is not
+/// known from the steps, which declines: when a
 /// box inside paints after the thumb of a container rooting a context,
 /// when no box is left inside (the natural place is not in the steps),
 /// or when the last box inside paints below the flow.
@@ -91,24 +96,46 @@ fn target(
     scroller: usize,
     Place { at, inside }: Place,
     (parents, stackings): (&[Option<usize>], &Stackings),
-) -> Option<Option<usize>> {
+) -> Target {
     let roots_context = stackings.get(scroller).roots_context();
     let Some((to, slot)) = inside else {
-        return roots_context.then_some(None);
+        return if roots_context {
+            Target::Stays
+        } else {
+            Target::Unknown
+        };
     };
     if to > at {
         // later than the kept thumb, which is at or after its natural place
-        return (!roots_context).then_some(Some(to));
+        return if roots_context {
+            Target::Unknown
+        } else {
+            Target::After(to)
+        };
     }
     if roots_context || in_place(steps, at, to) {
-        return Some(None);
+        return Target::Stays;
     }
     let to = match painted_in(slot, scroller, (parents, stackings)) {
         Painted::Layer => to,
         Painted::Flow => after_inner_thumbs(steps, to, scroller, parents),
-        Painted::Below => return None,
+        Painted::Below => return Target::Unknown,
     };
-    Some((!in_place(steps, at, to)).then_some(to))
+    if in_place(steps, at, to) {
+        Target::Stays
+    } else {
+        Target::After(to)
+    }
+}
+
+/// Where a noted thumb goes.
+enum Target {
+    /// Where it is.
+    Stays,
+    /// Just after the step at this position.
+    After(usize),
+    /// Not known from the steps: the splice declines.
+    Unknown,
 }
 
 /// How a box inside a scroll container that roots no context paints

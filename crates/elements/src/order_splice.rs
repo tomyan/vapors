@@ -48,7 +48,7 @@ pub(crate) struct Splice {
     /// The scroll containers whose kept thumb the splice puts back where a
     /// walk puts it (`kept_order_thumbs.rs`), each with the decline a walk
     /// counts when that place is not known.
-    pub(crate) thumbs: Vec<(usize, Declined)>,
+    pub(crate) thumbs: Noted,
 }
 
 /// What the plan reads besides the boxes: each slot's placement
@@ -72,6 +72,10 @@ pub(crate) struct Kept<'a> {
 /// The change cannot be spliced, for this reason: the whole tree is
 /// walked.
 pub(crate) type Declined = SpliceDecline;
+
+/// Scroll containers whose kept thumb the splice puts back, each with
+/// the decline counted when its place is not known.
+pub(crate) type Noted = Vec<(usize, Declined)>;
 
 /// The splice of the `changed` slots of `boxes`, or `Declined`.
 pub(crate) fn plan(
