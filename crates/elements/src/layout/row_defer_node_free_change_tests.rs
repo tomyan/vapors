@@ -128,7 +128,7 @@ fn a_changed_member_style_of_deferred_node_free_rows_shows_as_the_full_build_onc
     );
     for y in [1000.0, 2000.0] {
         both(&mut full, &mut skip, &format!("scrolled to {y}"), |page| {
-            super::super::scroll(page, y)
+            super::super::scroll(page, y);
         });
         assert_eq!(scene(&full), scene(&skip), "the scene at {y}\n{FIX}");
     }

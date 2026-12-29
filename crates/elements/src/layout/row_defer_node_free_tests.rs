@@ -15,7 +15,7 @@ use vapors_dom::instance::{
 use vapors_dom::{CompiledSheet, Dom, NodeId, StyleKey, Winners};
 use vapors_text::FontSystem;
 
-use super::{Page, VIEWPORT, assert_same, both, deferred, scroll};
+use super::{Page, VIEWPORT};
 use crate::document::Document;
 
 const SCOPE: &str = "vapors-elements/tests/row_defer_node_free.wisp";

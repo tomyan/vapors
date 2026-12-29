@@ -2,10 +2,9 @@
 //! accessibility consumer attached, the wheel and the pointer over a
 //! member, each answered as the full build answers.
 
-use vapors_dom::Dom;
 use vapors_dom::NodeId;
 
-use super::super::{Page, VIEWPORT, both, deferred};
+use super::super::{Page, VIEWPORT, both};
 use super::{FIX, page, pages};
 use crate::document::Document;
 

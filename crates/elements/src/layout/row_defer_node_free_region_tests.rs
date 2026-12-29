@@ -36,8 +36,8 @@ static PILL: StyleKey = StyleKey {
     winners: Winners::Unanalysed,
 };
 
-/// `<div class="frow"><div class="fname">{name}</div>
-/// <div class="fregion"(region root)><div class="fpill">{name}</div></div></div>`
+/// `<div class="frow"><div class="fname">{name}</div>`
+/// `<div class="fregion"(region root)><div class="fpill">{name}</div></div></div>`
 static REGIONED: Template = Template {
     site: "crates/elements/tests/row_defer_node_free.wisp",
     nodes: &REGIONED_NODES,
@@ -150,7 +150,7 @@ fn deferred_node_free_rows_with_region_marked_cells_draw_and_answer_as_the_full_
     assert_eq!(scene(&full), scene(&skip), "the first scene\n{FIX}");
     for y in [1000.0, 100.0, 0.0] {
         both(&mut full, &mut skip, &format!("scrolled to {y}"), |page| {
-            scroll(page, y)
+            scroll(page, y);
         });
         assert_eq!(scene(&full), scene(&skip), "the scene at {y}\n{FIX}");
     }
@@ -165,7 +165,7 @@ fn the_pointer_over_a_pill_in_a_region_marked_cell_finds_it_as_the_full_build_do
     for (row, y) in [(1, 0.0), (30, 1100.0)] {
         // When
         both(&mut full, &mut skip, &format!("scrolled to {y}"), |page| {
-            scroll(page, y)
+            scroll(page, y);
         });
         let target = pill(&skip, row);
         let rect = skip

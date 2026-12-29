@@ -83,7 +83,7 @@ fn deferred_node_free_rows_built_by_a_scroll_show_what_the_full_build_shows() {
     // When, Then
     for y in [100.0, 1000.0, 0.0] {
         both(&mut full, &mut skip, &format!("a scroll to {y}"), |page| {
-            scroll(page, y)
+            scroll(page, y);
         });
     }
 }
