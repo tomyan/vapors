@@ -2,7 +2,7 @@
 //! restyle that reaches them with no box mark on them or on the list:
 //! a write beside an ancestor when a sheet has a sibling combinator
 //! (`restyle.rs` `mark_changed`), and a hover flip on an ancestor that
-//! a sheet names before a descendant (`mark_flag`). Each page against
+//! a sheet names before the row roots (`mark_flag`). Each page against
 //! the same page with every box built, over two updates: the second
 //! begins with the check of the deferred rows' instances.
 
@@ -64,15 +64,18 @@ fn a_class_written_beside_an_ancestor_of_deferred_node_free_rows_under_a_sibling
 }
 
 #[test]
-fn the_pointer_entering_an_ancestor_of_deferred_node_free_rows_under_a_hover_selector_shows_as_the_full_build()
+fn the_pointer_entering_an_ancestor_of_deferred_node_free_rows_under_a_hover_selector_on_their_roots_shows_as_the_full_build()
  {
-    // Given: a sheet naming the scroller's hover before the names, with
-    // the height a name has, so the flip restyles every name to its style
+    // Given: a sheet naming the scroller's hover before the row roots,
+    // with the height a row has, so the flip restyles each root's subtree
+    // to the styles it had. A rule reaching a template element instead
+    // (`.scroller:hover .fname`) is refused at the update, as
+    // `instance_state_tests.rs` pins for `.row:hover .cell`.
     let (mut full, mut skip) = pages();
     beside(
         &mut full,
         &mut skip,
-        ".scroller:hover .fname { height: 20px; }",
+        ".scroller:hover .frow { height: 40px; }",
     );
 
     // When: the pointer enters the scroller, then an update that is not
