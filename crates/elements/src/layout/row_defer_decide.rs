@@ -53,7 +53,7 @@ pub(crate) struct Rows {
     pub(super) deferred: FxHashMap<NodeId, Deferred>,
     /// The deferred rows whose records hold a node-free instance, checked
     /// current at each pass (`check_instances`).
-    pub(super) instanced: FxHashSet<NodeId>,
+    instanced: FxHashSet<NodeId>,
     /// The row each element under a deferred row is under: made when a
     /// reader first asks, dropped when the deferred rows change.
     under: Option<FxHashMap<NodeId, NodeId>>,
@@ -145,54 +145,38 @@ impl Rows {
         was
     }
 
-    /// Forgets as deferred, as a refused row is forgotten, each row
-    /// whose node-free instance changed (restyled or made ordinary) with a
-    /// mark on the row or the instance's root: every change to an
-    /// instance marks one (`restyle_pass.rs`, the inserts of
-    /// `make_ordinary`), but the mark need not reach the row in this pass
-    /// (under a `display: none` ancestor its owner is above that), so the
-    /// row is decided afresh whenever it is next built. A freed root's
-    /// row goes with its marks or its list's order (`row_defer_order.rs`).
+    /// Refuses a deferred row whose node-free instance changed (restyled
+    /// or made ordinary) with no mark on the row or the instance's root:
+    /// every change to an instance marks one (`restyle_pass.rs`, the
+    /// inserts of `make_ordinary`), so this pass builds the row again and
+    /// records it afresh. A freed root's row goes with its marks or its
+    /// list's order (`row_defer_order.rs`).
     ///
     /// # Panics
     /// Naming the row, the root and what differs, when a change reached
     /// an instance unmarked: its row's record would answer for values
     /// the instance no longer has.
-    pub(super) fn check_instances(&mut self, arena: &Arena, marked: impl Fn(NodeId) -> bool) {
-        let changed: Vec<NodeId> = self
-            .instanced
-            .iter()
-            .copied()
-            .filter(|row| self.changed_marked(arena, *row, &marked))
-            .collect();
-        for row in changed {
-            self.refused(arena, row);
+    pub(super) fn check_instances(&self, arena: &Arena, marked: impl Fn(NodeId) -> bool) {
+        for &row in &self.instanced {
+            let Some(deferred) = self.deferred.get(&row) else {
+                continue;
+            };
+            if marked(row) {
+                continue;
+            }
+            if let Some((root, why)) = deferred
+                .record
+                .mismatched(arena)
+                .find(|(root, _)| !marked(*root))
+            {
+                panic!(
+                    "deferred row {row:?} holds node-free instance {root:?} with {why}, and neither is marked: \
+                     a change to the instance left no mark, so the row's record answers for old values \
+                     (row_defer_decide.rs check_instances, restyle_pass.rs); reproduce: cargo nextest run \
+                     -p vapors-elements --features e712-node-free row_defer::tests::node_free"
+                );
+            }
         }
-    }
-
-    /// Whether the deferred `row`'s record answers for values its
-    /// instances no longer have; panics when neither it nor a changed
-    /// instance's root is marked.
-    fn changed_marked(&self, arena: &Arena, row: NodeId, marked: &impl Fn(NodeId) -> bool) -> bool {
-        let Some(deferred) = self.deferred.get(&row) else {
-            return false;
-        };
-        let mut changed = deferred.record.mismatched(arena).peekable();
-        if changed.peek().is_none() {
-            return false;
-        }
-        if marked(row) {
-            return true;
-        }
-        if let Some((root, why)) = changed.find(|(root, _)| !marked(*root)) {
-            panic!(
-                "deferred row {row:?} holds node-free instance {root:?} with {why}, and neither is marked: \
-                 a change to the instance left no mark, so the row's record answers for old values \
-                 (row_defer_decide.rs check_instances, restyle_pass.rs); reproduce: cargo nextest run \
-                 -p vapors-elements --features e712-node-free row_defer::tests::node_free"
-            );
-        }
-        true
     }
 
     /// The deferred row `node` is an element under.

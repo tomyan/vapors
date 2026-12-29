@@ -241,8 +241,8 @@ impl Document {
             }
         }
         // a deferred row whose node-free instance changed is marked, and
-        // forgotten as deferred (`Rows::check_instances` refuses one that
-        // is not)
+        // built again by this pass (`Rows::check_instances` refuses one
+        // that is not)
         let marks = &self.boxes.marks;
         rows.check_instances(&self.arena, |node| marks.touches(node));
         // a list that lost rows may be one no longer: its rows are asked again
