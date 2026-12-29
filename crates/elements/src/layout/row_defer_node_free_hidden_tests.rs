@@ -33,11 +33,11 @@ fn shown(full: &mut Page, skip: &mut Page) {
     });
 }
 
-/// Both pages scrolled to the list's end and back, two updates a step,
+/// Both pages scrolled partway, to the list's end and back, two updates a step,
 /// and compared: the rows enter and leave the window by the list's
 /// order (`row_defer_order.rs`), which must hold the rows decided afresh.
 fn scrolled_through(full: &mut Page, skip: &mut Page) {
-    for y in [4000.0, 0.0] {
+    for y in [1200.0, 4000.0, 0.0] {
         both(full, skip, &format!("scrolled to {y}"), |page| {
             scroll(page, y);
         });
@@ -66,6 +66,38 @@ fn deferred_node_free_rows_restyled_while_their_list_is_hidden_show_as_the_full_
     scrolled_through(&mut full, &mut skip);
 
     // Then: `both` found the pages the same, and nothing panicked
+    let roots = skip.doc.borrow().node_free_roots();
+    assert_eq!(roots, ROWS, "every row stays node-free\n{FIX}");
+}
+
+#[test]
+fn deferred_node_free_rows_made_taller_while_their_list_is_hidden_are_placed_as_the_full_build() {
+    // Given
+    let (mut full, mut skip) = hidden();
+
+    // When: each row and its name made taller while hidden, so each
+    // instance's styles change, then the list shown and scrolled to its
+    // far rows and back
+    both(
+        &mut full,
+        &mut skip,
+        "the rows made taller while hidden",
+        |page| {
+            let list = page.list;
+            let mut doc = page.doc.borrow_mut();
+            doc.add_stylesheet(
+                "tall.css",
+                ".tall .frow { height: 60px; } .tall .fname { height: 30px; }",
+            )
+            .expect("parses");
+            doc.set_attribute(list, "class", "list tall");
+        },
+    );
+    shown(&mut full, &mut skip);
+    scrolled_through(&mut full, &mut skip);
+
+    // Then: `both` found every row's placement and the scene the same at
+    // each step, so no record of the old heights answered after the show
     let roots = skip.doc.borrow().node_free_roots();
     assert_eq!(roots, ROWS, "every row stays node-free\n{FIX}");
 }
