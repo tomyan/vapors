@@ -176,6 +176,13 @@ impl Document {
         self.row_defer.rows.borrow().deferred()
     }
 
+    /// How many rows noted as holding node-free instances are not
+    /// deferred: each is checked on every pass for nothing.
+    #[cfg(test)]
+    pub(crate) fn instanced_not_deferred(&self) -> usize {
+        self.row_defer.rows.borrow().instanced_not_deferred()
+    }
+
     /// Whether `row` is built as its own box alone after the last update
     /// (read by the node-free paint and row tests only).
     #[cfg(all(test, feature = "e712-node-free"))]

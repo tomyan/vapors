@@ -117,6 +117,12 @@ impl Rows {
         self.deferred.len()
     }
 
+    #[cfg(test)]
+    pub(super) fn instanced_not_deferred(&self) -> usize {
+        let deferred = |row: &&NodeId| self.deferred.contains_key(*row);
+        self.instanced.len() - self.instanced.iter().filter(deferred).count()
+    }
+
     /// Whether `row` is built as its own box alone.
     pub(super) fn is_deferred(&self, row: NodeId) -> bool {
         self.deferred.contains_key(&row)

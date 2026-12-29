@@ -182,6 +182,8 @@ const FIX: &str = "a node-free row is deferred as its row of nodes is, and a rea
 
 #[path = "row_defer_node_free_change_tests.rs"]
 mod change;
+#[path = "row_defer_node_free_churn_tests.rs"]
+mod churn;
 #[path = "row_defer_node_free_custom_tests.rs"]
 mod custom;
 #[path = "row_defer_node_free_deferral_tests.rs"]
