@@ -115,3 +115,38 @@ fn deferred_node_free_rows_restyled_while_their_list_is_detached_show_as_the_ful
     let roots = skip.doc.borrow().node_free_roots();
     assert_eq!(roots, ROWS, "every row stays node-free\n{FIX}");
 }
+
+#[test]
+fn deferred_node_free_rows_removed_with_their_list_and_mounted_afresh_show_as_the_full_build() {
+    // Given: each page's scroller removed, freeing its rows, as an `{if}`
+    // whose branch goes away does (`vapors_dom::blocks::conditional`)
+    let (mut full, mut skip) = pages();
+    both(&mut full, &mut skip, "the scroller removed", |page| {
+        page.doc.borrow_mut().remove(page.scroller);
+    });
+
+    // When: a restyle while it is gone, then a new scroller and rows
+    // mounted, as the branch coming back builds them afresh
+    both(&mut full, &mut skip, "a restyle while removed", |page| {
+        let body = page.doc.borrow().body();
+        page.doc.borrow_mut().set_attribute(body, "class", "hot");
+    });
+    for page in [&mut full, &mut skip] {
+        let mut doc = page.doc.borrow_mut();
+        let body = doc.body();
+        page.scroller = super::div(&mut doc, body, "scroller");
+        page.list = super::div(&mut doc, page.scroller, "list hot");
+        page.rows = (0..ROWS)
+            .map(|index| {
+                let root = doc.mount_instance(&super::TEMPLATE, super::record(index));
+                doc.append(page.list, root);
+                root
+            })
+            .collect();
+    }
+    both(&mut full, &mut skip, "the list mounted afresh", |_| {});
+
+    // Then: `both` found the pages the same, and nothing panicked
+    let roots = skip.doc.borrow().node_free_roots();
+    assert_eq!(roots, ROWS, "every new row is node-free\n{FIX}");
+}
