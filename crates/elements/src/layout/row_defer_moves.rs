@@ -97,8 +97,12 @@ impl Rows {
     /// forgotten so is no longer checked for its instances.
     pub(super) fn forget_under(&mut self, record: &crate::layout::row_record::RowRecord) {
         let mut any = false;
+        // empty but in the node-free mode: no lookup per element then
+        let instanced = !self.instanced.is_empty();
         for node in record.elements() {
-            self.instanced.remove(&node);
+            if instanced {
+                self.instanced.remove(&node);
+            }
             any |= self.deferred.remove(&node).is_some();
             any |= self.built.remove(&node) | self.left.remove(&node) | self.leaving.remove(&node);
         }
