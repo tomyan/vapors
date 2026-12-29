@@ -7,7 +7,7 @@
 
 use vapors_dom::Dom;
 
-use super::super::{Page, both};
+use super::super::{Page, both, scroll};
 use super::{FIX, ROWS, pages};
 
 /// Each page with `.none { display: none }` added and the scroller
@@ -33,6 +33,18 @@ fn shown(full: &mut Page, skip: &mut Page) {
     });
 }
 
+/// Both pages scrolled to the list's end and back, two updates a step,
+/// and compared: the rows enter and leave the window by the list's
+/// order (`row_defer_order.rs`), which must hold the rows decided afresh.
+fn scrolled_through(full: &mut Page, skip: &mut Page) {
+    for y in [4000.0, 0.0] {
+        both(full, skip, &format!("scrolled to {y}"), |page| {
+            scroll(page, y)
+        });
+        both(full, skip, "an update after it", |_| {});
+    }
+}
+
 #[test]
 fn deferred_node_free_rows_restyled_while_their_list_is_hidden_show_as_the_full_build() {
     // Given
@@ -51,6 +63,7 @@ fn deferred_node_free_rows_restyled_while_their_list_is_hidden_show_as_the_full_
         },
     );
     shown(&mut full, &mut skip);
+    scrolled_through(&mut full, &mut skip);
 
     // Then: `both` found the pages the same, and nothing panicked
     let roots = skip.doc.borrow().node_free_roots();
@@ -70,6 +83,7 @@ fn a_deferred_node_free_rows_text_set_while_its_list_is_hidden_shows_as_the_full
         doc.set_text(text, "changed");
     });
     shown(&mut full, &mut skip);
+    scrolled_through(&mut full, &mut skip);
 
     // Then: `both` found the pages the same, and nothing panicked
     let roots = skip.doc.borrow().node_free_roots();
@@ -159,6 +173,7 @@ fn a_detached_deferred_node_free_rows_text_set_shows_as_the_full_build_once_atta
             doc.append(body, page.scroller);
         },
     );
+    scrolled_through(&mut full, &mut skip);
 
     // Then: `both` found the pages the same, and nothing panicked
     let roots = skip.doc.borrow().node_free_roots();
