@@ -119,7 +119,7 @@ impl<'a> Bounder<'a> {
         };
         match at {
             At::Member(instance, index, _) => {
-                self.members(instance, index, used, &own, &mut content)?
+                self.members(instance, index, used, &own, &mut content)?;
             }
             At::Node(node) => match self.arena.get(node, "row_bound").node_free_instance() {
                 Some(instance) => self.members(instance, 0, used, &own, &mut content)?,
