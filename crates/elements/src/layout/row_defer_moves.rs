@@ -93,10 +93,12 @@ impl Rows {
     /// Forgets as rows the nodes `record` holds: a row deferred holds
     /// every node under it, and a row of a list under it, deferred or
     /// built while a container above was no list yet, is a row no more.
-    /// One node is under one deferred row (`Rows::row_of`).
+    /// One node is under one deferred row (`Rows::row_of`). A row
+    /// forgotten so is no longer checked for its instances.
     pub(super) fn forget_under(&mut self, record: &crate::layout::row_record::RowRecord) {
         let mut any = false;
         for node in record.elements() {
+            self.instanced.remove(&node);
             any |= self.deferred.remove(&node).is_some();
             any |= self.built.remove(&node) | self.left.remove(&node) | self.leaving.remove(&node);
         }
