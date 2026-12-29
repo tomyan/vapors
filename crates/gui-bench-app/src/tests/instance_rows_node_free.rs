@@ -247,6 +247,11 @@ fn a_node_free_row_kept_through_a_search_step_is_not_laid_out_again() {
     );
     let kept = after.iter().filter(|row| before.contains(row)).count();
     let entered = after.len() - kept;
+    assert!(
+        kept > 0 && entered > 0,
+        "{kept} rows kept in the window and {entered} entered: the step must show both, or \
+         reuse and building go unchecked\n{FIX}"
+    );
     assert_eq!(
         Document::e712_program_runs_taken(),
         CELLS * (kept * KEPT_RUNS + entered * BUILT_RUNS),
