@@ -132,15 +132,16 @@ impl Document {
         }
     }
 
-    /// Ends `root`'s node-free state: its template, a copy of its record
-    /// and its reserved ids, which the caller fills.
+    /// Ends `root`'s node-free state: its template, its record as the
+    /// node-free state shared it (the instance keeps the one copy) and
+    /// its reserved ids, which the caller fills.
     #[cfg(feature = "e712-node-free")]
     fn take_node_free(
         &mut self,
         root: NodeId,
     ) -> (
         &'static vapors_dom::instance::Template,
-        vapors_dom::instance::Record,
+        std::rc::Rc<vapors_dom::instance::Record>,
         Box<[NodeId]>,
     ) {
         let element = self.arena.get_mut(root, "make_ordinary").element_mut();
@@ -148,8 +149,10 @@ impl Document {
         let instance =
             instance.expect("a node-free root holds its instance (Document::mount_instance)");
         let reserved: Box<[NodeId]> = instance.reserved().into();
-        let record = instance.record().clone();
-        instance.values = super::Values::Ordinary(record.clone());
+        let free = instance.node_free();
+        let free = free.expect("make_ordinary: a node-free root holds node-free values");
+        let record = std::rc::Rc::clone(&free.record);
+        instance.values = super::Values::Ordinary((*record).clone());
         instance.views = std::cell::OnceCell::new();
         let template = instance.template;
         let taken = (template, record, reserved);
