@@ -185,7 +185,7 @@ impl Document {
 
     /// How many rows noted as holding node-free instances are not
     /// deferred: each is checked on every pass for nothing.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "e712-node-free"))]
     pub(crate) fn instanced_not_deferred(&self) -> usize {
         self.row_defer.rows.borrow().instanced_not_deferred()
     }

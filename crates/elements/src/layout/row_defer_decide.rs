@@ -117,7 +117,7 @@ impl Rows {
         self.deferred.len()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "e712-node-free"))]
     pub(super) fn instanced_not_deferred(&self) -> usize {
         let deferred = |row: &&NodeId| self.deferred.contains_key(*row);
         self.instanced.len() - self.instanced.iter().filter(deferred).count()
