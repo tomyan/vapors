@@ -48,12 +48,12 @@ fn walk(boxes: &[LayoutBox], stackings: &Stackings) -> Vec<Step> {
 /// a step was put in): the steps, or the decline.
 fn put_back(
     (steps, labels): (Vec<Step>, Vec<Label>),
-    scrollers: &[usize],
+    scrollers: &[(usize, SpliceDecline)],
     (boxes, stackings): (&[LayoutBox], &Stackings),
 ) -> Result<Vec<Step>, SpliceDecline> {
     let mut removed = Vec::new();
-    let _ = stackings;
-    Ok(super::put_back((steps, labels), scrollers, boxes, &mut removed).0)
+    super::put_back((steps, labels), scrollers, (boxes, stackings), &mut removed)
+        .map(|(steps, _, _)| steps)
 }
 
 /// The kept steps before, with the `freed` slots' steps taken out, and
@@ -62,7 +62,12 @@ fn freed(
     before: &[Option<usize>],
     freed: &[usize],
     set: &[(usize, Stacking)],
-) -> ((Vec<Step>, Vec<Label>), Vec<Step>, Vec<LayoutBox>, Stackings) {
+) -> (
+    (Vec<Step>, Vec<Label>),
+    Vec<Step>,
+    Vec<LayoutBox>,
+    Stackings,
+) {
     let stackings = stackings(before.len(), set);
     let kept = walk(&tree(before), &stackings);
     let mut after = before.to_vec();
@@ -101,11 +106,20 @@ const ROWS: [Option<usize>; 5] = [None, Some(0), Some(1), Some(1), Some(1)];
 #[test]
 fn a_freed_last_row_of_a_scroller_rooting_a_context_leaves_its_thumb_at_the_end_of_the_context() {
     // Given: the scroller roots a context, its rows are its layers
-    let set = [(1, scroller(positioned(Some(0)))), (2, positioned(None)), (3, positioned(None)), (4, positioned(None))];
+    let set = [
+        (1, scroller(positioned(Some(0)))),
+        (2, positioned(None)),
+        (3, positioned(None)),
+        (4, positioned(None)),
+    ];
     let (kept, walked, boxes, stackings) = freed(&ROWS, &[4], &set);
 
     // When
-    let put = put_back(kept, &[1], (&boxes, &stackings));
+    let put = put_back(
+        kept,
+        &[(1, SpliceDecline::FreedBeforeThumb)],
+        (&boxes, &stackings),
+    );
 
     // Then
     assert_eq!(put, Ok(walked), "{FIX}");
@@ -114,11 +128,20 @@ fn a_freed_last_row_of_a_scroller_rooting_a_context_leaves_its_thumb_at_the_end_
 #[test]
 fn a_freed_last_row_of_a_plain_scroller_moves_its_thumb_after_the_row_left() {
     // Given: a scroller that roots no context, its rows positioned
-    let set = [(1, scroller(Stacking::default())), (2, positioned(None)), (3, positioned(None)), (4, positioned(None))];
+    let set = [
+        (1, scroller(Stacking::default())),
+        (2, positioned(None)),
+        (3, positioned(None)),
+        (4, positioned(None)),
+    ];
     let (kept, walked, boxes, stackings) = freed(&ROWS, &[4], &set);
 
     // When
-    let put = put_back(kept, &[1], (&boxes, &stackings));
+    let put = put_back(
+        kept,
+        &[(1, SpliceDecline::FreedBeforeThumb)],
+        (&boxes, &stackings),
+    );
 
     // Then
     assert_eq!(put, Ok(walked), "{FIX}");
@@ -127,11 +150,20 @@ fn a_freed_last_row_of_a_plain_scroller_moves_its_thumb_after_the_row_left() {
 #[test]
 fn a_scroller_whose_rows_are_all_freed_declines() {
     // Given
-    let set = [(1, scroller(Stacking::default())), (2, positioned(None)), (3, positioned(None)), (4, positioned(None))];
+    let set = [
+        (1, scroller(Stacking::default())),
+        (2, positioned(None)),
+        (3, positioned(None)),
+        (4, positioned(None)),
+    ];
     let (kept, _, boxes, stackings) = freed(&ROWS, &[2, 3, 4], &set);
 
     // When
-    let put = put_back(kept, &[1], (&boxes, &stackings));
+    let put = put_back(
+        kept,
+        &[(1, SpliceDecline::FreedBeforeThumb)],
+        (&boxes, &stackings),
+    );
 
     // Then
     assert_eq!(put, Err(SpliceDecline::FreedBeforeThumb), "{FIX}");
@@ -142,11 +174,20 @@ fn a_thumb_put_back_after_a_box_inside_a_kept_inner_scroller_follows_the_inner_t
     // Given: row 2 holds scroller 3, whose box 4 is then the last box in
     // scroller 1 once row 5 is freed
     let parents = [None, Some(0), Some(1), Some(2), Some(3), Some(1)];
-    let set = [(1, scroller(Stacking::default())), (2, positioned(None)), (3, scroller(Stacking::default())), (5, positioned(None))];
+    let set = [
+        (1, scroller(Stacking::default())),
+        (2, positioned(None)),
+        (3, scroller(Stacking::default())),
+        (5, positioned(None)),
+    ];
     let (kept, walked, boxes, stackings) = freed(&parents, &[5], &set);
 
     // When
-    let put = put_back(kept, &[1], (&boxes, &stackings));
+    let put = put_back(
+        kept,
+        &[(1, SpliceDecline::FreedBeforeThumb)],
+        (&boxes, &stackings),
+    );
 
     // Then
     assert_eq!(put, Ok(walked), "{FIX}");
@@ -157,25 +198,82 @@ fn a_thumb_put_back_after_a_box_inside_an_in_flow_inner_scroller_follows_the_inn
     // Given: row 2 is in flow and holds scroller 3, whose box 4 is then
     // the last box in scroller 1 once row 5 is freed
     let parents = [None, Some(0), Some(1), Some(2), Some(3), Some(1)];
-    let set = [(1, scroller(Stacking::default())), (3, scroller(Stacking::default())), (5, positioned(None))];
+    let set = [
+        (1, scroller(Stacking::default())),
+        (3, scroller(Stacking::default())),
+        (5, positioned(None)),
+    ];
     let (kept, walked, boxes, stackings) = freed(&parents, &[5], &set);
 
     // When
-    let put = put_back(kept, &[1], (&boxes, &stackings));
+    let put = put_back(
+        kept,
+        &[(1, SpliceDecline::FreedBeforeThumb)],
+        (&boxes, &stackings),
+    );
 
     // Then
     assert_eq!(put, Ok(walked), "{FIX}");
 }
 
 #[test]
-fn a_freed_last_row_of_a_scroller_whose_only_rows_left_are_in_flow_declines() {
-    // Given: rows 2 and 3 in flow, row 4 positioned and freed: the thumb's
-    // place is then where the walk puts it after the flow, not known here
+fn a_freed_last_row_of_a_scroller_whose_only_rows_left_are_in_flow_puts_its_thumb_after_its_flow() {
+    // Given: rows 2 and 3 in flow, row 4 positioned and freed
     let set = [(1, scroller(Stacking::default())), (4, positioned(None))];
-    let (kept, _, boxes, stackings) = freed(&ROWS, &[4], &set);
+    let (kept, walked, boxes, stackings) = freed(&ROWS, &[4], &set);
 
     // When
-    let put = put_back(kept, &[1], (&boxes, &stackings));
+    let put = put_back(
+        kept,
+        &[(1, SpliceDecline::FreedBeforeThumb)],
+        (&boxes, &stackings),
+    );
+
+    // Then
+    assert_eq!(put, Ok(walked), "{FIX}");
+}
+
+#[test]
+fn a_row_below_the_flow_paints_before_the_flow_left_after_a_freed_row() {
+    // Given: row 3 has a negative z-index, so it paints before rows 1's
+    // flow; row 4 is freed and row 2, in flow, paints last
+    let set = [
+        (1, scroller(Stacking::default())),
+        (3, positioned(Some(-1))),
+        (4, positioned(None)),
+    ];
+    let (kept, walked, boxes, stackings) = freed(&ROWS, &[4], &set);
+
+    // When
+    let put = put_back(
+        kept,
+        &[(1, SpliceDecline::FreedBeforeThumb)],
+        (&boxes, &stackings),
+    );
+
+    // Then
+    assert_eq!(put, Ok(walked), "{FIX}");
+}
+
+#[test]
+fn a_freed_row_leaving_only_a_row_below_the_flow_declines() {
+    // Given: row 2 has a negative z-index; rows 3 and 4 are freed, so the
+    // last box inside paints before the flow, where the thumb's place is
+    // not in the steps
+    let set = [
+        (1, scroller(Stacking::default())),
+        (2, positioned(Some(-1))),
+        (3, positioned(None)),
+        (4, positioned(None)),
+    ];
+    let (kept, _, boxes, stackings) = freed(&ROWS, &[3, 4], &set);
+
+    // When
+    let put = put_back(
+        kept,
+        &[(1, SpliceDecline::FreedBeforeThumb)],
+        (&boxes, &stackings),
+    );
 
     // Then
     assert_eq!(put, Err(SpliceDecline::FreedBeforeThumb), "{FIX}");

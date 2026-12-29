@@ -66,14 +66,15 @@ impl Children<'_> {
     pub(super) fn after_previous_layer(
         &self,
         (boxes, stackings): (&[LayoutBox], &Stackings),
-        (kept, place, thumbs): (&Kept<'_>, Place<'_>, &mut Vec<usize>),
+        (kept, place, thumbs): (&Kept<'_>, Place<'_>, &mut Vec<(usize, Declined)>),
         start: usize,
     ) -> Result<usize, Declined> {
         let layer = self.previous_layer(boxes, stackings, start)?;
         let last = last_in_frame(boxes, stackings, layer, self.put_in);
         let from = placed(place, Step::Box(layer));
         let at = placed(place, Step::Outline(last)) + 1;
-        thumbs.extend(thumbs_between(kept, place, (from, at)));
+        let noted = thumbs_between(kept, place, (from, at));
+        thumbs.extend(noted.map(|scroller| (scroller, Declined::LayerUnanchored)));
         Ok(at)
     }
 

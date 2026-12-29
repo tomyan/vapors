@@ -15,7 +15,11 @@ const SPLICE_FIX: &str = "a scroll that swaps the deferred rows in view must spl
 /// The paint-order walks, splices and splice declines of the last update.
 fn order_work(page: &Page) -> (usize, usize, usize) {
     let counts = page.doc.borrow().update_counts();
-    (counts.order_walks, counts.order_splices, counts.splices_declined)
+    (
+        counts.order_walks,
+        counts.order_splices,
+        counts.splices_declined,
+    )
 }
 
 #[test]
@@ -29,7 +33,11 @@ fn a_scroll_to_the_end_of_a_deferred_list_splices_the_paint_order() {
     });
 
     // Then
-    assert_eq!(order_work(&skip), (0, 1, 0), "walks, splices, declines; {SPLICE_FIX}");
+    assert_eq!(
+        order_work(&skip),
+        (0, 1, 0),
+        "walks, splices, declines; {SPLICE_FIX}"
+    );
 }
 
 #[test]
@@ -46,7 +54,11 @@ fn a_scroll_from_the_end_back_to_the_top_splices_the_paint_order() {
     });
 
     // Then
-    assert_eq!(order_work(&skip), (0, 1, 0), "walks, splices, declines; {SPLICE_FIX}");
+    assert_eq!(
+        order_work(&skip),
+        (0, 1, 0),
+        "walks, splices, declines; {SPLICE_FIX}"
+    );
 }
 
 #[test]
@@ -61,7 +73,13 @@ fn a_spliced_scroll_to_the_end_paints_what_a_page_first_painted_there_paints() {
 
     // When
     let (spliced, fresh) = (spliced.doc.borrow(), fresh.doc.borrow());
-    let items = |doc: &Document| doc.painted().expect("painted").scene().items().collect::<Vec<_>>();
+    let items = |doc: &Document| {
+        doc.painted()
+            .expect("painted")
+            .scene()
+            .items()
+            .collect::<Vec<_>>()
+    };
 
     // Then
     assert_eq!(items(&spliced), items(&fresh), "{SPLICE_FIX}");

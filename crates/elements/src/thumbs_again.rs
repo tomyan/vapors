@@ -35,10 +35,14 @@ pub(crate) fn of_update(
 /// (`kept_order_thumbs.rs`), each once: a moved thumb has no drawn entry
 /// at its new place until it is painted again.
 fn with_moved(slots: &mut Vec<usize>, order: &KeptOrder) {
-    let moved = order.splice_edits.inserted.iter().filter_map(|&(_, step)| match step {
-        crate::paint_order::Step::Thumb(scroller) => Some(scroller),
-        _ => None,
-    });
+    let moved = order
+        .splice_edits
+        .inserted
+        .iter()
+        .filter_map(|&(_, step)| match step {
+            crate::paint_order::Step::Thumb(scroller) => Some(scroller),
+            _ => None,
+        });
     let before = slots.len();
     slots.extend(moved);
     if slots.len() > before {

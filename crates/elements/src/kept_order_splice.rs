@@ -17,21 +17,28 @@ use labelled::Labelled;
 pub(crate) use labelled::SpliceEdits;
 
 impl KeptOrder {
-    /// `self` with `splice` made, for the `changed` slots of `boxes`.
+    /// `self` with `splice` made, for the `changed` slots of `boxes`; or
+    /// the decline when a noted thumb's place is not known from the
+    /// spliced steps (`kept_order_thumbs.rs`).
     pub(crate) fn spliced(
         mut self,
         splice: Splice,
         (boxes, rects): (&[LayoutBox], &[BoxRect]),
         input: &PaintInput<'_>,
         changed: &ChangedSlots,
-    ) -> Self {
+    ) -> Result<Self, crate::splice_decline::SpliceDecline> {
         let (steps, labels, runs, mut removed) =
             spliced_steps((&self.steps, &self.labels), splice.edits);
         let (steps, labels, runs) = if splice.thumbs.is_empty() {
             (steps, labels, runs)
         } else {
-            let thumbs = &splice.thumbs;
-            crate::kept_order_thumbs::put_back((steps, labels), thumbs, boxes, &mut removed)
+            let (thumbs, stackings) = (&splice.thumbs, input.stackings);
+            crate::kept_order_thumbs::put_back(
+                (steps, labels),
+                thumbs,
+                (boxes, stackings),
+                &mut removed,
+            )?
         };
         let recent = std::mem::take(&mut self.recent);
         let labelled = Labelled::of((&steps, labels), &runs, (&mut self.spacing, &recent));
@@ -51,7 +58,7 @@ impl KeptOrder {
         order.walks.relabelled = edits.relabelled.len();
         order.walks.relabel_all = usize::from(edits.all);
         order.splice_edits = edits;
-        order
+        Ok(order)
     }
 
     /// `top` without the `freed` slots, then with the top context

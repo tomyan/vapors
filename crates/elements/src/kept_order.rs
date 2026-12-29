@@ -136,16 +136,13 @@ impl KeptOrder {
             labels: &self.labels,
             label_of,
         };
-        let splice =
-            match crate::order_splice::plan((boxes, &kept), input.stackings, changed, &place) {
-                Ok(splice) => splice,
-                Err(reason) => {
-                    let mut walked = Self::of(boxes, rects, input);
-                    walked.walks.declined = Some(reason);
-                    return walked;
-                }
-            };
-        self.spliced(splice, (boxes, rects), input, changed)
+        let spliced = crate::order_splice::plan((boxes, &kept), input.stackings, changed, &place)
+            .and_then(|splice| self.spliced(splice, (boxes, rects), input, changed));
+        spliced.unwrap_or_else(|reason| {
+            let mut walked = Self::of(boxes, rects, input);
+            walked.walks.declined = Some(reason);
+            walked
+        })
     }
 
     /// `self` with its clips redone under the `changed` slots.

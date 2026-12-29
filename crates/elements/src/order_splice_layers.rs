@@ -64,7 +64,7 @@ pub(super) fn put_in(
     children: &Children<'_>,
     part: Range<usize>,
     (kept, place): (&Kept<'_>, Place<'_>),
-    (added, thumbs): (&mut Vec<(usize, usize)>, &mut Vec<usize>),
+    (added, thumbs): (&mut Vec<(usize, usize)>, &mut Vec<(usize, Declined)>),
 ) -> Result<Edit, Declined> {
     let mut inserted = Vec::new();
     // one walk's lists for every slot: a row put in is a layer, and its
@@ -198,10 +198,14 @@ impl Children<'_> {
 }
 
 /// The scroll containers whose kept thumb is right after a freed step
-/// in `order` when a layer was freed: the thumb was placed after the
-/// freed box, so the splice puts it back after the last box left inside
-/// its container (`kept_order_thumbs.rs`).
-pub(super) fn freed_thumbs(changed: &ChangedSlots, order: &[Step], place: Place<'_>) -> Vec<usize> {
+/// in `order` when a layer was freed, each with the decline counted if
+/// its place is not known: the thumb was placed after the freed box, so
+/// the splice puts it back where a walk puts it (`kept_order_thumbs.rs`).
+pub(super) fn freed_thumbs(
+    changed: &ChangedSlots,
+    order: &[Step],
+    place: Place<'_>,
+) -> Vec<(usize, Declined)> {
     if changed.stackings.freed_layers.is_empty() {
         return Vec::new();
     }
@@ -210,7 +214,7 @@ pub(super) fn freed_thumbs(changed: &ChangedSlots, order: &[Step], place: Place<
         .iter()
         .flat_map(|&(slot, _)| [Step::Box(slot), Step::Outline(slot)]);
     let thumb = |step| match order.get(placed(place, step) + 1) {
-        Some(&Step::Thumb(scroller)) => Some(scroller),
+        Some(&Step::Thumb(scroller)) => Some((scroller, Declined::FreedBeforeThumb)),
         _ => None,
     };
     steps.filter_map(thumb).collect()

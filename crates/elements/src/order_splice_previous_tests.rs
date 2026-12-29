@@ -65,7 +65,11 @@ fn a_cell_put_into_the_last_owner_of_a_scroller_is_spliced_with_the_thumb_moved_
     // Then: the debug build checks the spliced order against a walk
     let counts = doc.update_counts();
     assert_eq!(
-        (counts.order_walks, counts.order_splices, counts.splice_decline),
+        (
+            counts.order_walks,
+            counts.order_splices,
+            counts.splice_decline
+        ),
         (0, 1, None),
         "the thumb is moved after the cell (kept_order_thumbs.rs)"
     );

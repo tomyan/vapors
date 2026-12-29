@@ -45,9 +45,10 @@ pub(crate) struct Splice {
     pub(crate) edits: Vec<Edit>,
     pub(crate) added: Vec<(usize, usize)>,
     pub(crate) top: Option<(usize, i32)>,
-    /// The scroll containers whose kept thumb the splice puts back after
-    /// the last box inside them (`kept_order_thumbs.rs`).
-    pub(crate) thumbs: Vec<usize>,
+    /// The scroll containers whose kept thumb the splice puts back where a
+    /// walk puts it (`kept_order_thumbs.rs`), each with the decline a walk
+    /// counts when that place is not known.
+    pub(crate) thumbs: Vec<(usize, Declined)>,
 }
 
 /// What the plan reads besides the boxes: each slot's placement
@@ -91,7 +92,9 @@ pub(crate) fn plan(
         places.claim(reshaped.slot, &edits)?;
         splice.edits.extend(edits);
     }
-    splice.thumbs.extend(layers::freed_thumbs(changed, kept.order, place));
+    splice
+        .thumbs
+        .extend(layers::freed_thumbs(changed, kept.order, place));
     splice.edits.extend(removals(changed, kept));
     // last: a plain run's outlines can also go at the end of the steps,
     // where the owner's layer closes the order, and they paint before

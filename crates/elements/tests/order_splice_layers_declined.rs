@@ -8,7 +8,7 @@
 use crate::support;
 
 use support::layers_page::layers_page;
-use support::splice_page::{assert_declined, matches_full, updated};
+use support::splice_page::{SPLICED, assert_declined, matches_full, order, updated};
 use vapors_dom::Dom;
 use vapors_elements::SpliceDecline;
 
@@ -43,9 +43,9 @@ fn an_absolute_bar_held_by_a_box_other_than_its_parent_declines_as_not_held() {
 }
 
 #[test]
-fn a_bar_taken_out_just_before_a_kept_thumb_declines() {
+fn a_bar_taken_out_just_before_a_kept_thumb_is_spliced_with_the_thumb_put_back() {
     // Given: slot 1 scrolls, so its thumb paints after its last layer;
-    // a bar appended there is its last layer (its put in walks)
+    // a bar appended there is its last layer
     let page = layers_page(8, 3, &[(1, "scroller")]);
     let bar = page.put(1, "", true);
     updated(&page.rows);
@@ -54,8 +54,9 @@ fn a_bar_taken_out_just_before_a_kept_thumb_declines() {
     page.take(&[bar]);
     let counts = updated(&page.rows);
 
-    // Then
-    assert_declined(&counts, SpliceDecline::FreedBeforeThumb);
+    // Then: the thumb goes back after the last bar left
+    // (`kept_order_thumbs.rs`)
+    assert_eq!(order(&counts), SPLICED);
     matches_full(&page.rows, "last bar of a scrolling slot taken out");
 }
 

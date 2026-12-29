@@ -8,7 +8,7 @@
 use crate::support;
 
 use support::after_layer_page::{AfterLayerPage, after_layer_page};
-use support::splice_page::{assert_declined, matches_full, updated};
+use support::splice_page::{SPLICED, assert_declined, matches_full, order, updated};
 use vapors_elements::SpliceDecline;
 
 /// Updates `page` and holds the update to a walk for `reason` and to a
@@ -82,19 +82,17 @@ fn a_cell_after_a_kept_cell_given_a_note_in_the_same_update_declines_as_sharing_
 }
 
 #[test]
-fn cells_put_into_the_last_owner_inside_a_scroller_decline_as_unanchored() {
+fn cells_put_into_the_last_owner_inside_a_scroller_are_spliced_with_the_thumb_moved() {
     // Given: the scroller's thumb follows the owner's box
     let page = after_layer_page(&[""], "scroller");
 
     // When
     page.cells(0, 2, "");
 
-    // Then
-    declined(
-        &page,
-        SpliceDecline::LayerUnanchored,
-        "last owner in a scroller",
-    );
+    // Then: the thumb moves after the last cell (`kept_order_thumbs.rs`)
+    let counts = updated(&page.rows);
+    assert_eq!(order(&counts), SPLICED);
+    matches_full(&page.rows, "last owner in a scroller");
 }
 
 #[test]
