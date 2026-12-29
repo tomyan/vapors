@@ -19,10 +19,18 @@ use vapors_dom::instance::{Create, TemplateElement};
 use super::Refused;
 use super::shape::Align;
 use crate::arena::Arena;
+use crate::dom_keyed::instance::Instance;
 use crate::style::Used;
 
-/// Refuses `node` when its tag, attributes or style are outside the form.
-pub(super) fn in_form(arena: &Arena, node: NodeId, used: &Used, row: bool) -> Result<(), Refused> {
+/// Refuses `node` when its tag, attributes or style are outside the form;
+/// the node-free instance rooted at it, if it is one, whose members the
+/// bound reads from its template.
+pub(super) fn in_form<'a>(
+    arena: &'a Arena,
+    node: NodeId,
+    used: &Used,
+    row: bool,
+) -> Result<Option<&'a Instance>, Refused> {
     let found = arena.get(node, "row_bound");
     let element = found.element().ok_or("a node that is not an element")?;
     if !PLAIN_TAGS.contains(&&*element.tag) {
@@ -34,7 +42,8 @@ pub(super) fn in_form(arena: &Arena, node: NodeId, used: &Used, row: bool) -> Re
     if element.attributes.contains_key("tabindex") {
         return Err("an element that can take focus");
     }
-    style_in_form(used, row)
+    style_in_form(used, row)?;
+    Ok(found.node_free_instance())
 }
 
 /// Refuses a node-free instance's template element outside the form,
@@ -65,7 +74,9 @@ pub(super) fn member_in_form(element: &TemplateElement, used: &Used) -> Result<(
 }
 
 /// Refuses a style outside the form; `row` is the row itself, which may
-/// clip and may not scroll.
+/// clip and may not scroll. Inlined into both callers, as it was into
+/// `in_form` alone.
+#[inline]
 fn style_in_form(used: &Used, row: bool) -> Result<(), Refused> {
     let style = &*used.layout;
     let clips = style.overflow.x != taffy::Overflow::Visible

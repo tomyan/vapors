@@ -101,10 +101,14 @@ impl<'a> Bounder<'a> {
         forced: Option<f32>,
         row: bool,
     ) -> Result<Shape, Refused> {
-        match at {
-            At::Node(node) => form::in_form(self.arena, node, used, row)?,
-            At::Member(_, _, element) => form::member_in_form(element, used)?,
-        }
+        // the node-free question asked of the lookup `in_form` makes
+        let members = match at {
+            At::Node(node) => form::in_form(self.arena, node, used, row)?.map(|i| (i, 0)),
+            At::Member(instance, index, element) => {
+                form::member_in_form(element, used)?;
+                Some((instance, index))
+            }
+        };
         let style = &*used.layout;
         if edges::has_calc(style) {
             return Err("a calc() length");
@@ -117,14 +121,12 @@ impl<'a> Bounder<'a> {
             stacked: own.top,
             most: 0.0,
         };
-        match at {
-            At::Member(instance, index, _) => {
-                self.members(instance, index, used, &own, &mut content)?;
+        match (members, at) {
+            (Some((instance, parent)), _) => {
+                self.members(instance, parent, used, &own, &mut content)?;
             }
-            At::Node(node) => match self.arena.get(node, "row_bound").node_free_instance() {
-                Some(instance) => self.members(instance, 0, used, &own, &mut content)?,
-                None => self.children(node, used, &own, &mut content)?,
-            },
+            (None, At::Node(node)) => self.children(node, used, &own, &mut content)?,
+            (None, At::Member(..)) => unreachable!("a member reads its template's children"),
         }
         let height = match own.height {
             Some(height) => Height::Exact(height),
@@ -143,6 +145,7 @@ impl<'a> Bounder<'a> {
         own: &Own,
         content: &mut Content,
     ) -> Result<(), Refused> {
+        let style = &*used.layout;
         let mut run = Collector::new(used.text, used.visible);
         for child in self.arena.each_child(node) {
             let element = match &self.arena.get(child, "row_bound").kind {
@@ -159,8 +162,18 @@ impl<'a> Bounder<'a> {
             if child_used.layout.display == Display::None {
                 continue;
             }
+            // the node path's loop as it was before node-free members
             let ended = std::mem::replace(&mut run, Collector::new(used.text, used.visible));
-            self.child(ended, At::Node(child), (used, child_used), own, content)?;
+            if let Some(text) = self.text(ended, used)? {
+                content.add(own, &text);
+            }
+            if child_used.layout.position == Position::Absolute {
+                let reach = self.absolute(At::Node(child), child_used, style, own)?;
+                content.reach.join(reach);
+            } else {
+                let flow = self.flow(At::Node(child), child_used, style, own)?;
+                content.add(own, &flow);
+            }
         }
         self.ended(run, used, own, content)
     }
