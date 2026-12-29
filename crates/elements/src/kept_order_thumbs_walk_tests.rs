@@ -16,7 +16,7 @@ use crate::stacking::Stackings;
 
 const FIX: &str = "a thumb the splice puts back must land where a walk puts it \
     (kept_order_thumbs.rs, thumb_order.rs); reproduce: cargo test -p vapors-elements \
-    kept_order_thumbs";
+    kept_order_splice::thumbs";
 
 /// Boxes whose parents are `parents`; a box with none, past the root,
 /// is out of the tree (freed, or not yet put in).

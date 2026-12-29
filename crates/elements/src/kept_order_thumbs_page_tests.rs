@@ -49,7 +49,11 @@ fn taken_out(doc: &mut Document, rows: &[NodeId]) -> (usize, usize, Option<Splic
     }
     doc.update(VIEWPORT).expect("updates");
     let counts = doc.update_counts();
-    (counts.order_walks, counts.order_splices, counts.splice_decline)
+    (
+        counts.order_walks,
+        counts.order_splices,
+        counts.splice_decline,
+    )
 }
 
 #[test]
@@ -59,7 +63,11 @@ fn the_last_row_of_a_scroller_inside_a_scroller_taken_out_puts_both_thumbs_back(
 
     // When, Then: spliced, and the debug check holds it to a walk
     let counts = taken_out(&mut doc, &rows[2..]);
-    assert_eq!(counts, (0, 1, None), "both thumbs put back (kept_order_thumbs.rs)");
+    assert_eq!(
+        counts,
+        (0, 1, None),
+        "both thumbs put back (kept_order_thumbs.rs)"
+    );
 }
 
 #[test]

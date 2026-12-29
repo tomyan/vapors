@@ -22,7 +22,8 @@ use crate::stacking::Stackings;
 /// taken out added to `removed`; and the runs of unlabelled positions
 /// after the moves. Declined, for the reason noted with the container,
 /// where that place is not known from the steps: see [`target`].
-/// O(steps + boxes + thumbs log thumbs).
+/// O(steps + boxes + thumbs (log thumbs + depth)): each noted thumb that
+/// moves back walks its ancestors once.
 pub(crate) fn put_back(
     (steps, labels): (Vec<Step>, Vec<Label>),
     noted: &[(usize, SpliceDecline)],

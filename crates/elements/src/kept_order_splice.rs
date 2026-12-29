@@ -33,12 +33,7 @@ impl KeptOrder {
             (steps, labels, runs)
         } else {
             let (thumbs, stackings) = (&splice.thumbs, input.stackings);
-            crate::kept_order_thumbs::put_back(
-                (steps, labels),
-                thumbs,
-                (boxes, stackings),
-                &mut removed,
-            )?
+            thumbs::put_back((steps, labels), thumbs, (boxes, stackings), &mut removed)?
         };
         let recent = std::mem::take(&mut self.recent);
         let labelled = Labelled::of((&steps, labels), &runs, (&mut self.spacing, &recent));
@@ -149,6 +144,8 @@ fn note_run(runs: &mut Vec<Range<usize>>, run: Range<usize>) {
 
 #[path = "kept_order_labelled.rs"]
 mod labelled;
+#[path = "kept_order_thumbs.rs"]
+mod thumbs;
 
 #[cfg(test)]
 #[path = "kept_order_splice_tests.rs"]

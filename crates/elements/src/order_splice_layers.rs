@@ -197,10 +197,11 @@ impl Children<'_> {
     }
 }
 
-/// The scroll containers whose kept thumb is right after a freed step
-/// in `order` when a layer was freed, each with the decline counted if
-/// its place is not known: the thumb was placed after the freed box, so
-/// the splice puts it back where a walk puts it (`kept_order_thumbs.rs`).
+/// The scroll containers whose kept thumbs are in the run of thumbs
+/// right after a freed step in `order` when a layer was freed, each with
+/// the decline counted if its place is not known: those thumbs were
+/// placed after the freed box, so the splice puts them back where a
+/// walk puts them (`kept_order_thumbs.rs`).
 pub(super) fn freed_thumbs(
     changed: &ChangedSlots,
     order: &[Step],
@@ -213,11 +214,14 @@ pub(super) fn freed_thumbs(
         .freed
         .iter()
         .flat_map(|&(slot, _)| [Step::Box(slot), Step::Outline(slot)]);
-    let thumb = |step| match order.get(placed(place, step) + 1) {
-        Some(&Step::Thumb(scroller)) => Some((scroller, Declined::FreedBeforeThumb)),
-        _ => None,
+    let after = |step| order[placed(place, step) + 1..].iter();
+    let run = |step| {
+        after(step).map_while(|step| match *step {
+            Step::Thumb(scroller) => Some((scroller, Declined::FreedBeforeThumb)),
+            Step::Box(_) | Step::Outline(_) => None,
+        })
     };
-    steps.filter_map(thumb).collect()
+    steps.flat_map(run).collect()
 }
 
 #[cfg(test)]
