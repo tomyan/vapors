@@ -90,8 +90,9 @@ impl Document {
     /// What template element `index` of the node-free instance rooted
     /// at `root` is styled from, as `Debug` shows it: its template and
     /// index, its parent's computed and used styles by address, and the
-    /// toggles and bound values of its own slots; `None` for a text node
-    /// or before it is styled (the proof's tests).
+    /// toggles and bound values of its own slots; `None` for a text node,
+    /// before it is styled, or for an instance that is not node-free, which
+    /// has no template styles to answer from (the proof's tests).
     #[doc(hidden)]
     #[must_use]
     pub fn instance_element_inputs(&self, root: NodeId, index: usize) -> Option<String> {
@@ -101,6 +102,7 @@ impl Document {
             .element()?
             .instance
             .as_ref()?;
+        let styles = instance.styles()?;
         let node = instance.template.nodes.get(index).filter(|_| index > 0)?;
         let vapors_dom::instance::TemplateKind::Element(element) = &node.kind else {
             return None;
@@ -110,9 +112,7 @@ impl Document {
             let kept = self.kept.as_ref()?;
             (kept.styles.rc(root).cloned(), kept.used.get(&root).cloned())
         } else {
-            instance
-                .styles()
-                .map_or((None, None), |styles| styles.parent(parent))
+            styles.parent(parent)
         };
         let address = |style: Option<usize>| style.unwrap_or(0);
         let record = instance.record();

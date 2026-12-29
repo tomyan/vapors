@@ -118,3 +118,21 @@ fn rows_whose_keys_have_no_compiled_winners_are_each_styled_and_none_kept_to_sha
     );
     assert_eq!(doc.node_free_template_entries(), 0, "{FIX}");
 }
+
+#[test]
+fn the_element_inputs_probe_answers_for_a_node_free_instance_and_refuses_an_ordinary_one() {
+    // Given: a page of node-free rows and one of rows built node by node
+    let (mut free, free_roots) = page("", true, 2);
+    let (mut ordinary, ordinary_roots) = page("", false, 2);
+    for doc in [&mut free, &mut ordinary] {
+        doc.update(viewport()).expect("updates");
+    }
+
+    // When: each asked what its first row's cell is styled from
+    let answered = free.instance_element_inputs(free_roots[0], 1);
+    let refused = ordinary.instance_element_inputs(ordinary_roots[0], 1);
+
+    // Then: the ordinary instance has no template styles to answer from
+    assert!(answered.is_some(), "the node-free cell's inputs\n{FIX}");
+    assert_eq!(refused, None, "an ordinary instance's inputs\n{FIX}");
+}
