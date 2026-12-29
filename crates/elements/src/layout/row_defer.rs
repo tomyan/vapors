@@ -164,10 +164,10 @@ impl Document {
     /// After a pass's layout: the deferred rows whose node-free instances
     /// changed and were not built again (`Rows::check_instances`), a row
     /// having a box when the paint holds one of its own.
-    fn instances_checked(&mut self) {
+    fn instances_checked(&self) {
         let painted = self.painted.as_ref();
         let boxed = |row| painted.is_some_and(|painted| painted.own_border_box(row).is_some());
-        let mut rows = self.row_defer.rows.borrow_mut();
+        let rows = self.row_defer.rows.borrow();
         rows.check_instances(&self.arena, boxed);
     }
 

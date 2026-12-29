@@ -152,44 +152,30 @@ impl Rows {
     /// the inserts of `make_ordinary`), and a mark reaches a row with a
     /// box. A row with none (under a `display: none` ancestor, or
     /// detached, where a mark's owner is above it or no mark is kept) is
-    /// forgotten as deferred, as a refused row is, and decided afresh
-    /// when next built. A freed root's row goes with its marks or its
-    /// list's order (`row_defer_order.rs`).
+    /// passed over: no reader reads its record (`painted_rows.rs` asks for
+    /// the row's own rect first), and the build that gives it a box
+    /// decides it afresh (`Rows::defers`), replacing the record; this
+    /// check refuses it at that pass's end if not. A freed root's row goes
+    /// with its marks or its list's order (`row_defer_order.rs`).
     ///
     /// # Panics
     /// Naming the row, the root and what differs, when a row with a box
     /// holds a changed instance: the change left no mark, and the row's
     /// record would answer for values the instance no longer has.
-    pub(super) fn check_instances(&mut self, arena: &Arena, boxed: impl Fn(NodeId) -> bool) {
-        let unboxed: Vec<NodeId> = self
-            .instanced
-            .iter()
-            .copied()
-            .filter(|row| self.changed_unboxed(arena, *row, &boxed))
-            .collect();
-        for row in unboxed {
-            self.refused(arena, row);
+    pub(super) fn check_instances(&self, arena: &Arena, boxed: impl Fn(NodeId) -> bool) {
+        for &row in self.instanced.iter().filter(|row| boxed(**row)) {
+            let Some(deferred) = self.deferred.get(&row) else {
+                continue;
+            };
+            if let Some((root, why)) = deferred.record.mismatched(arena).next() {
+                panic!(
+                    "deferred row {row:?} holds node-free instance {root:?} with {why}, and neither is marked: \
+                     a change to the instance left no mark, so the row's record answers for old values \
+                     (row_defer_decide.rs check_instances, restyle_pass.rs); reproduce: cargo nextest run \
+                     -p vapors-elements --features e712-node-free row_defer::tests::node_free"
+                );
+            }
         }
-    }
-
-    /// Whether the deferred `row`'s record answers for values its
-    /// instances no longer have, the row having no box; panics when it
-    /// has one.
-    fn changed_unboxed(&self, arena: &Arena, row: NodeId, boxed: &impl Fn(NodeId) -> bool) -> bool {
-        let Some(deferred) = self.deferred.get(&row) else {
-            return false;
-        };
-        let Some((root, why)) = deferred.record.mismatched(arena).next() else {
-            return false;
-        };
-        assert!(
-            !boxed(row),
-            "deferred row {row:?} holds node-free instance {root:?} with {why}, and neither is marked: \
-             a change to the instance left no mark, so the row's record answers for old values \
-             (row_defer_decide.rs check_instances, restyle_pass.rs); reproduce: cargo nextest run \
-             -p vapors-elements --features e712-node-free row_defer::tests::node_free"
-        );
-        true
     }
 
     /// The deferred row `node` is an element under.
