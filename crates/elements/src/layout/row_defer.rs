@@ -161,6 +161,13 @@ pub(crate) fn defers(source: &crate::layout::Source<'_>, node: NodeId, shallow: 
 }
 
 impl Document {
+    /// Whether `node` is a deferred row or under one: a node-free
+    /// instance whose record such a row holds (`instance_restyle.rs`).
+    pub(crate) fn in_deferred_row(&self, node: NodeId) -> bool {
+        let mut rows = self.row_defer.rows.borrow_mut();
+        rows.is_deferred(node) || rows.row_of(node).is_some()
+    }
+
     /// Defers rows from the next update when `on`; every box is built
     /// again then.
     #[cfg(test)]

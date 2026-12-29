@@ -67,24 +67,29 @@ fn an_ancestor_class_that_repaints_a_member_reaches_its_paint() {
 }
 
 #[test]
-fn a_custom_property_change_alone_evaluates_each_node_free_rows_region_once_and_copies_none() {
-    // When: the theme sets a custom property no member's box or paint reads
+fn a_custom_property_change_alone_on_rows_not_deferred_evaluates_no_region_and_is_computed() {
+    // When: the theme sets a custom property no member's box or paint
+    // reads, on 2 rows, too few for a list, so none is deferred
     let ((ours, our_roots), (theirs, their_roots)) =
         themed(":global(.theme) .cell { --unread: 1px; }");
 
     // Then: the members' used styles are unchanged, their computed styles
-    // are not (the custom property, read by `computed_style`), so each
-    // instance takes the new styles and its root is marked
-    // (`instance_restyle.rs`): each of the 2 rows' regions is evaluated
-    // once, none copied. Before a restyle to equal styles kept the
-    // instance's styles (B1, 2026-12-29), a used-style comparison alone
-    // decided the mark and this was (0, 0). Boxes and paint are the
-    // control's.
+    // are not, so each instance takes the new styles without a mark: only
+    // a deferred row's record needs one (`instance_restyle.rs`; the
+    // deferred case is `row_defer_node_free_custom_tests.rs`). No region
+    // is evaluated or copied, `computed_style` answers the new property,
+    // and boxes and paint are the control's.
     let counts = ours.boxes.region_counts;
     assert_eq!(
         (counts.evaluations, counts.copies),
-        (2, 0),
-        "each row laid out once again, no more\n{FIX}"
+        (0, 0),
+        "no row laid out again\n{FIX}"
+    );
+    let cell = ours.children(our_roots[1])[0];
+    let computed = ours.computed_style(cell).expect("the cell is styled");
+    assert!(
+        computed.custom("--unread").is_some(),
+        "computed_style answers the new custom property\n{FIX}"
     );
     assert_eq!(
         cell_boxes(&ours, &our_roots),
