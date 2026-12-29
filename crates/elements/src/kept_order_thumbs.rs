@@ -244,3 +244,7 @@ mod tests;
 #[cfg(test)]
 #[path = "kept_order_thumbs_walk_tests.rs"]
 mod walk_tests;
+
+#[cfg(test)]
+#[path = "kept_order_thumbs_page_tests.rs"]
+mod page_tests;
