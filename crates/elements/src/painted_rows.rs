@@ -45,6 +45,12 @@ impl Painted {
         Some(self.frames.rect(self.frame_of(node), rect))
     }
 
+    /// Whether `node` has a box of its own: [`Self::own_border_box`] is
+    /// `Some`, without resolving its frame.
+    pub(crate) fn has_own_box(&self, node: NodeId) -> bool {
+        self.rects.contains_key(&node)
+    }
+
     /// The descendant's row, its box, and the box's corner in the row's
     /// frame.
     fn deferred_place(&self, node: NodeId) -> Option<(NodeId, Place, [f32; 2])> {

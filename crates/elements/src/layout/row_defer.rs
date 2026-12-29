@@ -166,7 +166,7 @@ impl Document {
     /// having a box when the paint holds one of its own.
     fn instances_checked(&self) {
         let painted = self.painted.as_ref();
-        let boxed = |row| painted.is_some_and(|painted| painted.own_border_box(row).is_some());
+        let boxed = |row| painted.is_some_and(|painted| painted.has_own_box(row));
         let rows = self.row_defer.rows.borrow();
         rows.check_instances(&self.arena, boxed);
     }
