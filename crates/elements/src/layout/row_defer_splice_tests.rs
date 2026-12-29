@@ -10,7 +10,7 @@ use super::*;
 
 const SPLICE_FIX: &str = "a scroll that swaps the deferred rows in view must splice the paint \
     order, moving the scroller's thumb (kept_order_thumbs.rs); reproduce: cargo test -p \
-    vapors-elements row_defer::splice";
+    vapors-elements row_defer::tests::splice";
 
 /// The paint-order walks, splices and splice declines of the last update.
 fn order_work(page: &Page) -> (usize, usize, usize) {

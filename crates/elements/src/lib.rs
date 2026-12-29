@@ -108,6 +108,7 @@ mod kept_maps;
 mod kept_order;
 mod kept_order_check;
 mod kept_order_splice;
+mod kept_order_thumbs;
 mod kept_paint;
 mod kept_paint_check;
 mod kept_part;

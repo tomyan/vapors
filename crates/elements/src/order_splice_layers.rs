@@ -64,7 +64,7 @@ pub(super) fn put_in(
     children: &Children<'_>,
     part: Range<usize>,
     (kept, place): (&Kept<'_>, Place<'_>),
-    added: &mut Vec<(usize, usize)>,
+    (added, thumbs): (&mut Vec<(usize, usize)>, &mut Vec<usize>),
 ) -> Result<Edit, Declined> {
     let mut inserted = Vec::new();
     // one walk's lists for every slot: a row put in is a layer, and its
@@ -86,7 +86,10 @@ pub(super) fn put_in(
     }
     let at = match children.next_layer(stackings, part.end) {
         Some(next) => placed(place, Step::Box(next)),
-        None => children.after_previous_layer((boxes, stackings), (kept, place), part.start)?,
+        None => {
+            let order = (kept, place, thumbs);
+            children.after_previous_layer((boxes, stackings), order, part.start)?
+        }
     };
     Ok(Edit {
         at,
@@ -194,26 +197,23 @@ impl Children<'_> {
     }
 }
 
-/// `Declined` when a layer was freed and a kept thumb follows a freed
-/// step in `order`: the thumb may have been placed after it.
-pub(super) fn check_freed(
-    changed: &ChangedSlots,
-    order: &[Step],
-    place: Place<'_>,
-) -> Result<(), Declined> {
+/// The scroll containers whose kept thumb is right after a freed step
+/// in `order` when a layer was freed: the thumb was placed after the
+/// freed box, so the splice puts it back after the last box left inside
+/// its container (`kept_order_thumbs.rs`).
+pub(super) fn freed_thumbs(changed: &ChangedSlots, order: &[Step], place: Place<'_>) -> Vec<usize> {
     if changed.stackings.freed_layers.is_empty() {
-        return Ok(());
+        return Vec::new();
     }
     let steps = changed
         .freed
         .iter()
         .flat_map(|&(slot, _)| [Step::Box(slot), Step::Outline(slot)]);
-    for step in steps {
-        if let Some(Step::Thumb(_)) = order.get(placed(place, step) + 1) {
-            return Err(Declined::FreedBeforeThumb);
-        }
-    }
-    Ok(())
+    let thumb = |step| match order.get(placed(place, step) + 1) {
+        Some(&Step::Thumb(scroller)) => Some(scroller),
+        _ => None,
+    };
+    steps.filter_map(thumb).collect()
 }
 
 #[cfg(test)]

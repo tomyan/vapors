@@ -20,8 +20,9 @@
 //! A scroll container's thumb is moved after the last box inside it
 //! that paints later (`thumb_order.rs`), always just after a box step.
 //! One holding R whose thumb lies before R's place, inside A's run,
-//! would follow R's last box in a fresh walk; a kept thumb inside A's
-//! run declines too, conservatively, since the splice moves no thumb.
+//! would follow R's last box in a fresh walk. Every kept thumb inside
+//! A's run is noted, and the splice puts each back after the last box
+//! inside its scroller (`kept_order_thumbs.rs`).
 
 use rustc_hash::FxHashSet;
 
@@ -40,8 +41,6 @@ pub(crate) enum Unanchored {
     /// auto layer nor a context's root: in flow, or a positioned scroll
     /// container with `z-index: auto`, whose thumb would move.
     InFlowParent,
-    /// A kept thumb lies in the run R would follow.
-    ThumbBeforeLayer,
 }
 
 #[cfg(test)]
@@ -62,21 +61,19 @@ fn unanchored(why: Unanchored) -> Declined {
 
 impl Children<'_> {
     /// The place just after the layer before `start` among the owner's
-    /// children (see the module doc); `LayerUnanchored` when it is not
-    /// found within the owner or a kept thumb lies in its run.
+    /// children (see the module doc), each kept thumb in its run noted in
+    /// `thumbs`; `LayerUnanchored` when it is not found within the owner.
     pub(super) fn after_previous_layer(
         &self,
         (boxes, stackings): (&[LayoutBox], &Stackings),
-        (kept, place): (&Kept<'_>, Place<'_>),
+        (kept, place, thumbs): (&Kept<'_>, Place<'_>, &mut Vec<usize>),
         start: usize,
     ) -> Result<usize, Declined> {
         let layer = self.previous_layer(boxes, stackings, start)?;
         let last = last_in_frame(boxes, stackings, layer, self.put_in);
         let from = placed(place, Step::Box(layer));
         let at = placed(place, Step::Outline(last)) + 1;
-        if thumb_between(kept, place, (from, at)) {
-            return Err(unanchored(Unanchored::ThumbBeforeLayer));
-        }
+        thumbs.extend(thumbs_between(kept, place, (from, at)));
         Ok(at)
     }
 
@@ -136,17 +133,23 @@ fn last_in_frame(
     last
 }
 
-/// Whether a kept thumb lies strictly between places `from` and `to`:
-/// read from the thumbs or from the steps between, whichever are fewer.
-fn thumb_between(kept: &Kept<'_>, place: Place<'_>, (from, to): (usize, usize)) -> bool {
+/// The scroll containers whose kept thumb lies strictly between places
+/// `from` and `to`: read from the steps between or from the thumbs,
+/// whichever are fewer.
+fn thumbs_between(
+    kept: &Kept<'_>,
+    place: Place<'_>,
+    (from, to): (usize, usize),
+) -> impl Iterator<Item = usize> {
     let steps = (from + 1)..to;
-    if steps.len() <= kept.thumbs.len() {
-        return kept.order[steps]
-            .iter()
-            .any(|step| matches!(step, Step::Thumb(_)));
-    }
-    let inside = |&thumb: &usize| steps.contains(&placed(place, Step::Thumb(thumb)));
-    kept.thumbs.iter().any(inside)
+    let found: Vec<usize> = if steps.len() <= kept.thumbs.len() {
+        let thumb = |step: &Step| matches!(step, Step::Thumb(_)).then(|| step.index());
+        kept.order[steps].iter().filter_map(thumb).collect()
+    } else {
+        let inside = |thumb: &&usize| steps.contains(&placed(place, Step::Thumb(**thumb)));
+        kept.thumbs.iter().filter(inside).copied().collect()
+    };
+    found.into_iter()
 }
 
 #[cfg(test)]

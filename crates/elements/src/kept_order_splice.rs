@@ -25,8 +25,14 @@ impl KeptOrder {
         input: &PaintInput<'_>,
         changed: &ChangedSlots,
     ) -> Self {
-        let (steps, labels, runs, removed) =
+        let (steps, labels, runs, mut removed) =
             spliced_steps((&self.steps, &self.labels), splice.edits);
+        let (steps, labels, runs) = if splice.thumbs.is_empty() {
+            (steps, labels, runs)
+        } else {
+            let thumbs = &splice.thumbs;
+            crate::kept_order_thumbs::put_back((steps, labels), thumbs, boxes, &mut removed)
+        };
         let recent = std::mem::take(&mut self.recent);
         let labelled = Labelled::of((&steps, labels), &runs, (&mut self.spacing, &recent));
         (self.labels, self.recent) = (labelled.labels, labelled.put_in);

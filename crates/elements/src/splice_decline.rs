@@ -49,6 +49,7 @@ pub enum SpliceDecline {
     OwnersShareAPlace,
     /// A freed box positioned with `z-index: auto`, or a box freed with
     /// it, has a kept scroll container's thumb right after one of its
-    /// steps: the thumb may have been placed after it.
+    /// steps. No longer given: the splice puts such a thumb back after
+    /// the last box left inside its container.
     FreedBeforeThumb,
 }

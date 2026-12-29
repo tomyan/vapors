@@ -15,7 +15,7 @@ use crate::paint::PaintInput;
 
 /// [`thumbs_again`] for an update painting `order` with `input`, whose
 /// last paint drew thumbs at `shown_last` alpha, or `None` when nothing was
-/// kept.
+/// kept, and the containers whose thumb its splice moved.
 pub(crate) fn of_update(
     order: &KeptOrder,
     painted: (&[(usize, BoxFrom)], &[usize]),
@@ -24,7 +24,27 @@ pub(crate) fn of_update(
 ) -> Vec<usize> {
     let every = shown_last != Some(input.thumb_alpha);
     let scrolls = |slot| input.stackings.scrolls(slot);
-    thumbs_again(&order.thumbs, painted, changed, every, &scrolls)
+    let mut slots = thumbs_again(&order.thumbs, painted, changed, every, &scrolls);
+    if !every {
+        with_moved(&mut slots, order);
+    }
+    slots
+}
+
+/// `slots` with the containers whose thumb this update's splice moved
+/// (`kept_order_thumbs.rs`), each once: a moved thumb has no drawn entry
+/// at its new place until it is painted again.
+fn with_moved(slots: &mut Vec<usize>, order: &KeptOrder) {
+    let moved = order.splice_edits.inserted.iter().filter_map(|&(_, step)| match step {
+        crate::paint_order::Step::Thumb(scroller) => Some(scroller),
+        _ => None,
+    });
+    let before = slots.len();
+    slots.extend(moved);
+    if slots.len() > before {
+        slots.sort_unstable();
+        slots.dedup();
+    }
 }
 
 /// The scroll containers whose thumbs this update paints, each once:

@@ -12,7 +12,10 @@
 //! layer sibling's steps (`order_splice_layers.rs`), or after the layer
 //! before them within their parent (`order_splice_previous.rs`); a top
 //! context goes last (`order_splice_top.rs`); and the freed slots' steps
-//! are taken out. Anything else is declined, and the whole tree is walked
+//! are taken out. A kept thumb that lies in the run a layer follows, or
+//! right after a freed step, is put back where a walk puts it, after the
+//! last box inside its scroller (`kept_order_thumbs.rs`). Anything else is
+//! declined, and the whole tree is walked
 //! (`kept_order.rs`), which is the exact answer. A debug build compares
 //! every spliced order with one walked afresh (`kept_order_check.rs`).
 
@@ -42,6 +45,9 @@ pub(crate) struct Splice {
     pub(crate) edits: Vec<Edit>,
     pub(crate) added: Vec<(usize, usize)>,
     pub(crate) top: Option<(usize, i32)>,
+    /// The scroll containers whose kept thumb the splice puts back after
+    /// the last box inside them (`kept_order_thumbs.rs`).
+    pub(crate) thumbs: Vec<usize>,
 }
 
 /// What the plan reads besides the boxes: each slot's placement
@@ -52,8 +58,8 @@ pub(crate) struct Kept<'a> {
     pub(crate) top: &'a [(usize, i32)],
     pub(crate) order: &'a [Step],
     /// The scroll containers with a thumb step in `order`: carried over
-    /// by every splice, which adds and takes out no thumb step (a box put
-    /// in that scrolls, or a scroller freed, declines); the debug build
+    /// by every splice, which moves thumb steps but adds and takes out
+    /// none (a box put in that scrolls, or a scroller freed, declines); the debug build
     /// holds them to the clips' scrollers (`frames_check.rs`).
     pub(crate) thumbs: &'a [usize],
     /// The labels of `order`, strictly increasing, and each kept step's label: what `removals` finds
@@ -85,7 +91,7 @@ pub(crate) fn plan(
         places.claim(reshaped.slot, &edits)?;
         splice.edits.extend(edits);
     }
-    layers::check_freed(changed, kept.order, place)?;
+    splice.thumbs.extend(layers::freed_thumbs(changed, kept.order, place));
     splice.edits.extend(removals(changed, kept));
     // last: a plain run's outlines can also go at the end of the steps,
     // where the owner's layer closes the order, and they paint before
@@ -119,7 +125,7 @@ fn owner_edits(
             continue;
         }
         for (part, positioned) in layers::parts(stackings, children.new, run) {
-            let added = &mut splice.added;
+            let Splice { added, thumbs, .. } = &mut *splice;
             if positioned {
                 let order = (kept, place);
                 layered.push(layers::put_in(
@@ -127,7 +133,7 @@ fn owner_edits(
                     children,
                     part,
                     order,
-                    added,
+                    (added, thumbs),
                 )?);
             } else {
                 flow.extend(children.flow_edits(boxes, stackings, part, place, added)?);
