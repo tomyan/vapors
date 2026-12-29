@@ -39,7 +39,7 @@ fn shown(full: &mut Page, skip: &mut Page) {
 fn scrolled_through(full: &mut Page, skip: &mut Page) {
     for y in [4000.0, 0.0] {
         both(full, skip, &format!("scrolled to {y}"), |page| {
-            scroll(page, y)
+            scroll(page, y);
         });
         both(full, skip, "an update after it", |_| {});
     }
