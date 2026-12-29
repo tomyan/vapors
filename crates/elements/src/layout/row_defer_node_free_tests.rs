@@ -186,6 +186,8 @@ mod change;
 mod custom;
 #[path = "row_defer_node_free_deferral_tests.rs"]
 mod deferral;
+#[path = "row_defer_node_free_hidden_tests.rs"]
+mod hidden;
 #[path = "row_defer_node_free_input_tests.rs"]
 mod input;
 #[path = "row_defer_node_free_region_tests.rs"]

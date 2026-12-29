@@ -1,0 +1,117 @@
+//! Deferred node-free rows changed while their list has no box: under
+//! a `display: none` ancestor, or in a subtree detached and kept. A
+//! change marks the row's root, but the mark's owner sits above the
+//! boxless ancestor (`owners.rs`), so no pass decides the row again
+//! while it is hidden. Each page against the same page with every box
+//! built, through the list shown or attached again.
+
+use vapors_dom::Dom;
+
+use super::super::{Page, both};
+use super::{FIX, ROWS, pages};
+
+/// Each page with `.none { display: none }` added and the scroller
+/// given it; both updated.
+fn hidden() -> (Page, Page) {
+    let (mut full, mut skip) = pages();
+    both(&mut full, &mut skip, "the scroller hidden", |page| {
+        let mut doc = page.doc.borrow_mut();
+        doc.add_stylesheet("hidden.css", ".none { display: none; }")
+            .expect("parses");
+        doc.set_attribute(page.scroller, "class", "scroller none");
+    });
+    (full, skip)
+}
+
+/// The scroller shown again on both pages, both updated and compared.
+fn shown(full: &mut Page, skip: &mut Page) {
+    both(full, skip, "the scroller shown again", |page| {
+        let scroller = page.scroller;
+        page.doc
+            .borrow_mut()
+            .set_attribute(scroller, "class", "scroller");
+    });
+}
+
+#[test]
+fn deferred_node_free_rows_restyled_while_their_list_is_hidden_show_as_the_full_build() {
+    // Given
+    let (mut full, mut skip) = hidden();
+
+    // When: each name's colour changes while hidden, then the list shows
+    both(
+        &mut full,
+        &mut skip,
+        "the list made hot while hidden",
+        |page| {
+            let list = page.list;
+            page.doc
+                .borrow_mut()
+                .set_attribute(list, "class", "list hot");
+        },
+    );
+    shown(&mut full, &mut skip);
+
+    // Then: `both` found the pages the same, and nothing panicked
+    let roots = skip.doc.borrow().node_free_roots();
+    assert_eq!(roots, ROWS, "every row stays node-free\n{FIX}");
+}
+
+#[test]
+fn a_deferred_node_free_rows_text_set_while_its_list_is_hidden_shows_as_the_full_build() {
+    // Given
+    let (mut full, mut skip) = hidden();
+
+    // When: the last row's name text set while hidden, then the list shows
+    both(&mut full, &mut skip, "a hidden row's text set", |page| {
+        let mut doc = page.doc.borrow_mut();
+        let name = doc.children(page.rows[ROWS - 1])[0];
+        let text = doc.children(name)[0];
+        doc.set_text(text, "changed");
+    });
+    shown(&mut full, &mut skip);
+
+    // Then: `both` found the pages the same, and nothing panicked
+    let roots = skip.doc.borrow().node_free_roots();
+    assert_eq!(roots, ROWS - 1, "the changed row is ordinary\n{FIX}");
+}
+
+#[test]
+fn deferred_node_free_rows_restyled_while_their_list_is_detached_show_as_the_full_build() {
+    // Given: each page's scroller moved into a div outside the document,
+    // kept alive
+    let (mut full, mut skip) = pages();
+    both(&mut full, &mut skip, "the scroller detached", |page| {
+        let mut doc = page.doc.borrow_mut();
+        let holder = doc.create_element("div");
+        doc.append(holder, page.scroller);
+    });
+
+    // When: each name's colour changes while detached, then the scroller
+    // is attached again
+    both(
+        &mut full,
+        &mut skip,
+        "the list made hot while detached",
+        |page| {
+            let list = page.list;
+            page.doc
+                .borrow_mut()
+                .set_attribute(list, "class", "list hot");
+        },
+    );
+    both(
+        &mut full,
+        &mut skip,
+        "the scroller attached again",
+        |page| {
+            let mut doc = page.doc.borrow_mut();
+            let body = doc.body();
+            doc.append(body, page.scroller);
+        },
+    );
+
+    // Then: `both` found the pages the same, and nothing panicked
+    let roots = skip.doc.borrow().node_free_roots();
+    assert_eq!(roots, ROWS, "every row stays node-free\n{FIX}");
+}
