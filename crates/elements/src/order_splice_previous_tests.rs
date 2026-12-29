@@ -54,14 +54,24 @@ fn declined_for(doc: &mut Document, owner: NodeId) -> Option<Unanchored> {
 }
 
 #[test]
-fn a_cell_put_into_the_last_owner_of_a_scroller_is_declined_for_the_thumb() {
+fn a_cell_put_into_the_last_owner_of_a_scroller_is_spliced_with_the_thumb_moved_after_it() {
     // Given: the list's thumb follows the owner's box
     let (mut doc, owner) = page(true, "");
 
-    // When, Then
+    // When
+    child(&mut doc, owner, "cell");
+    doc.update(VIEWPORT).expect("updates");
+
+    // Then: the debug build checks the spliced order against a walk
+    let counts = doc.update_counts();
     assert_eq!(
-        declined_for(&mut doc, owner),
-        Some(Unanchored::ThumbBeforeLayer)
+        (
+            counts.order_walks,
+            counts.order_splices,
+            counts.splice_decline
+        ),
+        (0, 1, None),
+        "the thumb is moved after the cell (kept_order_thumbs.rs)"
     );
 }
 

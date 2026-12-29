@@ -62,7 +62,7 @@ fn placed(steps: &[Step], targets: &[(usize, Step)]) -> Vec<Step> {
 /// any. Walked from the end, each box's ancestors are marked once: an
 /// ancestor already marked had its own ancestors marked by a box that
 /// paints later.
-fn last_inside(steps: &[Step], parents: &[Option<usize>]) -> Vec<Option<usize>> {
+pub(crate) fn last_inside(steps: &[Step], parents: &[Option<usize>]) -> Vec<Option<usize>> {
     let mut last = vec![None; parents.len()];
     for (at, step) in steps.iter().enumerate().rev() {
         let Step::Box(index) = *step else { continue };
@@ -77,7 +77,7 @@ fn last_inside(steps: &[Step], parents: &[Option<usize>]) -> Vec<Option<usize>> 
     last
 }
 
-fn parents(boxes: &[LayoutBox]) -> Vec<Option<usize>> {
+pub(crate) fn parents(boxes: &[LayoutBox]) -> Vec<Option<usize>> {
     let mut parents = vec![None; boxes.len()];
     for (index, layout_box) in boxes.iter().enumerate() {
         for &child in &layout_box.children {
