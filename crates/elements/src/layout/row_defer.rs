@@ -161,6 +161,16 @@ pub(crate) fn defers(source: &crate::layout::Source<'_>, node: NodeId, shallow: 
 }
 
 impl Document {
+    /// After a pass's layout: the deferred rows whose node-free instances
+    /// changed and were not built again (`Rows::check_instances`), a row
+    /// having a box when the paint holds one of its own.
+    fn instances_checked(&mut self) {
+        let painted = self.painted.as_ref();
+        let boxed = |row| painted.is_some_and(|painted| painted.own_border_box(row).is_some());
+        let mut rows = self.row_defer.rows.borrow_mut();
+        rows.check_instances(&self.arena, boxed);
+    }
+
     /// Whether `node` is a deferred row or under one: a node-free
     /// instance whose record such a row holds (`instance_restyle.rs`).
     pub(crate) fn in_deferred_row(&self, node: NodeId) -> bool {
@@ -240,11 +250,6 @@ impl Document {
                 self.boxes.marks.mark(row);
             }
         }
-        // a deferred row whose node-free instance changed is marked, and
-        // built again by this pass (`Rows::check_instances` refuses one
-        // that is not)
-        let marks = &self.boxes.marks;
-        rows.check_instances(&self.arena, |node| marks.touches(node));
         // a list that lost rows may be one no longer: its rows are asked again
         for row in rows.no_longer_listed(&self.arena) {
             self.boxes.marks.mark(row);

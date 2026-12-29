@@ -51,6 +51,7 @@ impl Document {
         // read after the pass's marks are made
         let quiet = self.quiet(viewport);
         self.update_pass(viewport, quiet)?;
+        self.instances_checked();
         if let Some(earlier) = *earlier {
             self.counts = self.counts.after(earlier);
         }
