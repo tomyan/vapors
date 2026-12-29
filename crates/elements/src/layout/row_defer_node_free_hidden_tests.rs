@@ -76,6 +76,10 @@ fn a_deferred_node_free_rows_text_set_while_its_list_is_hidden_shows_as_the_full
     assert_eq!(roots, ROWS - 1, "the changed row is ordinary\n{FIX}");
 }
 
+/// A guard, not a defect found: restyle skips subtrees that are not
+/// attached (`restyle_pass.rs` `dirty_roots` filters on `attached`), so
+/// no instance changes while detached; attaching again restyles and
+/// marks the rows together.
 #[test]
 fn deferred_node_free_rows_restyled_while_their_list_is_detached_show_as_the_full_build() {
     // Given: each page's scroller moved into a div outside the document,
@@ -116,18 +120,63 @@ fn deferred_node_free_rows_restyled_while_their_list_is_detached_show_as_the_ful
     assert_eq!(roots, ROWS, "every row stays node-free\n{FIX}");
 }
 
+/// Runs `step` on both pages and updates them, comparing nothing: the
+/// pages' rows are freed, and a reader of a freed node is refused.
+fn each_updated(full: &mut Page, skip: &mut Page, step: impl Fn(&mut Page)) {
+    for page in [full, skip] {
+        step(page);
+        page.doc
+            .borrow_mut()
+            .update(super::super::VIEWPORT)
+            .expect("updates");
+    }
+}
+
+#[test]
+fn a_detached_deferred_node_free_rows_text_set_shows_as_the_full_build_once_attached() {
+    // Given: each page's scroller moved into a div outside the document
+    let (mut full, mut skip) = pages();
+    each_updated(&mut full, &mut skip, |page| {
+        let mut doc = page.doc.borrow_mut();
+        let holder = doc.create_element("div");
+        doc.append(holder, page.scroller);
+    });
+
+    // When: the last row's name text set while detached, then attached
+    each_updated(&mut full, &mut skip, |page| {
+        let mut doc = page.doc.borrow_mut();
+        let name = doc.children(page.rows[ROWS - 1])[0];
+        let text = doc.children(name)[0];
+        doc.set_text(text, "changed");
+    });
+    both(
+        &mut full,
+        &mut skip,
+        "the scroller attached again",
+        |page| {
+            let mut doc = page.doc.borrow_mut();
+            let body = doc.body();
+            doc.append(body, page.scroller);
+        },
+    );
+
+    // Then: `both` found the pages the same, and nothing panicked
+    let roots = skip.doc.borrow().node_free_roots();
+    assert_eq!(roots, ROWS - 1, "the changed row is ordinary\n{FIX}");
+}
+
 #[test]
 fn deferred_node_free_rows_removed_with_their_list_and_mounted_afresh_show_as_the_full_build() {
     // Given: each page's scroller removed, freeing its rows, as an `{if}`
     // whose branch goes away does (`vapors_dom::blocks::conditional`)
     let (mut full, mut skip) = pages();
-    both(&mut full, &mut skip, "the scroller removed", |page| {
+    each_updated(&mut full, &mut skip, |page| {
         page.doc.borrow_mut().remove(page.scroller);
     });
 
     // When: a restyle while it is gone, then a new scroller and rows
     // mounted, as the branch coming back builds them afresh
-    both(&mut full, &mut skip, "a restyle while removed", |page| {
+    each_updated(&mut full, &mut skip, |page| {
         let body = page.doc.borrow().body();
         page.doc.borrow_mut().set_attribute(body, "class", "hot");
     });
