@@ -53,15 +53,13 @@ impl Shared {
     /// when its root is still held; `None` when all are its own.
     pub(super) fn mismatch(&self, arena: &Arena) -> Option<&'static str> {
         let found = arena.get(self.root, "row_record");
-        let Some(instance) = found.node_free_instance() else {
+        let instance = found.node_free_instance();
+        let Some((instance, values)) = instance.and_then(|i| Some((i, i.node_free()?))) else {
             return Some("the instance is no longer node-free");
         };
         if !std::ptr::eq(instance.template, self.template) {
             return Some("another template");
         }
-        let Some(values) = instance.node_free() else {
-            return Some("the instance is no longer node-free");
-        };
         if !Rc::ptr_eq(&values.record, &self.record) {
             return Some("another record");
         }
