@@ -246,3 +246,6 @@ fn a_member_of_a_row_in_view_written_after_a_paint_keeps_the_paint_a_new_one_mak
 
 #[path = "instance_materialise_paint_defer_tests.rs"]
 mod defer;
+
+#[path = "instance_cleanup_tests.rs"]
+mod cleanup;
