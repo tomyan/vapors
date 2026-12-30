@@ -7,8 +7,6 @@
 //! `Document::set_instances(false)` makes every later mount build node
 //! by node, so the two can be compared.
 
-use std::rc::Rc;
-
 use vapors_dom::instance::{Create, Record, Template, TemplateElement, TemplateKind};
 
 use vapors_dom::{Dom, NodeId};
@@ -32,6 +30,8 @@ pub(crate) struct Instance {
 #[path = "instance_styles.rs"]
 mod styles;
 pub(crate) use styles::InstanceStyles;
+#[path = "instance_mount_compact.rs"]
+mod mount_compact;
 #[path = "instance_values.rs"]
 mod values;
 pub(crate) use values::{NodeFree, Values};
@@ -89,49 +89,12 @@ impl Document {
             .collect()
     }
 
-    /// Keeps on `root` the refusal of each template element's key below
-    /// it, as a node made from a key keeps its own (`node.rs` `keyed`):
-    /// the style probe trusts a key's shape.
-    fn refuse_member_shapes(&mut self, root: NodeId, template: &Template) {
-        for node in template.nodes.iter().skip(1) {
-            let TemplateKind::Element(made) = &node.kind else {
-                continue;
-            };
-            if let Some(why) = made.key.shape_refusal() {
-                self.refuse(root, format!("mount_instance: {why}"));
-            }
-        }
-    }
-
     /// The root of a new instance of `template` holding `record`, not
     /// yet inserted, its subtree built from the two.
     pub(crate) fn mount_instance(&mut self, template: &'static Template, record: Record) -> NodeId {
         // an attached accessibility mirror reads descendants as nodes
-        if self.mounts_compact() {
-            // a node-free root stands as a region, its members the
-            // template's boxes (layout/boxes_instance.rs)
-            let root = self.template_element(template.root(), &record, false, None);
-            (self.arena.get_mut(root, "mount_instance").element_mut())
-                .expect("a template's root is an element")
-                .region_hint = true;
-            self.instances.compact.mounted_any = true;
-            self.instances.compact.counts.mounted += 1;
-            let reserved = self.reserve_descendants(root, template);
-            self.refuse_member_shapes(root, template);
-            self.attach(
-                root,
-                Instance {
-                    template,
-                    values: Values::NodeFree(NodeFree {
-                        record: Rc::new(record),
-                        styles: Rc::default(),
-                        reserved: reserved.into(),
-                        admitted: false,
-                    }),
-                    views: std::cell::OnceCell::new(),
-                },
-            );
-            return root;
+        if self.mounts_compact_for(template, &record) {
+            return self.mount_compact(template, record);
         }
         let mut made = std::mem::take(&mut self.instances.made);
         made.clear();

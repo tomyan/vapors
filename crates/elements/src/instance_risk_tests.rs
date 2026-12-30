@@ -135,7 +135,7 @@ fn a_rule_added_after_a_member_was_probed_is_still_refused() {
 fn a_member_key_of_a_shape_a_node_would_refuse_is_refused_at_mount() {
     let why = refusal_of(&TWICE_NAMED_ROW, "");
     assert!(
-        why.starts_with("mount_instance: the StyleKey of <div>"),
+        why.starts_with("create_keyed_element: the StyleKey of <div>"),
         "refused as {why:?}\n{FIX}"
     );
 }

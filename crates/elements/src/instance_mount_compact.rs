@@ -1,0 +1,120 @@
+//! The compact mount (N1 §3.1): whether a template's row may mount
+//! compact (E1, its tags; E9, right-to-left text in a literal or a hole)
+//! and the row it mounts, its members' refusals kept on its values.
+
+use std::rc::Rc;
+
+use vapors_dom::NodeId;
+use vapors_dom::instance::{Record, Template, TemplateKind};
+
+use super::select::COMPACT_TAGS;
+use super::{Instance, NodeFree, Values};
+use crate::document::Document;
+
+impl Document {
+    /// Whether a row of `template` holding `record` mounts compact: the
+    /// proof mode mounts every row compact; selection, a row whose
+    /// template's tags are plain and whose texts are left to right.
+    pub(crate) fn mounts_compact_for(
+        &mut self,
+        template: &'static Template,
+        record: &Record,
+    ) -> bool {
+        if !self.mounts_compact() {
+            return false;
+        }
+        self.proof_mode()
+            || (self.template_admits(template) && !holes_right_to_left(template, record))
+    }
+
+    /// E1 and E9's literals for `template`, judged once and cached by its
+    /// address.
+    fn template_admits(&mut self, template: &'static Template) -> bool {
+        let address = std::ptr::from_ref(template) as usize;
+        let cache = &mut self.instances.compact.templates;
+        *cache.entry(address).or_insert_with(|| judged(template))
+    }
+
+    /// The compact row of `template` holding `record`: its root alone a
+    /// node, the rest reserved ids, each member's refusals kept for the
+    /// tree check (`check.rs` `check_node`).
+    pub(crate) fn mount_compact(&mut self, template: &'static Template, record: Record) -> NodeId {
+        // a node-free root stands as a region, its members the template's
+        // boxes (layout/boxes_instance.rs)
+        let root = self.template_element(template.root(), &record, false, None);
+        (self.arena.get_mut(root, "mount_instance").element_mut())
+            .expect("a template's root is an element")
+            .region_hint = true;
+        self.instances.compact.mounted_any = true;
+        self.instances.compact.counts.mounted += 1;
+        let reserved = self.reserve_descendants(root, template);
+        let member_refused = self.member_refusals(root, template);
+        let values = NodeFree {
+            record: Rc::new(record),
+            styles: Rc::default(),
+            reserved: reserved.into(),
+            admitted: false,
+            member_refused,
+        };
+        let views = std::cell::OnceCell::new();
+        let values = Values::NodeFree(values);
+        self.attach(
+            root,
+            Instance {
+                template,
+                values,
+                views,
+            },
+        );
+        root
+    }
+
+    /// Each template element's refusals below the root, in template
+    /// order, under the texts the ordinary mount gives them (`node.rs`
+    /// `keyed`, `instance_materialise.rs` `create_keyed`): its key's
+    /// shape refusal, then the sheets' keyed refusal (which also notes
+    /// the key as analysed). A root with any is marked for the tree check,
+    /// as `Document::refuse` marks a node.
+    fn member_refusals(&mut self, root: NodeId, template: &Template) -> Box<[String]> {
+        let mut refused = Vec::new();
+        for node in template.nodes.iter().skip(1) {
+            let TemplateKind::Element(made) = &node.kind else {
+                continue;
+            };
+            refused.extend(
+                made.key
+                    .shape_refusal()
+                    .map(|r| format!("create_keyed_element: {r}")),
+            );
+            let keyed = self.sheets.keyed_refusal(made.key);
+            refused.extend(keyed.map(|r| format!("create_keyed_element: {r}")));
+        }
+        if !refused.is_empty() {
+            self.checks.marked.insert(root);
+        }
+        refused.into()
+    }
+}
+
+/// Whether every element of `template` has a plain tag (E1) and no
+/// literal holds right-to-left text (E9).
+fn judged(template: &Template) -> bool {
+    template.nodes.iter().all(|node| match &node.kind {
+        TemplateKind::Element(made) => COMPACT_TAGS.contains(&made.key.tag),
+        TemplateKind::Literal(text) => !right_to_left(text),
+        TemplateKind::Hole(_) => true,
+    })
+}
+
+/// Whether a hole of `template` shows right-to-left text from `record`
+/// (E9); the record does not change after mount.
+fn holes_right_to_left(template: &Template, record: &Record) -> bool {
+    template.nodes.iter().any(|node| match node.kind {
+        TemplateKind::Hole(slot) => right_to_left(record.text(slot)),
+        _ => false,
+    })
+}
+
+fn right_to_left(text: &str) -> bool {
+    text.chars().any(crate::bidi::right_to_left)
+}

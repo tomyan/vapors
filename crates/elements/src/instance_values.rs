@@ -32,6 +32,12 @@ pub(crate) struct NodeFree {
     /// Whether the style pass's verdict has admitted it: a later refusal
     /// is then an invalidation (N1 §7, `restyle_pass.rs`).
     pub(crate) admitted: bool,
+    /// Its template elements' refusals below the root, in template order,
+    /// as the ordinary mount keeps them on each member node
+    /// (`instance_mount_compact.rs`); reported after the root's own
+    /// (`check.rs` `check_node`). A materialise makes them again on the
+    /// new nodes (`create_keyed_in`).
+    pub(crate) member_refused: Box<[String]>,
 }
 
 impl Instance {

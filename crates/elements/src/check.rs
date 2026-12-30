@@ -73,7 +73,11 @@ pub(crate) fn check_node(
 ) -> Vec<ElementError> {
     let found = arena.get(node, "check");
     match &found.kind {
-        Kind::Element(element) => check_element(element, &|| describe(arena, node), declared),
+        Kind::Element(element) => {
+            let mut errors = check_element(element, &|| describe(arena, node), declared);
+            errors.extend(compact_members_refused(element));
+            errors
+        }
         Kind::Text(text) => {
             let parent = found.parent.unwrap_or(node);
             right_to_left_text(text, &|| describe(arena, parent))
@@ -81,6 +85,16 @@ pub(crate) fn check_node(
                 .collect()
         }
     }
+}
+
+/// A compact root's members' refusals, after its own block, where the
+/// ordinary mount's member nodes would report them (N1 §3.1).
+fn compact_members_refused(
+    element: &crate::node::Element,
+) -> impl Iterator<Item = ElementError> + '_ {
+    let free = element.instance.as_ref().and_then(|i| i.node_free());
+    let refused = free.map_or(&[][..], |free| &free.member_refused[..]);
+    refused.iter().cloned().map(ElementError::Refused)
 }
 
 /// The refusals for `element`'s tag, attributes and listeners, and the

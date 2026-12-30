@@ -6,6 +6,13 @@ use vapors_dom::NodeId;
 
 use crate::document::Document;
 
+/// The tags a compact row's template elements may have (E1): the
+/// compiler judge's plain tags (`instance_judge.rs` `PLAIN_TAGS`), held
+/// equal by `mount_tests`.
+pub(crate) const COMPACT_TAGS: [&str; 10] = [
+    "div", "span", "p", "b", "i", "em", "strong", "small", "code", "s",
+];
+
 /// Production selection's state on a document's instances.
 #[derive(Debug, Default)]
 pub(crate) struct Compact {
@@ -19,6 +26,9 @@ pub(crate) struct Compact {
     /// Compact roots the style pass refused this update, made ordinary
     /// after it (`restyle_refused.rs`).
     pub(crate) refused_roots: Vec<RefusedRoot>,
+    /// Each template's E1 and literal E9 verdict, by its address
+    /// (`instance_mount_compact.rs`).
+    pub(crate) templates: rustc_hash::FxHashMap<usize, bool>,
     /// A failure the tests inject, to reach the paths that clear
     /// `refused_roots` (`instance_round_tests.rs`).
     #[cfg(test)]
@@ -167,7 +177,7 @@ impl Document {
             return Admits::Yes;
         }
         let used = self.kept.as_ref().and_then(|kept| kept.used.get(&root));
-        let element = self.arena.get(root, "compact_refused").element();
+        let element = self.arena.get(root, "compact_admits").element();
         let instance = element.and_then(|e| e.instance.as_deref());
         let instance = instance.expect("a compact root holds its instance");
         match node_free_verdict(root, used.map(|used| &**used), instance) {
@@ -177,3 +187,15 @@ impl Document {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "instance_mount_page.rs"]
+mod mount_page;
+
+#[cfg(test)]
+#[path = "instance_mount_tests.rs"]
+mod mount_tests;
+
+#[cfg(test)]
+#[path = "instance_mount_errors_tests.rs"]
+mod mount_errors_tests;
