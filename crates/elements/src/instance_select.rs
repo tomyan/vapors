@@ -78,8 +78,14 @@ pub(crate) fn injected(at: FailAt) -> crate::error::ElementError {
 /// What selection did since the document was created, `live` aside.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct CompactCounts {
+    /// Template instances mounted, compact or not.
+    pub(crate) instances: usize,
     /// Instances mounted compact.
     pub(crate) mounted: usize,
+    /// Instances selection mounted ordinary because their template's
+    /// tags (E1) or texts (E9) refuse it; with selection on and no
+    /// accessibility mirror, `mounted + refused_mount == instances`.
+    pub(crate) refused_mount: usize,
     /// Compact rows materialised at their first restyle, refused by the
     /// verdict (E3 to E8).
     pub(crate) refused_style: usize,
@@ -158,8 +164,9 @@ impl Document {
         }
     }
 
-    /// Whether the E712 proof mode is on: every instance compact, a
-    /// refused row panics in layout, with no fallback.
+    /// Whether the E712 proof mode is on: every instance compact, with
+    /// no fallback; the style pass refuses a row the verdict refuses
+    /// (`proof_refusal`).
     pub(crate) fn proof_mode(&self) -> bool {
         self.instances.node_free
     }

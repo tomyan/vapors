@@ -92,11 +92,19 @@ fn mounted_ordinary(
     let (our_errors, their_errors) = (errors(&mut ours), errors(&mut theirs));
 
     // Then
-    let counts = ours.compact_counts();
+    let counts = |doc: &crate::document::Document| {
+        let c = doc.compact_counts();
+        (c.instances, c.mounted, c.refused_mount, c.live)
+    };
     assert_eq!(
-        (counts.mounted, counts.live),
-        (0, 0),
-        "{case}: compact\n{FIX}"
+        counts(&ours),
+        (ROWS, 0, ROWS, 0),
+        "{case}: refused at mount\n{FIX}"
+    );
+    assert_eq!(
+        counts(&theirs),
+        (ROWS, 0, 0, 0),
+        "{case}: selection off\n{FIX}"
     );
     assert_eq!(ours.arena.reserved(), 0, "{case}: reserved ids\n{FIX}");
     assert_eq!(our_errors, their_errors, "{case}: errors\n{FIX}");
@@ -112,7 +120,12 @@ fn a_plain_row_with_a_left_to_right_hole_mounts_compact() {
 
     // Then
     assert_eq!(errors, "[]", "{FIX}");
-    assert_eq!(doc.compact_counts().live, ROWS, "{FIX}");
+    let c = doc.compact_counts();
+    assert_eq!(
+        (c.instances, c.mounted, c.refused_mount, c.live),
+        (ROWS, ROWS, 0, ROWS),
+        "{FIX}"
+    );
 }
 
 #[test]

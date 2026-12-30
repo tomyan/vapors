@@ -14,17 +14,23 @@ use crate::document::Document;
 impl Document {
     /// Whether a row of `template` holding `record` mounts compact: the
     /// proof mode mounts every row compact; selection, a row whose
-    /// template's tags are plain and whose texts are left to right.
+    /// template's tags are plain and whose texts are left to right. Counts
+    /// every instance, and each one selection sends ordinary (N1 §7.1).
     pub(crate) fn mounts_compact_for(
         &mut self,
         template: &'static Template,
         record: &Record,
     ) -> bool {
+        self.instances.compact.counts.instances += 1;
         if !self.mounts_compact() {
             return false;
         }
-        self.proof_mode()
-            || (self.template_admits(template) && !holes_right_to_left(template, record))
+        if self.proof_mode() {
+            return true;
+        }
+        let admits = self.template_admits(template) && !holes_right_to_left(template, record);
+        self.instances.compact.counts.refused_mount += usize::from(!admits);
+        admits
     }
 
     /// E1 and E9's literals for `template`, judged once and cached by its
