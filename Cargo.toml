@@ -49,7 +49,7 @@ vapors-one-scene = { path = "crates/one-scene" }
 # are what the memory records read.
 stats_alloc = "=0.1.10"
 # Matrix maths for the 3D scene (docs/plans/3d-2.md, decision 3).
-glam = "=0.34.3"
+glam = "=0.34.4"
 vapors-gpu = { path = "crates/gpu" }
 vapors-gpu-harness = { path = "crates/gpu-harness" }
 vapors-renderer = { path = "crates/renderer" }
