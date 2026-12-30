@@ -38,7 +38,11 @@ fn holding(doc: &mut Document, count: usize) -> (NodeId, Vec<NodeId>) {
 /// The page updated, `joining` built, a mirror attached, `joining`
 /// inserted, an update; every row built, and the mirror's take and
 /// snapshot.
-fn inserted_while_attached(selected: bool, joining: &Joining) -> (Document, Vec<NodeId>, String) {
+/// Also the later row when it was left outside the document.
+fn inserted_while_attached(
+    selected: bool,
+    joining: &Joining,
+) -> (Document, Vec<NodeId>, Option<NodeId>, String) {
     let (mut doc, _) = page("", selected);
     doc.update(viewport()).expect("the first update");
     let (top, mut rows) = (joining.build)(&mut doc);
@@ -47,7 +51,8 @@ fn inserted_while_attached(selected: bool, joining: &Joining) -> (Document, Vec<
         .ax_mirror_attach("mirror insert test")
         .expect("attaches");
     (joining.insert)(&mut doc, top, later);
-    if doc.parent(later).is_some() {
+    let inserted = doc.parent(later).is_some();
+    if inserted {
         rows.push(later);
     }
     doc.update(viewport()).expect("the update while attached");
@@ -55,13 +60,14 @@ fn inserted_while_attached(selected: bool, joining: &Joining) -> (Document, Vec<
         .take_ax_update_by(&consumer)
         .expect("the attached consumer takes");
     let snapshot = doc.ax_mirror_snapshot().expect("updated");
-    (doc, rows, format!("{taken:?}\n{snapshot:?}"))
+    let left = (!inserted).then_some(later);
+    (doc, rows, left, format!("{taken:?}\n{snapshot:?}"))
 }
 
 fn made_ordinary_at_insert(joining: &Joining, case: &str) {
     // Given, When
-    let (ours, rows, mirrored) = inserted_while_attached(true, joining);
-    let (_, _, theirs) = inserted_while_attached(false, joining);
+    let (ours, rows, left, mirrored) = inserted_while_attached(true, joining);
+    let (_, _, _, theirs) = inserted_while_attached(false, joining);
 
     // Then: no compact row under the mirror, each built row counted as
     // made ordinary, the mirror's output as with selection off
@@ -73,6 +79,14 @@ fn made_ordinary_at_insert(joining: &Joining, case: &str) {
         assert!(
             !ours.is_node_free(*row),
             "{case}: {row:?} is ordinary\n{FIX}"
+        );
+    }
+    // and a row left outside the document stays compact: the walk covers
+    // the inserted subtree alone
+    if let Some(left) = left {
+        assert!(
+            ours.is_node_free(left),
+            "{case}: the row left outside stays compact\n{FIX}"
         );
     }
     let counts = ours.compact_counts();
