@@ -86,6 +86,18 @@ impl Attributes {
         self.place(name).is_ok()
     }
 
+    /// A copy, its key's shared texts shared, for the compact paths: a
+    /// clone of its own, so the mount's `clone` keeps one caller
+    /// (`keyed_texts.rs` `compact_of`).
+    // to_vec is the mount's clone: a second caller of it took it out of
+    // line in create_keyed (show microbench, +0.22M instructions)
+    #[allow(clippy::iter_cloned_collect)]
+    pub(crate) fn compact_copy(&self) -> Self {
+        Self {
+            held: self.held.iter().cloned().collect(),
+        }
+    }
+
     /// A copy without `name`: a key's shared texts are shared by the
     /// copy too.
     pub(crate) fn without(&self, name: &str) -> Self {

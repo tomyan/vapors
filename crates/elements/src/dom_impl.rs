@@ -19,7 +19,7 @@ impl Dom for Document {
     }
 
     fn create_keyed_element(&mut self, key: &'static StyleKey) -> NodeId {
-        self.create_keyed_at(key, None)
+        self.create_keyed(key)
     }
 
     fn create_fixed_text_element(&mut self, key: &'static StyleKey) -> NodeId {

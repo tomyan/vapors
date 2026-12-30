@@ -160,11 +160,7 @@ impl Document {
     #[doc(hidden)]
     #[must_use]
     pub fn node_free_root_ids(&self) -> Vec<NodeId> {
-        let elements = crate::check::elements(&self.arena, self.body());
-        elements
-            .into_iter()
-            .filter(|&node| self.is_node_free(node))
-            .collect()
+        self.compact_root_ids()
     }
 }
 

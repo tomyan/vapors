@@ -197,7 +197,7 @@ impl Arena {
     }
 
     /// The reserved slots held now.
-    #[cfg(feature = "e712-node-free")]
+    #[cfg(any(test, feature = "e712-node-free"))]
     pub(crate) fn reserved(&self) -> usize {
         self.reserved
     }

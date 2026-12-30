@@ -80,6 +80,17 @@ impl Element {
         (element.refused).extend(refusal.map(|r| format!("create_keyed_element: {r}")));
         element
     }
+
+    /// [`Element::keyed`] for a materialised compact row, which keeps
+    /// `keyed` to the mount's one caller (`instance_materialise.rs`).
+    pub(crate) fn keyed_compact(key: &'static StyleKey, attributes: Attributes) -> Self {
+        let mut element = Self::tagged(Cow::Borrowed(key.tag));
+        element.attributes = attributes;
+        element.key = Some(key);
+        let refusal = key.shape_refusal();
+        (element.refused).extend(refusal.map(|r| format!("create_keyed_element: {r}")));
+        element
+    }
 }
 
 /// A node and its links. Siblings are a doubly linked list so moves and

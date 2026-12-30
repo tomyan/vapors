@@ -146,7 +146,7 @@ impl Document {
         instance: &Instance,
     ) -> Result<Decided, ElementError> {
         let template = instance.template;
-        if !self.shareable(template.root().key)? {
+        if !self.compact_shareable(template.root().key)? {
             return Ok(Decided::Alone);
         }
         let mut row = Row::new(root, instance, None);

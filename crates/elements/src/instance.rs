@@ -41,6 +41,10 @@ pub(crate) struct Instances {
     pub(crate) on: bool,
     /// The proof mode: roots alone (`set_node_free_proof`).
     node_free: bool,
+    /// Set by the first compact mount and never cleared: until then no
+    /// root is compact, so the mutation and restyle paths skip their
+    /// compact lookups, as the builds without the machinery did.
+    compact_mounted: bool,
     made: Vec<NodeId>,
 }
 
@@ -49,6 +53,7 @@ impl Default for Instances {
         Self {
             on: true,
             node_free: false,
+            compact_mounted: false,
             made: Vec::new(),
         }
     }
@@ -100,16 +105,29 @@ impl Document {
         }
     }
 
+    /// Whether any instance has mounted compact in this document.
+    pub(crate) fn compact_mounted(&self) -> bool {
+        self.instances.compact_mounted
+    }
+
     /// Whether `node` is the root of a node-free instance.
     pub(crate) fn is_node_free(&self, node: NodeId) -> bool {
-        // only the feature's `set_node_free_proof` mounts one
-        if !cfg!(feature = "e712-node-free") {
+        if !self.compact_mounted() {
             return false;
         }
         let element = self.arena.get(node, "is_node_free").element();
         element
             .and_then(|e| e.instance.as_ref())
             .is_some_and(|i| i.is_node_free())
+    }
+
+    /// The node-free roots in document order.
+    pub(crate) fn compact_root_ids(&self) -> Vec<NodeId> {
+        let elements = crate::check::elements(&self.arena, self.body());
+        elements
+            .into_iter()
+            .filter(|&node| self.is_node_free(node))
+            .collect()
     }
 
     /// The root of a new instance of `template` holding `record`, not
@@ -123,6 +141,7 @@ impl Document {
             (self.arena.get_mut(root, "mount_instance").element_mut())
                 .expect("a template's root is an element")
                 .region_hint = true;
+            self.instances.compact_mounted = true;
             let reserved = self.reserve_descendants(root, template);
             self.refuse_member_shapes(root, template);
             self.attach(
@@ -171,8 +190,15 @@ impl Document {
     ) -> NodeId {
         match kind {
             TemplateKind::Element(element) => self.template_element(element, record, true, at),
-            TemplateKind::Literal(text) => self.create_text_at(text, at),
-            TemplateKind::Hole(slot) => self.create_text_at(record.text(*slot), at),
+            TemplateKind::Literal(text) => self.text_at(text, at),
+            TemplateKind::Hole(slot) => self.text_at(record.text(*slot), at),
+        }
+    }
+
+    fn text_at(&mut self, text: &str, at: Option<NodeId>) -> NodeId {
+        match at {
+            None => self.create_text(text),
+            Some(at) => self.create_text_in(text, at),
         }
     }
 
@@ -194,7 +220,10 @@ impl Document {
         regions: bool,
         at: Option<NodeId>,
     ) -> NodeId {
-        let node = self.create_keyed_at(element.key, at);
+        let node = match at {
+            None => self.create_keyed(element.key),
+            Some(at) => self.create_keyed_in(element.key, at),
+        };
         let made = self.arena.get_mut(node, "template_element").element_mut();
         let made = made.expect("created element");
         made.fixed_text_site = matches!(element.create, Create::FixedText);
@@ -235,6 +264,10 @@ mod restyle_share;
 pub(crate) mod row;
 #[path = "instance_view.rs"]
 pub(crate) mod view;
+
+#[cfg(test)]
+#[path = "instance_select_tests.rs"]
+mod select_tests;
 
 #[cfg(all(test, feature = "e712-node-free"))]
 #[path = "instance_test_page.rs"]

@@ -12,36 +12,55 @@ use crate::document::Document;
 use crate::node::{Element, Kind, Node};
 
 impl Document {
-    /// Creates a keyed element as `create_keyed_element` does, in the
-    /// reserved slot `at` when given (its id kept), else a new slot.
-    pub(crate) fn create_keyed_at(&mut self, key: &'static StyleKey, at: Option<NodeId>) -> NodeId {
+    // The ordinary mount and the materialise each have their own
+    // creators, constructors, attribute lookups and copies, so the
+    // mount's callees keep it as their one caller and are inlined there
+    // as before the compact path was compiled in (show microbench: about
+    // +0.6M instructions when shared, +0.47M while only the creators were
+    // split). `materialise_tests.rs` holds the two creators' elements
+    // alike.
+
+    /// Creates a keyed element as `create_keyed_element` does.
+    pub(crate) fn create_keyed(&mut self, key: &'static StyleKey) -> NodeId {
         let attributes = self.keyed_texts.of(key);
-        let node = Node::new(Kind::Element(Element::keyed(key, attributes)));
-        let node = self.insert_or_fill(node, at);
+        let node = self
+            .arena
+            .insert(Node::new(Kind::Element(Element::keyed(key, attributes))));
         if let Some(refusal) = self.sheets.keyed_refusal(key) {
             self.refuse(node, format!("create_keyed_element: {refusal}"));
         }
         node
     }
 
-    /// A text node in the reserved slot `at` when given, else a new one.
-    pub(crate) fn create_text_at(&mut self, text: &str, at: Option<NodeId>) -> NodeId {
-        self.insert_or_fill(Node::new(Kind::Text(text.to_owned())), at)
+    /// [`Document::create_keyed`] in the reserved slot `at`, its id kept.
+    pub(crate) fn create_keyed_in(&mut self, key: &'static StyleKey, at: NodeId) -> NodeId {
+        let attributes = self.keyed_texts.compact_of(key);
+        let element = Element::keyed_compact(key, attributes);
+        self.arena.fill(at, Node::new(Kind::Element(element)));
+        if let Some(refusal) = self.sheets.keyed_refusal(key) {
+            self.refuse(at, format!("create_keyed_element: {refusal}"));
+        }
+        at
     }
 
-    fn insert_or_fill(&mut self, node: Node, at: Option<NodeId>) -> NodeId {
-        let Some(id) = at else {
-            return self.arena.insert(node);
-        };
-        self.arena.fill(id, node);
-        id
+    /// A new text node.
+    pub(crate) fn create_text(&mut self, text: &str) -> NodeId {
+        self.arena.insert(Node::new(Kind::Text(text.to_owned())))
+    }
+
+    /// A text node in the reserved slot `at`, its id kept.
+    pub(crate) fn create_text_in(&mut self, text: &str, at: NodeId) -> NodeId {
+        self.arena.fill(at, Node::new(Kind::Text(text.to_owned())));
+        at
     }
 
     /// Makes the node-free instance `node` belongs to ordinary when
     /// `node` is one of its descendants; any other node is left as it is.
     /// An unknown or stale `node` panics naming `call`.
-    #[cfg(feature = "e712-node-free")]
     pub(crate) fn make_ordinary_for(&mut self, node: NodeId, call: &str) {
+        if !self.compact_mounted() {
+            return;
+        }
         // `reserved_of` skips the check while no id is reserved, and the
         // mutation's own reads would then name another call
         if !self.arena.any_reserved() {
@@ -54,21 +73,17 @@ impl Document {
         }
     }
 
-    /// Without the proof mode no id is reserved (`set_node_free_proof`).
-    #[cfg(not(feature = "e712-node-free"))]
-    #[inline(always)]
-    #[allow(clippy::unused_self)] // a method so its call sites read the same in both builds
-    pub(crate) fn make_ordinary_for(&mut self, _node: NodeId, _call: &str) {}
-
     /// `insert_before`'s ids: a node-free `parent` gains a child, so it
     /// is made ordinary as a descendant named by any of the three is.
-    #[cfg(feature = "e712-node-free")]
     pub(crate) fn make_ordinary_around(
         &mut self,
         parent: NodeId,
         child: NodeId,
         before: Option<NodeId>,
     ) {
+        if !self.compact_mounted() {
+            return;
+        }
         for node in [Some(parent), Some(child), before].into_iter().flatten() {
             self.make_ordinary_for(node, "insert_before");
         }
@@ -78,30 +93,16 @@ impl Document {
         }
     }
 
-    /// See the other `make_ordinary_around`.
-    #[cfg(not(feature = "e712-node-free"))]
-    #[inline(always)]
-    #[allow(clippy::unused_self)] // a method so its call sites read the same in both builds
-    pub(crate) fn make_ordinary_around(&mut self, _: NodeId, _: NodeId, _: Option<NodeId>) {}
-
     /// Makes every node-free instance in the document ordinary.
-    #[cfg(feature = "e712-node-free")]
     pub(crate) fn make_every_instance_ordinary(&mut self) {
-        for root in self.node_free_root_ids() {
+        for root in self.compact_root_ids() {
             self.make_ordinary(root);
         }
     }
 
-    /// See the other `make_every_instance_ordinary`.
-    #[cfg(not(feature = "e712-node-free"))]
-    #[inline(always)]
-    #[allow(clippy::unused_self)] // a method so its call sites read the same in both builds
-    pub(crate) fn make_every_instance_ordinary(&mut self) {}
-
     /// Builds the descendants of the node-free instance at `root` in
     /// their reserved slots and inserts them; `take_node_free` clears
     /// the styles and views the node-free path kept.
-    #[cfg(feature = "e712-node-free")]
     fn make_ordinary(&mut self, root: NodeId) {
         let (template, record, reserved) = self.take_node_free(root);
         assert_eq!(
@@ -135,7 +136,6 @@ impl Document {
     /// Ends `root`'s node-free state: its template, its record as the
     /// node-free state shared it (the instance keeps the one copy) and
     /// its reserved ids, which the caller fills.
-    #[cfg(feature = "e712-node-free")]
     fn take_node_free(
         &mut self,
         root: NodeId,
@@ -161,3 +161,7 @@ impl Document {
         taken
     }
 }
+
+#[cfg(test)]
+#[path = "instance_creators_tests.rs"]
+mod creators_tests;

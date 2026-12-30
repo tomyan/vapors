@@ -29,6 +29,17 @@ impl KeyedTexts {
             .or_insert_with(|| built(key))
             .clone()
     }
+
+    /// [`KeyedTexts::of`] for the compact paths (a row's composed views,
+    /// its materialised elements), which keep `of` to the mount's one
+    /// caller (`instance_materialise.rs`).
+    pub(crate) fn compact_of(&mut self, key: &'static StyleKey) -> Attributes {
+        let address = std::ptr::from_ref(key) as usize;
+        self.by_key
+            .entry(address)
+            .or_insert_with(|| built(key))
+            .compact_copy()
+    }
 }
 
 /// `key`'s attributes, each text shared.

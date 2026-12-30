@@ -58,6 +58,12 @@ impl Shared {
         self.entries.get(key).map(|entry| Rc::clone(&entry.style))
     }
 
+    /// [`Shared::take`] for a compact row's elements, which keeps `take`
+    /// to the node restyle's one caller (`restyle_share.rs`).
+    pub(crate) fn take_compact(&self, key: &ShareKeyRef<'_>) -> Option<Rc<Counted>> {
+        self.entries.get(key).map(|entry| Rc::clone(&entry.style))
+    }
+
     /// Keeps `style` for `key`, pinning `parent`.
     pub(crate) fn insert(
         &mut self,

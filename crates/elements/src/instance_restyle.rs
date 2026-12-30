@@ -162,7 +162,7 @@ impl Document {
         let Some(winners) = key.winners.compiled() else {
             return Ok(Plan::Full);
         };
-        let shares = self.shareable(key)?;
+        let shares = self.compact_shareable(key)?;
         let (rules, _) = self.compiled_key(key, winners)?;
         Ok(Plan::Compiled { rules, shares })
     }
@@ -205,7 +205,7 @@ impl Document {
                 selected: self.sheets.selected_attributes(),
             }
         });
-        if let Some(style) = share_key.as_ref().and_then(|k| kept.shared.take(k)) {
+        if let Some(style) = share_key.as_ref().and_then(|k| kept.shared.take_compact(k)) {
             return Ok(Found::Shared(style));
         }
         let style = (self.sheets).compute_compiled_view(&element, parent_style, (&env, rules))?;

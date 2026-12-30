@@ -209,3 +209,20 @@ fn a_reserved_id_whose_slot_holds_another_roots_reservation_is_refused_when_its_
     // When
     doc.remove(instances[0][0]);
 }
+
+#[test]
+#[should_panic(expected = "set_attribute: node")]
+fn after_a_compact_row_is_made_ordinary_a_mutation_of_a_removed_id_panics_naming_the_mutation() {
+    // Given: a compact row made ordinary, so no id is reserved but the
+    // document has mounted compact, and a node removed from it
+    let (mut doc, instances) = page(1);
+    doc.set_attribute(instances[0][1], "data-n", "1");
+    assert_eq!(doc.arena.reserved(), 0, "the row is ordinary\n{FIX}");
+    let body = doc.body();
+    let div = doc.create_element("div");
+    doc.insert_before(body, div, None);
+    doc.remove(div);
+
+    // When: make_ordinary_for checks the id, naming the mutation
+    doc.set_attribute(div, "title", "x");
+}
