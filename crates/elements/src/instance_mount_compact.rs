@@ -15,7 +15,9 @@ impl Document {
     /// Whether a row of `template` holding `record` mounts compact: the
     /// proof mode mounts every row compact; selection, a row whose
     /// template's tags are plain and whose texts are left to right. Counts
-    /// every instance, and each one selection sends ordinary (N1 §7.1).
+    /// every instance, and each one selection or the proof mode would
+    /// judge but sends ordinary: a row refused by its template or its
+    /// texts, or any row while an accessibility mirror is attached.
     pub(crate) fn mounts_compact_for(
         &mut self,
         template: &'static Template,
@@ -23,6 +25,8 @@ impl Document {
     ) -> bool {
         self.instances.compact.counts.instances += 1;
         if !self.mounts_compact() {
+            let judged = self.instances.node_free || self.instances.compact.select;
+            self.instances.compact.counts.refused_mount += usize::from(judged);
             return false;
         }
         if self.proof_mode() {

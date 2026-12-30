@@ -56,3 +56,23 @@ fn a_mirror_attached_mid_life_makes_every_compact_row_ordinary_until_it_detaches
     // Then
     assert_eq!(ours, theirs, "scenes while attached and after\n{FIX}");
 }
+
+#[test]
+fn a_row_mounted_while_a_mirror_is_attached_counts_as_refused_at_mount() {
+    // Given: a selected page with a mirror attached
+    let (mut doc, _) = page("", true);
+    doc.update(viewport()).expect("the first update");
+    let _taker = doc.ax_mirror_attach("mirror test").expect("attaches");
+
+    // When: a row mounts
+    mount_row(&mut doc);
+    doc.update(viewport()).expect("the update while attached");
+
+    // Then: refused at mount, so every instance is mounted or refused
+    let counts = doc.compact_counts();
+    assert_eq!(
+        (counts.instances, counts.mounted, counts.refused_mount),
+        (ROWS + 1, ROWS, 1),
+        "the mount the mirror refused\n{FIX}"
+    );
+}

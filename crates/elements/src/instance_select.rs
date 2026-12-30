@@ -82,9 +82,10 @@ pub(crate) struct CompactCounts {
     pub(crate) instances: usize,
     /// Instances mounted compact.
     pub(crate) mounted: usize,
-    /// Instances selection mounted ordinary because their template's
-    /// tags (E1) or texts (E9) refuse it; with selection on and no
-    /// accessibility mirror, `mounted + refused_mount == instances`.
+    /// Instances mounted ordinary with selection or the proof mode on:
+    /// their template's tags (E1) or texts (E9) refuse it, or an
+    /// accessibility mirror is attached, a refusal for the whole document.
+    /// With either mode on, `mounted + refused_mount == instances`.
     pub(crate) refused_mount: usize,
     /// Compact rows materialised at their first restyle, refused by the
     /// verdict (E3 to E8).
