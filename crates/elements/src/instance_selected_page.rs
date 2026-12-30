@@ -79,12 +79,33 @@ pub(super) fn viewport() -> Viewport {
 /// A page of [`ROWS`] rows under `css` after the base rules, with
 /// selection on or off, not yet updated; its rows' roots.
 pub(super) fn page(css: &str, selected: bool) -> (Document, Vec<NodeId>) {
+    let mut doc = empty_page(css, selected);
+    let roots = (0..ROWS).map(|_| mount_row(&mut doc)).collect();
+    (doc, roots)
+}
+
+/// [`page`] with no row mounted.
+pub(super) fn empty_page(css: &str, selected: bool) -> Document {
     let mut doc = Document::new(FontSystem::bundle_only());
     doc.select_compact(selected);
     let text: &'static str = Box::leak(format!("{BASE} {css}").into_boxed_str());
     doc.add_style(CompiledSheet::for_tests(SCOPE, text));
-    let roots = (0..ROWS).map(|_| mount_row(&mut doc)).collect();
-    (doc, roots)
+    doc
+}
+
+/// `<div class="row"></div>`: a template of its root alone, which
+/// mounts compact with no reserved id.
+static ROOT_ONLY: Template = Template {
+    site: "crates/elements/tests/instance_selected_root_only.wisp",
+    nodes: &[TemplateNode {
+        parent: None,
+        kind: element(&ROW),
+    }],
+};
+
+/// A row of [`ROOT_ONLY`] mounted and not inserted; its root.
+pub(super) fn mount_root_only(doc: &mut Document) -> NodeId {
+    doc.mount_instance(&ROOT_ONLY, RecordBuilder::new(0, 0).finish())
 }
 
 /// A row mounted and not inserted; its root.

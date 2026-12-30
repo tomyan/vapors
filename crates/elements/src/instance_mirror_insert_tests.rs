@@ -8,7 +8,9 @@ use vapors_dom::{Dom, NodeId};
 
 use crate::document::Document;
 
-use super::selected_page::{FIX, ROWS, mount_detached, page, viewport};
+use super::selected_page::{
+    FIX, ROWS, empty_page, mount_detached, mount_root_only, page, viewport,
+};
 
 /// How rows join the document: `build` makes rows outside it before the
 /// attach and the node to insert; `insert` puts that node in the
@@ -159,4 +161,51 @@ fn a_row_inserted_before_a_row_already_in_the_document_is_made_ordinary() {
         },
     };
     made_ordinary_at_insert(&joining, "a keyed insert before a row");
+}
+
+/// A page with no row, a root-only row mounted outside it, a mirror
+/// attached, the row appended, an update; whether the row mounted
+/// compact, the page, and the mirror's take and snapshot.
+fn root_only_inserted(selected: bool) -> (bool, Document, String) {
+    let mut doc = empty_page("", selected);
+    doc.update(viewport()).expect("the first update");
+    let row = mount_root_only(&mut doc);
+    let compact = doc.is_node_free(row);
+    let consumer = doc
+        .ax_mirror_attach("mirror insert test")
+        .expect("attaches");
+    let body = doc.body();
+    doc.append(body, row);
+    doc.update(viewport()).expect("the update while attached");
+    let taken = doc
+        .take_ax_update_by(&consumer)
+        .expect("the attached consumer takes");
+    let snapshot = doc.ax_mirror_snapshot().expect("updated");
+    (compact, doc, format!("{taken:?}\n{snapshot:?}"))
+}
+
+#[test]
+fn a_root_only_row_the_only_compact_row_inserted_while_a_mirror_is_attached_is_made_ordinary() {
+    // Given, When: the row holds no reserved id, and no other row is
+    // compact, so no reserved id exists anywhere
+    let (compact, ours, mirrored) = root_only_inserted(true);
+    let (_, _, theirs) = root_only_inserted(false);
+
+    // Then
+    assert!(compact, "the root-only row mounted compact\n{FIX}");
+    assert!(
+        ours.compact_root_ids().is_empty(),
+        "no compact row under the mirror\n{FIX}"
+    );
+    let counts = ours.compact_counts();
+    assert_eq!(
+        (
+            counts.instances,
+            counts.mounted,
+            counts.materialised_by_mutation
+        ),
+        (1, 1, 1),
+        "counts\n{FIX}"
+    );
+    assert_eq!(mirrored, theirs, "the mirror's take and snapshot\n{FIX}");
 }
