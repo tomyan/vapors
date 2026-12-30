@@ -2,6 +2,8 @@
 //! §3.2): what it restyles reaches the kept state as the first round's
 //! does, and an update failing with roots recorded leaves none behind.
 
+use vapors_dom::Dom;
+
 use crate::update::Viewport;
 
 use super::select::FailAt;
@@ -86,5 +88,33 @@ fn failed_update_leaves_none_recorded(at: FailAt) {
         (counts.refused_style, counts.live),
         (ROWS, 0),
         "{at:?}\n{FIX}"
+    );
+}
+
+#[test]
+fn a_row_first_met_unstyled_and_then_refused_counts_as_refused_at_its_first_style() {
+    // Given: rows E4 refuses; a body class giving the first row a style
+    // its used style refuses (one axis clipped), so that update fails
+    // and the verdict meets that row with no used style (Unstyled)
+    let global = ".u .row:first-child { overflow-x: clip; overflow-y: visible; }";
+    let (mut doc, _) = page_with(ROUNDED, global, true);
+    let body = doc.body();
+    doc.set_attribute(body, "class", "u");
+    assert!(
+        doc.update(viewport()).is_err(),
+        "the one-axis clip fails the update\n{FIX}"
+    );
+
+    // When: the class goes
+    doc.set_attribute(body, "class", "");
+    doc.update(viewport()).expect("the fixed page updates");
+
+    // Then: the unstyled row was never admitted, so its refusal is a
+    // first one, not an invalidation
+    let counts = doc.compact_counts();
+    assert_eq!(
+        (counts.refused_style, counts.invalidated, counts.live),
+        (ROWS, 0, 0),
+        "{FIX}"
     );
 }

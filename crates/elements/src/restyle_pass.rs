@@ -8,7 +8,7 @@ use vapors_css::cascade::tracking_viewport_reads;
 use vapors_dom::NodeId;
 
 use crate::document::Document;
-use crate::dom_keyed::instance::select::RefusedRoot;
+use crate::dom_keyed::instance::select::{Admits, RefusedRoot};
 use crate::error::ElementError;
 use crate::restyle::{Dirty, Kept};
 use crate::restyle_check::Checked;
@@ -226,17 +226,17 @@ impl Document {
     /// the restyle, which does not change the tree (`restyle_refused.rs`).
     fn restyle_compact(&mut self, root: NodeId, viewport: Viewport) -> Result<(), ElementError> {
         use crate::dom_keyed::instance::restyle::InstanceVerdict;
-        let refused = match self.restyle_instance(root, viewport)? {
+        let admits = match self.restyle_instance(root, viewport)? {
             InstanceVerdict::Styled { mark } => {
                 if mark {
                     self.boxes.marks.mark(root);
                 }
-                self.compact_refused(root)
+                self.compact_admits(root)
             }
-            InstanceVerdict::NotCompact => true,
+            InstanceVerdict::NotCompact => Admits::No,
         };
-        let later = self.note_compact_verdict(root, !refused);
-        if refused {
+        let later = self.note_compact_verdict(root, admits == Admits::Yes);
+        if admits == Admits::No {
             (self.instances.compact.refused_roots).push(RefusedRoot { root, later });
             #[cfg(test)]
             if let Some(at @ crate::dom_keyed::instance::select::FailAt::Restyle) =

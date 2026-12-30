@@ -25,6 +25,16 @@ pub(crate) struct Compact {
     pub(crate) fail: Option<FailAt>,
 }
 
+/// The style pass's verdict on a compact row (`compact_admits`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Admits {
+    Yes,
+    No,
+    /// A root or member with no used style: not judged (the update
+    /// reports the refused style), neither admitted nor refused.
+    Unjudged,
+}
+
 /// A compact root the style pass refused.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct RefusedRoot {
@@ -148,18 +158,22 @@ impl Document {
         (self.instances.node_free || self.instances.compact.select) && self.ax.owner.none().is_ok()
     }
 
-    /// Whether `root`, compact and restyled, is refused by the verdict
-    /// layout asks too (`layout/region_style.rs` `node_free_verdict`).
-    /// The proof mode refuses nothing here: layout panics on its rows.
-    pub(crate) fn compact_refused(&self, root: NodeId) -> bool {
-        use crate::layout::region::guard_style::node_free_verdict;
+    /// The verdict layout asks too (`layout/region_style.rs`
+    /// `node_free_verdict`) on `root`, compact and restyled. The proof
+    /// mode refuses nothing here: layout panics on its rows.
+    pub(crate) fn compact_admits(&self, root: NodeId) -> Admits {
+        use crate::layout::region::guard_style::{Verdict, node_free_verdict};
         if self.proof_mode() {
-            return false;
+            return Admits::Yes;
         }
         let used = self.kept.as_ref().and_then(|kept| kept.used.get(&root));
         let element = self.arena.get(root, "compact_refused").element();
         let instance = element.and_then(|e| e.instance.as_deref());
         let instance = instance.expect("a compact root holds its instance");
-        node_free_verdict(root, used.map(|used| &**used), instance).is_err()
+        match node_free_verdict(root, used.map(|used| &**used), instance) {
+            Ok(Verdict::Admitted) => Admits::Yes,
+            Ok(Verdict::Unstyled) => Admits::Unjudged,
+            Err(_) => Admits::No,
+        }
     }
 }
