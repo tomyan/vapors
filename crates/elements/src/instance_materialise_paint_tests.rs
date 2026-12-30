@@ -23,7 +23,8 @@ const VIEWPORT: Viewport = Viewport {
 const SCOPE: &str = "vapors-elements/tests/row_defer_node_free.wisp";
 const KEYED: &str = ".frow { position: relative; height: 40px; box-sizing: border-box; border-bottom: 1px solid #ccc; } \
     .fname { position: absolute; top: 0; left: 4px; height: 20px; font-size: 12px; } \
-    .fcell { position: absolute; top: 25px; left: 150px; width: 10px; height: 10px; background-color: rgb(1 2 3); }";
+    .fcell { position: absolute; top: 25px; left: 150px; width: 10px; height: 10px; background-color: rgb(1 2 3); } \
+    .frow.clip { overflow: hidden; }";
 const PAGE: &str = ".scroller { height: 220px; overflow-y: auto; } .list { overflow: hidden; }";
 const ROWS: usize = 60;
 
@@ -44,10 +45,15 @@ const fn key(site: &'static str, classes: &'static [&'static str]) -> StyleKey {
     }
 }
 
-static ROW: StyleKey = key(
-    "crates/elements/tests/row_defer_node_free.wisp:1",
-    &["frow"],
-);
+/// The row's key lists the `clip` toggle, which refuses a compact row
+/// at a later update (`instance_materialise_paint_defer_tests.rs`).
+static ROW: StyleKey = StyleKey {
+    toggles: &["clip"],
+    ..key(
+        "crates/elements/tests/row_defer_node_free.wisp:1",
+        &["frow"],
+    )
+};
 static NAME: StyleKey = key(
     "crates/elements/tests/row_defer_node_free.wisp:2",
     &["fname"],
@@ -106,8 +112,19 @@ fn div(doc: &mut Document, parent: NodeId, class: &str) -> NodeId {
 /// The node-free list, updated once, its rows off screen deferred when
 /// `defer` (`layout/row_defer.rs`).
 fn page(defer: bool) -> (Document, Vec<NodeId>) {
+    let (doc, rows) = built(defer, |doc| doc.compact_for_tests(true));
+    assert_eq!(
+        doc.compact_root_ids().len(),
+        ROWS,
+        "every row is node-free; {FIX}"
+    );
+    (doc, rows)
+}
+
+/// The list with `compact` choosing how its rows mount, updated once.
+fn built(defer: bool, compact: fn(&mut Document)) -> (Document, Vec<NodeId>) {
     let mut doc = Document::new(FontSystem::bundle_only());
-    doc.compact_for_tests(true);
+    compact(&mut doc);
     doc.defer_rows(defer);
     doc.add_style(CompiledSheet::for_tests(SCOPE, KEYED));
     let body = doc.body();
@@ -122,11 +139,6 @@ fn page(defer: bool) -> (Document, Vec<NodeId>) {
         .collect();
     doc.add_stylesheet("page.css", PAGE).expect("parses");
     doc.update(VIEWPORT).expect("updates");
-    assert_eq!(
-        doc.compact_root_ids().len(),
-        ROWS,
-        "every row is node-free; {FIX}"
-    );
     (doc, rows)
 }
 

@@ -5,7 +5,7 @@
 
 use vapors_dom::{Dom, NodeId};
 
-use super::{FIX, ROWS, VIEWPORT, page};
+use super::{FIX, ROWS, VIEWPORT, built, page};
 use crate::document::Document;
 
 /// The far row's name written, then updated, on a page deferring rows
@@ -116,6 +116,69 @@ fn a_far_row_written_after_a_paint_is_deferred_and_answers_as_with_no_row_deferr
     assert_eq!(
         drawn(&full, row),
         drawn(&skip, skip_row),
+        "drawing in view; {FIX}"
+    );
+}
+
+/// The list with selection on or off and rows deferred, after the far
+/// row's root takes the `clip` class, which refuses it as a compact row;
+/// the far row.
+fn far_row_clipped(selected: bool) -> (Document, NodeId) {
+    let compact: fn(&mut Document) = if selected {
+        |doc| doc.select_compact(true)
+    } else {
+        |_| {}
+    };
+    let (mut doc, rows) = built(true, compact);
+    let row = rows[ROWS - 1];
+    if selected {
+        assert!(doc.is_deferred(row), "the far row is deferred first; {FIX}");
+    }
+    doc.toggle_classes(row, &[("clip", true)]);
+    doc.update(VIEWPORT).expect("the class's update");
+    (doc, row)
+}
+
+#[test]
+fn a_deferred_compact_row_a_root_class_refuses_is_decided_again_as_ordinary_and_answers_as_with_selection_off()
+ {
+    // Given, When: a class refusing the far, deferred row, selection on
+    // and off
+    let ((mut ours, row), (mut theirs, their_row)) =
+        (far_row_clipped(true), far_row_clipped(false));
+
+    // Then: that row alone invalidated, ordinary and deferred again as an
+    // ordinary row off screen, its readers as with selection off
+    let counts = ours.compact_counts();
+    assert_eq!(
+        (counts.invalidated, counts.live),
+        (1, ROWS - 1),
+        "counts; {FIX}"
+    );
+    assert!(
+        ours.is_deferred(row),
+        "deferred again as an ordinary row; {FIX}"
+    );
+    assert_eq!(
+        readers(&ours, row),
+        readers(&theirs, their_row),
+        "readers; {FIX}"
+    );
+
+    // When: both scroll to the end, which builds the row
+    scroll_to_end(&mut ours);
+    scroll_to_end(&mut theirs);
+
+    // Then
+    assert!(!ours.is_deferred(row), "the row in view is built; {FIX}");
+    assert_eq!(
+        readers(&ours, row),
+        readers(&theirs, their_row),
+        "readers in view; {FIX}"
+    );
+    assert_eq!(
+        drawn(&ours, row),
+        drawn(&theirs, their_row),
         "drawing in view; {FIX}"
     );
 }
