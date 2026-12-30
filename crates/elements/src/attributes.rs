@@ -13,7 +13,10 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use crate::attributes_order::name_order;
+#[path = "attributes_order.rs"]
+mod order;
+
+use order::name_order;
 
 /// One attribute's text.
 #[derive(Debug, Clone)]

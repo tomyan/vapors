@@ -1,7 +1,7 @@
 //! `name_order` against `str::cmp`: the list is sorted by one and was
 //! searched by the other, so they must agree on every pair.
 
-use crate::attributes_order::name_order;
+use super::name_order;
 
 /// Names an element carries, and texts that are not names: empty, one a
 /// prefix of another, equal lengths differing at the first, a middle and

@@ -33,9 +33,6 @@ mod a11y_title;
 mod a11y_tree;
 mod arena;
 mod attributes;
-mod attributes_order;
-#[cfg(test)]
-mod attributes_order_tests;
 #[cfg(test)]
 mod attributes_tests;
 mod bidi;
