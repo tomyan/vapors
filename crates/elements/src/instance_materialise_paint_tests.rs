@@ -25,7 +25,10 @@ const KEYED: &str = ".frow { position: relative; height: 40px; box-sizing: borde
     .fname { position: absolute; top: 0; left: 4px; height: 20px; font-size: 12px; } \
     .fcell { position: absolute; top: 25px; left: 150px; width: 10px; height: 10px; background-color: rgb(1 2 3); } \
     .frow.clip { overflow: hidden; }";
-const PAGE: &str = ".scroller { height: 220px; overflow-y: auto; } .list { overflow: hidden; }";
+/// The page's own sheet, global: `.tight .fcell` clips a member, which
+/// refuses every compact row from outside it (`instance_materialise_paint_defer_tests.rs`).
+const PAGE: &str = ".scroller { height: 220px; overflow-y: auto; } .list { overflow: hidden; } \
+    .tight .fcell { overflow: hidden; }";
 const ROWS: usize = 60;
 
 const FIX: &str = "a box left unpainted has its visibility noted after the dropped parts leave (paint_partial.rs); \

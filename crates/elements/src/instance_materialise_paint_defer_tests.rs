@@ -182,3 +182,48 @@ fn a_deferred_compact_row_a_root_class_refuses_is_decided_again_as_ordinary_and_
         "drawing in view; {FIX}"
     );
 }
+
+/// The list with selection on or off and rows deferred, after the
+/// scroller takes the `tight` class, whose rule clips each row's cell:
+/// a refusal through a member's style, no root's style changed.
+fn members_clipped(selected: bool) -> (Document, NodeId) {
+    let compact: fn(&mut Document) = if selected {
+        |doc| doc.select_compact(true)
+    } else {
+        |_| {}
+    };
+    let (mut doc, rows) = built(true, compact);
+    let row = rows[ROWS - 1];
+    if selected {
+        assert!(doc.is_deferred(row), "the far row is deferred first; {FIX}");
+    }
+    let scroller = doc.children(doc.body())[0];
+    doc.set_attribute(scroller, "class", "scroller tight");
+    doc.update(VIEWPORT).expect("the class's update");
+    (doc, row)
+}
+
+#[test]
+fn a_deferred_compact_row_refused_through_its_members_style_is_decided_again_as_ordinary() {
+    // Given, When
+    let ((ours, row), (theirs, their_row)) = (members_clipped(true), members_clipped(false));
+
+    // Then: every row invalidated and ordinary, the far one deferred or
+    // built as with selection off, its readers the same
+    let counts = ours.compact_counts();
+    assert_eq!(
+        (counts.invalidated, counts.live),
+        (ROWS, 0),
+        "counts; {FIX}"
+    );
+    assert_eq!(
+        ours.is_deferred(row),
+        theirs.is_deferred(their_row),
+        "deferred as with selection off; {FIX}"
+    );
+    assert_eq!(
+        readers(&ours, row),
+        readers(&theirs, their_row),
+        "readers; {FIX}"
+    );
+}
