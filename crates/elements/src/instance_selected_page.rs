@@ -17,7 +17,12 @@ pub(super) const FIX: &str = "see crates/elements/src/instance_select.rs (the sw
 const SCOPE: &str = "vapors-elements/tests/instance_selected.wisp";
 pub(super) const ROWS: usize = 3;
 
-static ROW: StyleKey = key("crates/elements/tests/instance_selected.wisp:1", &["row"]);
+/// The row's key lists one toggle, `off`, so a root class can change
+/// at a later update (`instance_invalidate_tests.rs`).
+static ROW: StyleKey = StyleKey {
+    toggles: &["off"],
+    ..key("crates/elements/tests/instance_selected.wisp:1", &["row"])
+};
 static CELL: StyleKey = key("crates/elements/tests/instance_selected.wisp:2", &["cell"]);
 
 const fn key(site: &'static str, classes: &'static [&'static str]) -> StyleKey {
@@ -102,6 +107,12 @@ pub(super) fn page_with(css: &str, global: &str, selected: bool) -> (Document, V
     let text = doc.create_text("x");
     doc.append(body, text);
     (doc, roots)
+}
+
+/// Adds `css` as a global sheet of its own, after the page's sheets.
+pub(super) fn add_rules(doc: &mut Document, css: &str) {
+    let rules: &'static str = Box::leak(css.to_owned().into_boxed_str());
+    doc.add_global_style(CompiledSheet::for_tests("instance_selected_added", rules));
 }
 
 /// [`unselected_scene`] for [`page_with`]'s page.

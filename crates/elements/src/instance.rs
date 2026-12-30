@@ -234,6 +234,14 @@ mod messages_tests;
 mod round_tests;
 
 #[cfg(test)]
+#[path = "instance_invalidate_tests.rs"]
+mod invalidate_tests;
+
+#[cfg(test)]
+#[path = "instance_root_change_tests.rs"]
+mod root_change_tests;
+
+#[cfg(test)]
 #[path = "instance_test_page.rs"]
 mod test_page;
 
