@@ -276,3 +276,7 @@ mod state_tests;
 #[cfg(all(test, feature = "e712-node-free"))]
 #[path = "instance_risk_tests.rs"]
 mod risk_tests;
+
+#[cfg(all(test, feature = "e712-node-free"))]
+#[path = "instance_messages_panic_tests.rs"]
+mod messages_panic_tests;

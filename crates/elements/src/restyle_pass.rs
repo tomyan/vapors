@@ -231,6 +231,9 @@ impl Document {
                 if mark {
                     self.boxes.marks.mark(root);
                 }
+                if self.proof_mode() {
+                    return self.proof_refusal(root);
+                }
                 self.compact_admits(root)
             }
             InstanceVerdict::NotCompact => Admits::No,

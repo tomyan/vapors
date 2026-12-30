@@ -5,6 +5,9 @@
 use vapors_dom::NodeId;
 
 use crate::document::Document;
+use crate::error::ElementError;
+use crate::layout::region::Refused;
+use crate::layout::region::guard_style::{Verdict, node_free_verdict};
 
 /// The tags a compact row's template elements may have (E1): the
 /// compiler judge's plain tags (`instance_judge.rs` `PLAIN_TAGS`), held
@@ -169,22 +172,36 @@ impl Document {
     }
 
     /// The verdict layout asks too (`layout/region_style.rs`
-    /// `node_free_verdict`) on `root`, compact and restyled. The proof
-    /// mode refuses nothing here: layout panics on its rows.
+    /// `node_free_verdict`) on `root`, compact and restyled.
     pub(crate) fn compact_admits(&self, root: NodeId) -> Admits {
-        use crate::layout::region::guard_style::{Verdict, node_free_verdict};
-        if self.proof_mode() {
-            return Admits::Yes;
-        }
-        let used = self.kept.as_ref().and_then(|kept| kept.used.get(&root));
-        let element = self.arena.get(root, "compact_admits").element();
-        let instance = element.and_then(|e| e.instance.as_deref());
-        let instance = instance.expect("a compact root holds its instance");
-        match node_free_verdict(root, used.map(|used| &**used), instance) {
+        match self.compact_verdict(root) {
             Ok(Verdict::Admitted) => Admits::Yes,
             Ok(Verdict::Unstyled) => Admits::Unjudged,
             Err(_) => Admits::No,
         }
+    }
+
+    /// The proof mode's answer for `root`: it mounts every row compact
+    /// and has no ordinary fallback, so a row the verdict refuses fails
+    /// the update, as layout would refuse it (`region_build.rs`
+    /// `node_free_root`).
+    pub(crate) fn proof_refusal(&self, root: NodeId) -> Result<(), ElementError> {
+        let Err(why) = self.compact_verdict(root) else {
+            return Ok(());
+        };
+        Err(ElementError::Refused(format!(
+            "the node-free instance at {root:?} is refused as a region ({why:?}); the proof mode \
+             mounts every row compact and lays none out node by node; fix: drop the style the region \
+             refuses, or turn the proof mode off (set_node_free_proof)"
+        )))
+    }
+
+    fn compact_verdict(&self, root: NodeId) -> Result<Verdict, Refused> {
+        let used = self.kept.as_ref().and_then(|kept| kept.used.get(&root));
+        let element = self.arena.get(root, "compact_admits").element();
+        let instance = element.and_then(|e| e.instance.as_deref());
+        let instance = instance.expect("a compact root holds its instance");
+        node_free_verdict(root, used.map(|used| &**used), instance)
     }
 }
 

@@ -1,5 +1,6 @@
 //! The compact verdict (`layout/region_style.rs` `node_free_verdict`):
-//! one answer per clause E3 to E7 from a compact row's used styles,
+//! one answer per clause E3 to E7 from a compact row's used styles (in
+//! the proof mode, the update's refusal names it),
 //! `Unstyled` while the root has none, and members under a hidden
 //! element not judged. Layout's `node_free_root` asks the same function.
 
@@ -20,6 +21,24 @@ fn verdict_of(css: &str) -> (Result<Verdict, Refused>, NodeId) {
     doc.styled_for_tests(viewport()).expect("the page styles");
     let root = roots[0];
     (verdict(&doc, root, true), root)
+}
+
+/// The proof mode's refusal of the one compact row of `css`'s page: the
+/// style pass asks the verdict and fails the update with its reason, and
+/// the row's root.
+fn refusal_of(css: &str) -> (String, NodeId) {
+    let (mut doc, roots) = page(css, true, 1);
+    let errors = doc
+        .styled_for_tests(viewport())
+        .expect_err("the verdict refuses the row");
+    (format!("{errors:?}"), roots[0])
+}
+
+/// Asserts the proof mode's refusal of `css`'s row names `why`.
+fn assert_refused(css: &str, why: fn(NodeId) -> Refused, clause: &str) {
+    let (errors, root) = refusal_of(css);
+    let named = format!("is refused as a region ({:?})", why(root));
+    assert!(errors.contains(&named), "{clause}: {errors}\n{FIX}");
 }
 
 fn verdict(doc: &Document, root: NodeId, with_root_style: bool) -> Result<Verdict, Refused> {
@@ -99,15 +118,17 @@ fn each_clause_e3_to_e7_refuses_its_row() {
         ),
     ];
     for (clause, css, why) in cases {
-        let (answer, root) = verdict_of(css);
-        assert_eq!(answer, Err(why(root)), "{clause}\n{FIX}");
+        assert_refused(css, why, clause);
     }
 }
 
 #[test]
 fn an_inline_member_refuses_its_row() {
-    let (answer, root) = verdict_of(".cell { position: static; display: inline; }");
-    assert_eq!(answer, Err(Refused::Inline(root)), "E7\n{FIX}");
+    assert_refused(
+        ".cell { position: static; display: inline; }",
+        Refused::Inline,
+        "E7",
+    );
 }
 
 #[test]
@@ -121,12 +142,17 @@ fn a_hidden_member_that_clips_is_not_judged() {
 }
 
 #[test]
-#[should_panic(expected = "is refused as a region (Rounded(")]
-fn the_proof_mode_still_panics_on_a_row_the_verdict_refuses() {
+fn the_proof_mode_refuses_a_row_the_verdict_refuses_as_an_update_error() {
     // Given: a proof page whose rows E4 refuses; production selection
     // would make them ordinary, the proof mode has no fallback (T3)
     let (mut doc, _) = page(".row { border-radius: 4px; }", true, 1);
 
     // When
-    let _ = doc.update(viewport());
+    let errors = doc.update(viewport()).err().expect("the row is refused");
+
+    // Then: refused before layout, naming the reason
+    assert!(
+        format!("{errors:?}").contains("is refused as a region (Rounded("),
+        "{errors:?}\n{FIX}"
+    );
 }
