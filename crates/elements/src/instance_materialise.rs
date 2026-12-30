@@ -161,6 +161,7 @@ impl Document {
         for top in tops {
             vapors_dom::Dom::insert_before(self, root, top, None);
         }
+        self.reapply_pointer_flags(&made[1..]);
     }
 
     /// Ends `root`'s node-free state: its template, its record as the

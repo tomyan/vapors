@@ -40,6 +40,23 @@ impl FlagHolders {
 }
 
 impl Document {
+    /// After a compact row is made ordinary: a member the pointer hovers
+    /// or presses held no flag while compact (`set_flag_only` skips
+    /// reserved ids), so the hover and the press are set again on their
+    /// chains when their target is one of `members`, marking what the
+    /// flags' rules restyle.
+    pub(crate) fn reapply_pointer_flags(&mut self, members: &[NodeId]) {
+        let pointer = [
+            (States::HOVER, self.pointer.hovered),
+            (States::ACTIVE, self.pointer.pressed),
+        ];
+        for (flag, target) in pointer {
+            if target.is_some_and(|node| members.contains(&node)) {
+                self.set_flag_chain(flag, target);
+            }
+        }
+    }
+
     /// Sets `flag` on `target` and its ancestors and clears it on every
     /// other element, marking the document changed when any flag moved.
     /// A target that is not under the root takes none, nor do its

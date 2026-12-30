@@ -242,6 +242,10 @@ mod invalidate_tests;
 mod root_change_tests;
 
 #[cfg(test)]
+#[path = "instance_flags_reapply_tests.rs"]
+mod flags_reapply_tests;
+
+#[cfg(test)]
 #[path = "instance_test_page.rs"]
 mod test_page;
 
