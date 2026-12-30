@@ -1,5 +1,5 @@
-//! A row made ordinary by a root class stays ordinary when the class goes
-//! (T8): rows mounted after mount compact, its peers stay compact, its
+//! A row made ordinary by a root class stays ordinary when the class
+//! goes: rows mounted after mount compact, its peers stay compact, its
 //! scene is the one selection off paints, and removing it frees its ids.
 
 use vapors_dom::{Dom, NodeId};

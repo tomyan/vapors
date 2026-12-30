@@ -1,4 +1,4 @@
-//! A debug check of making a compact row ordinary (N1 §3.1): the
+//! A debug check of making a compact row ordinary: the
 //! refusals its rebuilt members receive are the ones its compact mount
 //! kept.
 
@@ -8,7 +8,7 @@ use crate::document::Document;
 
 impl Document {
     /// The refusals the rebuilt members received, in template order,
-    /// equal the ones the compact mount kept for them (N1 §3.1): one
+    /// equal the ones the compact mount kept for them: one
     /// answer, given by `create_keyed_element`'s texts in both places.
     pub(super) fn check_rebuilt_refusals(
         &self,

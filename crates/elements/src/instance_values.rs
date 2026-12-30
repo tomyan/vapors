@@ -30,7 +30,7 @@ pub(crate) struct NodeFree {
     /// order (`Arena::reserve`); freed with the root.
     pub(crate) reserved: Rc<[NodeId]>,
     /// Whether the style pass's verdict has admitted it: a later refusal
-    /// is then an invalidation (N1 §7, `restyle_pass.rs`).
+    /// is then an invalidation (`restyle_pass.rs`).
     pub(crate) admitted: bool,
     /// Its template elements' refusals below the root, in template order,
     /// as the ordinary mount keeps them on each member node

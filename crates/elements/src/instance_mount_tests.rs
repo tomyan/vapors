@@ -1,4 +1,4 @@
-//! Selection at mount (N1 S2, §3.1): a template with a tag outside the
+//! Selection at mount: a template with a tag outside the
 //! plain allowlist (E1), or right-to-left text in a literal or a hole
 //! (E9), mounts ordinary, and its update reports what selection off
 //! reports; the allowlist is the compiler's.

@@ -88,7 +88,8 @@ pub(crate) fn check_node(
 }
 
 /// A compact root's members' refusals, after its own block, where the
-/// ordinary mount's member nodes would report them (N1 §3.1).
+/// ordinary mount's member nodes would report them, so a compact row
+/// answers with the errors an ordinary mount gives.
 fn compact_members_refused(
     element: &crate::node::Element,
 ) -> impl Iterator<Item = ElementError> + '_ {

@@ -71,7 +71,7 @@ static INDEXED_ROOT: StyleKey = StyleKey {
 };
 static FOCUSABLE_ROOT_ROW: Template = row_of!(&INDEXED_ROOT, &PLAIN);
 
-// proof mode only (N1 T17): asserts a refusal that fails the update,
+// proof mode only: asserts a refusal that fails the update,
 // where selection makes the row ordinary
 #[cfg(feature = "e712-node-free")]
 #[test]
@@ -85,7 +85,7 @@ fn a_focusable_member_is_refused_by_the_user_agents_focus_visible_rule() {
     }
 }
 
-// proof mode only (N1 T17): asserts a refusal that fails the update,
+// proof mode only: asserts a refusal that fails the update,
 // where selection makes the row ordinary
 #[cfg(feature = "e712-node-free")]
 #[test]

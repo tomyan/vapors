@@ -1,5 +1,5 @@
 //! A root-only change at a later update refuses an admitted compact row
-//! in that update's style pass (T6c): the verdict reads the root's used
+//! in that update's style pass: the verdict reads the root's used
 //! style too, so it is skipped only when neither the members' nor the
 //! root's used styles changed.
 

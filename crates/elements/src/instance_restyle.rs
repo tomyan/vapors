@@ -24,7 +24,7 @@ use crate::update::environment;
 pub(crate) type Parent = (Option<Rc<Counted>>, Option<Rc<Used>>);
 
 /// A template element's styles, or why its row cannot stay compact: an
-/// instance risk (E8) or a used-style refusal (N1 §3.3). The row is then
+/// instance risk (E8) or a used-style refusal from the verdict. The row is then
 /// made ordinary, where the node-by-node checks report the refusal.
 pub(crate) enum MemberStyle {
     Styled(Rc<Counted>, Rc<Used>),

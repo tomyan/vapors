@@ -1,7 +1,7 @@
 //! A compact row's member holds no flag: the pointer's hover and press
 //! rest on the row's root. When a rule reading a member's flag makes the
 //! row ordinary, the member under the pointer takes the flag in that
-//! update, so the rule shows as it does with selection off (T6b).
+//! update, so the rule shows as it does with selection off.
 
 use std::cell::RefCell;
 use std::rc::Rc;

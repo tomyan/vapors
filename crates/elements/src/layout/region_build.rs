@@ -142,7 +142,8 @@ fn node_free_root(
              first (restyle_refused.rs)"
         )
     };
-    // the style pass asks the same verdict of the same styles (N1 M1)
+    // the style pass asks the same verdict of the same styles, so a row
+    // it admitted is admitted here
     match node_free_verdict(root, source.used.get(&root).map(|used| &**used), instance) {
         Ok(Verdict::Admitted) => {}
         Ok(Verdict::Unstyled) => refuse(Refused::Unresolved(root)),

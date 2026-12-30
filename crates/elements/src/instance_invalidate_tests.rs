@@ -1,4 +1,4 @@
-//! Invalidation of compact rows from outside the row (T6): a change the
+//! Invalidation of compact rows from outside the row: a change the
 //! style pass sees at a later update, which refuses rows it admitted
 //! before, makes those rows ordinary in that update with their ids kept,
 //! their peers compact, no reserved id left behind, and the scene

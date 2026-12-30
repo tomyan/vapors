@@ -1,4 +1,4 @@
-//! Rows the style pass refuses (N1 S1): each clause E3 to E8 makes its
+//! Rows the style pass refuses: each clause E3 to E8 makes its
 //! row ordinary in the first update, before layout, its ids kept, with
 //! no mark left for the next update; a failed update leaves nothing
 //! recorded; a later restyle refusing one row leaves the rest compact.
@@ -94,7 +94,7 @@ fn refused_in_first_update(css: &str, global: &str, everything: bool, case: &str
         unselected_scene_with(css, global),
         "{case}\n{FIX}"
     );
-    // and the round ran once (T4's count clause): the first round checks
+    // and the round ran once: the first round checks
     // and restyles every element selection off does but the cells (their
     // ids are reserved); the round checks each materialised row, root
     // and cell, once, and restyles them once, or every element when the
@@ -155,8 +155,8 @@ fn a_failed_update_leaves_no_refused_root_and_no_row_made_ordinary_twice() {
 #[test]
 fn a_restyle_that_refuses_one_row_keeps_the_others_calcs_and_checks() {
     // Given: rows whose cells hold a calc, updated; a body class that
-    // restyles every row to an equal value and refuses the first (T4c:
-    // debug builds' `assert_calcs_kept` runs in this update)
+    // restyles every row to an equal value and refuses the first (debug
+    // builds' `assert_calcs_kept` runs in this update)
     let css = ".cell { width: calc(4px + 6px); }";
     let (mut doc, roots) = page(css, true);
     add_body_class_rules(&mut doc);
@@ -187,7 +187,7 @@ fn a_restyle_that_refuses_one_row_keeps_the_others_calcs_and_checks() {
     assert_eq!(scene(&doc), scene(&off), "{FIX}");
 }
 
-/// T4c's rules on the body's class, in a global sheet: a scoped sheet
+/// The test's rules on the body's class, in a global sheet: a scoped sheet
 /// does not reach the body, which is outside its scope.
 fn add_body_class_rules(doc: &mut Document) {
     let rules = ".t .row { height: 20px; } .t .row:first-child { overflow: hidden; }";

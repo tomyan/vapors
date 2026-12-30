@@ -125,7 +125,7 @@ impl CheckAnswers {
     ) -> bool {
         let fresh = || !check_node(arena, node, declared).is_empty();
         // a compact root's answer holds its members' refusals, which the
-        // cache does not compare (N1 §3.1, R5-1): asked afresh
+        // cache does not compare: asked afresh
         let cached = |e: &&Element| {
             e.tag != "input" && !e.instance.as_ref().is_some_and(|i| i.is_node_free())
         };

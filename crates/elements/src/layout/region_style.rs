@@ -100,9 +100,9 @@ pub(crate) enum Verdict {
 /// may stand compact: the root neither clips nor scrolls (E3) nor has a
 /// rounded corner (E4), and each displayed template element passes
 /// [`template_member`] (E5) and is not inline (E7). One answer for the
-/// style pass and for layout, so the two cannot disagree (N1 M1).
+/// style pass and for layout, so the two cannot disagree.
 /// Members under a `display: none` element are not judged, as layout
-/// builds no box for them (M2). Walks the template without allocating.
+/// builds no box for them. Walks the template without allocating.
 pub(crate) fn node_free_verdict(
     root: NodeId,
     root_used: Option<&Used>,

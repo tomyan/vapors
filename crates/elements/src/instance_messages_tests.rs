@@ -1,10 +1,10 @@
-//! T2 (N1 §6), in-crate until selection is the default: a page shaped
+//! In-crate until selection is the default: a page shaped
 //! as gui-bench's Messages page (`ui/message_card.wisp`: rounded cards
 //! with a shadow, a rounded avatar, a flex head of two spans) beside
 //! plain rows. With selection on, every card is refused (E4: the
 //! root's rounded corner) and made ordinary in its first update, the
 //! rows stay compact, nothing panics, and the scene is selection off's.
-//! Once S5 makes selection the default, gui-bench's Messages test
+//! Once selection is the default, gui-bench's Messages test
 //! asserts the same refusal count with no switch.
 
 use vapors_dom::instance::{

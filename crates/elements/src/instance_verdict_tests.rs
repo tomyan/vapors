@@ -137,14 +137,14 @@ fn a_hidden_member_that_clips_is_not_judged() {
     assert_eq!(
         answer,
         Ok(Verdict::Admitted),
-        "M2: hidden members are not judged\n{FIX}"
+        "hidden members are not judged\n{FIX}"
     );
 }
 
 #[test]
 fn the_proof_mode_refuses_a_row_the_verdict_refuses_as_an_update_error() {
     // Given: a proof page whose rows E4 refuses; production selection
-    // would make them ordinary, the proof mode has no fallback (T3)
+    // would make them ordinary, the proof mode has no fallback
     let (mut doc, _) = page(".row { border-radius: 4px; }", true, 1);
 
     // When

@@ -1,4 +1,4 @@
-//! A compact row's public errors (N1 S2, §3.1, T5b): a member's shape
+//! A compact row's public errors: a member's shape
 //! refusal and a sheet's keyed refusal are kept per member and reported
 //! after the root's own, so each update's errors equal selection off's,
 //! in value, order and count, while compact and after a materialise; and

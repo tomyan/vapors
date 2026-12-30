@@ -1,5 +1,5 @@
 //! Removing compact rows, rows made ordinary, and a run of both in one
-//! update frees every id they held and every box (T9), with rows off
+//! update frees every id they held and every box, with rows off
 //! screen deferred or not.
 
 use vapors_dom::{Dom, NodeId};

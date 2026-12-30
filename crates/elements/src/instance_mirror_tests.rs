@@ -1,4 +1,4 @@
-//! The accessibility mirror attached mid-life with selection on (T11):
+//! The accessibility mirror attached mid-life with selection on:
 //! attaching makes every compact row ordinary, rows mounted while it is
 //! attached mount ordinary, and once it detaches new rows mount compact,
 //! each scene the one selection off paints.

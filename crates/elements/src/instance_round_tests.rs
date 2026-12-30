@@ -1,5 +1,4 @@
-//! The bounded round after the style pass (`restyle_refused.rs`, N1
-//! §3.2): what it restyles reaches the kept state as the first round's
+//! The bounded round after the style pass (`restyle_refused.rs`): what it restyles reaches the kept state as the first round's
 //! does, and an update failing with roots recorded leaves none behind.
 
 use vapors_dom::Dom;

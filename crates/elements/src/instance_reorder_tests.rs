@@ -1,5 +1,5 @@
 //! A keyed reorder of compact rows, deferred ones included, keeps them
-//! compact (T15): moving a root moves no member, so no row is made
+//! compact: moving a root moves no member, so no row is made
 //! ordinary, and the moved rows' boxes and drawing equal the page's with
 //! selection off.
 

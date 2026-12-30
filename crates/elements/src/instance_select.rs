@@ -1,6 +1,29 @@
-//! Production selection of compact rows (N1 §3.4): the `pub(crate)`
+//! Production selection of compact rows: the `pub(crate)`
 //! switch, off by default, and the counters every build keeps of what
 //! selection did.
+//!
+//! The clauses a row must meet to stay compact, named E1 to E9 where
+//! they are coded:
+//! - E1: every template element's tag is in [`COMPACT_TAGS`], judged at
+//!   mount (`instance_mount_compact.rs`);
+//! - E2: not used;
+//! - E3: the root neither clips nor scrolls;
+//! - E4: the root has no rounded corner;
+//! - E5: each displayed template element passes `template_member`: no
+//!   stacking context, an auto layer only under a positioned root, no
+//!   clip or scroll, and its decoration clauses;
+//! - E6: the root has a used style; until it has one the row is not
+//!   judged and stays compact;
+//! - E7: no displayed template element is inline;
+//! - E8: no template element's style is refused by the instance-risk
+//!   judge (`style/instance_risks.rs`), for example a rule reading
+//!   `:hover` on a member;
+//! - E9: no template literal or record hole holds right-to-left text,
+//!   judged at mount.
+//!
+//! E3 to E7 are the verdict the style pass and layout share
+//! (`layout/region_style.rs` `node_free_verdict`); E8 is judged in the
+//! style pass.
 
 use vapors_dom::NodeId;
 
@@ -19,7 +42,7 @@ pub(crate) const COMPACT_TAGS: [&str; 10] = [
 /// Production selection's state on a document's instances.
 #[derive(Debug, Default)]
 pub(crate) struct Compact {
-    /// The switch (N1): off until its default changes.
+    /// Whether selection is on: off until its default changes.
     pub(crate) select: bool,
     /// Set by the first compact mount and never cleared: until then no
     /// root is compact, so the mutation and restyle paths skip their
@@ -53,7 +76,7 @@ pub(crate) enum Admits {
 pub(crate) struct RefusedRoot {
     pub(crate) root: NodeId,
     /// Whether an earlier restyle styled it compact: its refusal is then
-    /// an invalidation (N1 §7).
+    /// an invalidation, counted apart from a first refusal.
     pub(crate) later: bool,
 }
 
@@ -91,7 +114,7 @@ pub(crate) struct CompactCounts {
     /// verdict (E3 to E8).
     pub(crate) refused_style: usize,
     /// Compact rows materialised at a later restyle, refused by the
-    /// verdict after it admitted them (N1 §7).
+    /// verdict after it admitted them.
     pub(crate) invalidated: usize,
     /// Compact rows materialised by a mutation or the accessibility
     /// mirror.
@@ -108,7 +131,7 @@ impl Document {
         self.instances.compact.select = on;
     }
 
-    /// Compact rows for a test that holds in both modes (N1 T17): the
+    /// Compact rows for a test that holds in both modes: the
     /// proof mode in builds with `e712-node-free`, selection otherwise.
     #[cfg(test)]
     pub(crate) fn compact_for_tests(&mut self, on: bool) {
@@ -156,7 +179,7 @@ impl Document {
 
     /// What selection did, `live` counted now. Read by tests; the
     /// activation count build reads it from a local diagnostic commit
-    /// (N1 §7.1), which is never landed.
+    /// that is never landed.
     #[cfg(test)]
     pub(crate) fn compact_counts(&self) -> CompactCounts {
         CompactCounts {

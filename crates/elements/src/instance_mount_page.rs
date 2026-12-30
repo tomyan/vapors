@@ -1,5 +1,5 @@
 //! The templates and pages the mount-selection tests compare
-//! (`instance_mount_tests.rs`, `instance_mount_errors_tests.rs`, N1 S2):
+//! (`instance_mount_tests.rs`, `instance_mount_errors_tests.rs`):
 //! rows mounted with selection on or off, run through the same steps.
 
 use vapors_dom::instance::{

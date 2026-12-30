@@ -1,4 +1,4 @@
-//! The compact mount (N1 §3.1): whether a template's row may mount
+//! The compact mount: whether a template's row may mount
 //! compact (E1, its tags; E9, right-to-left text in a literal or a hole)
 //! and the row it mounts, its members' refusals kept on its values.
 

@@ -1,4 +1,4 @@
-//! Production selection of compact rows (N1 S1), in the default build:
+//! Production selection of compact rows, in the default build:
 //! with the `pub(crate)` switch on, template rows mount compact and
 //! paint as the page with selection off paints; a mutation makes one
 //! row ordinary; a row is judged only by its displayed members, and
@@ -52,7 +52,8 @@ fn a_mutation_of_a_selected_rows_member_materialises_that_row_alone() {
 
 #[test]
 fn a_hidden_member_that_clips_leaves_its_row_compact() {
-    // Given, When: the only clipping member is not displayed (M2)
+    // Given, When: the only clipping member is not displayed, and a member
+    // not displayed is not judged
     let css = ".cell { display: none; overflow: hidden; }";
     let (mut doc, _) = page(css, true);
     doc.update(viewport()).expect("the page updates");

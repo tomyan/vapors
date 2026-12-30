@@ -1,4 +1,4 @@
-//! A template not listed in document order mounts ordinary (N1 §3.1): a
+//! A template not listed in document order mounts ordinary: a
 //! compact row reports its members' refusals in template order, which
 //! equals selection off's only for a template in preorder.
 

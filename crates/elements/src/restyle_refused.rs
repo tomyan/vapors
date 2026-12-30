@@ -1,4 +1,4 @@
-//! Compact roots the style pass refused (N1 §3.2). `restyle_one` records
+//! Compact roots the style pass refused. `restyle_one` records
 //! each refused root and leaves the tree as it is; after the restyle,
 //! each is materialised, and one bounded round checks and restyles the
 //! new nodes and whatever the materialise marked, adding to the first
