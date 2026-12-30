@@ -1,8 +1,9 @@
-//! The expected-counts reader: the committed fixture, a matching count
-//! line, and each way a fixture or a count line is refused or fails.
+//! The expected-counts reader: the committed fixture, a count line, and
+//! each way a fixture or a count line is refused or fails. Whole runs:
+//! `compact_expected_run_tests.rs`.
 use std::path::Path;
 
-use super::{Answer, FIXTURE, Value, compare, load, parse};
+use super::{Answer, FIXTURE, FIXTURE_TEXT, Value, compare, load, parse};
 
 const FIX: &str = "see crates/gui-bench-app/src/tests/compact_expected.rs; \
                    reproduce: cargo nextest run -p vapors-gui-bench-app compact_expected";
@@ -12,9 +13,9 @@ const DASHBOARD: &str = "compact-counts page=dashboard rows=3000 instances=3000 
                          refused_mount=0 refused_style=0 invalidated=0 \
                          materialised_by_mutation=0 late_refusals=0 live=3000";
 
+/// The fixture as committed (`include_str!`).
 fn committed() -> super::Expected {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE);
-    load(&path).unwrap_or_else(|why| panic!("{why}\n{FIX}"))
+    parse(FIXTURE_TEXT, FIXTURE).unwrap_or_else(|why| panic!("{why}\n{FIX}"))
 }
 
 /// `line` with `key=from` replaced by `key=to`, refusing a line without it.
@@ -54,23 +55,6 @@ fn the_committed_fixture_holds_every_page_and_size_the_gate_requires_and_no_unre
     assert!(
         !unresolved,
         "the fixture holds an unresolved figure the gate would refuse\n{FIX}"
-    );
-}
-
-#[test]
-fn every_committed_fixture_line_given_back_as_a_count_line_matches() {
-    // Given
-    let expected = committed();
-    let text =
-        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE)).expect("read");
-
-    // When
-    let answers: Vec<Answer> = text.lines().map(|line| compare(&expected, line)).collect();
-
-    // Then
-    assert!(
-        answers.iter().all(|answer| *answer == Answer::Match),
-        "{answers:?}\n{FIX}"
     );
 }
 
@@ -125,15 +109,30 @@ fn a_selection_off_count_line_fails_against_the_dashboard() {
     // When
     let answer = compare(&expected, &off);
 
+    // Then: the invariant fails, beside each counter that differs
+    let wanted = vec![
+        "dashboard rows 3000: mounted + refused_mount 0 != instances 3000".to_owned(),
+        "dashboard rows 3000: mounted expected 3000, got 0".to_owned(),
+        "dashboard rows 3000: live expected 3000, got 0".to_owned(),
+    ];
+    assert_eq!(answer, Answer::Mismatch(wanted), "{FIX}");
+}
+
+#[test]
+fn a_count_line_breaking_an_invariant_fails_naming_it() {
+    // Given
+    let expected = committed();
+    let got = with(DASHBOARD, "late_refusals", "0", "2");
+
+    // When
+    let answer = compare(&expected, &got);
+
     // Then
-    let Answer::Mismatch(differences) = answer else {
-        panic!("selection off gave {answer:?}, not a failure\n{FIX}");
-    };
-    let keys: Vec<&str> = differences
-        .iter()
-        .filter_map(|line| line.split(": ").nth(1)?.split(' ').next())
-        .collect();
-    assert_eq!(keys, ["mounted", "live"], "{differences:?}\n{FIX}");
+    let wanted = vec![
+        "dashboard rows 3000: late_refusals above 0".to_owned(),
+        "dashboard rows 3000: late_refusals expected 0, got 2".to_owned(),
+    ];
+    assert_eq!(answer, Answer::Mismatch(wanted), "{FIX}");
 }
 
 #[test]
@@ -170,3 +169,6 @@ fn a_count_line_for_a_page_the_fixture_lacks_or_holding_unresolved_is_refused() 
 
 #[path = "compact_expected_refusals.rs"]
 mod refusals;
+
+#[path = "compact_expected_run_tests.rs"]
+mod run;

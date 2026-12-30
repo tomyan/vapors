@@ -66,8 +66,10 @@ fn decimal(text: &str) -> Option<u64> {
     digits.then(|| text.parse().ok()).flatten()
 }
 
-/// The first compact-count invariant a fixture line on `page` breaks, among its
-/// resolved counters.
+/// The first invariant a line on `page` breaks, among its resolved
+/// counters: each instance is mounted compact or refused at mount
+/// (`mounted + refused_mount == instances`), no row is refused late,
+/// and the dashboard and the list keep some row compact.
 pub(super) fn broken_invariant(page: &str, counts: &Counts) -> Option<String> {
     let at = |key: &str| {
         let index = COUNTERS

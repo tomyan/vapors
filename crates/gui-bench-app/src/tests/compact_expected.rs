@@ -17,6 +17,10 @@ use std::path::Path;
 /// The fixture, relative to this crate's manifest.
 pub(super) const FIXTURE: &str = "tests/fixtures/compact-counts.txt";
 
+/// The fixture as committed, built into the test: the gate reads the
+/// same file at the timed commit, never a working tree's copy.
+pub(super) const FIXTURE_TEXT: &str = include_str!("../../tests/fixtures/compact-counts.txt");
+
 /// The counters of a line, in the order a line holds them.
 pub(super) const COUNTERS: [&str; 8] = [
     "instances",
@@ -49,17 +53,20 @@ pub(super) type Counts = [Value; 8];
 /// The fixture's lines, by page and size.
 pub(super) type Expected = BTreeMap<Page, Counts>;
 
-/// How a count line compares with the fixture.
+/// How a count line, or a run's lines, compare with the fixture.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Answer {
     Match,
-    /// Each counter that differs: page, rows, key, expected and got.
+    /// Each counter that differs (page, rows, key, expected and got),
+    /// and each invariant a count line breaks.
     Mismatch(Vec<String>),
     /// Not comparable, and why.
     Refused(String),
 }
 
-/// The fixture at `path`, or why it is refused, naming the path and line.
+/// The fixture at `path`, or why it is refused, naming the path and
+/// line: the reader for a fixture read from disk, as the gate reads one
+/// from a commit.
 pub(super) fn load(path: &Path) -> Result<Expected, String> {
     let origin = path.display().to_string();
     let text = std::fs::read_to_string(path).map_err(|error| {
@@ -93,62 +100,13 @@ pub(super) fn parse(text: &str, origin: &str) -> Result<Expected, String> {
     Ok(expected)
 }
 
-/// How the count line `got` compares with `expected`. A differing
-/// resolved counter fails; otherwise an unresolved one refuses.
-pub(super) fn compare(expected: &Expected, got: &str) -> Answer {
-    let (page, counts) = match parse_line(got) {
-        Ok(line) => line,
-        Err(why) => return Answer::Refused(format!("the count line: {why}")),
-    };
-    if counts.contains(&Value::Unresolved) {
-        return Answer::Refused("the count line holds `unresolved`".to_owned());
-    }
-    let Some(wanted) = expected.get(&page) else {
-        return Answer::Refused(format!(
-            "the fixture has no page {} rows {}",
-            page.0, page.1
-        ));
-    };
-    let differences = differences(&page, wanted, &counts);
-    if !differences.is_empty() {
-        return Answer::Mismatch(differences);
-    }
-    unresolved_refusal(&page, wanted).map_or(Answer::Match, Answer::Refused)
-}
-
-fn differences(page: &Page, wanted: &Counts, got: &Counts) -> Vec<String> {
-    let pairs = COUNTERS.iter().zip(wanted.iter().zip(got));
-    pairs
-        .filter_map(|(key, pair)| match pair {
-            (Value::Count(want), Value::Count(have)) if want != have => Some(format!(
-                "{} rows {}: {key} expected {want}, got {have}",
-                page.0, page.1
-            )),
-            _ => None,
-        })
-        .collect()
-}
-
-fn unresolved_refusal(page: &Page, wanted: &Counts) -> Option<String> {
-    let keys: Vec<&str> = COUNTERS
-        .iter()
-        .zip(wanted)
-        .filter(|(_, value)| **value == Value::Unresolved)
-        .map(|(key, _)| *key)
-        .collect();
-    (!keys.is_empty()).then(|| {
-        format!(
-            "{} rows {}: unresolved in the fixture: {}",
-            page.0,
-            page.1,
-            keys.join(", ")
-        )
-    })
-}
-
 #[path = "compact_expected_line.rs"]
 mod line;
 use line::{broken_invariant, list_equal_across_sizes, parse_line};
+
+#[path = "compact_expected_compare.rs"]
+mod compare;
+pub(super) use compare::{compare, compare_all};
 
 #[path = "compact_expected_tests.rs"]
 mod tests;
