@@ -49,6 +49,13 @@ impl Document {
     /// `roots` made ordinary, their new nodes tree-checked and restyled
     /// with every mark the materialise wrote, none left for the next
     /// update.
+    // COLD: this path never runs with selection off, and with selection on
+    // only when the style pass refused a row. Inlined into `styled` (one
+    // caller), it raised the judged microbench's instruction counts with
+    // selection off by 1.07% on hide and 0.53% on show against the base,
+    // which the same slice without the round's viewport tracking and sweep
+    // did not (+0.05%, +0.21%); `#[cold]` keeps it out of `styled`.
+    #[cold]
     fn restyle_materialised(
         &mut self,
         refused: &[RefusedRoot],
