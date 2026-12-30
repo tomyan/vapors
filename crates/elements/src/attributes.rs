@@ -13,6 +13,8 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
+use crate::attributes_order::name_order;
+
 /// One attribute's text.
 #[derive(Debug, Clone)]
 enum Text {
@@ -73,7 +75,11 @@ pub(crate) struct Attributes {
 impl Attributes {
     /// Where `name` is, or where it would go.
     fn place(&self, name: &str) -> Result<usize, usize> {
-        self.held.binary_search_by(|(held, _)| (**held).cmp(name))
+        self.held.binary_search_by(|(held, _)| {
+            let order = name_order(held, name);
+            debug_assert_eq!(order, (**held).cmp(name), "{held:?} against {name:?}");
+            order
+        })
     }
 
     /// The text of `name`, when the element has it.
