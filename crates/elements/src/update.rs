@@ -207,6 +207,13 @@ impl Document {
 
     /// Checks the tree and restyles what changed, checking again only
     /// the elements changed since the last update (`style_checks`).
+    /// The style pass alone, for tests that judge used styles a layout
+    /// would refuse (the compact verdict's tests).
+    #[cfg(all(test, feature = "e712-node-free"))]
+    pub(crate) fn styled_for_tests(&mut self, viewport: Viewport) -> Result<(), Vec<ElementError>> {
+        self.styled(viewport)
+    }
+
     fn styled(&mut self, viewport: Viewport) -> Result<(), Vec<ElementError>> {
         let (touched, gathered) = self.touched();
         self.counts.added_nodes_gathered = gathered;
@@ -219,7 +226,11 @@ impl Document {
             return Err(errors);
         }
         if let Err(failed) = self.restyle(viewport) {
+            self.instances.compact.refused_roots.clear();
             errors.extend(failed);
+            return Err(errors);
+        }
+        if !self.styled_refused(viewport, &mut errors) {
             return Err(errors);
         }
         let rechecked = self.rechecked(touched);

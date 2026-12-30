@@ -1,0 +1,120 @@
+//! Production selection of compact rows (N1 §3.4): the `pub(crate)`
+//! switch, off by default, and the counters every build keeps of what
+//! selection did.
+
+use vapors_dom::NodeId;
+
+use crate::document::Document;
+
+/// Production selection's state on a document's instances.
+#[derive(Debug, Default)]
+pub(crate) struct Compact {
+    /// The switch (N1): off until its default changes.
+    pub(crate) select: bool,
+    /// Set by the first compact mount and never cleared: until then no
+    /// root is compact, so the mutation and restyle paths skip their
+    /// compact lookups, as the builds without the machinery did.
+    pub(crate) mounted_any: bool,
+    pub(crate) counts: CompactCounts,
+    /// Compact roots the style pass refused this update, made ordinary
+    /// after it (`restyle_refused.rs`).
+    pub(crate) refused_roots: Vec<NodeId>,
+}
+
+/// What selection did since the document was created, `live` aside.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct CompactCounts {
+    /// Instances mounted compact.
+    pub(crate) mounted: usize,
+    /// Compact rows materialised at a restyle, refused by the verdict
+    /// (E3 to E8).
+    pub(crate) refused_style: usize,
+    /// Compact rows materialised by a mutation or the accessibility
+    /// mirror.
+    pub(crate) materialised_by_mutation: usize,
+    /// Compact roots now in the document.
+    pub(crate) live: usize,
+}
+
+impl Document {
+    /// Turns selection on or off for later mounts (tests only until the
+    /// default changes).
+    #[cfg(test)]
+    pub(crate) fn select_compact(&mut self, on: bool) {
+        self.instances.compact.select = on;
+    }
+
+    /// Compact rows for a test that holds in both modes (N1 T17): the
+    /// proof mode in builds with `e712-node-free`, selection otherwise.
+    #[cfg(test)]
+    pub(crate) fn compact_for_tests(&mut self, on: bool) {
+        #[cfg(feature = "e712-node-free")]
+        self.set_node_free_proof(on);
+        #[cfg(not(feature = "e712-node-free"))]
+        self.select_compact(on);
+    }
+
+    /// Whether any instance has mounted compact in this document.
+    pub(crate) fn compact_mounted(&self) -> bool {
+        self.instances.compact.mounted_any
+    }
+
+    /// Whether `node` is the root of a node-free instance.
+    pub(crate) fn is_node_free(&self, node: NodeId) -> bool {
+        if !self.compact_mounted() {
+            return false;
+        }
+        let element = self.arena.get(node, "is_node_free").element();
+        element
+            .and_then(|e| e.instance.as_ref())
+            .is_some_and(|i| i.is_node_free())
+    }
+
+    /// The node-free roots in document order.
+    pub(crate) fn compact_root_ids(&self) -> Vec<NodeId> {
+        let elements = crate::check::elements(&self.arena, self.body());
+        elements
+            .into_iter()
+            .filter(|&node| self.is_node_free(node))
+            .collect()
+    }
+
+    /// What selection did, `live` counted now. Read by tests; the
+    /// activation count build reads it from a local diagnostic commit
+    /// (N1 §7.1), which is never landed.
+    #[cfg(test)]
+    pub(crate) fn compact_counts(&self) -> CompactCounts {
+        CompactCounts {
+            live: self.compact_root_ids().len(),
+            ..self.instances.compact.counts
+        }
+    }
+
+    /// Whether the E712 proof mode is on: every instance compact, a
+    /// refused row panics in layout, with no fallback.
+    pub(crate) fn proof_mode(&self) -> bool {
+        self.instances.node_free
+    }
+
+    /// Whether the mount takes the compact branch: the proof mode or
+    /// selection, while no accessibility mirror reads descendants as
+    /// nodes.
+    pub(crate) fn mounts_compact(&self) -> bool {
+        (self.instances.node_free || self.instances.compact.select) && self.ax.owner.none().is_ok()
+    }
+
+    /// Whether `root`, compact and restyled, is refused by the verdict
+    /// layout asks too (`layout/region_style.rs` `node_free_verdict`).
+    /// The proof mode refuses nothing here: layout panics on its rows.
+    pub(crate) fn compact_refused(&self, root: NodeId) -> bool {
+        use crate::layout::region::guard_style::node_free_verdict;
+        if self.proof_mode() {
+            return false;
+        }
+        let used = self.kept.as_ref().and_then(|kept| kept.used.get(&root));
+        let element = self.arena.get(root, "compact_refused").element();
+        let instance = element.and_then(|e| e.instance.as_deref());
+        let instance = instance.expect("a compact root holds its instance");
+        node_free_verdict(root, used.map(|used| &**used), instance).is_err()
+    }
+}

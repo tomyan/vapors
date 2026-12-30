@@ -17,11 +17,33 @@ use crate::dom_keyed::instance::row::Row;
 use crate::dom_keyed::instance::view::{StyleView, TemplateRef};
 use crate::dom_keyed::instance::{Instance, InstanceStyles};
 use crate::error::ElementError;
-use crate::style::{Context, Counted, ElementStyles, ShareKeyRef, Used, UsedKey, used};
+use crate::style::{Counted, ShareKeyRef, Used};
 use crate::update::environment;
 
 /// A template element's parent styles: computed and used.
 pub(crate) type Parent = (Option<Rc<Counted>>, Option<Rc<Used>>);
+
+/// A template element's styles, or why its row cannot stay compact: an
+/// instance risk (E8) or a used-style refusal (N1 §3.3). The row is then
+/// made ordinary, where the node-by-node checks report the refusal.
+pub(crate) enum MemberStyle {
+    Styled(Rc<Counted>, Rc<Used>),
+    NotCompact(String),
+}
+
+/// A compact row's template element styles, or why it cannot stay
+/// compact ([`MemberStyle`]).
+pub(crate) enum TemplateStyles {
+    Styled(InstanceStyles),
+    NotCompact(String),
+}
+
+/// What `restyle_instance` found: styles kept, and whether the caller
+/// marks the root; or a row to make ordinary.
+pub(crate) enum InstanceVerdict {
+    Styled { mark: bool },
+    NotCompact,
+}
 
 /// How a key's elements are styled (`plan_key`).
 enum Plan {
@@ -58,19 +80,30 @@ impl Document {
     /// one alone did and the root is a deferred row or under one, so the
     /// row is decided again.
     ///
+    /// A row that cannot stay compact keeps its styles, and is
+    /// [`InstanceVerdict::NotCompact`]; in the proof mode, which has no
+    /// fallback, it is refused as before.
+    ///
     /// # Errors
     /// A refusal its node-by-node mount would meet, or a CSS error.
     pub(crate) fn restyle_instance(
         &mut self,
         root: NodeId,
         viewport: Viewport,
-    ) -> Result<bool, ElementError> {
+    ) -> Result<InstanceVerdict, ElementError> {
         let element = self.element_mut(root, "restyle_instance");
         let mut instance = element
             .instance
             .take()
             .expect("a node-free root holds its instance");
-        let styled = self.style_template(root, &instance, viewport);
+        let styled = match self.style_template(root, &instance, viewport) {
+            Ok(TemplateStyles::NotCompact(why)) => {
+                self.element_mut(root, "restyle_instance").instance = Some(instance);
+                return self.not_compact(why);
+            }
+            Ok(TemplateStyles::Styled(styles)) => Ok(styles),
+            Err(error) => Err(error),
+        };
         let held = styled
             .as_ref()
             .map_or_else(|_| InstanceStyles::default(), Clone::clone);
@@ -85,7 +118,17 @@ impl Document {
         // a change to computed styles alone moves no box: only a deferred
         // row's record, which holds the styles it was decided with, needs
         // the mark (`Rows::check_instances`)
-        styled.map(|_| moved || (changed && self.in_deferred_row(root)))
+        let mark = styled.map(|_| moved || (changed && self.in_deferred_row(root)))?;
+        Ok(InstanceVerdict::Styled { mark })
+    }
+
+    /// A row that cannot stay compact: made ordinary after the restyle,
+    /// or in the proof mode refused as before.
+    fn not_compact(&self, why: String) -> Result<InstanceVerdict, ElementError> {
+        if self.proof_mode() {
+            return Err(ElementError::Refused(why));
+        }
+        Ok(InstanceVerdict::NotCompact)
     }
 
     /// Styles the template elements of the node-free instance rooted at
@@ -99,7 +142,7 @@ impl Document {
         instance: &Instance,
         viewport: Viewport,
         share: Option<bool>,
-    ) -> Result<InstanceStyles, ElementError> {
+    ) -> Result<TemplateStyles, ElementError> {
         let kept = self.kept.as_ref().expect("restyle sets it");
         let root_parent: Parent = (kept.styles.rc(root).cloned(), kept.used.get(&root).cloned());
         let mut styles = InstanceStyles::sized(instance.template.nodes.len());
@@ -116,13 +159,16 @@ impl Document {
                 u16::try_from(index).expect("a template's nodes fit u16"),
                 element,
             );
-            let (style, used) = match share {
+            let member = match share {
                 Some(_) => self.shared_member(&mut row, at, &parent, viewport)?,
                 None => self.style_member(&mut row, at, &parent, viewport)?,
             };
-            styles.set(index, style, used);
+            match member {
+                MemberStyle::Styled(style, used) => styles.set(index, style, used),
+                MemberStyle::NotCompact(why) => return Ok(TemplateStyles::NotCompact(why)),
+            }
         }
-        Ok(styles)
+        Ok(TemplateStyles::Styled(styles))
     }
 
     /// Template element `index` of `row` styled by the plan of its key,
@@ -133,7 +179,7 @@ impl Document {
         (index, element): (u16, &'static TemplateElement),
         parent: &Parent,
         viewport: Viewport,
-    ) -> Result<(Rc<Counted>, Rc<Used>), ElementError> {
+    ) -> Result<MemberStyle, ElementError> {
         row.compose(&mut self.keyed_texts)?;
         let (elements, interactive) = row.views();
         let plan = self.plan_key(element.key)?;
@@ -147,12 +193,14 @@ impl Document {
         };
         let probed = StyleView::Template(view);
         if let Some(why) = (self.sheets.instance_risks).refusal(&probed, element.key, interactive) {
-            return Err(ElementError::Refused(why));
+            return Ok(MemberStyle::NotCompact(why));
         }
         let found = self.view_style(view, &plan, parent.0.as_ref(), viewport)?;
         let style = self.keep_view_style(element.key, found, parent.0.clone())?;
-        let derived = self.template_used(&style, parent, viewport)?;
-        Ok((style, derived))
+        Ok(match self.template_used(&style, parent, viewport) {
+            Ok(derived) => MemberStyle::Styled(style, derived),
+            Err(why) => MemberStyle::NotCompact(why),
+        })
     }
 
     /// What `key` asks of its elements' styling: its compiled rules, and
@@ -253,53 +301,5 @@ impl Document {
                 Err(ElementError::Refused(why))
             }
         }
-    }
-
-    /// A template element's used style, derived as a plain element's is
-    /// (`restyle_used.rs` `context`): no template tag is a field,
-    /// surface or the root.
-    fn template_used(
-        &mut self,
-        style: &Rc<Counted>,
-        (parent, parent_used): &Parent,
-        viewport: Viewport,
-    ) -> Result<Rc<Used>, ElementError> {
-        let kept = self.kept.as_ref().expect("restyle sets it");
-        let blockifies = crate::restyle_used::blockifies;
-        let context = Context {
-            initial: &kept.initial,
-            flex_item: parent_used
-                .as_ref()
-                .is_some_and(|p| blockifies(p.layout.display)),
-            in_inline: parent_used.as_ref().is_some_and(|p| p.inline),
-            to_viewport: false,
-            scale: viewport.scale,
-            text_like_field: false,
-            number_field: false,
-            surface: false,
-            range: false,
-        };
-        // shared by the node path's table and key (`restyle_used.rs`
-        // `find_used`): a template element's derivation reads nothing
-        // else
-        let key = UsedKey::new(style, parent_used.as_ref(), &context);
-        if let Some(taken) = kept.shared.used.take(&key) {
-            return Ok(taken);
-        }
-        let styles = ElementStyles {
-            own: style,
-            parent: parent.as_deref().map(|p| &**p),
-        };
-        let derived = used(styles, &context).map(Rc::new).map_err(|refusals| {
-            ElementError::Refused(format!(
-                "a node-free instance's element refuses its style: {refusals:?}; its node-by-node mount would show the refusal"
-            ))
-        })?;
-        let kept = self.kept.as_mut().expect("restyle sets it");
-        let pinned = (Rc::clone(style), parent_used.clone());
-        kept.shared
-            .used
-            .insert(key, Rc::clone(&derived), pinned.0, pinned.1);
-        Ok(derived)
     }
 }

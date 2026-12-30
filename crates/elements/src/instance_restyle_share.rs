@@ -17,9 +17,9 @@ use vapors_dom::instance::{TemplateElement, TemplateKind};
 
 use crate::Viewport;
 use crate::document::Document;
-use crate::dom_keyed::instance::restyle::Parent;
+use crate::dom_keyed::instance::Instance;
+use crate::dom_keyed::instance::restyle::{MemberStyle, Parent, TemplateStyles};
 use crate::dom_keyed::instance::row::Row;
-use crate::dom_keyed::instance::{Instance, InstanceStyles};
 use crate::error::ElementError;
 use crate::style::{Counted, Decided, ElementInputs, Used};
 
@@ -31,7 +31,7 @@ impl Document {
         root: NodeId,
         instance: &Instance,
         viewport: Viewport,
-    ) -> Result<InstanceStyles, ElementError> {
+    ) -> Result<TemplateStyles, ElementError> {
         let share = self.template_shares(root, instance)?;
         let styles = self.style_elements(root, instance, viewport, share)?;
         #[cfg(feature = "e712-diag")]
@@ -53,7 +53,7 @@ impl Document {
         (index, element): (u16, &'static TemplateElement),
         parent: &Parent,
         viewport: Viewport,
-    ) -> Result<(Rc<Counted>, Rc<Used>), ElementError> {
+    ) -> Result<MemberStyle, ElementError> {
         let inputs = ElementInputs {
             template: row.instance.template,
             index,
@@ -72,14 +72,17 @@ impl Document {
             }
             #[cfg(feature = "e712-diag")]
             crate::dom_keyed::instance::ELEMENTS_SHARED.with(|n| n.set(n.get() + 1));
-            return Ok(taken);
+            return Ok(MemberStyle::Styled(taken.0, taken.1));
         }
         #[cfg(feature = "e712-diag")]
         crate::dom_keyed::instance::ELEMENTS_STYLED.with(|n| n.set(n.get() + 1));
-        let (style, used) = self.style_member(row, (index, element), parent, viewport)?;
-        let kept = self.kept.as_mut().expect("restyle sets it");
-        kept.shared.templates.insert(&inputs, &style, &used);
-        Ok((style, used))
+        let member = self.style_member(row, (index, element), parent, viewport)?;
+        // a row that cannot stay compact leaves no entry another row takes
+        if let MemberStyle::Styled(style, used) = &member {
+            let kept = self.kept.as_mut().expect("restyle sets it");
+            kept.shared.templates.insert(&inputs, style, used);
+        }
+        Ok(member)
     }
 
     /// Panics when `taken` is not what styling the element one by one
@@ -96,13 +99,20 @@ impl Document {
         taken: &(Rc<Counted>, Rc<Used>),
     ) -> Result<(), ElementError> {
         row.compose(&mut self.keyed_texts)?;
-        let (style, used) = self.style_member(row, at, parent, viewport).unwrap_or_else(|error| {
+        let site = row.instance.template.site;
+        let refused = |error: &dyn std::fmt::Display| -> ! {
             panic!(
-                "element {} of {} took kept styles, yet styled one by one it is refused: {error} (instance_restyle_share.rs); reproduce: cargo nextest run -p vapors-gui-bench-app --features e712-diag template_share",
-                at.0,
-                row.instance.template.site
+                "element {} of {site} took kept styles, yet styled one by one it is refused: {error} (instance_restyle_share.rs); reproduce: cargo nextest run -p vapors-gui-bench-app --features e712-diag template_share",
+                at.0
             )
-        });
+        };
+        let member = self
+            .style_member(row, at, parent, viewport)
+            .unwrap_or_else(|error| refused(&error));
+        let (style, used) = match member {
+            MemberStyle::Styled(style, used) => (style, used),
+            MemberStyle::NotCompact(why) => refused(&why),
+        };
         assert!(
             **style == **taken.0 && used == taken.1,
             "the kept styles of element {} of {} differ from its own (instance_restyle_share.rs); reproduce: cargo nextest run -p vapors-gui-bench-app --features e712-diag template_share",

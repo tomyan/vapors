@@ -2,8 +2,13 @@
 //! node by node: the styles the proof mode cannot answer and refuses,
 //! and the root's restyle that must reach the members' boxes and paint.
 
-use super::test_page::{FIX, cell_boxes, page, refusal, scene, themed, viewport};
+#[cfg(feature = "e712-node-free")]
+use super::test_page::refusal;
+use super::test_page::{FIX, cell_boxes, page, scene, themed, viewport};
 
+// proof mode only (N1 T17): asserts a refusal that fails the update,
+// where selection makes the row ordinary
+#[cfg(feature = "e712-node-free")]
 #[test]
 fn a_state_rule_matching_a_member_refuses_naming_the_rule() {
     for css in [
@@ -17,6 +22,9 @@ fn a_state_rule_matching_a_member_refuses_naming_the_rule() {
     }
 }
 
+// proof mode only (N1 T17): asserts a refusal that fails the update,
+// where selection makes the row ordinary
+#[cfg(feature = "e712-node-free")]
 #[test]
 fn a_has_rule_refuses_naming_the_rule() {
     let why = refusal(".row:has(.cell) { color: red; }");
@@ -99,7 +107,8 @@ fn a_custom_property_change_alone_on_rows_not_deferred_evaluates_no_region_and_i
     assert_eq!(scene(&ours), scene(&theirs), "{FIX}");
 }
 
-#[cfg(feature = "e712-diag")]
+// reads the gated probe and diagnostics (N1 T17)
+#[cfg(all(feature = "e712-node-free", feature = "e712-diag"))]
 #[test]
 fn rows_whose_keys_have_no_compiled_winners_are_each_styled_and_none_kept_to_share() {
     // Given: the test template's keys are hand-written, so each element
@@ -119,6 +128,8 @@ fn rows_whose_keys_have_no_compiled_winners_are_each_styled_and_none_kept_to_sha
     assert_eq!(doc.node_free_template_entries(), 0, "{FIX}");
 }
 
+// reads the gated probe (N1 T17)
+#[cfg(feature = "e712-node-free")]
 #[test]
 fn the_element_inputs_probe_answers_for_a_node_free_instance_and_refuses_an_ordinary_one() {
     // Given: a page of node-free rows and one of rows built node by node

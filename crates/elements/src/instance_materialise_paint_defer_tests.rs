@@ -17,7 +17,7 @@ fn written(defer: bool) -> (Document, NodeId) {
     doc.set_attribute(name, "data-note", "changed");
     doc.update(VIEWPORT).expect("updates");
     assert_eq!(
-        doc.node_free_roots(),
+        doc.compact_root_ids().len(),
         ROWS - 1,
         "that row is ordinary; {FIX}"
     );

@@ -41,10 +41,8 @@ pub(crate) struct Instances {
     pub(crate) on: bool,
     /// The proof mode: roots alone (`set_node_free_proof`).
     node_free: bool,
-    /// Set by the first compact mount and never cleared: until then no
-    /// root is compact, so the mutation and restyle paths skip their
-    /// compact lookups, as the builds without the machinery did.
-    compact_mounted: bool,
+    /// Production selection's state (`instance_select.rs`).
+    pub(crate) compact: select::Compact,
     made: Vec<NodeId>,
 }
 
@@ -53,7 +51,7 @@ impl Default for Instances {
         Self {
             on: true,
             node_free: false,
-            compact_mounted: false,
+            compact: select::Compact::default(),
             made: Vec::new(),
         }
     }
@@ -105,43 +103,19 @@ impl Document {
         }
     }
 
-    /// Whether any instance has mounted compact in this document.
-    pub(crate) fn compact_mounted(&self) -> bool {
-        self.instances.compact_mounted
-    }
-
-    /// Whether `node` is the root of a node-free instance.
-    pub(crate) fn is_node_free(&self, node: NodeId) -> bool {
-        if !self.compact_mounted() {
-            return false;
-        }
-        let element = self.arena.get(node, "is_node_free").element();
-        element
-            .and_then(|e| e.instance.as_ref())
-            .is_some_and(|i| i.is_node_free())
-    }
-
-    /// The node-free roots in document order.
-    pub(crate) fn compact_root_ids(&self) -> Vec<NodeId> {
-        let elements = crate::check::elements(&self.arena, self.body());
-        elements
-            .into_iter()
-            .filter(|&node| self.is_node_free(node))
-            .collect()
-    }
-
     /// The root of a new instance of `template` holding `record`, not
     /// yet inserted, its subtree built from the two.
     pub(crate) fn mount_instance(&mut self, template: &'static Template, record: Record) -> NodeId {
         // an attached accessibility mirror reads descendants as nodes
-        if self.instances.node_free && self.ax.owner.none().is_ok() {
+        if self.mounts_compact() {
             // a node-free root stands as a region, its members the
             // template's boxes (layout/boxes_instance.rs)
             let root = self.template_element(template.root(), &record, false, None);
             (self.arena.get_mut(root, "mount_instance").element_mut())
                 .expect("a template's root is an element")
                 .region_hint = true;
-            self.instances.compact_mounted = true;
+            self.instances.compact.mounted_any = true;
+            self.instances.compact.counts.mounted += 1;
             let reserved = self.reserve_descendants(root, template);
             self.refuse_member_shapes(root, template);
             self.attach(
@@ -258,22 +232,48 @@ mod materialise;
 pub(crate) mod queries;
 #[path = "instance_restyle.rs"]
 pub(crate) mod restyle;
+
 #[path = "instance_restyle_share.rs"]
 mod restyle_share;
+#[path = "instance_restyle_used.rs"]
+mod restyle_used;
 #[path = "instance_row.rs"]
 pub(crate) mod row;
 #[path = "instance_view.rs"]
 pub(crate) mod view;
 
+#[path = "instance_select.rs"]
+pub(crate) mod select;
+
 #[cfg(test)]
 #[path = "instance_select_tests.rs"]
 mod select_tests;
 
-#[cfg(all(test, feature = "e712-node-free"))]
+#[cfg(test)]
+#[path = "instance_selected_page.rs"]
+mod selected_page;
+
+#[cfg(test)]
+#[path = "instance_selected_tests.rs"]
+mod selected_tests;
+
+#[cfg(test)]
+#[path = "instance_refused_tests.rs"]
+mod refused_tests;
+
+#[cfg(test)]
+#[path = "instance_messages_tests.rs"]
+mod messages_tests;
+
+#[cfg(test)]
 #[path = "instance_test_page.rs"]
 mod test_page;
 
 #[cfg(all(test, feature = "e712-node-free"))]
+#[path = "instance_verdict_tests.rs"]
+mod verdict_tests;
+
+#[cfg(test)]
 #[path = "instance_materialise_paint_tests.rs"]
 mod materialise_paint_tests;
 
@@ -285,18 +285,19 @@ mod shared_page;
 #[path = "instance_shared_refusal_tests.rs"]
 mod shared_refusal_tests;
 
-#[cfg(all(test, feature = "e712-node-free"))]
+#[cfg(test)]
 #[path = "instance_style_tests.rs"]
 mod style_tests;
 
-#[cfg(all(test, feature = "e712-node-free"))]
+#[cfg(test)]
 #[path = "instance_rows_tests.rs"]
 mod rows_tests;
 
-#[cfg(all(test, feature = "e712-node-free"))]
+#[cfg(test)]
 #[path = "instance_focus_tests.rs"]
 mod focus_tests;
 
+// proof mode only (N1 T17): each asserts a refusal that fails the update
 #[cfg(all(test, feature = "e712-node-free"))]
 #[path = "instance_state_tests.rs"]
 mod state_tests;

@@ -1,0 +1,108 @@
+//! Compact roots the style pass refused (N1 §3.2). `restyle_one` records
+//! each refused root and leaves the tree as it is; after the restyle,
+//! each is materialised, and one bounded round checks and restyles the
+//! new nodes and whatever the materialise marked, adding to the first
+//! round's kept state, so layout meets the rows as ordinary ones in the
+//! same update.
+
+use vapors_dom::NodeId;
+
+use crate::check::nodes;
+use crate::document::Document;
+use crate::error::ElementError;
+use crate::restyle::Dirty;
+use crate::update::Viewport;
+
+impl Document {
+    /// Materialises the compact roots the restyle refused and restyles
+    /// them in one round. On a refusal of the round, the next update
+    /// restyles everything, and `errors` holds the refusal.
+    /// When roots were materialised, `errors` is collected again, so the
+    /// new nodes' tree and style-attribute refusals join it in document
+    /// order. Whether the update goes on.
+    pub(crate) fn styled_refused(
+        &mut self,
+        viewport: Viewport,
+        errors: &mut Vec<ElementError>,
+    ) -> bool {
+        let roots = std::mem::take(&mut self.instances.compact.refused_roots);
+        if roots.is_empty() {
+            return true;
+        }
+        if let Err(error) = self.restyle_materialised(&roots, viewport) {
+            self.dirty.everything();
+            self.counts.forget_styles();
+            self.instances.compact.refused_roots.clear();
+            errors.push(error);
+            return false;
+        }
+        *errors = self.tree_refusals();
+        errors.extend_from_slice(self.sheets.refused());
+        let unparsed = self.style_attribute_refusals();
+        errors.extend(unparsed.iter().cloned());
+        unparsed.is_empty()
+    }
+
+    /// `roots` made ordinary, their new nodes tree-checked and restyled
+    /// with every mark the materialise wrote, none left for the next
+    /// update.
+    fn restyle_materialised(
+        &mut self,
+        roots: &[NodeId],
+        viewport: Viewport,
+    ) -> Result<(), ElementError> {
+        // `restyle_marked` resets the marks and `restyle_one` writes none,
+        // so every mark here is the materialise's
+        debug_assert!(
+            self.dirty.is_empty(),
+            "marks before the materialise (restyle_refused.rs)"
+        );
+        for &root in roots {
+            self.materialise_refused(root);
+        }
+        self.recheck_materialised(roots);
+        let count = self.restyle_round(roots, viewport)?;
+        self.counts.elements_restyled += count;
+        let left = std::mem::take(&mut self.instances.compact.refused_roots);
+        assert!(
+            left.is_empty(),
+            "compact roots {left:?} were refused after the round that materialised {roots:?}: a materialised \
+             root is ordinary, and an admitted one was admitted with these styles (restyle_refused.rs)"
+        );
+        Ok(())
+    }
+
+    /// The tree checks of the materialised subtrees, counted with the
+    /// first round's (`recheck_tree` sets the count).
+    fn recheck_materialised(&mut self, roots: &[NodeId]) {
+        let first = self.counts.nodes_checked;
+        let new: Vec<NodeId> = roots
+            .iter()
+            .flat_map(|&root| nodes(&self.arena, root))
+            .collect();
+        self.recheck_tree(&new);
+        self.counts.nodes_checked += first;
+    }
+
+    /// Restyles the materialised subtrees and what the materialise marked
+    /// (an ancestor a `:has()` rule reaches, an `:empty` root, siblings),
+    /// adding to the kept restyled nodes; how many elements.
+    fn restyle_round(
+        &mut self,
+        roots: &[NodeId],
+        viewport: Viewport,
+    ) -> Result<usize, ElementError> {
+        let mut count = 0;
+        for &root in roots {
+            count += self.restyle_subtree(root, viewport)?;
+        }
+        count += if self.dirty.all {
+            self.restyle_subtree(self.root(), viewport)?
+        } else {
+            let (marked, singles) = self.dirty_roots();
+            self.restyle_all(&marked, &singles, viewport)?
+        };
+        self.dirty = Dirty::default();
+        Ok(count)
+    }
+}

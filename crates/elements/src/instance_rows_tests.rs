@@ -24,7 +24,7 @@ fn div(doc: &mut Document, parent: NodeId, class: &str) -> NodeId {
 /// in an absolute box; the instances node-free or node by node.
 fn list(node_free: bool, nested: bool) -> Document {
     let mut doc = Document::new(FontSystem::bundle_only());
-    doc.set_node_free_proof(node_free);
+    doc.compact_for_tests(node_free);
     doc.add_style(CompiledSheet::for_tests(SCOPE, BASE));
     doc.add_stylesheet("list.css", CSS).expect("parses");
     let body = doc.body();
@@ -56,7 +56,11 @@ fn a_node_free_row_is_deferred_where_the_same_row_of_nodes_is() {
         nodes.deferred_rows(),
         "the same rows defer"
     );
-    assert_eq!(free.node_free_roots(), 200, "and each stays node-free");
+    assert_eq!(
+        free.compact_root_ids().len(),
+        200,
+        "and each stays node-free"
+    );
 }
 
 #[test]
@@ -72,5 +76,9 @@ fn a_row_holding_a_node_free_instance_is_deferred_as_the_row_of_nodes_is() {
         nodes.deferred_rows(),
         "the same rows defer"
     );
-    assert_eq!(free.node_free_roots(), 200, "and each stays node-free");
+    assert_eq!(
+        free.compact_root_ids().len(),
+        200,
+        "and each stays node-free"
+    );
 }

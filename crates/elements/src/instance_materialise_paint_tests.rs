@@ -107,7 +107,7 @@ fn div(doc: &mut Document, parent: NodeId, class: &str) -> NodeId {
 /// `defer` (`layout/row_defer.rs`).
 fn page(defer: bool) -> (Document, Vec<NodeId>) {
     let mut doc = Document::new(FontSystem::bundle_only());
-    doc.set_node_free_proof(true);
+    doc.compact_for_tests(true);
     doc.defer_rows(defer);
     doc.add_style(CompiledSheet::for_tests(SCOPE, KEYED));
     let body = doc.body();
@@ -122,7 +122,11 @@ fn page(defer: bool) -> (Document, Vec<NodeId>) {
         .collect();
     doc.add_stylesheet("page.css", PAGE).expect("parses");
     doc.update(VIEWPORT).expect("updates");
-    assert_eq!(doc.node_free_roots(), ROWS, "every row is node-free; {FIX}");
+    assert_eq!(
+        doc.compact_root_ids().len(),
+        ROWS,
+        "every row is node-free; {FIX}"
+    );
     (doc, rows)
 }
 
@@ -137,7 +141,11 @@ fn an_accessibility_consumer_attached_after_a_paint_keeps_the_paint_a_new_one_ma
 
     // Then: the update's kept-paint check passed, and every row's
     // elements are visible, those left unpainted far below the view too
-    assert_eq!(doc.node_free_roots(), 0, "every row is ordinary; {FIX}");
+    assert_eq!(
+        doc.compact_root_ids().len(),
+        0,
+        "every row is ordinary; {FIX}"
+    );
     for &row in &rows {
         assert_visible(&doc, row);
     }
@@ -166,7 +174,7 @@ fn write_member_of(row: usize, defer: bool) -> bool {
     // Then: the update's kept-paint check passed, and the row's elements
     // are visible as a new paint makes them
     assert_eq!(
-        doc.node_free_roots(),
+        doc.compact_root_ids().len(),
         ROWS - 1,
         "that row is ordinary; {FIX}"
     );

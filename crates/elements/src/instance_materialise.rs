@@ -69,7 +69,7 @@ impl Document {
         }
         if let Some((root, _)) = self.arena.reserved_of(node, call) {
             let root = self.arena.id_at(root);
-            self.make_ordinary(root);
+            self.materialise_for_mutation(root);
         }
     }
 
@@ -89,15 +89,29 @@ impl Document {
         }
         // a reserved parent is a node now
         if self.is_node_free(parent) {
-            self.make_ordinary(parent);
+            self.materialise_for_mutation(parent);
         }
     }
 
     /// Makes every node-free instance in the document ordinary.
     pub(crate) fn make_every_instance_ordinary(&mut self) {
         for root in self.compact_root_ids() {
-            self.make_ordinary(root);
+            self.materialise_for_mutation(root);
         }
+    }
+
+    /// [`Document::make_ordinary`] for a mutation or the accessibility
+    /// mirror, counted.
+    fn materialise_for_mutation(&mut self, root: NodeId) {
+        self.instances.compact.counts.materialised_by_mutation += 1;
+        self.make_ordinary(root);
+    }
+
+    /// [`Document::make_ordinary`] for a root the style pass refused,
+    /// counted (`restyle_refused.rs`).
+    pub(crate) fn materialise_refused(&mut self, root: NodeId) {
+        self.instances.compact.counts.refused_style += 1;
+        self.make_ordinary(root);
     }
 
     /// Builds the descendants of the node-free instance at `root` in

@@ -133,37 +133,26 @@ fn node_free_root(
     root: NodeId,
     instance: &crate::dom_keyed::instance::Instance,
 ) -> bool {
-    use crate::layout::boxes::instance::{element_indices, used_of};
+    use super::guard_style::{Verdict, node_free_verdict};
+    use crate::layout::boxes::instance::element_indices;
     let refuse = |why: Refused| -> ! {
         panic!(
             "the node-free instance at {root:?} is refused as a region ({why:?}); the E712 proof mode lays out only admitted rows"
         )
     };
-    let used = source
-        .used
-        .get(&root)
-        .unwrap_or_else(|| refuse(Refused::Unresolved(root)));
-    root_style(root, used).unwrap_or_else(|why| refuse(why));
-    root_part(root, used).unwrap_or_else(|why| refuse(why));
+    // the style pass asks the same verdict of the same styles (N1 M1)
+    match node_free_verdict(root, source.used.get(&root).map(|used| &**used), instance) {
+        Ok(Verdict::Admitted) => {}
+        Ok(Verdict::Unstyled) => refuse(Refused::Unresolved(root)),
+        Err(why) => refuse(why),
+    }
     let mut scratch = BuildScratch::new();
     build_members(source, root, &mut scratch);
     let element_boxes =
         (scratch.boxes.iter().skip(1)).filter(|b| matches!(b.content, Content::Element(_)));
-    let indices = element_indices(instance);
-    let mut members = 0;
-    let positioned = super::guard_style::auto_layer(used);
-    for (own, &index) in element_boxes.zip(&indices) {
-        let member = super::guard_style::template_member(
-            (root, positioned),
-            used_of(instance, index),
-            Some(own),
-        );
-        member.unwrap_or_else(|why| refuse(why));
-        members += 1;
-    }
     assert_eq!(
-        members,
-        indices.len(),
+        element_boxes.count(),
+        element_indices(instance).len(),
         "every template element of {root:?} has its box (boxes_instance.rs)"
     );
     source

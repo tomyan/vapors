@@ -202,7 +202,7 @@ impl Document {
 
     /// Whether `row` is built as its own box alone after the last update
     /// (read by the node-free paint and row tests only).
-    #[cfg(all(test, feature = "e712-node-free"))]
+    #[cfg(test)]
     pub(crate) fn is_deferred(&self, row: NodeId) -> bool {
         self.row_defer.rows.borrow().is_deferred(row)
     }
