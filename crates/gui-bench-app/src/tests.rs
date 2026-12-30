@@ -61,6 +61,10 @@ mod live_switch;
 mod long_search;
 mod menu;
 mod menu_anchor;
+#[cfg(feature = "e712-node-free")]
+mod node_free_fling;
+#[cfg(feature = "e712-node-free")]
+mod node_free_interactions;
 mod order_parts;
 mod order_row_wheel;
 mod order_rows;
