@@ -38,10 +38,8 @@ impl Document {
     /// The compact row of `template` holding `record`: its root alone a
     /// node, the rest reserved ids, each member's refusals kept for the
     /// tree check (`check.rs` `check_node`).
-    // Not inlined: this has one call site, the mount entry every row
-    // takes, and inlined there it raised the judged microbench's
-    // instruction counts with selection off by 1.08% on hide and 0.59% on
-    // show; kept out, both held (+0.00%, -0.06%).
+    // Kept out of line: its one call site is the mount entry every row
+    // takes, ordinary or compact, and the compact mount stays out of it.
     #[inline(never)]
     pub(crate) fn mount_compact(&mut self, template: &'static Template, record: Record) -> NodeId {
         // a node-free root stands as a region, its members the template's
