@@ -111,3 +111,35 @@ fn a_compact_root_does_not_take_an_ordinary_roots_cached_tree_answer() {
     );
     assert_eq!(our_errors, their_errors, "{FIX}");
 }
+
+#[test]
+fn a_sheet_added_from_rust_after_a_compact_mount_is_refused_as_after_an_ordinary_one() {
+    // Given: rows whose member key has compiled winners, mounted and
+    // updated, compact or ordinary
+    let script = |selected: bool| {
+        let mut doc = document(selected);
+        for _ in 0..ROWS {
+            mount(&mut doc, &COMPILED_ROW, record(""));
+        }
+        let before = errors(&mut doc);
+
+        // When
+        let added = doc.add_stylesheet("added.css", ".other { color: red; }");
+        let added = format!("{added:?}");
+        let after = errors(&mut doc);
+        (doc.compact_counts().live, before, added, after)
+    };
+    let (live, before, added, after) = script(true);
+    let (_, their_before, their_added, their_after) = script(false);
+
+    // Then: the compact mount noted the member key as analysed, so the
+    // sheet is refused alike, and the updates' errors agree
+    assert_eq!(live, ROWS, "compact\n{FIX}");
+    assert_eq!(before, their_before, "errors before the sheet\n{FIX}");
+    assert!(
+        their_added.starts_with("Err(Refused("),
+        "the control refuses: {their_added}"
+    );
+    assert_eq!(added, their_added, "{FIX}");
+    assert_eq!(after, their_after, "after\n{FIX}");
+}
