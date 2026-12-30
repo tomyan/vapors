@@ -226,6 +226,8 @@ impl Document {
     /// the restyle, which does not change the tree (`restyle_refused.rs`).
     fn restyle_compact(&mut self, root: NodeId, viewport: Viewport) -> Result<(), ElementError> {
         use crate::dom_keyed::instance::restyle::InstanceVerdict;
+        #[cfg(feature = "e712-node-free")]
+        self.proof_mount_refusal(root)?;
         let admits = match self.restyle_instance(root, viewport)? {
             InstanceVerdict::Styled { mark } => {
                 if mark {

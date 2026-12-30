@@ -38,6 +38,12 @@ pub(crate) struct NodeFree {
     /// (`check.rs` `check_node`). A materialise makes them again on the
     /// new nodes (`create_keyed_in`).
     pub(crate) member_refused: Box<[String]>,
+    /// The proof mode's refusal at mount: the compact mount's clause a
+    /// row of this template fails (`instance_mount_compact.rs`
+    /// `member_clause`); the style pass reports it while the row is
+    /// compact (`proof_mount_refusal`).
+    #[cfg(feature = "e712-node-free")]
+    pub(crate) mount_refused: Option<String>,
 }
 
 impl Instance {

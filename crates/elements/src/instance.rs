@@ -214,6 +214,12 @@ pub(crate) mod select;
 mod select_tests;
 
 #[cfg(test)]
+#[path = "instance_member_attribute_tests.rs"]
+mod member_attribute_tests;
+#[cfg(all(test, feature = "e712-node-free"))]
+#[path = "instance_proof_gap_tests.rs"]
+mod proof_gap_tests;
+#[cfg(test)]
 #[path = "instance_selected_page.rs"]
 mod selected_page;
 

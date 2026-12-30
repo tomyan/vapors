@@ -12,8 +12,9 @@
 //! - E5: each displayed template element passes `template_member`: no
 //!   stacking context, an auto layer only under a positioned root, no
 //!   clip or scroll, and its decoration clauses;
-//! - E6: the root has a used style; until it has one the row is not
-//!   judged and stays compact;
+//! - E6: the root, and each template element the walk reaches (one
+//!   not under a `display: none` element), has a used style; until each
+//!   has one the row is not judged and stays compact;
 //! - E7: no displayed template element is inline;
 //! - E8: no template element's style is refused by the instance-risk
 //!   judge (`style/instance_risks.rs`), for example a rule reading

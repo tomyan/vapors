@@ -62,9 +62,36 @@ impl Document {
         self.instances.compact.counts.mounted += 1;
         let reserved = self.reserve_descendants(root, template);
         let member_refused = self.member_refusals(root, template);
-        let instance = compact_instance(template, record, reserved, member_refused);
+        #[allow(unused_mut)] // the proof mode's refusal is set only with the feature
+        let mut instance = compact_instance(template, record, reserved, member_refused);
+        #[cfg(feature = "e712-node-free")]
+        if let Some(free) = instance.node_free_mut() {
+            free.mount_refused = self.proof_mode().then(|| member_clause(template)).flatten();
+        }
         self.attach(root, instance);
         root
+    }
+
+    /// The proof mode's refusal of `root` at mount, if any, naming the
+    /// root and the clause: the proof mode mounts every row compact and
+    /// has no ordinary fallback, so the update fails instead.
+    #[cfg(feature = "e712-node-free")]
+    pub(crate) fn proof_mount_refusal(
+        &self,
+        root: NodeId,
+    ) -> Result<(), crate::error::ElementError> {
+        let element = self.arena.get(root, "proof_mount_refusal").element();
+        let free = element
+            .and_then(|e| e.instance.as_deref())
+            .and_then(Instance::node_free);
+        let Some(clause) = free.and_then(|free| free.mount_refused.as_deref()) else {
+            return Ok(());
+        };
+        Err(crate::error::ElementError::Refused(format!(
+            "the node-free instance at {root:?} is refused at mount: {clause}; the proof mode mounts \
+             every row compact and lays none out node by node; fix: drop what the compact mount \
+             refuses, or turn the proof mode off (set_node_free_proof)"
+        )))
     }
 
     /// Each template element's refusals below the root, in template
@@ -112,6 +139,8 @@ fn compact_instance(
         reserved: reserved.into(),
         admitted: false,
         member_refused,
+        #[cfg(feature = "e712-node-free")]
+        mount_refused: None,
     };
     Instance {
         template,
@@ -121,17 +150,43 @@ fn compact_instance(
 }
 
 /// Whether every element of `template` has a plain tag (E1), no
-/// literal holds right-to-left text (E9), and its nodes are listed in
-/// document order: a compact row reports its members' refusals in
-/// template order (`check.rs`), which equals the ordinary walk's only
-/// then. The compiler lists them so; a hand-built template may not.
+/// literal holds right-to-left text (E9), no member's key carries an
+/// attribute, and its nodes are listed in document order. Focus and Tab
+/// order read a member's `tabindex`, and the accessibility walks read
+/// its `role`, through paths that need a node; the compiler's judge
+/// refuses every literal attribute, so only a hand-built template meets
+/// this. A compact row reports its members' refusals in template order
+/// (`check.rs`), which equals the ordinary walk's only for a template
+/// listed in document order, as the compiler lists one.
 fn judged(template: &Template) -> bool {
-    let tags_and_texts = template.nodes.iter().all(|node| match &node.kind {
-        TemplateKind::Element(made) => COMPACT_TAGS.contains(&made.key.tag),
+    let texts = template.nodes.iter().all(|node| match &node.kind {
         TemplateKind::Literal(text) => !right_to_left(text),
-        TemplateKind::Hole(_) => true,
+        _ => true,
     });
-    tags_and_texts && in_preorder(template)
+    member_clause(template).is_none() && texts && in_preorder(template)
+}
+
+/// The first of `template`'s elements whose tag is not plain (E1), or
+/// after the root whose key carries an attribute, as the clause it
+/// fails; `None` when every element passes.
+fn member_clause(template: &Template) -> Option<String> {
+    template.nodes.iter().enumerate().find_map(|(index, node)| {
+        let TemplateKind::Element(made) = &node.kind else {
+            return None;
+        };
+        let key = made.key;
+        if !COMPACT_TAGS.contains(&key.tag) {
+            return Some(format!(
+                "its element <{}> has a tag a compact row does not hold (E1)",
+                key.tag
+            ));
+        }
+        let (name, _) = key.attributes.first().filter(|_| index > 0)?;
+        Some(format!(
+            "its member <{}> carries the attribute {name}",
+            key.tag
+        ))
+    })
 }
 
 /// Whether each node after the root has its parent among the previous

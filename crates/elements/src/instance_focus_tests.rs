@@ -1,7 +1,11 @@
 //! A node-free instance with a focusable template element, which could
-//! take focus a template element never reports: refused by any rule that
-//! reads focus, the user agent's `:focus-visible` included (E712).
-//! Rows with none stay node-free (`instance_style_tests.rs`).
+//! take focus a template element never reports. The compact mount
+//! refuses one first, by its tag (E1) or its attribute, so the proof
+//! mode names that clause, as production decides at mount; the risk
+//! judge's refusal of rules reading focus (`style/instance_risks.rs`,
+//! the user agent's `:focus-visible` included) stays as a defence no
+//! mount reaches. Rows with none stay node-free
+//! (`instance_style_tests.rs`).
 
 use vapors_dom::StyleKey;
 use vapors_dom::instance::{Template, TemplateNode};
@@ -75,13 +79,21 @@ static FOCUSABLE_ROOT_ROW: Template = row_of!(&INDEXED_ROOT, &PLAIN);
 // where selection makes the row ordinary
 #[cfg(feature = "e712-node-free")]
 #[test]
-fn a_focusable_member_is_refused_by_the_user_agents_focus_visible_rule() {
-    for template in [&INDEXED_ROW, &BUTTON_ROW, &LINK_ROW] {
+fn a_focusable_member_is_refused_at_mount_naming_its_clause() {
+    let cases: [(&'static Template, &str); 3] = [
+        (&INDEXED_ROW, "carries the attribute tabindex"),
+        (
+            &BUTTON_ROW,
+            "<button> has a tag a compact row does not hold",
+        ),
+        (&LINK_ROW, "<a> has a tag a compact row does not hold"),
+    ];
+    for (template, clause) in cases {
         // When: no author rule reads focus
         let why = refusal_of(template, "");
 
         // Then
-        assert!(why.contains(":focus-visible"), "refused as {why:?}\n{FIX}");
+        assert!(why.contains(clause), "refused as {why:?}\n{FIX}");
     }
 }
 
@@ -89,10 +101,10 @@ fn a_focusable_member_is_refused_by_the_user_agents_focus_visible_rule() {
 // where selection makes the row ordinary
 #[cfg(feature = "e712-node-free")]
 #[test]
-fn an_author_focus_rule_on_a_focusable_member_is_named() {
+fn an_author_focus_rule_on_a_focusable_member_meets_the_mount_refusal_first() {
     let why = refusal_of(&INDEXED_ROW, ".row .cell:focus { color: red; }");
     assert!(
-        why.contains("`.row .cell:focus`"),
+        why.contains("refused at mount") && why.contains("tabindex"),
         "refused as {why:?}\n{FIX}"
     );
 }

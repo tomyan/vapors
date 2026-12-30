@@ -1,7 +1,11 @@
 //! What reaches a node-free member past the rules' cheap subject test
-//! (`style/instance_risks.rs` `may_match`): an id, a toggled class, a
-//! tag and a scope in any case; and a form state on a control member.
-//! Each is refused naming the rule, as the full match would find it.
+//! (`style/instance_risks.rs` `may_match`): a toggled class, a tag and a
+//! scope in any case, each refused naming the rule, as the full match
+//! would find it. A member with an id, or a control member with a form
+//! state, is refused at mount first (its attribute, or its tag, E1), so
+//! the proof mode names that clause, as production decides at mount; the
+//! risk judge's id and form-state refusals stay as a defence no mount
+//! reaches.
 
 use vapors_dom::StyleKey;
 use vapors_dom::instance::{Template, TemplateNode};
@@ -51,11 +55,13 @@ macro_rules! row_of {
 static NAMED: StyleKey = cell("div", &[], &[("id", "x")]);
 static TOGGLED: StyleKey = cell("div", &["on"], &[]);
 static DISABLED: StyleKey = cell("button", &[], &[("disabled", "")]);
+static PLAIN: StyleKey = cell("div", &[], &[]);
 static TWICE_NAMED: StyleKey = cell("div", &[], &[("id", "x"), ("id", "y")]);
 static NAMED_ROW: Template = row_of!(&NAMED, &[]);
 static TOGGLED_ROW: Template = row_of!(&TOGGLED, &[("on", 1)]);
 static DISABLED_ROW: Template = row_of!(&DISABLED, &[]);
 static TWICE_NAMED_ROW: Template = row_of!(&TWICE_NAMED, &[]);
+static PLAIN_ROW: Template = row_of!(&PLAIN, &[]);
 
 /// The refusal of `css` names `rule`.
 fn names(why: &str, rule: &str) {
@@ -66,10 +72,11 @@ fn names(why: &str, rule: &str) {
 }
 
 #[test]
-fn a_member_named_by_its_id_is_refused() {
-    names(
-        &refusal_of(&NAMED_ROW, "#x:hover { color: red; }"),
-        "#x:hover",
+fn a_member_named_by_its_id_is_refused_at_mount_before_its_rule() {
+    let why = refusal_of(&NAMED_ROW, "#x:hover { color: red; }");
+    assert!(
+        why.contains("refused at mount: its member <div> carries the attribute id"),
+        "refused as {why:?}\n{FIX}"
     );
 }
 
@@ -87,7 +94,7 @@ fn a_member_reached_by_a_class_it_toggles_on_is_refused() {
 #[test]
 fn a_member_reached_by_its_tag_in_any_case_is_refused() {
     names(
-        &refusal_of(&NAMED_ROW, "DIV.cell:hover { color: red; }"),
+        &refusal_of(&PLAIN_ROW, "DIV.cell:hover { color: red; }"),
         "DIV.cell:hover",
     );
 }
@@ -96,27 +103,29 @@ fn a_member_reached_by_its_tag_in_any_case_is_refused() {
 fn a_member_reached_by_its_scope_in_another_case_is_refused() {
     let rule = ".cell[data-wisp=\"VAPORS-ELEMENTS/TESTS/INSTANCE_STYLE.WISP\" i]:hover";
     names(
-        &refusal_of(&NAMED_ROW, &format!("{rule} {{ color: red; }}")),
+        &refusal_of(&PLAIN_ROW, &format!("{rule} {{ color: red; }}")),
         rule,
     );
 }
 
 #[test]
-fn a_form_state_on_a_control_member_is_refused() {
-    // a disabled button takes no focus, so no focus rule reaches it
-    names(
-        &refusal_of(
-            &DISABLED_ROW,
-            "button.cell { display: block; } button:disabled { color: red; }",
+fn a_control_member_with_a_form_state_rule_is_refused_at_mount_before_its_rule() {
+    let why = refusal_of(
+        &DISABLED_ROW,
+        "button.cell { display: block; } button:disabled { color: red; }",
+    );
+    assert!(
+        why.contains(
+            "refused at mount: its element <button> has a tag a compact row does not hold"
         ),
-        "button:disabled",
+        "refused as {why:?}\n{FIX}"
     );
 }
 
 #[test]
 fn a_rule_added_after_a_member_was_probed_is_still_refused() {
     // Given: rows probed against sheets no rule of which reaches them
-    let (mut doc, _) = page_of(&NAMED_ROW, ".cell { color: blue; }", true, 2);
+    let (mut doc, _) = page_of(&PLAIN_ROW, ".cell { color: blue; }", true, 2);
     doc.update(viewport()).expect("nothing refused yet");
 
     // When: a sheet adds a rule on the members' hover
