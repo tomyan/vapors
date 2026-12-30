@@ -83,15 +83,16 @@ pub(super) fn page(css: &str, selected: bool) -> (Document, Vec<NodeId>) {
     doc.select_compact(selected);
     let text: &'static str = Box::leak(format!("{BASE} {css}").into_boxed_str());
     doc.add_style(CompiledSheet::for_tests(SCOPE, text));
-    let body = doc.body();
-    let roots = (0..ROWS)
-        .map(|_| {
-            let root = doc.mount_instance(&TEMPLATE, RecordBuilder::new(0, 0).finish());
-            doc.append(body, root);
-            root
-        })
-        .collect();
+    let roots = (0..ROWS).map(|_| mount_row(&mut doc)).collect();
     (doc, roots)
+}
+
+/// A row mounted and appended to the body; its root.
+pub(super) fn mount_row(doc: &mut Document) -> NodeId {
+    let root = doc.mount_instance(&TEMPLATE, RecordBuilder::new(0, 0).finish());
+    let body = doc.body();
+    doc.append(body, root);
+    root
 }
 
 /// [`page`] with `global` as a global sheet, which reaches the body (a

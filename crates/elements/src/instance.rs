@@ -246,6 +246,10 @@ mod root_change_tests;
 mod flags_reapply_tests;
 
 #[cfg(test)]
+#[path = "instance_eligible_again_tests.rs"]
+mod eligible_again_tests;
+
+#[cfg(test)]
 #[path = "instance_test_page.rs"]
 mod test_page;
 
