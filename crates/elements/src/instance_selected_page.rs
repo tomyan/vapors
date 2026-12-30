@@ -87,9 +87,14 @@ pub(super) fn page(css: &str, selected: bool) -> (Document, Vec<NodeId>) {
     (doc, roots)
 }
 
+/// A row mounted and not inserted; its root.
+pub(super) fn mount_detached(doc: &mut Document) -> NodeId {
+    doc.mount_instance(&TEMPLATE, RecordBuilder::new(0, 0).finish())
+}
+
 /// A row mounted and appended to the body; its root.
 pub(super) fn mount_row(doc: &mut Document) -> NodeId {
-    let root = doc.mount_instance(&TEMPLATE, RecordBuilder::new(0, 0).finish());
+    let root = mount_detached(doc);
     let body = doc.body();
     doc.append(body, root);
     root

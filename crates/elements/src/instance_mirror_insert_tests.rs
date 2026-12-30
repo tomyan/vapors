@@ -1,0 +1,148 @@
+//! Rows mounted outside the document before an accessibility mirror
+//! attaches, inserted while it is attached: each is made ordinary at the
+//! insert, at any depth of the inserted subtree, so the mirror never
+//! walks a compact row, and what it takes equals the page's with
+//! selection off.
+
+use vapors_dom::{Dom, NodeId};
+
+use crate::document::Document;
+
+use super::selected_page::{FIX, ROWS, mount_detached, page, viewport};
+
+/// How rows join the document: `build` makes rows outside it before the
+/// attach and the node to insert; `insert` puts that node in the
+/// document while the mirror is attached, then may insert `later`, a
+/// row mounted outside the document before the attach too.
+struct Joining {
+    build: fn(&mut Document) -> (NodeId, Vec<NodeId>),
+    insert: fn(&mut Document, NodeId, NodeId),
+}
+
+/// Appends `top` to the body.
+fn appended(doc: &mut Document, top: NodeId, _later: NodeId) {
+    let body = doc.body();
+    doc.append(body, top);
+}
+
+/// A detached `div` holding `count` rows mounted outside the document.
+fn holding(doc: &mut Document, count: usize) -> (NodeId, Vec<NodeId>) {
+    let holder = doc.create_element("div");
+    let rows: Vec<NodeId> = (0..count).map(|_| mount_detached(doc)).collect();
+    for &row in &rows {
+        doc.append(holder, row);
+    }
+    (holder, rows)
+}
+
+/// The page updated, `joining` built, a mirror attached, `joining`
+/// inserted, an update; every row built, and the mirror's take and
+/// snapshot.
+fn inserted_while_attached(selected: bool, joining: &Joining) -> (Document, Vec<NodeId>, String) {
+    let (mut doc, _) = page("", selected);
+    doc.update(viewport()).expect("the first update");
+    let (top, mut rows) = (joining.build)(&mut doc);
+    let later = mount_detached(&mut doc);
+    let consumer = doc
+        .ax_mirror_attach("mirror insert test")
+        .expect("attaches");
+    (joining.insert)(&mut doc, top, later);
+    if doc.parent(later).is_some() {
+        rows.push(later);
+    }
+    doc.update(viewport()).expect("the update while attached");
+    let taken = doc
+        .take_ax_update_by(&consumer)
+        .expect("the attached consumer takes");
+    let snapshot = doc.ax_mirror_snapshot().expect("updated");
+    (doc, rows, format!("{taken:?}\n{snapshot:?}"))
+}
+
+fn made_ordinary_at_insert(joining: &Joining, case: &str) {
+    // Given, When
+    let (ours, rows, mirrored) = inserted_while_attached(true, joining);
+    let (_, _, theirs) = inserted_while_attached(false, joining);
+
+    // Then: no compact row under the mirror, each built row counted as
+    // made ordinary, the mirror's output as with selection off
+    assert!(
+        ours.compact_root_ids().is_empty(),
+        "{case}: no compact row\n{FIX}"
+    );
+    for row in &rows {
+        assert!(
+            !ours.is_node_free(*row),
+            "{case}: {row:?} is ordinary\n{FIX}"
+        );
+    }
+    let counts = ours.compact_counts();
+    assert_eq!(
+        counts.materialised_by_mutation,
+        ROWS + rows.len(),
+        "{case}: counts\n{FIX}"
+    );
+    assert_eq!(
+        mirrored, theirs,
+        "{case}: the mirror's take and snapshot\n{FIX}"
+    );
+}
+
+#[test]
+fn a_row_mounted_outside_the_document_and_inserted_while_a_mirror_is_attached_is_made_ordinary() {
+    let joining = Joining {
+        build: |doc| {
+            let row = mount_detached(doc);
+            (row, vec![row])
+        },
+        insert: appended,
+    };
+    made_ordinary_at_insert(&joining, "a row");
+}
+
+#[test]
+fn rows_in_a_detached_subtree_inserted_while_a_mirror_is_attached_are_made_ordinary() {
+    let joining = Joining {
+        build: |doc| holding(doc, 2),
+        insert: appended,
+    };
+    made_ordinary_at_insert(&joining, "a detached subtree");
+}
+
+#[test]
+fn rows_two_levels_down_in_a_detached_container_inserted_in_one_step_are_made_ordinary() {
+    let joining = Joining {
+        build: |doc| {
+            let (holder, rows) = holding(doc, 2);
+            let container = doc.create_element("div");
+            doc.append(container, holder);
+            (container, rows)
+        },
+        insert: appended,
+    };
+    made_ordinary_at_insert(&joining, "two levels down");
+}
+
+#[test]
+fn a_row_inserted_into_a_subtree_already_in_the_document_is_made_ordinary() {
+    let joining = Joining {
+        build: |doc| holding(doc, 1),
+        insert: |doc, holder, later| {
+            appended(doc, holder, later);
+            doc.append(holder, later);
+        },
+    };
+    made_ordinary_at_insert(&joining, "into an inserted subtree");
+}
+
+#[test]
+fn a_row_inserted_before_a_row_already_in_the_document_is_made_ordinary() {
+    let joining = Joining {
+        build: |doc| holding(doc, 1),
+        insert: |doc, holder, later| {
+            appended(doc, holder, later);
+            let first = doc.children(holder)[0];
+            doc.insert_before(holder, later, Some(first));
+        },
+    };
+    made_ordinary_at_insert(&joining, "a keyed insert before a row");
+}

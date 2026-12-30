@@ -250,6 +250,9 @@ mod flags_reapply_tests;
 mod eligible_again_tests;
 
 #[cfg(test)]
+#[path = "instance_mirror_insert_tests.rs"]
+mod mirror_insert_tests;
+#[cfg(test)]
 #[path = "instance_mirror_tests.rs"]
 mod mirror_tests;
 

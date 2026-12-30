@@ -92,6 +92,23 @@ impl Document {
         if self.is_node_free(parent) {
             self.materialise_for_mutation(parent);
         }
+        if self.ax.owner.none().is_err() && self.attached(parent) {
+            self.make_inserted_ordinary(child);
+        }
+    }
+
+    /// While an accessibility mirror is attached, a subtree joining the
+    /// document holds no compact row: one mounted outside it before the
+    /// attach (which made only the document's rows ordinary) is made
+    /// ordinary here, before the insert is placed and recorded. Walks
+    /// `top`'s subtree alone.
+    fn make_inserted_ordinary(&mut self, top: NodeId) {
+        let roots: Vec<NodeId> = (self.arena.each_element_under(top))
+            .filter(|&node| self.is_node_free(node))
+            .collect();
+        for root in roots {
+            self.materialise_for_mutation(root);
+        }
     }
 
     /// Makes every node-free instance in the document ordinary.
