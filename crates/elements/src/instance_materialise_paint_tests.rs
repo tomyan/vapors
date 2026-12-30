@@ -252,3 +252,6 @@ mod defer;
 
 #[path = "instance_cleanup_tests.rs"]
 mod cleanup;
+
+#[path = "instance_reorder_tests.rs"]
+mod reorder;

@@ -44,7 +44,7 @@ fn readers(doc: &Document, row: NodeId) -> Vec<String> {
 /// string, origin and glyph colours (its id numbers an allocation).
 /// Refuses a row with no text drawn, naming the box and every text the
 /// scene draws.
-fn drawn(doc: &Document, row: NodeId) -> Vec<String> {
+pub(super) fn drawn(doc: &Document, row: NodeId) -> Vec<String> {
     let painted = doc.painted().expect("painted");
     let at = painted.border_box(row).expect("the row has a box");
     let within = |item: &&vapors_scene::Item| {
@@ -73,7 +73,7 @@ fn drawn(doc: &Document, row: NodeId) -> Vec<String> {
     lines
 }
 
-fn scroll_to_end(doc: &mut Document) {
+pub(super) fn scroll_to_end(doc: &mut Document) {
     let scroller = doc.children(doc.body())[0];
     doc.scroll_to(scroller, [0.0, 1.0e6]);
     doc.update(VIEWPORT).expect("updates");
