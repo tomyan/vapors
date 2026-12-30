@@ -10,7 +10,8 @@ use vapors_dom::instance::Template;
 use crate::document::Document;
 
 use super::mount_page::{
-    COMPILED_ROW, FIX, ROWS, SHAPE_REFUSED_ROW, document, errors, member, mount, record,
+    COMPILED_ROW, FIX, REFUSED_TREE_ROW, ROWS, SHAPE_REFUSED_ROW, document, errors, member, mount,
+    record,
 };
 
 /// What is done to a page between updates, the same on both pages.
@@ -39,6 +40,15 @@ const STEPS: [(&str, Step); 4] = [
 #[test]
 fn a_shape_refused_members_errors_equal_selection_offs_at_each_step() {
     same_errors_at_each_step(&SHAPE_REFUSED_ROW, false, "shape-refused member");
+}
+
+#[test]
+fn refused_members_at_different_depths_report_in_document_order() {
+    same_errors_at_each_step(
+        &REFUSED_TREE_ROW,
+        false,
+        "member, child and sibling refused",
+    );
 }
 
 #[test]

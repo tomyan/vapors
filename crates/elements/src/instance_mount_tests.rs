@@ -39,6 +39,31 @@ static SURFACE_ROW: Template = row_template!(&SURFACE);
 static INPUT_ROW: Template = row_template!(&INPUT);
 static BUTTON_ROW: Template = row_template!(&BUTTON);
 static LINK_ROW: Template = row_template!(&LINK);
+/// An img under a plain member: E1 judges every node, not the root's
+/// children alone.
+static IMG_GRANDCHILD_ROW: Template = row_template!(&CELL, element(&IMG));
+/// Hebrew text in the member after a plain one.
+static HEBREW_SIBLING_ROW: Template = Template {
+    site: "crates/elements/tests/instance_mount.wisp",
+    nodes: &[
+        TemplateNode {
+            parent: None,
+            kind: element(&ROW),
+        },
+        TemplateNode {
+            parent: Some(0),
+            kind: element(&CELL),
+        },
+        TemplateNode {
+            parent: Some(0),
+            kind: element(&CELL),
+        },
+        TemplateNode {
+            parent: Some(2),
+            kind: vapors_dom::instance::TemplateKind::Literal(HEBREW),
+        },
+    ],
+};
 /// A plain member under a root outside the allowlist.
 static BUTTON_ROOT: vapors_dom::StyleKey = key("button", &["row"]);
 static BUTTON_ROOT_ROW: Template = Template {
@@ -57,7 +82,7 @@ static BUTTON_ROOT_ROW: Template = Template {
 
 #[test]
 fn a_template_with_a_tag_outside_the_allowlist_mounts_ordinary() {
-    let templates: [(&str, &'static Template); 7] = [
+    let templates: [(&str, &'static Template); 8] = [
         ("img member", &IMG_ROW),
         ("svg member", &SVG_ROW),
         ("gpu-surface member", &SURFACE_ROW),
@@ -65,6 +90,7 @@ fn a_template_with_a_tag_outside_the_allowlist_mounts_ordinary() {
         ("button member", &BUTTON_ROW),
         ("a member", &LINK_ROW),
         ("button root", &BUTTON_ROOT_ROW),
+        ("img grandchild", &IMG_GRANDCHILD_ROW),
     ];
     for (case, template) in templates {
         mounted_ordinary(template, &|| record(""), case);
@@ -75,6 +101,11 @@ fn a_template_with_a_tag_outside_the_allowlist_mounts_ordinary() {
 fn a_template_with_right_to_left_text_in_a_literal_or_a_hole_mounts_ordinary() {
     mounted_ordinary(&HEBREW_ROW, &|| record(""), "Hebrew literal");
     mounted_ordinary(&HOLE_ROW, &|| record(HEBREW), "Hebrew hole");
+    mounted_ordinary(
+        &HEBREW_SIBLING_ROW,
+        &|| record(""),
+        "Hebrew in a later sibling",
+    );
 }
 
 /// `template`'s rows, each with `record`, mount ordinary with selection

@@ -125,7 +125,12 @@ impl Document {
     /// their reserved slots and inserts them; `take_node_free` clears
     /// the styles and views the node-free path kept.
     fn make_ordinary(&mut self, root: NodeId) {
-        let (template, record, reserved) = self.take_node_free(root);
+        let NodeFreeTaken {
+            template,
+            record,
+            reserved,
+            stored,
+        } = self.take_node_free(root);
         assert_eq!(
             reserved.len(),
             template.nodes.len() - 1,
@@ -146,6 +151,10 @@ impl Document {
             }
             made.push(id);
         }
+        #[cfg(debug_assertions)]
+        self.check_rebuilt_refusals(root, &made[1..], &stored);
+        #[cfg(not(debug_assertions))]
+        let _ = stored;
         // the inserts rebuild the root's box, so the next layout drops
         // its kept node-free run: held again as a region
         // (`NestedBoxes::hold_guard_builds`) or gone as one (`keep_regions`)
@@ -157,26 +166,25 @@ impl Document {
     /// Ends `root`'s node-free state: its template, its record as the
     /// node-free state shared it (the instance keeps the one copy) and
     /// its reserved ids, which the caller fills.
-    fn take_node_free(
-        &mut self,
-        root: NodeId,
-    ) -> (
-        &'static vapors_dom::instance::Template,
-        std::rc::Rc<vapors_dom::instance::Record>,
-        Box<[NodeId]>,
-    ) {
+    fn take_node_free(&mut self, root: NodeId) -> NodeFreeTaken {
         let element = self.arena.get_mut(root, "make_ordinary").element_mut();
         let instance = element.and_then(|e| e.instance.as_deref_mut());
         let instance =
             instance.expect("a node-free root holds its instance (Document::mount_instance)");
         let reserved: Box<[NodeId]> = instance.reserved().into();
-        let free = instance.node_free();
+        let free = instance.node_free_mut();
         let free = free.expect("make_ordinary: a node-free root holds node-free values");
         let record = std::rc::Rc::clone(&free.record);
+        let stored = std::mem::take(&mut free.member_refused);
         instance.values = super::Values::Ordinary((*record).clone());
         instance.views = std::cell::OnceCell::new();
         let template = instance.template;
-        let taken = (template, record, reserved);
+        let taken = NodeFreeTaken {
+            template,
+            record,
+            reserved,
+            stored,
+        };
         let element = self.arena.get_mut(root, "make_ordinary").element_mut();
         element.expect("checked above").region_hint = template.root().region_root;
         taken
@@ -186,3 +194,32 @@ impl Document {
 #[cfg(test)]
 #[path = "instance_creators_tests.rs"]
 mod creators_tests;
+
+/// What a node-free root held, taken as it becomes ordinary.
+struct NodeFreeTaken {
+    template: &'static vapors_dom::instance::Template,
+    record: std::rc::Rc<vapors_dom::instance::Record>,
+    /// Its reserved ids, which the caller fills.
+    reserved: Box<[NodeId]>,
+    /// Its members' refusals as the compact mount kept them.
+    stored: Box<[String]>,
+}
+
+impl Document {
+    /// The refusals the rebuilt members received, in template order,
+    /// equal the ones the compact mount kept for them (N1 §3.1): one
+    /// answer, given by `create_keyed_element`'s texts in both places.
+    #[cfg(debug_assertions)]
+    fn check_rebuilt_refusals(&self, root: NodeId, members: &[NodeId], stored: &[String]) {
+        let rebuilt: Vec<&String> = members
+            .iter()
+            .filter_map(|&id| self.arena.get(id, "make_ordinary").element())
+            .flat_map(|element| element.refused.iter())
+            .collect();
+        let stored: Vec<&String> = stored.iter().collect();
+        assert_eq!(
+            rebuilt, stored,
+            "make_ordinary: {root:?}'s rebuilt members refuse other than its compact mount kept (instance_mount_compact.rs member_refusals)"
+        );
+    }
+}

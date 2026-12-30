@@ -58,23 +58,8 @@ impl Document {
         self.instances.compact.counts.mounted += 1;
         let reserved = self.reserve_descendants(root, template);
         let member_refused = self.member_refusals(root, template);
-        let values = NodeFree {
-            record: Rc::new(record),
-            styles: Rc::default(),
-            reserved: reserved.into(),
-            admitted: false,
-            member_refused,
-        };
-        let views = std::cell::OnceCell::new();
-        let values = Values::NodeFree(values);
-        self.attach(
-            root,
-            Instance {
-                template,
-                values,
-                views,
-            },
-        );
+        let instance = compact_instance(template, record, reserved, member_refused);
+        self.attach(root, instance);
         root
     }
 
@@ -98,10 +83,36 @@ impl Document {
             let keyed = self.sheets.keyed_refusal(made.key);
             refused.extend(keyed.map(|r| format!("create_keyed_element: {r}")));
         }
+        // marked as `Document::refuse` marks a node, so the kept checks and
+        // the walk agree; no test can show it red, because the root is
+        // checked when its subtree is inserted and the list does not change
+        // after mount
         if !refused.is_empty() {
             self.checks.marked.insert(root);
         }
         refused.into()
+    }
+}
+
+/// A compact row's instance: its record shared, no styles yet, its
+/// reserved ids and its members' refusals, not yet admitted by a verdict.
+fn compact_instance(
+    template: &'static Template,
+    record: Record,
+    reserved: Box<[NodeId]>,
+    member_refused: Box<[String]>,
+) -> Instance {
+    let values = NodeFree {
+        record: Rc::new(record),
+        styles: Rc::default(),
+        reserved: reserved.into(),
+        admitted: false,
+        member_refused,
+    };
+    Instance {
+        template,
+        values: Values::NodeFree(values),
+        views: std::cell::OnceCell::new(),
     }
 }
 

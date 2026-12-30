@@ -96,6 +96,32 @@ pub(super) static HEBREW_ROW: Template = row_template!(&CELL, TemplateKind::Lite
 static SHAPE_REFUSED: StyleKey = key("span", &["cell", ""]);
 pub(super) static SHAPE_REFUSED_ROW: Template = row_template!(&SHAPE_REFUSED);
 
+/// Refused member keys at different depths, each with its own tag: a
+/// member, its child and the member's later sibling, in preorder.
+static REFUSED_B: StyleKey = key("b", &["cell", ""]);
+static REFUSED_I: StyleKey = key("i", &["cell", ""]);
+pub(super) static REFUSED_TREE_ROW: Template = Template {
+    site: "crates/elements/tests/instance_mount.wisp",
+    nodes: &[
+        TemplateNode {
+            parent: None,
+            kind: element(&ROW),
+        },
+        TemplateNode {
+            parent: Some(0),
+            kind: element(&SHAPE_REFUSED),
+        },
+        TemplateNode {
+            parent: Some(1),
+            kind: element(&REFUSED_B),
+        },
+        TemplateNode {
+            parent: Some(0),
+            kind: element(&REFUSED_I),
+        },
+    ],
+};
+
 /// A member key with compiled winners, which a sheet added from Rust
 /// makes the sheets refuse (`rust_sheets.rs` `keyed_refusal`).
 static COMPILED: StyleKey = StyleKey {
