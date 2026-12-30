@@ -5,6 +5,7 @@ mod changed_hover;
 mod chart_heights;
 mod chart_oracle;
 mod chart_rows;
+mod compact_expected;
 mod compare_splice;
 mod content_rows;
 mod controls_behaviour;
