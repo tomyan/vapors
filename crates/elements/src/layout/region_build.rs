@@ -137,7 +137,9 @@ fn node_free_root(
     use crate::layout::boxes::instance::element_indices;
     let refuse = |why: Refused| -> ! {
         panic!(
-            "the node-free instance at {root:?} is refused as a region ({why:?}); the E712 proof mode lays out only admitted rows"
+            "the node-free instance at {root:?} is refused as a region ({why:?}); only an admitted row reaches layout \
+             compact: the proof mode admits no other, and with selection the style pass makes a refused row ordinary \
+             first (restyle_refused.rs)"
         )
     };
     // the style pass asks the same verdict of the same styles (N1 M1)

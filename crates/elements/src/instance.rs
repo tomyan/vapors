@@ -126,6 +126,7 @@ impl Document {
                         record: Rc::new(record),
                         styles: Rc::default(),
                         reserved: reserved.into(),
+                        admitted: false,
                     }),
                     views: std::cell::OnceCell::new(),
                 },
@@ -266,9 +267,15 @@ mod refused_tests;
 mod messages_tests;
 
 #[cfg(test)]
+#[path = "instance_round_tests.rs"]
+mod round_tests;
+
+#[cfg(test)]
 #[path = "instance_test_page.rs"]
 mod test_page;
 
+// proof mode only (N1 T17): a row the verdict refuses must stay compact
+// for its verdict to be read, which only the proof mode keeps it
 #[cfg(all(test, feature = "e712-node-free"))]
 #[path = "instance_verdict_tests.rs"]
 mod verdict_tests;
@@ -302,6 +309,7 @@ mod focus_tests;
 #[path = "instance_state_tests.rs"]
 mod state_tests;
 
+// proof mode only (N1 T17): each asserts a refusal that fails the update
 #[cfg(all(test, feature = "e712-node-free"))]
 #[path = "instance_risk_tests.rs"]
 mod risk_tests;

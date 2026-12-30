@@ -18,7 +18,38 @@ pub(crate) struct Compact {
     pub(crate) counts: CompactCounts,
     /// Compact roots the style pass refused this update, made ordinary
     /// after it (`restyle_refused.rs`).
-    pub(crate) refused_roots: Vec<NodeId>,
+    pub(crate) refused_roots: Vec<RefusedRoot>,
+    /// A failure the tests inject, to reach the paths that clear
+    /// `refused_roots` (`instance_round_tests.rs`).
+    #[cfg(test)]
+    pub(crate) fail: Option<FailAt>,
+}
+
+/// A compact root the style pass refused.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct RefusedRoot {
+    pub(crate) root: NodeId,
+    /// Whether an earlier restyle styled it compact: its refusal is then
+    /// an invalidation (N1 §7).
+    pub(crate) later: bool,
+}
+
+/// Where an injected failure fails the update.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum FailAt {
+    /// The first round, once a refused root is recorded.
+    Restyle,
+    /// The bounded round, with a root recorded.
+    Round,
+}
+
+/// The error an injected failure returns.
+#[cfg(test)]
+pub(crate) fn injected(at: FailAt) -> crate::error::ElementError {
+    crate::error::ElementError::Refused(format!(
+        "a failure injected at {at:?} (instance_round_tests.rs)"
+    ))
 }
 
 /// What selection did since the document was created, `live` aside.
@@ -26,9 +57,12 @@ pub(crate) struct Compact {
 pub(crate) struct CompactCounts {
     /// Instances mounted compact.
     pub(crate) mounted: usize,
-    /// Compact rows materialised at a restyle, refused by the verdict
-    /// (E3 to E8).
+    /// Compact rows materialised at their first restyle, refused by the
+    /// verdict (E3 to E8).
     pub(crate) refused_style: usize,
+    /// Compact rows materialised at a later restyle, refused by the
+    /// verdict after it admitted them (N1 §7).
+    pub(crate) invalidated: usize,
     /// Compact rows materialised by a mutation or the accessibility
     /// mirror.
     pub(crate) materialised_by_mutation: usize,
@@ -68,6 +102,17 @@ impl Document {
         element
             .and_then(|e| e.instance.as_ref())
             .is_some_and(|i| i.is_node_free())
+    }
+
+    /// Notes the style pass's verdict on the compact instance at `root`;
+    /// whether an earlier one admitted it.
+    pub(crate) fn note_compact_verdict(&mut self, root: NodeId, admitted: bool) -> bool {
+        let element = self.element_mut(root, "note_compact_verdict");
+        let values = element.instance.as_mut().and_then(|i| i.node_free_mut());
+        let values = values.expect("a compact root (restyle_pass.rs restyle_compact)");
+        let before = values.admitted;
+        values.admitted |= admitted;
+        before
     }
 
     /// The node-free roots in document order.

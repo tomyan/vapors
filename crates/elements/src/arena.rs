@@ -244,6 +244,7 @@ fn id(index: u32, generation: u32) -> NodeId {
 #[path = "arena_tests.rs"]
 mod tests;
 
+// reads the gated probe (reserved_ids, live_nodes, reserved_slots)
 #[cfg(all(test, feature = "e712-node-free"))]
 #[path = "arena_reserved_tests.rs"]
 mod reserved_tests;

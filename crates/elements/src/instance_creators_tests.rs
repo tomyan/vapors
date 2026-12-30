@@ -2,7 +2,7 @@
 //! (`create_keyed_in`) are kept apart so the mount's callees keep one
 //! caller; these tests hold the elements the two make alike.
 
-use vapors_dom::{NodeId, StyleKey};
+use vapors_dom::{KeyWinners, NodeId, StyleKey, Winners};
 use vapors_text::FontSystem;
 
 use crate::document::Document;
@@ -22,6 +22,24 @@ static KEY: StyleKey = StyleKey {
     style: None,
     bound: &[],
     winners: vapors_dom::Winners::Unanalysed,
+};
+
+/// A key both refusals answer: an empty class name (its shape
+/// refusal), and compiled winners, which a sheet added from Rust makes
+/// the sheets refuse (`rust_sheets.rs` `keyed_refusal`).
+static REFUSED_KEY: StyleKey = StyleKey {
+    site: "crates/elements/tests/instance_creators.wisp:2",
+    classes: &["cell", ""],
+    winners: Winners::Compiled(&NO_WINNERS),
+    ..KEY
+};
+
+static NO_WINNERS: KeyWinners = KeyWinners {
+    sheets: &[],
+    base: &[],
+    conditional: &[],
+    blocked_by: &[],
+    own: None,
 };
 
 fn element(doc: &Document, node: NodeId) -> &Element {
@@ -51,5 +69,28 @@ fn the_materialises_keyed_element_is_the_mounts() {
     );
     assert!(a.attributes.same(&b.attributes), "attributes\n{FIX}");
     assert_eq!(a.attributes.get("title"), Some("a cell"), "{FIX}");
+    assert_eq!(a.refused, b.refused, "refusals\n{FIX}");
+}
+
+#[test]
+fn the_materialises_refusals_are_the_mounts() {
+    // Given: a sheet added from Rust, and a reserved slot
+    let mut doc = Document::new(FontSystem::bundle_only());
+    doc.add_stylesheet("added.css", ".other { color: red; }")
+        .expect("parses");
+    let reserved = doc.arena.reserve(doc.body(), 1);
+
+    // When: each creator makes an element of the refused key
+    let mounted = doc.create_keyed(&REFUSED_KEY);
+    let materialised = doc.create_keyed_in(&REFUSED_KEY, reserved);
+
+    // Then: both refusals, in the same words
+    let (a, b) = (element(&doc, mounted), element(&doc, materialised));
+    assert_eq!(
+        a.refused.len(),
+        2,
+        "the shape and the sheet refuse: {:?}\n{FIX}",
+        a.refused
+    );
     assert_eq!(a.refused, b.refused, "refusals\n{FIX}");
 }

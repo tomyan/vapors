@@ -7,7 +7,9 @@ use vapors_dom::{CompiledSheet, Dom, NodeId};
 
 use crate::document::Document;
 
-use super::selected_page::{FIX, ROWS, page, reserved_ids, scene, unselected_scene, viewport};
+use super::selected_page::{
+    FIX, ROWS, page, page_with, reserved_ids, scene, unselected_scene_with, viewport,
+};
 
 /// Each clause E3 to E8 as a rule a row's styles meet.
 const CLAUSES: [(&str, &str); 8] = [
@@ -30,28 +32,41 @@ const CLAUSES: [(&str, &str); 8] = [
     ),
 ];
 
-/// The sheets each clause is met under: plain, one with an `:empty`
-/// rule (the materialised root's own restyle), one with a `:has()` rule
-/// (an ancestor's restyle for the new children).
-const SHEETS: [(&str, &str); 3] = [
-    ("plain", ""),
-    (":empty", ".row:empty { color: rgb(4 5 6); }"),
-    (":has()", "body:has(.cell) { color: rgb(7 8 9); }"),
+/// The sheets each clause is met under, as a scoped and a global part:
+/// plain; an `:empty` rule a member matches, painted, in compact and
+/// ordinary rows alike (a compact root answers `:empty` from its
+/// template, `css_element.rs`, so no rule's match on the root changes
+/// when it is materialised); a `:has()` rule on the body that matches
+/// in both mounts and reaches no member, colouring the body's text
+/// (one reaching a member is E8: `instance_round_tests.rs`). The last
+/// field: whether the materialise marks the whole document (a `:has()`
+/// rule in any sheet makes an insert mark everything, `restyle.rs`
+/// `mark_changed`), so the round restyles every element.
+const SHEETS: [(&str, &str, &str, bool); 3] = [
+    ("plain", "", "", false),
+    (
+        ":empty",
+        ".cell:empty { background-color: rgb(4 5 6); }",
+        "",
+        false,
+    ),
+    (":has()", "", "body:has(.row) { color: rgb(7 8 9); }", true),
 ];
 
 #[test]
 fn a_row_each_clause_refuses_is_made_ordinary_in_its_first_update() {
     for (clause, rule) in CLAUSES {
-        for (sheet, extra) in SHEETS {
-            let css = format!("{rule} {extra}");
-            refused_in_first_update(&css, &format!("{clause} under the {sheet} sheet"));
+        for (sheet, scoped, global, everything) in SHEETS {
+            let css = format!("{rule} {scoped}");
+            let case = format!("{clause} under the {sheet} sheet");
+            refused_in_first_update(&css, global, everything, &case);
         }
     }
 }
 
-fn refused_in_first_update(css: &str, case: &str) {
+fn refused_in_first_update(css: &str, global: &str, everything: bool, case: &str) {
     // Given: a selected page whose rows the rule refuses
-    let (mut doc, roots) = page(css, true);
+    let (mut doc, roots) = page_with(css, global, true);
     let members: Vec<NodeId> = roots
         .iter()
         .map(|&root| reserved_ids(&doc, root)[0])
@@ -60,6 +75,7 @@ fn refused_in_first_update(css: &str, case: &str) {
     // When
     doc.update(viewport())
         .unwrap_or_else(|errors| panic!("{case}: {errors:?}\n{FIX}"));
+    let first = doc.update_counts();
 
     // Then: every row ordinary, its ids kept, none reserved, painted as
     // with selection off
@@ -73,7 +89,32 @@ fn refused_in_first_update(css: &str, case: &str) {
     for (&root, &member) in roots.iter().zip(&members) {
         assert_eq!(doc.children(root), vec![member], "{case}: ids kept\n{FIX}");
     }
-    assert_eq!(scene(&doc), unselected_scene(css), "{case}\n{FIX}");
+    assert_eq!(
+        scene(&doc),
+        unselected_scene_with(css, global),
+        "{case}\n{FIX}"
+    );
+    // and the round ran once (T4's count clause): the first round checks
+    // and restyles every element selection off does but the cells (their
+    // ids are reserved); the round checks each materialised row, root
+    // and cell, once, and restyles them once, or every element when the
+    // materialise marked everything
+    let (mut off, _) = page_with(css, global, false);
+    off.update(viewport()).expect("the unselected page updates");
+    let off = off.update_counts();
+    let round = if everything {
+        off.elements_restyled
+    } else {
+        2 * ROWS
+    };
+    assert_eq!(
+        (first.elements_restyled, first.nodes_checked),
+        (
+            off.elements_restyled - ROWS + round,
+            off.nodes_checked + ROWS
+        ),
+        "{case}: counted rounds\n{FIX}"
+    );
     // and the next update is quiet: no mark leaked from the round
     doc.update(viewport()).expect("the page updates again");
     assert_eq!(
@@ -126,10 +167,15 @@ fn a_restyle_that_refuses_one_row_keeps_the_others_calcs_and_checks() {
     doc.set_attribute(body, "class", "t");
     doc.update(viewport()).expect("the restyled page updates");
 
-    // Then: the first row ordinary, the rest compact, painted as with
+    // Then: the first row ordinary, counted as invalidated (it was
+    // compact after the first update), the rest compact, painted as with
     // selection off
     let counts = doc.compact_counts();
-    assert_eq!((counts.refused_style, counts.live), (1, ROWS - 1), "{FIX}");
+    assert_eq!(
+        (counts.refused_style, counts.invalidated, counts.live),
+        (0, 1, ROWS - 1),
+        "{FIX}"
+    );
     assert!(!doc.is_node_free(roots[0]), "the refused row\n{FIX}");
     let (mut off, _) = page(css, false);
     add_body_class_rules(&mut off);

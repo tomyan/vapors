@@ -13,7 +13,7 @@ use crate::error::ElementError;
 use crate::update::Viewport;
 
 pub(super) const SCOPE: &str = "vapors-elements/tests/instance_style.wisp";
-pub(super) const FIX: &str = "see crates/elements/src/instance_restyle.rs (the refusals of state and :has() rules) and restyle_pass.rs (the root marked when a member's style changes); reproduce: cargo nextest run -p vapors-elements --features e712-node-free instance_style";
+pub(super) const FIX: &str = "see crates/elements/src/instance_restyle.rs (the refusals of state and :has() rules) and restyle_pass.rs (the root marked when a member's style changes); reproduce: cargo nextest run -p vapors-elements instance::, with --features e712-node-free for the proof-mode tests";
 
 pub(super) static ROW: StyleKey = StyleKey {
     site: "crates/elements/tests/instance_style.wisp:1",

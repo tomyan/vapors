@@ -9,6 +9,7 @@
 use vapors_dom::{NodeId, StyleKey};
 
 use crate::document::Document;
+use crate::dom_keyed::instance::select::RefusedRoot;
 use crate::node::{Element, Kind, Node};
 
 impl Document {
@@ -108,10 +109,16 @@ impl Document {
     }
 
     /// [`Document::make_ordinary`] for a root the style pass refused,
-    /// counted (`restyle_refused.rs`).
-    pub(crate) fn materialise_refused(&mut self, root: NodeId) {
-        self.instances.compact.counts.refused_style += 1;
-        self.make_ordinary(root);
+    /// counted at its first restyle or as an invalidation after
+    /// (`restyle_refused.rs`).
+    pub(crate) fn materialise_refused(&mut self, refused: RefusedRoot) {
+        let counts = &mut self.instances.compact.counts;
+        if refused.later {
+            counts.invalidated += 1;
+        } else {
+            counts.refused_style += 1;
+        }
+        self.make_ordinary(refused.root);
     }
 
     /// Builds the descendants of the node-free instance at `root` in

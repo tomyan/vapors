@@ -89,6 +89,28 @@ pub(super) fn page(css: &str, selected: bool) -> (Document, Vec<NodeId>) {
     (doc, roots)
 }
 
+/// [`page`] with `global` as a global sheet, which reaches the body (a
+/// scoped one does not), and a line of text in the body after the rows,
+/// so a change to the body's text colour shows in the scene.
+pub(super) fn page_with(css: &str, global: &str, selected: bool) -> (Document, Vec<NodeId>) {
+    let (mut doc, roots) = page(css, selected);
+    if !global.is_empty() {
+        let rules: &'static str = Box::leak(global.to_owned().into_boxed_str());
+        doc.add_global_style(CompiledSheet::for_tests("instance_selected_global", rules));
+    }
+    let body = doc.body();
+    let text = doc.create_text("x");
+    doc.append(body, text);
+    (doc, roots)
+}
+
+/// [`unselected_scene`] for [`page_with`]'s page.
+pub(super) fn unselected_scene_with(css: &str, global: &str) -> String {
+    let (mut doc, _) = page_with(css, global, false);
+    doc.update(viewport()).expect("the unselected page updates");
+    scene(&doc)
+}
+
 /// The reserved ids of the compact row at `root`, in template order.
 pub(super) fn reserved_ids(doc: &Document, root: NodeId) -> Vec<NodeId> {
     doc.arena.get(root, "selected test").reserved_ids().to_vec()

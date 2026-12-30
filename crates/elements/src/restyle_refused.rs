@@ -5,12 +5,15 @@
 //! round's kept state, so layout meets the rows as ordinary ones in the
 //! same update.
 
+use vapors_css::cascade::tracking_viewport_reads;
 use vapors_dom::NodeId;
 
 use crate::check::nodes;
 use crate::document::Document;
+use crate::dom_keyed::instance::select::RefusedRoot;
 use crate::error::ElementError;
 use crate::restyle::Dirty;
+use crate::restyle_check::Checked;
 use crate::update::Viewport;
 
 impl Document {
@@ -48,7 +51,7 @@ impl Document {
     /// update.
     fn restyle_materialised(
         &mut self,
-        roots: &[NodeId],
+        refused: &[RefusedRoot],
         viewport: Viewport,
     ) -> Result<(), ElementError> {
         // `restyle_marked` resets the marks and `restyle_one` writes none,
@@ -57,11 +60,12 @@ impl Document {
             self.dirty.is_empty(),
             "marks before the materialise (restyle_refused.rs)"
         );
-        for &root in roots {
-            self.materialise_refused(root);
+        for &each in refused {
+            self.materialise_refused(each);
         }
-        self.recheck_materialised(roots);
-        let count = self.restyle_round(roots, viewport)?;
+        let roots: Vec<NodeId> = refused.iter().map(|each| each.root).collect();
+        self.recheck_materialised(&roots);
+        let count = self.restyle_round(&roots, viewport)?;
         self.counts.elements_restyled += count;
         let left = std::mem::take(&mut self.instances.compact.refused_roots);
         assert!(
@@ -85,24 +89,56 @@ impl Document {
     }
 
     /// Restyles the materialised subtrees and what the materialise marked
-    /// (an ancestor a `:has()` rule reaches, an `:empty` root, siblings),
-    /// adding to the kept restyled nodes; how many elements.
+    /// (an ancestor a `:has()` rule reaches, an `:empty` root, siblings)
+    /// in one pass, so a root its mark also names is restyled once; keeps
+    /// the result as the first round does (`restyle_pass.rs` `restyle`):
+    /// its viewport-size reads, its shared styles swept, the live count,
+    /// and in debug builds the kept styles checked against fresh ones (the
+    /// inserts narrowed this restyle). How many elements.
     fn restyle_round(
         &mut self,
         roots: &[NodeId],
         viewport: Viewport,
     ) -> Result<usize, ElementError> {
-        let mut count = 0;
-        for &root in roots {
-            count += self.restyle_subtree(root, viewport)?;
+        #[cfg(test)]
+        if let Some(at @ crate::dom_keyed::instance::select::FailAt::Round) =
+            self.instances.compact.fail
+        {
+            // stands for a root a failing round recorded
+            let root = roots[0];
+            (self.instances.compact.refused_roots).push(RefusedRoot { root, later: false });
+            return Err(crate::dom_keyed::instance::select::injected(at));
         }
-        count += if self.dirty.all {
-            self.restyle_subtree(self.root(), viewport)?
+        for &root in roots {
+            self.dirty.subtree(root);
+        }
+        let (restyled, read) = tracking_viewport_reads(|| self.restyle_marks(viewport));
+        let count = restyled?;
+        let kept = self.kept.as_mut().expect("the first round set it");
+        kept.read_viewport_size |= read;
+        if cfg!(debug_assertions) {
+            let why = Checked {
+                narrowed: true,
+                resized_from: None,
+            };
+            self.check_kept_styles(viewport, why);
+        }
+        let kept = self.kept.as_mut().expect("the first round set it");
+        kept.shared.sweep();
+        self.counts.styles_live = kept.styles.live();
+        Ok(count)
+    }
+
+    /// Restyles what is marked, the whole document when everything is,
+    /// and clears the marks; how many elements.
+    fn restyle_marks(&mut self, viewport: Viewport) -> Result<usize, ElementError> {
+        let count = if self.dirty.all {
+            self.restyle_subtree(self.root(), viewport)
         } else {
             let (marked, singles) = self.dirty_roots();
-            self.restyle_all(&marked, &singles, viewport)?
+            self.restyle_all(&marked, &singles, viewport)
         };
         self.dirty = Dirty::default();
-        Ok(count)
+        count
     }
 }

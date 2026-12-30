@@ -29,6 +29,9 @@ pub(crate) struct NodeFree {
     /// The reserved id of each template node after the root, in template
     /// order (`Arena::reserve`); freed with the root.
     pub(crate) reserved: Rc<[NodeId]>,
+    /// Whether the style pass's verdict has admitted it: a later refusal
+    /// is then an invalidation (N1 §7, `restyle_pass.rs`).
+    pub(crate) admitted: bool,
 }
 
 impl Instance {

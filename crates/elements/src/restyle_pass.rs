@@ -8,6 +8,7 @@ use vapors_css::cascade::tracking_viewport_reads;
 use vapors_dom::NodeId;
 
 use crate::document::Document;
+use crate::dom_keyed::instance::select::RefusedRoot;
 use crate::error::ElementError;
 use crate::restyle::{Dirty, Kept};
 use crate::restyle_check::Checked;
@@ -234,8 +235,15 @@ impl Document {
             }
             InstanceVerdict::NotCompact => true,
         };
+        let later = self.note_compact_verdict(root, !refused);
         if refused {
-            self.instances.compact.refused_roots.push(root);
+            (self.instances.compact.refused_roots).push(RefusedRoot { root, later });
+            #[cfg(test)]
+            if let Some(at @ crate::dom_keyed::instance::select::FailAt::Restyle) =
+                self.instances.compact.fail
+            {
+                return Err(crate::dom_keyed::instance::select::injected(at));
+            }
         }
         Ok(())
     }

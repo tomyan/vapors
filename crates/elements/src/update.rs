@@ -205,8 +205,6 @@ impl Document {
         self.painted.as_ref()
     }
 
-    /// Checks the tree and restyles what changed, checking again only
-    /// the elements changed since the last update (`style_checks`).
     /// The style pass alone, for tests that judge used styles a layout
     /// would refuse (the compact verdict's tests).
     #[cfg(all(test, feature = "e712-node-free"))]
@@ -214,6 +212,8 @@ impl Document {
         self.styled(viewport)
     }
 
+    /// Checks the tree and restyles what changed, checking again only
+    /// the elements changed since the last update (`style_checks`).
     fn styled(&mut self, viewport: Viewport) -> Result<(), Vec<ElementError>> {
         let (touched, gathered) = self.touched();
         self.counts.added_nodes_gathered = gathered;
