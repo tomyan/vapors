@@ -118,3 +118,22 @@ fn a_row_first_met_unstyled_and_then_refused_counts_as_refused_at_its_first_styl
         "{FIX}"
     );
 }
+
+#[test]
+fn the_first_update_refuses_rounded_rows_below_the_viewport_as_on_screen_ones() {
+    // Given: rounded rows (E4), the second and third wholly below the
+    // viewport's 100 px, compact before the first update
+    let (mut doc, _) = page(".row { height: 200px; border-radius: 12px; }", true);
+    assert_eq!(doc.compact_counts().live, ROWS, "compact before\n{FIX}");
+
+    // When
+    doc.update(viewport()).expect("the page updates");
+
+    // Then: the first style pass judged every row, off-screen or not
+    let counts = doc.compact_counts();
+    assert_eq!(
+        (counts.refused_style, counts.live),
+        (ROWS, 0),
+        "every rounded row refused at the first update\n{FIX}"
+    );
+}
