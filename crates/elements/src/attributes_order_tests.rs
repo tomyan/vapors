@@ -57,7 +57,9 @@ fn up_to_three(letters: &[char]) -> Vec<String> {
     for _ in 0..3 {
         let until = texts.len();
         for at in from..until {
-            let longer = letters.iter().map(|letter| format!("{}{letter}", texts[at]));
+            let longer = letters
+                .iter()
+                .map(|letter| format!("{}{letter}", texts[at]));
             texts.extend(longer.collect::<Vec<_>>());
         }
         from = until;
