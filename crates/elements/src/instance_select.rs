@@ -223,3 +223,7 @@ mod mount_tests;
 #[cfg(test)]
 #[path = "instance_mount_errors_tests.rs"]
 mod mount_errors_tests;
+
+#[cfg(test)]
+#[path = "instance_mount_order_tests.rs"]
+mod mount_order_tests;

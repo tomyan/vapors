@@ -110,7 +110,7 @@ fn a_template_with_right_to_left_text_in_a_literal_or_a_hole_mounts_ordinary() {
 
 /// `template`'s rows, each with `record`, mount ordinary with selection
 /// on, nothing reserved, and the update reports what selection off does.
-fn mounted_ordinary(
+pub(super) fn mounted_ordinary(
     template: &'static Template,
     record: &dyn Fn() -> vapors_dom::instance::Record,
     case: &str,

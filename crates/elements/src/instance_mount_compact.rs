@@ -116,14 +116,38 @@ fn compact_instance(
     }
 }
 
-/// Whether every element of `template` has a plain tag (E1) and no
-/// literal holds right-to-left text (E9).
+/// Whether every element of `template` has a plain tag (E1), no
+/// literal holds right-to-left text (E9), and its nodes are listed in
+/// document order: a compact row reports its members' refusals in
+/// template order (`check.rs`), which equals the ordinary walk's only
+/// then. The compiler lists them so; a hand-built template may not.
 fn judged(template: &Template) -> bool {
-    template.nodes.iter().all(|node| match &node.kind {
+    let tags_and_texts = template.nodes.iter().all(|node| match &node.kind {
         TemplateKind::Element(made) => COMPACT_TAGS.contains(&made.key.tag),
         TemplateKind::Literal(text) => !right_to_left(text),
         TemplateKind::Hole(_) => true,
-    })
+    });
+    tags_and_texts && in_preorder(template)
+}
+
+/// Whether each node after the root has its parent among the previous
+/// node and that node's ancestors: the template lists a node's whole
+/// subtree before its next sibling.
+fn in_preorder(template: &Template) -> bool {
+    let mut ancestors: Vec<u16> = vec![0];
+    for (index, node) in template.nodes.iter().enumerate().skip(1) {
+        let Some(parent) = node.parent else {
+            return false;
+        };
+        while ancestors.last().is_some_and(|&last| last != parent) {
+            ancestors.pop();
+        }
+        if ancestors.is_empty() {
+            return false;
+        }
+        ancestors.push(u16::try_from(index).expect("a template of fewer than 2^16 nodes"));
+    }
+    true
 }
 
 /// Whether a hole of `template` shows right-to-left text from `record`
