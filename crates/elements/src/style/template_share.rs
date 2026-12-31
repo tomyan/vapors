@@ -197,11 +197,6 @@ impl TemplateShare {
     /// Drops every entry one of whose styles, or its parent's, has gone;
     /// whether any was dropped.
     pub(crate) fn sweep(&mut self) -> bool {
-        let live = |(owned, styled): &(Owned, Styled)| {
-            let parent = owned.parent.0.as_ref().is_none_or(|p| p.strong_count() > 0)
-                && owned.parent.1.as_ref().is_none_or(|p| p.strong_count() > 0);
-            parent && styled.computed.strong_count() > 0 && styled.used.strong_count() > 0
-        };
         let mut dropped = false;
         self.by_hash.retain(|_, held| {
             let before = held.len();
@@ -210,6 +205,11 @@ impl TemplateShare {
             !held.is_empty()
         });
         dropped
+    }
+
+    /// Whether every entry's styles, and its parent's, still live.
+    pub(crate) fn all_live(&self) -> bool {
+        self.by_hash.values().flatten().all(live)
     }
 
     /// Drops every entry and decision: a key was refused.
@@ -222,6 +222,39 @@ impl TemplateShare {
     #[cfg(any(test, feature = "e712-node-free"))]
     pub(crate) fn len(&self) -> usize {
         self.by_hash.values().map(Vec::len).sum()
+    }
+}
+
+/// Whether an entry's styles, and its parent's, still live.
+fn live((owned, styled): &(Owned, Styled)) -> bool {
+    let parent = owned.parent.0.as_ref().is_none_or(|p| p.strong_count() > 0)
+        && owned.parent.1.as_ref().is_none_or(|p| p.strong_count() > 0);
+    parent && styled.computed.strong_count() > 0 && styled.used.strong_count() > 0
+}
+
+#[cfg(test)]
+impl TemplateShare {
+    /// Keeps an entry whose styles have gone, as no sweep would leave.
+    pub(crate) fn insert_dead(&mut self) {
+        let owned = Owned {
+            at: (0, 0),
+            parent: (None, None),
+            scale: 0,
+            toggles: 0,
+            bound: Box::new([]),
+        };
+        let styled = Styled {
+            computed: Weak::new(),
+            used: Weak::new(),
+        };
+        self.by_hash.entry(0).or_default().push((owned, styled));
+    }
+
+    /// The used styles kept for template element `index`, held weakly.
+    pub(crate) fn used_of(&self, index: u16) -> Vec<Weak<Used>> {
+        let held = self.by_hash.values().flatten();
+        let of = held.filter(|(owned, _)| owned.at.1 == index);
+        of.map(|(_, styled)| styled.used.clone()).collect()
     }
 }
 

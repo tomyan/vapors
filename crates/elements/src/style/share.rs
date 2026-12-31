@@ -59,6 +59,9 @@ pub(crate) struct Shared {
     /// The sweeps run, for tests.
     #[cfg(test)]
     pub(crate) sweeps: usize,
+    /// The template table's sweeps run, for tests.
+    #[cfg(test)]
+    pub(crate) template_sweeps: usize,
 }
 
 impl Shared {
@@ -97,7 +100,13 @@ impl Shared {
     /// a used style's entry pins its computed style. Settled when it
     /// dropped nothing: an entry dropped releases the parent style it
     /// pinned, for the next sweep.
-    pub(crate) fn sweep(&mut self) {
+    ///
+    /// The template table, last (its entries hold their styles weakly),
+    /// is swept when `quiet` is off or the tables before it dropped an
+    /// entry: those tables hold every style a template entry names, so
+    /// only their drops, or a restyle, which sweeps with `quiet` off,
+    /// can leave one dead (`template_owed`).
+    fn sweep(&mut self, quiet: bool) {
         #[cfg(test)]
         {
             self.sweeps += 1;
@@ -106,16 +115,49 @@ impl Shared {
         let entries = self
             .entries
             .retain(|entry| Rc::strong_count(&entry.style) > 1);
-        // last: an entry here holds its styles weakly, and goes once
-        // the tables above and the rows have dropped them
-        let templates = self.templates.sweep();
+        let templates = self.template_owed(quiet, used || entries) && self.sweep_templates();
         self.settled = !(used || entries || templates);
+    }
+
+    /// Whether the template table needs a sweep: always unless `quiet`;
+    /// in a quiet sweep, only when the tables before it `dropped` an entry.
+    fn template_owed(&self, quiet: bool, dropped: bool) -> bool {
+        if !quiet || dropped {
+            return true;
+        }
+        // RELAXED: the skip rests on every template entry's four styles
+        // (its own and its parent's computed and used) being held by an
+        // entry of `used` or `entries`: template entries are made only
+        // for templates whose every member key shares
+        // (`instance_restyle_share.rs` `decide_template`), and those
+        // tables lose entries only to a sweep, which reports it, or in a
+        // restyle, which ends with a full sweep. This assertion checks it
+        // only where the skip runs, which in a debug build is a test
+        // that forces the quiet shortcut (`update_quiet.rs`), as debug
+        // quiet updates otherwise take the full path; release checks
+        // nothing. A missed drop only keeps memory: an entry's `Weak`
+        // keeps its style's allocation, so its address is not reused and
+        // no entry can match a different style. A release check, sampled,
+        // or holder counts on template entries would retire this.
+        debug_assert!(
+            self.templates.all_live(),
+            "a quiet sweep skipped the template table, which held an entry whose styles had gone; style/share.rs template_owed; reproduce: cargo nextest run -p vapors-elements --features e712-diag sweep_tests"
+        );
+        false
+    }
+
+    fn sweep_templates(&mut self) -> bool {
+        #[cfg(test)]
+        {
+            self.template_sweeps += 1;
+        }
+        self.templates.sweep()
     }
 
     /// The quiet update's sweep: skipped while settled.
     pub(crate) fn sweep_if_owed(&mut self) {
         if !self.settled {
-            self.sweep();
+            self.sweep(true);
         }
     }
 
@@ -123,7 +165,7 @@ impl Shared {
     /// after it, release row records, regions and the last paint, so the
     /// next quiet update sweeps whatever this one dropped.
     pub(crate) fn sweep_before_layout(&mut self) {
-        self.sweep();
+        self.sweep(false);
         self.unsettle();
     }
 

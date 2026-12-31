@@ -200,3 +200,6 @@ fn a_quiet_update_after_a_sweep_that_dropped_entries_sweeps_again() {
         "{FIX}"
     );
 }
+
+#[path = "instance_sweep_skip_tests.rs"]
+mod skip_tests;

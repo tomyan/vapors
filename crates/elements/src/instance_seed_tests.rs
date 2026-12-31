@@ -74,6 +74,24 @@ fn a_sibling_rule_reading_a_toggled_class_restyles_nothing_and_paints_as_with_se
 }
 
 #[test]
+fn a_root_attribute_making_seeded_members_inline_lays_out_as_with_selection_off() {
+    // Given: a rule the root's attribute turns on, making the cells
+    // inline with padding (E7 keeps such members from mounting compact)
+    let css = ".row[data-in] .cell { display: inline; padding-top: 4px; }";
+
+    // When: a text write seeds the row, then the root takes the attribute
+    let (ours, theirs, seeded) = written(css, |doc, named| {
+        rename(doc, named);
+        doc.set_attribute(named[0], "data-in", "1");
+    });
+
+    // Then: the seeded members restyled from the root's mark, with the
+    // errors and scene selection off gives
+    assert_eq!(seeded, 1, "the row is seeded\n{FIX}");
+    assert_eq!((ours.0, ours.1), (theirs.0, theirs.1), "{FIX}");
+}
+
+#[test]
 fn a_root_restyled_in_the_same_update_restyles_its_seeded_members() {
     // Given: a rule on the cells the root's attribute turns on
     let css = ".row[data-on] .cell { background-color: rgb(200 0 0); }";
