@@ -98,7 +98,7 @@ fn assert_same_view(node_free: &Mounted, control: &Mounted, frame: usize) {
 #[test]
 fn a_glide_after_a_sort_and_a_filter_builds_deferred_node_free_rows_as_the_rows_of_nodes_show() {
     // Given: both pages through the window run's steps before its glide
-    let (node_free, control) = (mount_node_free(ROWS), mount_with(ROWS, true));
+    let (node_free, control) = (mount_node_free(ROWS), mount_with(ROWS, false));
     prepared(&node_free);
     prepared(&control);
     assert_same_view(&node_free, &control, 0);

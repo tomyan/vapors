@@ -91,7 +91,7 @@ pub(super) fn assert_same_frame(node_free: &Mounted, control: &Mounted, step: &s
 #[test]
 fn node_free_rows_on_the_fling_draw_and_hit_as_the_rows_of_nodes() {
     // Given: both pages laid out, the pointer at the benchmark's scroll point
-    let (node_free, control) = (mount_node_free(ROWS), mount_with(ROWS, true));
+    let (node_free, control) = (mount_node_free(ROWS), mount_with(ROWS, false));
     refresh(&node_free);
     refresh(&control);
     let at = centre_of(&control, "order-row", 2);

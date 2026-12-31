@@ -146,7 +146,7 @@ fn shared_template_styles_match_the_rows_mounted_node_by_node_through_each_step(
     // laid out where every row shows: a row of nodes off screen is
     // deferred and paints nothing, a node-free row is built
     // (`refresh_tall`), so the two scenes compare whole
-    let (node_free, control) = (mount_node_free(ROWS), mount_with(ROWS, true));
+    let (node_free, control) = (mount_node_free(ROWS), mount_with(ROWS, false));
     refresh_tall(&node_free, WINDOW.0);
     refresh_tall(&control, WINDOW.0);
     let (sort, row) = (

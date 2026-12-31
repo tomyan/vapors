@@ -54,7 +54,7 @@ pub(super) fn assert_styles_match(node_free: &Mounted, control: &Mounted, step: 
 #[test]
 fn a_node_free_rows_template_elements_take_the_used_styles_their_nodes_take() {
     // Given
-    let (node_free, control) = (crate::app::mount_node_free(ROWS), mount_with(ROWS, true));
+    let (node_free, control) = (crate::app::mount_node_free(ROWS), mount_with(ROWS, false));
     refresh(&node_free);
     refresh(&control);
 
@@ -113,7 +113,7 @@ pub(super) fn refresh_tall(mounted: &Mounted, width: f32) {
 fn a_node_free_row_paints_the_scene_its_nodes_paint_at_each_width_and_search_step() {
     for width in [1280.0, 900.0, 600.0] {
         // Given
-        let (node_free, control) = (crate::app::mount_node_free(ROWS), mount_with(ROWS, true));
+        let (node_free, control) = (crate::app::mount_node_free(ROWS), mount_with(ROWS, false));
         refresh_tall(&node_free, width);
         refresh_tall(&control, width);
 

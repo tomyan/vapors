@@ -56,7 +56,7 @@ fn apply(mounted: &Mounted, step: &Step) -> &'static str {
 #[test]
 fn node_free_rows_draw_and_hit_as_the_rows_of_nodes_after_each_interaction() {
     // Given: both pages laid out
-    let (node_free, control) = (mount_node_free(ROWS), mount_with(ROWS, true));
+    let (node_free, control) = (mount_node_free(ROWS), mount_with(ROWS, false));
     refresh(&node_free);
     refresh(&control);
     assert_same_frame(&node_free, &control, "mounted");
