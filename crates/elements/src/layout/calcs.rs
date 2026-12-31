@@ -181,9 +181,9 @@ impl Calcs {
         }
     }
 
-    /// The handles held, for a debug build's check against calcs
-    /// collected afresh.
-    #[cfg(debug_assertions)]
+    /// The handles held, for the tests that read the table in a debug
+    /// build (the debug check compares [`Calcs::owners`]).
+    #[cfg(all(test, debug_assertions))]
     pub(crate) fn handles(&self) -> std::collections::BTreeSet<usize> {
         self.by_handle.keys().copied().collect()
     }
