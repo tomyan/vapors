@@ -14,7 +14,8 @@ pub(crate) enum InsertMarks {
     /// What any insert restyles (`mark_inserted`).
     Restyle,
     /// Nothing of the inserted subtree, which holds its kept styles
-    /// already: a row's member, new, seeded from its instance. The
+    /// already: a row's member, new, seeded from its instance, its bound
+    /// class and style texts written unmarked too (`dom_write.rs`). The
     /// restyle is still narrowed, so debug builds compare the whole kept
     /// styling with a fresh restyle (`restyle_check.rs`).
     Seeded,

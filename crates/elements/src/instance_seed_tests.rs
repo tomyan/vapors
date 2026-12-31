@@ -58,6 +58,22 @@ fn an_attribute_a_sibling_rule_reads_restyles_as_with_selection_off() {
 }
 
 #[test]
+fn a_sibling_rule_reading_a_toggled_class_restyles_nothing_and_paints_as_with_selection_off() {
+    // Given: the second cell styled by the first cell's toggled class,
+    // the first by it too
+    let css = ".cell.on + .cell { background-color: rgb(9 9 9); } .cell.on { height: 14px; }";
+
+    // When
+    let (ours, theirs, seeded) = written(css, rename);
+
+    // Then: the bound and toggled texts written unmarked, the styles the
+    // record's
+    assert_eq!(seeded, 1, "the row is seeded\n{FIX}");
+    assert_eq!(ours, theirs, "{FIX}");
+    assert_eq!(ours.2, 0, "no element restyled\n{FIX}");
+}
+
+#[test]
 fn a_root_restyled_in_the_same_update_restyles_its_seeded_members() {
     // Given: a rule on the cells the root's attribute turns on
     let css = ".row[data-on] .cell { background-color: rgb(200 0 0); }";
@@ -94,17 +110,21 @@ fn a_seeded_member_with_a_calc_width_relays_out_when_its_font_size_changes() {
 }
 
 #[test]
-fn a_seeded_member_whose_own_write_refuses_its_used_style_is_refused_as_with_selection_off() {
-    // Given, When: the text write seeds the row, then the cell's style is
-    // made one its used style refuses
+fn a_write_to_a_seeded_members_template_set_style_is_refused_as_with_selection_off() {
+    // Given, When: the text write seeds the row, then the second cell's
+    // `style`, which its template sets, written directly
     let (ours, theirs, seeded) = written("", |doc, named| {
         rename(doc, named);
-        doc.set_attribute(named[1], "style", "display: inline; padding-top: 4px");
+        doc.set_attribute(named[3], "style", "display: inline; padding-top: 4px");
     });
 
     // Then
     assert_eq!(seeded, 1, "the row is seeded\n{FIX}");
-    assert_ne!(ours.0, "[]", "the update is refused\n{FIX}");
+    assert!(
+        ours.0.contains("is set from its template"),
+        "{}\n{FIX}",
+        ours.0
+    );
     assert_eq!(ours, theirs, "{FIX}");
 }
 

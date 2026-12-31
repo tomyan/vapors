@@ -1,11 +1,12 @@
 //! The page the seed tests compare (`instance_seed_tests.rs`): rows of a
-//! cell holding the record's text and a second cell, mounted with
-//! selection on or off under the same rules, written to the same way.
+//! cell holding the record's text, its width bound and its class `on`
+//! toggled from the record, and a second cell, mounted with selection on
+//! or off under the same rules, written to the same way.
 
 use vapors_dom::instance::{
     Create, RecordBuilder, Template, TemplateElement, TemplateKind, TemplateNode,
 };
-use vapors_dom::{CompiledSheet, Dom, NodeId, StyleKey};
+use vapors_dom::{BoundProperty, BoundValue, CompiledSheet, Dom, NodeId, StyleKey};
 use vapors_text::FontSystem;
 
 use crate::document::Document;
@@ -18,6 +19,11 @@ pub(super) const ROWS: usize = 3;
 
 static ROW: StyleKey = key("crates/elements/tests/instance_seed.wisp:1", &["row"]);
 static CELL: StyleKey = key("crates/elements/tests/instance_seed.wisp:2", &["cell"]);
+static BOUND_CELL: StyleKey = StyleKey {
+    toggles: &["on"],
+    bound: &[BoundProperty::Width],
+    ..key("crates/elements/tests/instance_seed.wisp:3", &["cell"])
+};
 
 const fn key(site: &'static str, classes: &'static [&'static str]) -> StyleKey {
     StyleKey {
@@ -34,17 +40,21 @@ const fn key(site: &'static str, classes: &'static [&'static str]) -> StyleKey {
 }
 
 const fn element(key: &'static StyleKey) -> TemplateKind {
-    TemplateKind::Element(TemplateElement {
+    TemplateKind::Element(element_of(key))
+}
+
+const fn element_of(key: &'static StyleKey) -> TemplateElement {
+    TemplateElement {
         key,
         create: Create::Keyed,
         hover_fill: false,
         region_root: false,
         bound: &[],
         toggles: &[],
-    })
+    }
 }
 
-/// `<div class="row"><div class="cell">{0}</div><div class="cell"></div></div>`
+/// `<div class="row"><div class="cell" class:on style:width>{0}</div><div class="cell"></div></div>`
 static TEMPLATE: Template = Template {
     site: "crates/elements/tests/instance_seed.wisp",
     nodes: &[
@@ -54,7 +64,11 @@ static TEMPLATE: Template = Template {
         },
         TemplateNode {
             parent: Some(0),
-            kind: element(&CELL),
+            kind: TemplateKind::Element(TemplateElement {
+                bound: &[(BoundProperty::Width, 0)],
+                toggles: &[("on", 0)],
+                ..element_of(&BOUND_CELL)
+            }),
         },
         TemplateNode {
             parent: Some(1),
@@ -90,7 +104,11 @@ pub(super) fn document(css: &str, selected: bool) -> Document {
 
 /// A row showing `text`, mounted and not inserted; its root.
 pub(super) fn mount_detached(doc: &mut Document, text: &str) -> NodeId {
-    doc.mount_instance(&TEMPLATE, RecordBuilder::new(1, 0).text(&text).finish())
+    let record = RecordBuilder::new(1, 1)
+        .text(&text)
+        .bound(BoundValue::Length(44.0))
+        .toggle(true);
+    doc.mount_instance(&TEMPLATE, record.finish())
 }
 
 /// [`ROWS`] rows appended to the body, not yet updated; their roots.

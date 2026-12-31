@@ -16,8 +16,6 @@
 //! root or an ancestor reach the members once they are in the tree, and
 //! the write that made the row ordinary marks them as any node's write.
 
-use std::rc::Rc;
-
 use vapors_dom::NodeId;
 use vapors_dom::instance::{Template, TemplateKind};
 
@@ -36,13 +34,13 @@ pub(crate) enum Seed {
 }
 
 impl Document {
-    /// How `root`'s members, `made` in template order after the root, go
-    /// in: seeded from `styles` when `seed` asks and the gates allow,
-    /// marked to restyle otherwise.
-    pub(crate) fn seeded_marks(
-        &mut self,
-        (root, template, made): (NodeId, &'static Template, &[NodeId]),
-        styles: &Rc<InstanceStyles>,
+    /// What building and inserting `root`'s members marks: nothing when
+    /// `seed` asks and the gates allow, so their styles come from
+    /// `styles` (`Document::seed_built`); a restyle otherwise.
+    pub(crate) fn seed_marks(
+        &self,
+        (root, template): (NodeId, &'static Template),
+        styles: &InstanceStyles,
         seed: Seed,
     ) -> InsertMarks {
         if seed == Seed::No || !self.seeds(root, template, styles) {
@@ -60,12 +58,21 @@ impl Document {
         // shared table (`instance_restyle_used.rs` `template_used`,
         // `restyle_used.rs` `find_used`). A release check of a sample of
         // seeded rows, or dropping the seed, would retire it.
+        InsertMarks::Seeded
+    }
+
+    /// Keeps the styles of `root`'s members, `made` in template order
+    /// after the root, from `styles`: the rows `seed_marks` seeded.
+    pub(crate) fn seed_built(
+        &mut self,
+        (root, template, made): (NodeId, &'static Template, &[NodeId]),
+        styles: &InstanceStyles,
+    ) {
         self.seed_members((root, template, made), styles);
         #[cfg(test)]
         {
             self.instances.compact.seeded += 1;
         }
-        InsertMarks::Seeded
     }
 
     /// The gates: kept styles to add to, `root` in the document, no

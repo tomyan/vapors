@@ -9,6 +9,7 @@
 use vapors_dom::{NodeId, StyleKey};
 
 use crate::document::Document;
+use crate::dom_impl::insert_marked::InsertMarks;
 use crate::dom_keyed::instance::select::RefusedRoot;
 use crate::node::{Element, Kind, Node};
 use seed::Seed;
@@ -168,11 +169,13 @@ impl Document {
             template.nodes.len() - 1,
             "make_ordinary: {root:?} holds a reserved id for each template node after the root (Document::reserve_descendants)"
         );
+        // decided before the build, whose bound writes mark as it says
+        let marks = self.seed_marks((root, template), &styles, seed);
         let mut made = Vec::with_capacity(template.nodes.len());
         made.push(root);
         let mut tops = Vec::new();
         for (node, &at) in template.nodes[1..].iter().zip(reserved.iter()) {
-            let id = self.template_node(&node.kind, &record, Some(at));
+            let id = self.template_node(&node.kind, &record, Some(at), marks);
             let parent = usize::from(
                 node.parent
                     .expect("a template node after the root has a parent"),
@@ -187,7 +190,9 @@ impl Document {
         self.check_rebuilt_refusals(root, &made[1..], &stored);
         #[cfg(not(debug_assertions))]
         let _ = stored;
-        let marks = self.seeded_marks((root, template, &made[1..]), &styles, seed);
+        if marks == InsertMarks::Seeded {
+            self.seed_built((root, template, &made[1..]), &styles);
+        }
         // the inserts rebuild the root's box, so the next layout drops
         // its kept node-free run: held again as a region
         // (`NestedBoxes::hold_guard_builds`) or gone as one (`keep_regions`)

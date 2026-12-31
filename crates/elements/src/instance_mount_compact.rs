@@ -8,6 +8,7 @@ use vapors_dom::instance::{Record, Template, TemplateKind};
 use super::select::COMPACT_TAGS;
 use super::{Instance, NodeFree};
 use crate::document::Document;
+use crate::dom_impl::insert_marked::InsertMarks;
 
 impl Document {
     /// Whether a row of `template` holding `record` mounts compact: the
@@ -52,7 +53,12 @@ impl Document {
     pub(crate) fn mount_compact(&mut self, template: &'static Template, record: Record) -> NodeId {
         // a node-free root stands as a region, its members the template's
         // boxes (layout/boxes_instance.rs)
-        let root = self.template_element(template.root(), &record, false, None);
+        let root = self.template_element(
+            template.root(),
+            &record,
+            (false, None),
+            InsertMarks::Restyle,
+        );
         (self.arena.get_mut(root, "mount_instance").element_mut())
             .expect("a template's root is an element")
             .region_hint = true;

@@ -12,6 +12,7 @@ use vapors_dom::instance::{Create, Record, Template, TemplateElement, TemplateKi
 use vapors_dom::{Dom, NodeId};
 
 use crate::document::Document;
+use crate::dom_impl::insert_marked::InsertMarks;
 
 #[path = "instance_styles.rs"]
 mod styles;
@@ -96,7 +97,7 @@ impl Document {
         let mut made = std::mem::take(&mut self.instances.made);
         made.clear();
         for node in template.nodes {
-            let id = self.template_node(&node.kind, &record, None);
+            let id = self.template_node(&node.kind, &record, None, InsertMarks::Restyle);
             if let Some(parent) = node.parent {
                 self.append(made[usize::from(parent)], id);
             }
@@ -115,9 +116,12 @@ impl Document {
         kind: &TemplateKind,
         record: &Record,
         at: Option<NodeId>,
+        marks: InsertMarks,
     ) -> NodeId {
         match kind {
-            TemplateKind::Element(element) => self.template_element(element, record, true, at),
+            TemplateKind::Element(element) => {
+                self.template_element(element, record, (true, at), marks)
+            }
             TemplateKind::Literal(text) => self.text_at(text, at),
             TemplateKind::Hole(slot) => self.text_at(record.text(*slot), at),
         }
@@ -144,13 +148,13 @@ impl Document {
     /// does, its bindings and toggles set from `record`.
     /// `regions` is off for a node-free root: a region of no members is
     /// not one (the proof mode only). `at` is a reserved slot to build it
-    /// in (`instance_materialise.rs`).
+    /// in, and `marks` what its writes mark (`instance_materialise.rs`).
     fn template_element(
         &mut self,
         element: &TemplateElement,
         record: &Record,
-        regions: bool,
-        at: Option<NodeId>,
+        (regions, at): (bool, Option<NodeId>),
+        marks: InsertMarks,
     ) -> NodeId {
         let node = match at {
             None => self.create_keyed(element.key),
@@ -165,15 +169,7 @@ impl Document {
         if element.hover_fill {
             self.hint_hover_fill(node);
         }
-        for &(property, slot) in element.bound {
-            self.bind_style(node, property, record.bound(slot));
-        }
-        if !element.toggles.is_empty() {
-            let toggles: Vec<(&str, bool)> = (element.toggles.iter())
-                .map(|&(class, slot)| (class, record.toggle(slot)))
-                .collect();
-            self.toggle_classes(node, &toggles);
-        }
+        self.write_bindings(node, (element, record), marks);
         node
     }
 }

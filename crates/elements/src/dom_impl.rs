@@ -74,20 +74,12 @@ impl Dom for Document {
 
     fn toggle_classes(&mut self, node: NodeId, toggles: &[(&str, bool)]) {
         self.make_ordinary_for(node, "toggle_classes");
-        match self.toggled_class(node, toggles) {
-            Ok(Some(class)) => self.write_attribute_text(node, "class", class),
-            Ok(None) => {}
-            Err(refusal) => self.refuse(node, format!("toggle_classes: {refusal}")),
-        }
+        self.write_toggles(node, toggles, insert_marked::InsertMarks::Restyle);
     }
 
     fn bind_style(&mut self, node: NodeId, property: BoundProperty, value: BoundValue) {
         self.make_ordinary_for(node, "bind_style");
-        match self.bound_style(node, property, value) {
-            Ok(Some(style)) => self.write_attribute_text(node, "style", style),
-            Ok(None) => {}
-            Err(refusal) => self.refuse(node, format!("bind_style: {refusal}")),
-        }
+        self.write_bound_style(node, (property, value), insert_marked::InsertMarks::Restyle);
     }
 
     fn style_key(&self, node: NodeId) -> Option<&'static StyleKey> {
