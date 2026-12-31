@@ -76,7 +76,10 @@ fn a_nested_members_template_styles_go_in_the_quiet_update_that_drops_its_parent
 
     // When, Then: in each quiet update, the template table is empty
     // exactly when the outer member's used style has gone. The inner
-    // entry pins it, so it goes in that pass or a later one
+    // entry pins it, so it goes in that pass or a later one. This alone
+    // cannot tell a drop in this call from one left over from the call
+    // before; the debug assertion a skipped sweep makes catches that
+    // (`a_dead_template_entry_the_skipped_sweep_would_keep_fails_the_debug_check`)
     for _ in 0..4 {
         quiet_update(&mut doc);
         let gone = parents.iter().all(|used| used.strong_count() == 0);

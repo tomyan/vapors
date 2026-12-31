@@ -234,7 +234,9 @@ fn live((owned, styled): &(Owned, Styled)) -> bool {
 
 #[cfg(all(test, feature = "e712-diag"))]
 impl TemplateShare {
-    /// Keeps an entry whose styles have gone, as no sweep would leave.
+    /// Keeps an entry whose styles have gone, as no sweep would leave:
+    /// for the debug assertion's test.
+    #[cfg(debug_assertions)]
     pub(crate) fn insert_dead(&mut self) {
         let owned = Owned {
             at: (0, 0),
