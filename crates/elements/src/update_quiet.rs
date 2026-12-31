@@ -108,12 +108,14 @@ impl Document {
         self.painted.as_ref().expect("the shortcut keeps the paint")
     }
 
-    /// Sweeps the shared styles a reclaim released, as the full update's
-    /// restyle does (`restyle_pass.rs`, `reclaim.rs`), and gauges the
-    /// live styles left, as it does.
+    /// Sweeps the shared styles a reclaim or the last update with work
+    /// released, as the full update's restyle does (`restyle_pass.rs`,
+    /// `reclaim.rs`), unless the last sweep dropped nothing and nothing
+    /// was released since (`Shared::sweep_if_owed`), and gauges the live
+    /// styles left, as it does.
     fn sweep_shared_styles(&mut self) {
         let kept_styles = self.kept.as_mut().expect("a paint is kept with its styles");
-        kept_styles.shared.sweep();
+        kept_styles.shared.sweep_if_owed();
         self.counts.styles_live = kept_styles.styles.live();
     }
 }

@@ -194,17 +194,22 @@ impl TemplateShare {
         self.decided.insert(address, decided);
     }
 
-    /// Drops every entry one of whose styles, or its parent's, has gone.
-    pub(crate) fn sweep(&mut self) {
+    /// Drops every entry one of whose styles, or its parent's, has gone;
+    /// whether any was dropped.
+    pub(crate) fn sweep(&mut self) -> bool {
         let live = |(owned, styled): &(Owned, Styled)| {
             let parent = owned.parent.0.as_ref().is_none_or(|p| p.strong_count() > 0)
                 && owned.parent.1.as_ref().is_none_or(|p| p.strong_count() > 0);
             parent && styled.computed.strong_count() > 0 && styled.used.strong_count() > 0
         };
+        let mut dropped = false;
         self.by_hash.retain(|_, held| {
+            let before = held.len();
             held.retain(live);
+            dropped |= held.len() != before;
             !held.is_empty()
         });
+        dropped
     }
 
     /// Drops every entry and decision: a key was refused.

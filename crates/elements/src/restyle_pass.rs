@@ -62,7 +62,7 @@ impl Document {
                     self.check_kept_styles(viewport, why);
                 }
                 let kept = self.kept.as_mut().expect("restyle_marked sets it");
-                kept.shared.sweep();
+                kept.shared.sweep_before_layout();
                 self.counts.styles_live = kept.styles.live();
                 Ok(())
             }

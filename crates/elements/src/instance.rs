@@ -281,6 +281,10 @@ mod shared_page;
 #[path = "instance_shared_refusal_tests.rs"]
 mod shared_refusal_tests;
 
+#[cfg(all(test, feature = "e712-diag"))]
+#[path = "instance_sweep_tests.rs"]
+mod sweep_tests;
+
 #[cfg(test)]
 #[path = "instance_style_tests.rs"]
 mod style_tests;

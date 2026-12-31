@@ -46,6 +46,8 @@ mod instance_rows_removed_reuse;
 mod instance_rows_removed_runs;
 #[cfg(feature = "e712-node-free")]
 mod instance_rows_reserved;
+#[cfg(feature = "e712-node-free")]
+mod instance_rows_sweep_quiet;
 #[cfg(feature = "e712-diag")]
 mod instance_rows_template_share;
 mod layout;

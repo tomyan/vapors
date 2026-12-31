@@ -50,6 +50,15 @@ pub(crate) struct Shared {
     /// Node-free instances' template elements' styles by their inputs,
     /// held weakly (`template_share.rs`).
     pub(crate) templates: super::TemplateShare,
+    /// The last sweep dropped nothing and no holder of a kept style has
+    /// been released since: a quiet update's sweep would drop nothing.
+    /// Every update with work releases holders after its sweep (layout
+    /// and paint replace row records, regions and the last paint), and
+    /// so does a reclaim, so both unsettle it.
+    settled: bool,
+    /// The sweeps run, for tests.
+    #[cfg(test)]
+    pub(crate) sweeps: usize,
 }
 
 impl Shared {
@@ -85,14 +94,43 @@ impl Shared {
     }
 
     /// Drops every entry no element holds any more, used styles first:
-    /// a used style's entry pins its computed style.
+    /// a used style's entry pins its computed style. Settled when it
+    /// dropped nothing: an entry dropped releases the parent style it
+    /// pinned, for the next sweep.
     pub(crate) fn sweep(&mut self) {
-        self.used.sweep();
-        self.entries
+        #[cfg(test)]
+        {
+            self.sweeps += 1;
+        }
+        let used = self.used.sweep();
+        let entries = self
+            .entries
             .retain(|entry| Rc::strong_count(&entry.style) > 1);
         // last: an entry here holds its styles weakly, and goes once
         // the tables above and the rows have dropped them
-        self.templates.sweep();
+        let templates = self.templates.sweep();
+        self.settled = !(used || entries || templates);
+    }
+
+    /// The quiet update's sweep: skipped while settled.
+    pub(crate) fn sweep_if_owed(&mut self) {
+        if !self.settled {
+            self.sweep();
+        }
+    }
+
+    /// An update with work's sweep, in its restyle: layout and paint,
+    /// after it, release row records, regions and the last paint, so the
+    /// next quiet update sweeps whatever this one dropped.
+    pub(crate) fn sweep_before_layout(&mut self) {
+        self.sweep();
+        self.unsettle();
+    }
+
+    /// A holder of a kept style may have been released: the next quiet
+    /// update sweeps.
+    pub(crate) fn unsettle(&mut self) {
+        self.settled = false;
     }
 }
 
