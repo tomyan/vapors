@@ -12,7 +12,7 @@ use crate::tests::work_counts::{FEW, MANY, assert_pinned, assert_same_boxes};
 // (restyled +260, built +360), and its layout_calls grow by 831 and
 // boxes_laid_out by 402, more than the boxes it builds. A repin says
 // which count moved and why.
-// HIDE repinned with off-screen rows deferred (E709), 2026-12-26. An
+// HIDE repinned with off-screen rows deferred, 2026-12-26. An
 // order row no part of which shows is built as its own box alone
 // (elements layout/row_defer.rs); 4 order rows meet the window here.
 // - layout_calls 686 -> 74 and 1346 -> 74, boxes_laid_out 69 -> 44 and
@@ -143,7 +143,7 @@ const HIDE: [(usize, Work); 2] = [
 //   judged build: -2.05% at 80 orders, -1.75% at 160, -1.06% at 3,000
 //   (docs/perf/microbench.md, "Compact regions"). Follow-up kept there:
 //   a root's answer reused across rows whose items measure the same.
-// SHOW repinned with off-screen rows deferred (E709), 2026-12-26: a
+// SHOW repinned with off-screen rows deferred, 2026-12-26: a
 // row put in off screen is one box. Against the pins before, at 80 and
 // 160 orders: boxes_built 282 -> 36 and 562 -> 56, boxes_placed
 // 291 -> 45 and 571 -> 65, boxes_laid_out 560 -> 84 and 1031 -> 124:

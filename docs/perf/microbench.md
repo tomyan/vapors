@@ -489,7 +489,7 @@ Two differences are costs:
   `rows_whose_numbers_measure_the_same_each_paint_their_own_string`
   holds that each row paints its own string).
 
-## Off-screen rows deferred (E709, 2026-12-27)
+## Off-screen rows deferred (2026-12-27)
 
 A row of a long list that shows no part is built as its own box alone
 (`crates/elements/src/layout/row_defer.rs`); 4 order rows meet the
@@ -542,7 +542,7 @@ and this file only); it ends `microbench: pass`:
 | renamed | 18,444,188 | 18,176,923 | -1.44% | held |
 | narrowed | 201,459,836 | 62,091,883 | -69.17% | held |
 
-The unchanged update (E721). Before its last change this work cost the
+The unchanged update. Before its last change this work cost the
 unchanged update more than main: under Callgrind, 6 processes a side,
 14,483 to 14,497 instructions against main's 14,420 to 14,429, over the
 judge's 30 bp, and the judge withheld or failed that row in four runs

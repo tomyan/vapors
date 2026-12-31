@@ -54,7 +54,7 @@ fn the_committed_fixture_holds_every_page_and_size_the_gate_requires_and_no_unre
     assert_eq!(pages, wanted, "the fixture's pages and sizes\n{FIX}");
     assert!(
         !unresolved,
-        "the fixture holds an unresolved figure the gate would refuse\n{FIX}"
+        "the fixture holds an unresolved figure, which the reader refuses\n{FIX}"
     );
 }
 

@@ -15,8 +15,8 @@ use crate::node::Kind;
 use crate::style::UsedMap;
 
 /// The fewest element children that make a block container a list.
-/// Below it the proof is not worth its cost; 16 is E706's diagnostic
-/// value, not yet measured against other sizes.
+/// Below it the proof is not worth its cost; 16 is the value an
+/// earlier diagnostic used, not yet measured against other sizes.
 pub(super) const MIN_ROWS: usize = 16;
 
 /// Whether `parent` is a block container of at least `MIN_ROWS` element

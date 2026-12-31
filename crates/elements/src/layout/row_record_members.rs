@@ -1,4 +1,4 @@
-//! A node-free instance in a deferred row's record (E712): the row
+//! A node-free instance in a deferred row's record: the row
 //! itself, or an instance under it. The record holds the instance's
 //! template and its shared values, the record of texts, the styles and
 //! the reserved ids, and no copy of a member: the members are made only

@@ -41,7 +41,7 @@ impl Document {
         self.materialise_late(root);
         ElementError::Refused(format!(
             "the compact row at {root:?} was refused late, by layout after the style pass admitted it ({why}); \
-             it is ordinary from the next update. The two ask one verdict (layout/guard_style.rs \
+             it is ordinary from the next update. The two ask one verdict (layout/region_style.rs \
              node_free_verdict): report this; reproduce: cargo nextest run -p vapors-elements \
              instance::late_refusal_tests"
         ))

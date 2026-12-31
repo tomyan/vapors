@@ -1,10 +1,8 @@
-//! The expected compact counts of the compact-row activation proof,
+//! The expected compact counts of the gui-bench pages,
 //! read from the committed fixture `tests/fixtures/compact-counts.txt`
 //! in its format, "compact-counts-lines/1": one line per page and size,
 //! `compact-counts page=<p> rows=<n>` and the eight counters, each a
 //! decimal or `unresolved`, with no comments, blank lines or header.
-//! The activation gate reads the same file at the timed commit, so the
-//! figures have one source.
 //!
 //! The figures come from the gui-bench templates and the eligibility
 //! clauses, never from a count run; a figure they cannot settle is
@@ -17,8 +15,7 @@ use std::path::Path;
 /// The fixture, relative to this crate's manifest.
 pub(super) const FIXTURE: &str = "tests/fixtures/compact-counts.txt";
 
-/// The fixture as committed, built into the test: the gate reads the
-/// same file at the timed commit, never a working tree's copy.
+/// The fixture as committed, built into the test.
 pub(super) const FIXTURE_TEXT: &str = include_str!("../../tests/fixtures/compact-counts.txt");
 
 /// The counters of a line, in the order a line holds them.
@@ -65,8 +62,7 @@ pub(super) enum Answer {
 }
 
 /// The fixture at `path`, or why it is refused, naming the path and
-/// line: the reader for a fixture read from disk, as the gate reads one
-/// from a commit.
+/// line: the reader for a fixture read from disk.
 pub(super) fn load(path: &Path) -> Result<Expected, String> {
     let origin = path.display().to_string();
     let text = std::fs::read_to_string(path).map_err(|error| {

@@ -20,7 +20,7 @@ impl Document {
     // mount's callees keep it as their one caller and are inlined there
     // as before the compact path was compiled in (show microbench: about
     // +0.6M instructions when shared, +0.47M while only the creators were
-    // split). `materialise_tests.rs` holds the two creators' elements
+    // split). `instance_creators_tests.rs` holds the two creators' elements
     // alike.
 
     /// Creates a keyed element as `create_keyed_element` does.

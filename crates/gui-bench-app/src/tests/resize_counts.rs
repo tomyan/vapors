@@ -69,7 +69,7 @@ fn storm(
 }
 
 /// The boxes each of [`STEPS`] builds: those of the order rows that
-/// leave or enter the window as its height changes (E709, 2026-12-26:
+/// leave or enter the window as its height changes (2026-12-26:
 /// a row no part of which shows is its own box alone, elements
 /// `layout/row_defer.rs`). At 645 high 3 rows leave and none is built:
 /// the rows expected on screen are read from where the last paint has
@@ -159,8 +159,8 @@ fn a_width_change_asks_each_order_row_once() {
     // column's two height queries of the orders card. The second is
     // answered from the first, and the card's layout takes the lane
     // the query filled: no order row reads the card's height. Each of
-    // those rows is off screen and lays out 1 box, its own (E709,
-    // 2026-12-26: elements layout/row_defer.rs), where it laid out 6.
+    // those rows is off screen and lays out 1 box, its own
+    // (2026-12-26: elements layout/row_defer.rs), where it laid out 6.
     let asked = many.lane_children_asked - few.lane_children_asked;
     let laid_out = many.boxes_laid_out - few.boxes_laid_out;
     assert_eq!(

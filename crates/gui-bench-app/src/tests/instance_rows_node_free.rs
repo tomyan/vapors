@@ -145,7 +145,7 @@ const CELLS: usize = 4;
 /// The order rows whose border box meets their list's window, as the
 /// last paint has them: the viewport cut by the `.content` scroller's
 /// box. A node-free row outside it is its own box alone and runs no
-/// program (vapors-elements `layout/row_defer.rs`, E777).
+/// program (vapors-elements `layout/row_defer.rs`).
 #[cfg(feature = "e712-diag")]
 fn rows_in_window(mounted: &Mounted) -> Vec<NodeId> {
     let doc = mounted.document.borrow();

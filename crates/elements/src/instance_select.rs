@@ -197,9 +197,7 @@ impl Document {
             .collect()
     }
 
-    /// What selection did, `live` counted now. Read by tests; the
-    /// activation count build reads it from a local diagnostic commit
-    /// that is never landed.
+    /// What selection did, `live` counted now. Read by tests.
     #[cfg(test)]
     pub(crate) fn compact_counts(&self) -> CompactCounts {
         CompactCounts {
@@ -208,7 +206,7 @@ impl Document {
         }
     }
 
-    /// Whether the E712 proof mode is on: every instance compact, with
+    /// Whether the proof mode is on: every instance compact, with
     /// no fallback; the style pass refuses a row the verdict refuses
     /// (`proof_refusal`).
     pub(crate) fn proof_mode(&self) -> bool {

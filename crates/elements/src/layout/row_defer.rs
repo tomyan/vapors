@@ -1,4 +1,4 @@
-//! Off-screen rows built as their own box alone (design: E709). A row
+//! Off-screen rows built as their own box alone. A row
 //! whose descendants a row bound (`row_bound.rs`) proves stay inside
 //! it, in a list where its content sizes nothing outside it
 //! (`row_defer_decide.rs`), needs no descendant box while no part of it

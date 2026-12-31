@@ -35,7 +35,7 @@ const PINS: Pins = Pins {
 const BOXES_PER_ORDER: usize = 1;
 
 /// The order rows that meet the spec's window before the search. Every
-/// other order row is its own box alone (E709, 2026-12-26: elements
+/// other order row is its own box alone (2026-12-26: elements
 /// `layout/row_defer.rs`), so one box of it is vacated, where 14 were.
 const IN_WINDOW: usize = 4;
 

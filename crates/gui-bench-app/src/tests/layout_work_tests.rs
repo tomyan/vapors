@@ -51,7 +51,7 @@ const UNCHANGED: [(usize, Work); 2] = [
         },
     ),
 ];
-// RENAMED repinned with off-screen rows deferred (E709), 2026-12-26.
+// RENAMED repinned with off-screen rows deferred, 2026-12-26.
 // The middle row is off screen at both sizes and is its own box alone
 // (elements layout/row_defer.rs): the name's box is not built or laid
 // out, and the row's box is built again and its record taken again.
@@ -111,7 +111,7 @@ const RENAMED: [(usize, Work); 2] = [
 // layout/region_member_asks_tests.rs
 // (a_narrowing_that_asks_kept_roots_again_sizes_no_item), 4 a row there
 // too. Every other count is unchanged.
-// NARROWED repinned with off-screen rows deferred (E709), 2026-12-26:
+// NARROWED repinned with off-screen rows deferred, 2026-12-26:
 // layout_calls 2099 -> 427 and 3939 -> 507, boxes_laid_out 518 -> 138
 // and 998 -> 218, boxes_placed 418 -> 190 and 738 -> 270. Each grows by
 // 1 a row between the sizes, where layout_calls grew by 23 a row and

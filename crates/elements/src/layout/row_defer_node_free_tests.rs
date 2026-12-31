@@ -1,4 +1,4 @@
-//! Node-free instance rows (E712 proof mode) deferred as rows of nodes
+//! Node-free instance rows (the proof mode) deferred as rows of nodes
 //! are: each page against the same page with every box built, the eager
 //! oracle, through the readers `row_defer_tests.rs` compares. A second
 //! template's cell reaches 35px above its row, which the bound refuses
@@ -27,7 +27,8 @@ const KEYED: &str = ".frow { position: relative; height: 40px; box-sizing: borde
     .fpill { height: 14px; border-radius: 7px; font-size: 8px; background-color: rgb(7 8 9); } \
     .freach { position: absolute; top: -35px; left: 150px; width: 10px; height: 10px; background-color: rgb(4 5 6); }";
 // `.alt .fname` gives the height `.fname` has: toggling `alt` on the list
-// restyles each name to the style it had (`change.rs`)
+// restyles each name to the style it had
+// (`row_defer_node_free_change_tests.rs`)
 const PAGE: &str = ".scroller { height: 220px; overflow-y: auto; } .list { overflow: hidden; } \
     .alt .fname { height: 20px; } .hot .fname { color: rgb(200 0 0); }";
 const ROWS: usize = 60;

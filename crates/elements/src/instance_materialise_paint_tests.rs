@@ -230,7 +230,8 @@ fn left_unpainted(doc: &Document, row: NodeId) -> bool {
 fn a_member_of_a_far_row_written_after_a_paint_keeps_the_paint_a_new_one_makes() {
     // rows not deferred: with deferral the far row, once ordinary, is
     // built as its own box alone and has no new boxes to leave
-    // unpainted (`defer_tests.rs` holds that case)
+    // unpainted (`instance_materialise_paint_defer_tests.rs` holds that
+    // case)
     let left = write_member_of(ROWS - 1, false);
     assert!(
         left,

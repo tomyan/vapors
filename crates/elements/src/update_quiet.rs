@@ -78,7 +78,7 @@ impl Document {
         self.shapes.borrow_mut().cache.take_tessellated();
         // changed where it is kept: the paint is large, and moving it
         // out of the document and back was 1,532 of this update's
-        // 14,446 instructions (docs/perf/microbench.md, E721)
+        // 14,446 instructions (docs/perf/microbench.md)
         let kept = self.painted.as_mut().expect("a quiet update holds a paint");
         self.texts.begin(kept.shown_texts());
         kept.hits_changed = HitsChanged::Known(Vec::new());

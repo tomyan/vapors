@@ -15,7 +15,7 @@ const FIX: &str = "node-free rows on a fling draw, hit and update as the rows of
 /// The benchmark's row count, so the fling runs over the list as the
 /// benchmark has it (off-screen rows deferred where the build defers).
 const ROWS: usize = 3000;
-/// The first frames of the benchmark's fling (`e947_jump.rs`), large
+/// The first frames of the benchmark's fling, large
 /// steps that bring whole windows of new rows in.
 const STEPS: [f32; 6] = [1685.0, 1601.0, 770.0, 2545.0, 1355.0, 1287.0];
 /// The spec's window, CSS px.
