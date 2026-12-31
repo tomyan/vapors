@@ -60,7 +60,7 @@ fn each_element_whose_style_holds_a_calc_keeps_its_calc() {
         let handles = calcs.by_node.get(&row).expect("the row keeps its calcs");
         assert_eq!(handles.len(), 1, "{row:?} keeps one calc");
         // calc(50% + 10px) against a 100 px basis
-        let px = calcs.resolve(std::ptr::without_provenance(handles[0]), 100.0);
+        let px = calcs.resolve(std::ptr::without_provenance(handles[0].handle), 100.0);
         assert!((px - 60.0).abs() < 1e-3, "{row:?}'s calc resolves to {px}");
     }
     assert_eq!(calcs.failure(), None, "every row's calc is in the table");
