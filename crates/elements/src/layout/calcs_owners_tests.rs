@@ -8,8 +8,8 @@ use vapors_dom::NodeId;
 use super::Calcs;
 
 const HANDLE: usize = 0x1000;
-const FIRST: usize = 1;
-const SECOND: usize = 2;
+const FIRST: u64 = 1;
+const SECOND: u64 = 2;
 
 /// `calc(percent% + px)`.
 fn calc(percent: f64, px: f64) -> Calc {
@@ -20,12 +20,12 @@ fn calc(percent: f64, px: f64) -> Calc {
     Calc::Sum(vec![Calc::Length(share), Calc::Length(Length::px(px))])
 }
 
-fn node(index: usize) -> NodeId {
-    NodeId::from(index)
+fn node(index: u64) -> NodeId {
+    NodeId(index)
 }
 
 /// Registers `calc` for each of `nodes` under [`HANDLE`], in order.
-fn registered(calcs: &mut Calcs, nodes: &[usize], calc: &Calc) {
+fn registered(calcs: &mut Calcs, nodes: &[u64], calc: &Calc) {
     for &index in nodes {
         calcs.register(node(index), HANDLE, calc, "width", &|| {
             format!("<div #{index}>")
