@@ -43,6 +43,13 @@ These HTML boolean attributes are on by being present, so the compiler refuses t
 
 The element tree fires these; `on<name>={handler}` listens for one: `click`, `dblclick`, `pointerdown`, `pointermove`, `pointerup`, `gotpointercapture`, `lostpointercapture`, `pointercancel`, `keydown`, `keyup`, `focus`, `blur`, `focusin`, `focusout`, `input`, `change`, `selectionchange`, `paste`, `scroll`, `resize`.
 
+## Reactive style bindings
+
+On an element, use `style:left={x.get()}` with a literal property name. A dynamic `style={...}` string is refused. See [Wisp examples](https://github.com/tomyan/vapors/blob/main/plugins/vapors/skills/vapors/reference/wisp.md#classes-and-inline-style).
+
+- Finite `f32` pixels (sizes and padding must be non-negative) — `width`, `height`, `top`, `left`, `margin-top`, `margin-right`, `margin-bottom`, `margin-left`, `padding-top`, `padding-right`, `padding-bottom`, `padding-left`.
+- `Rgba` — `background-color`, `color`.
+
 ## CSS properties
 
 The parser's table: each property, whether it inherits, and its grammar. Custom properties (`--name`) are accepted too.
