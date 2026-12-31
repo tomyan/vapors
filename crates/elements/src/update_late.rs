@@ -26,8 +26,9 @@ impl Document {
         if refused.is_empty() {
             return Ok(());
         }
-        self.painted = None;
-        // the layout that takes the build's guard builds does not run
+        // the update took the last paint before the box build
+        // (`update.rs`), so none is left to drop; the layout that would
+        // take the build's guard builds does not run
         self.boxes.guard_built.clear();
         let errors = refused
             .iter()

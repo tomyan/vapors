@@ -10,7 +10,11 @@ use vapors_dom::{Dom, NodeId};
 use super::selected_page::{FIX, ROWS, page, viewport};
 use crate::layout::region::build::refuse_late_for_tests;
 
-/// Layout refuses `root` late until dropped.
+/// Layout refuses `root` late until dropped. Every build that asks of
+/// `root` meets it, the debug fresh check's included: should the update
+/// keep `root`'s box (no box build asks of it) and the fresh check build
+/// it, that check's cell panics undrained. Each test here injects for an
+/// update that builds `root`'s box, and none keeps it.
 struct Injected;
 
 impl Injected {
