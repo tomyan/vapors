@@ -86,3 +86,22 @@ fn a_row_hidden_then_shown_stays_compact_and_paints_once_shown() {
     assert_eq!((counts.live, counts.refused_style), (ROWS, 0), "{FIX}");
     assert_eq!(scene(&doc), unselected_scene(css), "{FIX}");
 }
+
+#[test]
+fn a_row_whose_member_holds_a_percentage_calc_is_refused_and_lays_out_as_with_selection_off() {
+    // Given: every row's member sized by a calc() with a % term, which
+    // stays a handle until layout resolves it against the containing block
+    let css = ".cell { width: calc(20% + 4px); }";
+    let (mut doc, _) = page(css, true);
+
+    // When: the page updates with selection on, twice
+    let first = doc.update(viewport()).map(|_| ());
+    let second = doc.update(viewport()).map(|_| ());
+
+    // Then: no row compact, each counted refused, laid out as selection
+    // off lays it out
+    assert_eq!((first, second), (Ok(()), Ok(())), "{FIX}");
+    let counts = doc.compact_counts();
+    assert_eq!((counts.live, counts.refused_style), (0, ROWS), "{FIX}");
+    assert_eq!(scene(&doc), unselected_scene(css), "{FIX}");
+}

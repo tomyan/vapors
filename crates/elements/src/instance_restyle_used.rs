@@ -5,10 +5,36 @@ use std::rc::Rc;
 
 use crate::Viewport;
 use crate::document::Document;
-use crate::dom_keyed::instance::restyle::Parent;
+use crate::dom_keyed::instance::restyle::{MemberStyle, Parent};
 use crate::style::{Context, Counted, ElementStyles, Used, UsedKey, used};
 
 impl Document {
+    /// A template element's used style with its computed `style`, or why
+    /// its row cannot stay compact.
+    ///
+    /// A computed style holding a `calc()` holds one with a % term (the
+    /// cascade evaluates every other calc to px), which layout resolves
+    /// through the kept calcs by its address; only nodes register there
+    /// (`style_checks.rs` `recheck_styled`), so the row is made ordinary
+    /// and lays out as with selection off. Keeping such rows compact
+    /// would need their members' calcs registered under the instance,
+    /// with a count of owners for a style rows share.
+    pub(crate) fn member_used(
+        &mut self,
+        style: Rc<Counted>,
+        parent: &Parent,
+        viewport: Viewport,
+    ) -> MemberStyle {
+        if style.holds_calc() {
+            let why = "a member's style holds a calc() with a % term, which layout reads from the kept calcs only nodes register";
+            return MemberStyle::NotCompact(why.to_owned());
+        }
+        match self.template_used(&style, parent, viewport) {
+            Ok(derived) => MemberStyle::Styled(style, derived),
+            Err(why) => MemberStyle::NotCompact(why),
+        }
+    }
+
     /// A template element's used style, derived as a plain element's is
     /// (`restyle_used.rs` `context`): no template tag is a field,
     /// surface or the root.

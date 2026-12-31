@@ -24,7 +24,8 @@ use crate::update::environment;
 pub(crate) type Parent = (Option<Rc<Counted>>, Option<Rc<Used>>);
 
 /// A template element's styles, or why its row cannot stay compact: an
-/// instance risk (E8) or a used-style refusal from the verdict. The row is then
+/// instance risk (E8), a `calc()` with a % term, or a used-style refusal
+/// from the verdict. The row is then
 /// made ordinary, where the node-by-node checks report the refusal.
 pub(crate) enum MemberStyle {
     Styled(Rc<Counted>, Rc<Used>),
@@ -212,10 +213,7 @@ impl Document {
         }
         let found = self.view_style(view, &plan, parent.0.as_ref(), viewport)?;
         let style = self.keep_view_style(element.key, found, parent.0.clone())?;
-        Ok(match self.template_used(&style, parent, viewport) {
-            Ok(derived) => MemberStyle::Styled(style, derived),
-            Err(why) => MemberStyle::NotCompact(why),
-        })
+        Ok(self.member_used(style, parent, viewport))
     }
 
     /// What `key` asks of its elements' styling: its compiled rules, and

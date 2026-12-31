@@ -115,9 +115,10 @@ impl Document {
     /// Unpinned defence: no reader of `restyled_nodes` sees a seeded
     /// member differently today (a new member has no kept layout for
     /// `may_keep_layout` to refuse, and its top is in `checks.added`, which
-    /// `rechecked` gathers anyway), so removing this fails no test. A seed
-    /// test with a percentage calc on a member will pin it, once compact
-    /// rows keep their members' calcs.
+    /// `rechecked` gathers anyway), so removing this fails no test. Nor
+    /// can one while a member whose style holds a calc keeps its row from
+    /// staying compact (`instance_restyle_used.rs` `member_used`): the
+    /// calc handle `may_keep_layout` reads is never seeded.
     pub(crate) fn keep_seeded(&mut self) {
         let kept = self.kept.as_mut().expect("restyle sets it");
         let seeded = std::mem::take(&mut kept.seeded);
@@ -137,3 +138,7 @@ mod page;
 #[cfg(test)]
 #[path = "instance_seed_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "instance_seed_calc_tests.rs"]
+mod calc_tests;
