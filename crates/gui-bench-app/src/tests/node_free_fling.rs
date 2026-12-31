@@ -122,7 +122,7 @@ fn default_mounted_rows_on_the_fling_draw_and_hit_as_the_rows_of_nodes() {
 /// both laid out: each frame's window and hits alike.
 fn fling_alike(node_free: &Mounted, control: &Mounted) {
     // Given: the pointer at the benchmark's scroll point
-    let at = centre_of(&control, "order-row", 2);
+    let at = centre_of(control, "order-row", 2);
     assert_same_frame(node_free, control, "mounted");
 
     // When, Then: each fling frame scrolls and updates both pages alike
