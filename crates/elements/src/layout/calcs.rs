@@ -45,15 +45,28 @@ impl Calcs {
         self.forget(node);
         for (property, value) in style.iter() {
             if let Value::Calc(calc) = value {
-                let entry = Entry {
-                    calc: calc.clone(),
-                    node,
-                    element: element(),
-                    property: property.name(),
-                };
-                self.insert(handle(calc), entry);
+                self.register(node, handle(calc), calc, property.name(), &element);
             }
         }
+    }
+
+    /// Records that `node`'s `property` is `calc`, which layout asks for
+    /// by `handle`.
+    fn register(
+        &mut self,
+        node: NodeId,
+        handle: usize,
+        calc: &Calc,
+        property: &'static str,
+        element: &impl Fn() -> String,
+    ) {
+        let entry = Entry {
+            calc: calc.clone(),
+            node,
+            element: element(),
+            property,
+        };
+        self.insert(handle, entry);
     }
 
     /// [`Calcs::set`] for a kept style allocation: one that holds no
@@ -182,3 +195,11 @@ mod forget_tests;
 #[cfg(test)]
 #[path = "calcs_scan_tests.rs"]
 mod scan_tests;
+
+#[cfg(test)]
+#[path = "calcs_owners_tests.rs"]
+mod owners_tests;
+
+#[cfg(test)]
+#[path = "calcs_shared_tests.rs"]
+mod shared_tests;
