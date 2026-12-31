@@ -35,8 +35,11 @@ fn a_hide_restyles_as_many_elements_whatever_the_rows_kept() {
     );
 }
 
-/// The elements of an order row (`ui/order_row.wisp`).
-const ROW_ELEMENTS: usize = 13;
+/// The elements a row put in restyles: its root alone. It mounts as a
+/// compact row whose 12 other elements (`ui/order_row.wisp` has 13)
+/// take their template's kept styles; 13 when order rows mounted with
+/// nodes, before compact rows were selected by default (2026-12-31).
+const RESTYLED_PER_ROW_PUT_IN: usize = 1;
 
 #[test]
 fn a_show_restyles_the_rows_it_puts_in_and_no_row_kept() {
@@ -48,7 +51,7 @@ fn a_show_restyles_the_rows_it_puts_in_and_no_row_kept() {
     // Then: the 10 more rows put in are all that more orders restyle
     assert_eq!(
         many - few,
-        10 * ROW_ELEMENTS,
+        10 * RESTYLED_PER_ROW_PUT_IN,
         "a show restyled {few} with 40 orders and {many} with 80"
     );
 }

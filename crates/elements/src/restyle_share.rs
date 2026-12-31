@@ -110,6 +110,29 @@ impl Document {
         if let Some(decided) = kept.shared.shareable.get(&address) {
             return Ok(*decided);
         }
+        self.decide_shareable(key, address)
+    }
+
+    /// [`Document::shareable`] for a compact row's keys, which keeps
+    /// `shareable` to the node restyle's one caller (`restyle_share.rs`).
+    pub(crate) fn compact_shareable(
+        &mut self,
+        key: &'static StyleKey,
+    ) -> Result<bool, ElementError> {
+        let address = std::ptr::from_ref(key) as usize;
+        let kept = self.kept.as_ref().expect("restyle sets it");
+        if let Some(decided) = kept.shared.shareable.get(&address) {
+            return Ok(*decided);
+        }
+        self.decide_shareable(key, address)
+    }
+
+    /// Decides, once per `Kept`, whether `key`'s elements may share.
+    fn decide_shareable(
+        &mut self,
+        key: &'static StyleKey,
+        address: usize,
+    ) -> Result<bool, ElementError> {
         // check 1 first, once per key: a sheet registered with other text
         // is that, not a disagreement of the sharing answers (review of
         // #437, M2). A refused key is not decided (`refuse_key` drops a

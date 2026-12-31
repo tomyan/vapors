@@ -51,15 +51,18 @@ const UNCHANGED: [(usize, Work); 2] = [
         },
     ),
 ];
-// RENAMED repinned with the customer cell a region, 2026-12-28: its
-// avatar (a centred text item), its name and their two texts are members
-// and not main-tree boxes. The changed name is a member's text, so at
-// both sizes:
-// - boxes_built 2 -> 1, boxes_placed 10 -> 8, boxes_painted 3 -> 1,
-//   boxes_laid_out 21 -> 12, layout_calls 51 -> 35;
-// - scene_items_built 1 -> 3, a rise: the one box painted again is the
-//   cell, and a root's part holds its members' items, where the 3
-//   boxes painted before held 1.
+// RENAMED repinned with off-screen rows deferred, 2026-12-26.
+// The middle row is off screen at both sizes and is its own box alone
+// (elements layout/row_defer.rs): the name's box is not built or laid
+// out, and the row's box is built again and its record taken again.
+// boxes_built 2 -> 1, layout_calls 51 -> 1, boxes_laid_out 21 -> 0,
+// boxes_placed 10 -> 7, boxes_painted 3 -> 1. A name changed in a row
+// on screen is not pinned on this page; elements holds it against a
+// full build (layout/row_defer_steps_tests.rs).
+// RENAMED with main's customer-cell regions (#790) merged, 2026-12-28:
+// unchanged from the off-screen rows pins above. The renamed row is off
+// screen and deferred, so the region members' changes do not reach it;
+// scene_items_built stays 1 (main's 3 is for a row painted again).
 const RENAMED: [(usize, Work); 2] = [
     (
         FEW,
@@ -67,16 +70,16 @@ const RENAMED: [(usize, Work); 2] = [
             rows_shown: 80,
             elements_restyled: 0,
             boxes_built: 1,
-            layout_calls: 35,
-            boxes_laid_out: 12,
+            layout_calls: 1,
+            boxes_laid_out: 0,
             children_edited: 0,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 0,
-            boxes_placed: 8,
+            boxes_placed: 7,
             boxes_painted: 1,
             boxes_shifted: 0,
-            scene_items_built: 3,
+            scene_items_built: 1,
         },
     ),
     (
@@ -85,16 +88,16 @@ const RENAMED: [(usize, Work); 2] = [
             rows_shown: 160,
             elements_restyled: 0,
             boxes_built: 1,
-            layout_calls: 35,
-            boxes_laid_out: 12,
+            layout_calls: 1,
+            boxes_laid_out: 0,
             children_edited: 0,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 0,
-            boxes_placed: 8,
+            boxes_placed: 7,
             boxes_painted: 1,
             boxes_shifted: 0,
-            scene_items_built: 3,
+            scene_items_built: 1,
         },
     ),
 ];
@@ -108,11 +111,33 @@ const RENAMED: [(usize, Work); 2] = [
 // layout/region_member_asks_tests.rs
 // (a_narrowing_that_asks_kept_roots_again_sizes_no_item), 4 a row there
 // too. Every other count is unchanged.
-//
-// Repinned again with the customer cell a region, 2026-12-28, at 80 and
-// 160 orders: layout_calls 2099 -> 1299 and 3939 -> 2339 (10 a row),
-// boxes_laid_out 518 -> 358 and 998 -> 678 (2 a row), boxes_placed
-// 418 -> 338 and 738 -> 578 (1 a row). Every other count is unchanged.
+// NARROWED repinned with off-screen rows deferred, 2026-12-26:
+// layout_calls 2099 -> 427 and 3939 -> 507, boxes_laid_out 518 -> 138
+// and 998 -> 218, boxes_placed 418 -> 190 and 738 -> 270. Each grows by
+// 1 a row between the sizes, where layout_calls grew by 23 a row and
+// boxes_laid_out by 6: a row off screen is one box, laid out once.
+// NARROWED repinned with main's customer-cell regions (#790) merged,
+// 2026-12-28, at 80 and 160 orders: layout_calls 427 -> 387 and
+// 507 -> 467, boxes_laid_out 138 -> 130 and 218 -> 210, boxes_placed
+// 190 -> 186 and 270 -> 266: the same at both sizes, from the rows
+// meeting the window (the deferred rows lay out their own box alone).
+// With the centred-text hints withdrawn every pin before holds.
+// NARROWED repinned with compact rows selected by default, 2026-12-31,
+// at 80 and 160 orders. An order row in the window is a compact row: one
+// box, its members laid out by the row program. Fell, the same at both
+// sizes: layout_calls -48 (387 -> 339, 467 -> 419), boxes_laid_out -12
+// (130 -> 118, 210 -> 198), boxes_placed -8 (186 -> 178, 266 -> 258).
+// Rose: scene_items_built +36 (101 -> 137, 181 -> 217). The 4 order rows
+// in the window are repainted because narrowing changes their rect; a
+// compact row's members have no boxes, so their 9 items (the number's
+// text, the avatar's circle and initials, the name, the status pill and
+// its label, the amount bar's track and fill, the amount's text) are
+// part of the root's paint and are built again with it, where an
+// ordinary row repaints only its root's border and keeps its members'
+// items. 4 rows x 9 items. Rows of nodes built 101 and 181 (the pins
+// before this repin, measured with them). To be
+// retired back to those counts by keeping a compact row's member items
+// across a repaint of its root that only moves or resizes it.
 const NARROWED: [(usize, Work); 2] = [
     (
         FEW,
@@ -120,16 +145,16 @@ const NARROWED: [(usize, Work); 2] = [
             rows_shown: 80,
             elements_restyled: 0,
             boxes_built: 0,
-            layout_calls: 1299,
-            boxes_laid_out: 358,
+            layout_calls: 339,
+            boxes_laid_out: 118,
             children_edited: 0,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 0,
-            boxes_placed: 338,
+            boxes_placed: 178,
             boxes_painted: 99,
             boxes_shifted: 128,
-            scene_items_built: 101,
+            scene_items_built: 137,
         },
     ),
     (
@@ -138,16 +163,16 @@ const NARROWED: [(usize, Work); 2] = [
             rows_shown: 160,
             elements_restyled: 0,
             boxes_built: 0,
-            layout_calls: 2339,
-            boxes_laid_out: 678,
+            layout_calls: 419,
+            boxes_laid_out: 198,
             children_edited: 0,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 0,
-            boxes_placed: 578,
+            boxes_placed: 258,
             boxes_painted: 179,
             boxes_shifted: 128,
-            scene_items_built: 181,
+            scene_items_built: 217,
         },
     ),
 ];

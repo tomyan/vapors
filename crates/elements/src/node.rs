@@ -43,7 +43,13 @@ pub(crate) struct Element {
     /// element's own slots, read as inline style (`bound_style`).
     pub(crate) bound: Vec<(vapors_dom::BoundProperty, String)>,
     /// The template and record of the instance this element is the root
-    /// of (`instance.rs`, E712).
+    /// of (`instance.rs`). Written only by the mount's `attach`, on a root
+    /// that holds none, and by the restyle putting back the instance it
+    /// took (`instance_restyle.rs`); each asserts the slot is empty in
+    /// debug builds. A deferred row's record compares the instance's
+    /// values (`layout/row_defer_written.rs`), and only the writes
+    /// `instance_values.rs` names are recorded for that check: any other
+    /// write here, a swap or a `None`, would change them unseen.
     pub(crate) instance: Option<Box<crate::dom_keyed::instance::Instance>>,
 }
 
@@ -80,6 +86,17 @@ impl Element {
         (element.refused).extend(refusal.map(|r| format!("create_keyed_element: {r}")));
         element
     }
+
+    /// [`Element::keyed`] for a materialised compact row, which keeps
+    /// `keyed` to the mount's one caller (`instance_materialise.rs`).
+    pub(crate) fn keyed_compact(key: &'static StyleKey, attributes: Attributes) -> Self {
+        let mut element = Self::tagged(Cow::Borrowed(key.tag));
+        element.attributes = attributes;
+        element.key = Some(key);
+        let refusal = key.shape_refusal();
+        (element.refused).extend(refusal.map(|r| format!("create_keyed_element: {r}")));
+        element
+    }
 }
 
 /// A node and its links. Siblings are a doubly linked list so moves and
@@ -109,7 +126,7 @@ impl Node {
     /// template order after the root; none for any other node.
     pub(crate) fn reserved_ids(&self) -> &[NodeId] {
         let instance = self.element().and_then(|e| e.instance.as_deref());
-        instance.map_or(&[], |instance| &instance.reserved)
+        instance.map_or(&[], |instance| instance.reserved())
     }
 
     pub(crate) fn element(&self) -> Option<&Element> {

@@ -59,6 +59,8 @@ pub struct Document {
     pub(crate) kept: Option<crate::restyle::Kept>,
     /// The boxes the last update laid out, for the next to reuse.
     pub(crate) boxes: crate::layout::KeptBoxes,
+    /// What the layout knows of its deferred rows (`row_defer.rs`).
+    pub(crate) row_defer: crate::layout::row_defer::RowDefer,
     /// The style phase's checks, kept between updates.
     pub(crate) checks: crate::kept_checks::KeptChecks,
     /// The tree checks' answers kept per template (`check_answers`).
@@ -166,6 +168,7 @@ impl Document {
             restyle_walk: Vec::new(),
             kept: None,
             boxes: crate::layout::KeptBoxes::default(),
+            row_defer: crate::layout::row_defer::RowDefer::default(),
             checks: crate::kept_checks::KeptChecks::default(),
             check_answers: crate::check_answers::CheckAnswers::default(),
             counts: crate::UpdateCounts::default(),
@@ -298,8 +301,13 @@ impl Document {
     /// Every element under the root, the root first, in document order.
     #[must_use]
     pub fn elements(&self) -> Vec<NodeId> {
+        self.elements_under(self.root)
+    }
+
+    /// As [`Document::elements`], under `root`: compact members included.
+    pub(crate) fn elements_under(&self, root: NodeId) -> Vec<NodeId> {
         let mut elements = Vec::new();
-        for node in crate::check::elements(&self.arena, self.root) {
+        for node in crate::check::elements(&self.arena, root) {
             elements.push(node);
             // a node-free root's descendants follow it, as its subtree would
             let found = self.arena.get(node, "elements");

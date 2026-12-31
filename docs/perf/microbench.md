@@ -489,6 +489,185 @@ Two differences are costs:
   `rows_whose_numbers_measure_the_same_each_paint_their_own_string`
   holds that each row paints its own string).
 
+## Off-screen rows deferred (2026-12-27)
+
+A row of a long list that shows no part is built as its own box alone
+(`crates/elements/src/layout/row_defer.rs`); 4 order rows meet the
+spec's window. The layer 1 pins of the hide, the show, the changed name,
+narrowing, `search_vacate` and `resize_counts` moved with that; each
+pin's comment says which count moved and why. The statements under
+"Pinned values, as first pinned" describe main before this. A hide's
+pinned work is now the same at 80 and 160 orders (its `layout_calls`
+grew by 660 for 60 more rows kept); a narrowing's `layout_calls` grow by
+1 a row where they grew by 23; and the changed name is now in a row off
+screen.
+
+Which lists defer rows. The container is `display: block` with 16 or
+more element children; x is clipped at or above it before anything
+scrolls x and before any out-of-flow box that does not clip x; and at
+least one box clips its y: the container itself or a
+box above it, as far as the first out-of-flow box, the root and the
+body not counted. The container's own clip counts only when its height
+is set by something other than its rows (a height, a greatest height, a
+flex or grid container, or a top and a bottom inset). A row is in flow
+with margins in pixels of 0 or more and no inset, every child box of it
+is absolutely positioned, and the row's size does not depend on what is
+in it; `layout/row_bound_form.rs` holds the rest of what a row must be.
+These lists build every row, as main does:
+
+- a list with no such y clip, for example one that only the viewport
+  bounds;
+- a list where an in-flow child of the container (a row or a box beside
+  the rows), or a box under such a child through blocks that clip
+  nothing, has a block margin that is negative, a percentage or a
+  `calc()`;
+- a list inside a box that could itself be a row, and the lists inside a
+  deferred row;
+- every list while an accessibility consumer is attached.
+
+Rows are sought, each update that changes something, inside the hull of the viewport and the
+intersection of the list's y clips, so a hit at any point inside those
+clips answers what a full build answers.
+
+`cargo xtask microbench`, judged build, 3 alternating rounds, base main
+d184f5ab (template instances merged) and this work merged with it as
+the tree (a tree that differs from this section's commit in comments
+and this file only); it ends `microbench: pass`:
+
+| scenario | base | tree | change | verdict |
+|---|---:|---:|---:|---|
+| hide | 201,182,379 | 70,180,577 | -65.11% | held |
+| show | 273,892,281 | 175,467,967 | -35.93% | held |
+| unchanged | 14,967 | 13,440 | -10.20% | held |
+| renamed | 18,444,188 | 18,176,923 | -1.44% | held |
+| narrowed | 201,459,836 | 62,091,883 | -69.17% | held |
+
+The unchanged update. Before its last change this work cost the
+unchanged update more than main: under Callgrind, 6 processes a side,
+14,483 to 14,497 instructions against main's 14,420 to 14,429, over the
+judge's 30 bp, and the judge withheld or failed that row in four runs
+of five at an earlier head of this work. 12,248 of each side's
+instructions are the shared-style sweep. The rise had three parts: the
+update's entry has two callers of its one pass, so the compiler made
+calls of what main has inline; the paint grew by a pointer, and the
+quiet update moved the paint out of the document and back, which is 4
+of its 9 calls of a libc copy routine and 1,532 of its instructions on
+main; and the checks this work adds, about 15. The quiet update now
+changes the paint where the document holds it and moves it nowhere. The two
+callers, the pointer and the added checks remain. In a second measurement, from one
+run directory after the merge with template instances, 2 processes
+each: main 14,444 to 14,446, this work before 14,555 to 14,569, now
+12,931, with the copy routine at 200 where
+main's is 1,730 to 1,732.
+
+The dashboard at 3,000 orders, step by step: instructions of each update
+under Callgrind, the update's time in a native run (the median of 5),
+and live heap after it; judged build, main 2c7a742e and this change.
+Measured with a test harness that is not in the repository. After every
+step both builds answered the same border box, padding origin and
+visibility for every node under every order row and the same hits on a
+16 px grid, and drew the same frame.
+
+| step | orders shown | main | this change | main ms | this change ms | live heap, main | this change |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| first update | 3,000 | 1,337.5M | 490.2M | 362.9 | 92.9 | 196.7 MB | 79.7 MB |
+| search typed, no match | 0 | 169.0M | 23.1M | 58.4 | 5.1 | 117.8 MB | 43.2 MB |
+| search cleared | 3,000 | 954.0M | 420.9M | 218.2 | 76.7 | 163.4 MB | 60.6 MB |
+| search typed, 1,310 match | 1,310 | 185.3M | 37.7M | 60.7 | 6.7 | 132.6 MB | 51.0 MB |
+| search cleared | 3,000 | 596.2M | 248.3M | 149.1 | 43.5 | 156.0 MB | 60.2 MB |
+| scroll by 600 px | 3,000 | 0.71M | 7.83M | 0.23 | 1.80 | 155.2 MB | 60.7 MB |
+| name changed on screen | 3,000 | 0.51M | 0.19M | 0.29 | 0.13 | 155.3 MB | 60.7 MB |
+| name changed off screen | 3,000 | 0.35M | 0.15M | 0.20 | 0.10 | 155.3 MB | 60.7 MB |
+| scroll to the end | 3,000 | 2.86M | 22.03M | 0.79 | 4.52 | 155.7 MB | 60.9 MB |
+| scroll to the top | 3,000 | 0.11M | 14.46M | 0.07 | 3.12 | 155.7 MB | 60.8 MB |
+
+A second trace mixes the same kinds of step with a search for "al" (231
+orders); its ratios are the same kind (a search step 0.15 to 0.44 of
+main's instructions, a scroll 3.6 to 4.7 times main's). The 20 updates
+of both traces sum to 5,493M on main and 2,180M with this change.
+
+Scrolling in small steps, 164 updates: one jump of 600 px, 40 steps of
+16 px in the middle of the list, a jump to near the end, 60 steps of
+16 px into the end and 60 back out. On main every one of them is 0.09M
+instructions and about 0.04 ms. With this change:
+
+| part | updates | instructions, median | largest | ms, median | largest median | boxes built |
+|---|---:|---:|---:|---:|---:|---:|
+| jump of 600 px | 1 | 8.10M | 8.10M | 1.66 | 1.66 | 169 |
+| 16 px steps, middle | 40 | 0.51M | 1.06M | 0.17 | 0.39 | 180 |
+| jump to near the end | 1 | 13.19M | 13.19M | 2.70 | 2.70 | 254 |
+| 16 px steps into the end | 60 | 0.56M | 17.86M | 0.19 | 9.00 | 257 |
+| 16 px steps out of the end | 60 | 0.57M | 17.90M | 0.19 | 3.76 | 283 |
+
+Of the 16 px steps in the middle, the 24 that bring a row on screen are
+0.76M at the median and the 16 that bring none are 0.11M. One update in
+each direction at the end is 17.9M: the order splice declines
+(`LayerUnanchored` going in, `FreedBeforeThumb` coming out) and the
+paint order is walked afresh. Going in, that update took 8.9 to 9.3 ms
+in 4 of 5 runs and 21.0 ms in one; it is the only update of the 164
+over 8.3 ms in any run. Coming out it took 3.6 to 6.2 ms.
+
+Costs:
+
+- **A scroll builds the rows that come on screen.** 600 px builds 169
+  boxes (an order row has 14): 7.83M instructions, 1.8 ms, against
+  main's 0.71M.
+- **First mount with node-free rows (feature `e712-node-free`, off by
+  default) costs 0.32% more than main.** No node-free row is deferred,
+  and the list's head row, a row of nodes, is: it is built alone in
+  the first pass and in full in a second. Under Callgrind, the
+  dashboard's first update at 3,000 orders in a judged build, 2
+  processes each: main 1,372.0M and 1,372.2M, this work 1,376.4M
+  twice; with the head row built at once (not made: 4 row tests
+  failed, one of them a comparison with the full build) 1,373.8M and 1,374.1M, so the
+  second pass is about 2.5M. The default build's first mount is 510.8M
+  against main's 1,365.1M.
+- **A fast jump drops more frames than main at 144 Hz, and this work
+  does not fix that.** Each update of a jump builds the rows it shows
+  for the first time: a 40,000 px jump at 3,000 orders is 12.88M
+  instructions against main's 3.63M, about the same paint (3.87M against
+  3.60M) and 8.36M of building and laying out rows, 2.30M of it shaping
+  49 texts. It is one pass and lays no row out twice. In a compositor
+  at 144 Hz (1280x800, 20 iterations a side, on a host that was not
+  quiet) a 400,000 px/s fling dropped 19.0 frames a second against
+  main's 9.2, with 5.5 ms of app CPU a frame against 4.4; at 60 Hz
+  neither drops a frame. Glides and 8,000 px/s flings showed no
+  difference outside the spread between sessions. The native frame loop
+  makes more frames than the display shows (1.4 to 2.6 commits a
+  refresh on both builds), so some of the rows a jump builds are for
+  frames the compositor discards; the document cannot tell which. The
+  figures are of this work before its merge with template instances.
+- **A scroll to the end or to the top also walks the paint order**
+  once, as above: 22.0M and 14.5M, 4.5 ms and 3.1 ms.
+- **A read of a node under a deferred row lays that row out by itself**
+  the first time at a row size and scale (`row_record.rs`): after the
+  search was cleared, reading every node under all 3,000 rows took
+  476 ms where main took 67 ms, and left 4.9 MB more live where main's
+  read left 0.5 MB. A reader of one node pays for one row.
+- **An update that brings rows into the window where none was expected
+  takes two passes**: each row alone, then the rows in the window in
+  full. A scroll whose rows are expected from the last paint, as in the
+  traces here, is one pass. The hover under a resting pointer moves
+  once, after the last pass. An update that has not settled after three
+  passes (the row proof excludes it; debug and test builds stop on it)
+  reports an error through `tracing`, builds every row in one more pass
+  and defers no row of that document again. `UpdateCounts` sums the
+  passes' work counts (a count of what is live or framed is the last
+  pass's), so a count documented as 1 or 0 can read up to 4 after such
+  an update, each reason field is the first pass's that gave one, and
+  `damage_since` answers `None` for the revision drawn before it (the
+  first pass's paint was not drawn), so the frame is drawn in full.
+- **A list whose own box grows with its rows, with no other y clip, and
+  whose height the rule above takes to be set by something else** (a
+  flex item that does not shrink, a height of 100% of an auto-height
+  box) has every row in its window: each row is built alone and then in
+  full, which is more work than main does.
+
+Every search step and every scroll of these traces is drawn whole, on
+main and with this change alike (`damage_decline` `FramesMoved`, or
+`OrderWalked` at the list's ends); the name changes are not. The trace
+of which updates were drawn whole is the same on both.
+
 ## The renamed scenario's update without its search (2026-12-28)
 
 Until this change the renamed scenario searched for its row inside the

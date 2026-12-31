@@ -270,7 +270,12 @@ impl Lender<'_> {
             && super::shared_style::same(&before.style, &boxes[at].style)
             && before.fixed_text == boxes[at].fixed_text
             && before.content == boxes[at].content
-            && before.natural == boxes[at].natural)
+            && before.natural == boxes[at].natural
+            // a region root's answers come from its evaluator, which
+            // records it: a box that was no region root (a deferred row's
+            // box alone) lends none to one that is (the row built as a
+            // node-free root), nor one that was to one that is not
+            && before.region == boxes[at].region)
         {
             return false;
         }

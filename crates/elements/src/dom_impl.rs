@@ -19,7 +19,7 @@ impl Dom for Document {
     }
 
     fn create_keyed_element(&mut self, key: &'static StyleKey) -> NodeId {
-        self.create_keyed_at(key, None)
+        self.create_keyed(key)
     }
 
     fn create_fixed_text_element(&mut self, key: &'static StyleKey) -> NodeId {
@@ -43,6 +43,7 @@ impl Dom for Document {
     }
 
     fn hint_hover_fill(&mut self, node: NodeId) {
+        self.make_ordinary_for(node, "hint_hover_fill");
         self.arena
             .get(node, "hint_hover_fill")
             .element()
@@ -51,6 +52,7 @@ impl Dom for Document {
     }
 
     fn __hint_region_root(&mut self, node: NodeId) {
+        self.make_ordinary_for(node, "__hint_region_root");
         self.arena
             .get_mut(node, "__hint_region_root")
             .element_mut()
@@ -72,20 +74,12 @@ impl Dom for Document {
 
     fn toggle_classes(&mut self, node: NodeId, toggles: &[(&str, bool)]) {
         self.make_ordinary_for(node, "toggle_classes");
-        match self.toggled_class(node, toggles) {
-            Ok(Some(class)) => self.write_attribute_text(node, "class", class),
-            Ok(None) => {}
-            Err(refusal) => self.refuse(node, format!("toggle_classes: {refusal}")),
-        }
+        self.write_toggles(node, toggles, insert_marked::InsertMarks::Restyle);
     }
 
     fn bind_style(&mut self, node: NodeId, property: BoundProperty, value: BoundValue) {
         self.make_ordinary_for(node, "bind_style");
-        match self.bound_style(node, property, value) {
-            Ok(Some(style)) => self.write_attribute_text(node, "style", style),
-            Ok(None) => {}
-            Err(refusal) => self.refuse(node, format!("bind_style: {refusal}")),
-        }
+        self.write_bound_style(node, (property, value), insert_marked::InsertMarks::Restyle);
     }
 
     fn style_key(&self, node: NodeId) -> Option<&'static StyleKey> {
@@ -166,6 +160,7 @@ impl Dom for Document {
     /// `checked` restyles for `:checked` (3-E3b); `value` for a number
     /// field's `:invalid` (3-E3c).
     fn set_property(&mut self, node: NodeId, name: &str, value: PropertyValue) {
+        self.make_ordinary_for(node, "set_property");
         self.note_change();
         self.element_mut(node, "set_property")
             .properties
@@ -188,25 +183,7 @@ impl Dom for Document {
     /// Also marks what the move restyles (`mark_moved_out`, `mark_inserted`).
     fn insert_before(&mut self, parent: NodeId, child: NodeId, before: Option<NodeId>) {
         self.make_ordinary_around(parent, child, before);
-        // A new node put under a parent outside the document is only placed: nothing in a
-        // detached tree is styled, laid out, painted or mirrored. When its top goes into the
-        // document, that insert records it as added (its subtree is gathered from it,
-        // `style_checks_added.rs`), marks it and its subtree restyled, and notes it inserted,
-        // so its boxes are built with their descendants.
-        if self.parent(child).is_none() && !self.attached(parent) {
-            self.arena.place("insert_before", parent, child, before);
-            return;
-        }
-        self.note_replaced(child);
-        let old = self.parent(child);
-        if let Some(old) = old {
-            self.boxes.note_removed(&self.arena, old, child);
-            self.mark_moved_out(old, child, parent);
-        }
-        self.arena.place("insert_before", parent, child, before);
-        self.checks.added.push(child);
-        self.boxes.note_inserted(parent, child);
-        self.mark_inserted(old, parent, child);
+        self.insert_marked(parent, child, before, insert_marked::InsertMarks::Restyle);
     }
 
     /// Detaches the node and frees it with its subtree: its id and its
@@ -290,13 +267,9 @@ impl Dom for Document {
 
     /// The properties map, which the person's edits also write: a typed
     /// `value` (`text_from_editor`, `write_number_text`), a toggled
-    /// `checked` (`set_checked`), a dragged range.
+    /// `checked` (`set_checked`), a dragged range (`property_of`).
     fn current_property(&self, node: NodeId, name: &str) -> Option<&PropertyValue> {
-        self.arena
-            .get(node, "current_property")
-            .element()?
-            .properties
-            .get(name)
+        self.property_of(node, name)
     }
 }
 
@@ -318,3 +291,6 @@ mod detached_tests;
 #[cfg(test)]
 #[path = "dom_impl_removal_walk_tests.rs"]
 mod removal_walk_tests;
+
+#[path = "insert_marked.rs"]
+pub(crate) mod insert_marked;

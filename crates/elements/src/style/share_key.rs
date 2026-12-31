@@ -207,11 +207,17 @@ impl<V> Keyed<V> {
     }
 
     /// Drops every value `keep` refuses.
-    pub(crate) fn retain(&mut self, mut keep: impl FnMut(&V) -> bool) {
+    /// Keeps the values `keep` answers true for; whether any was
+    /// dropped.
+    pub(crate) fn retain(&mut self, mut keep: impl FnMut(&V) -> bool) -> bool {
+        let mut dropped = false;
         self.by_hash.retain(|_, held| {
+            let before = held.len();
             held.retain(|(_, value)| keep(value));
+            dropped |= held.len() != before;
             !held.is_empty()
         });
+        dropped
     }
 }
 

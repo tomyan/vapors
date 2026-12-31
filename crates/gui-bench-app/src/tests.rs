@@ -5,6 +5,7 @@ mod changed_hover;
 mod chart_heights;
 mod chart_oracle;
 mod chart_rows;
+mod compact_expected;
 mod compare_splice;
 mod content_rows;
 mod controls_behaviour;
@@ -23,6 +24,8 @@ mod hole_pages;
 mod hole_probe;
 mod hole_rows;
 mod instance_rows;
+#[cfg(feature = "e712-node-free")]
+mod instance_rows_glide;
 #[cfg(feature = "e712-node-free")]
 mod instance_rows_mirror;
 #[cfg(feature = "e712-node-free")]
@@ -43,6 +46,8 @@ mod instance_rows_removed_reuse;
 mod instance_rows_removed_runs;
 #[cfg(feature = "e712-node-free")]
 mod instance_rows_reserved;
+#[cfg(feature = "e712-node-free")]
+mod instance_rows_sweep_quiet;
 #[cfg(feature = "e712-diag")]
 mod instance_rows_template_share;
 mod layout;
@@ -59,6 +64,8 @@ mod live_switch;
 mod long_search;
 mod menu;
 mod menu_anchor;
+mod node_free_fling;
+mod node_free_interactions;
 mod order_parts;
 mod order_row_wheel;
 mod order_rows;

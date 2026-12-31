@@ -88,10 +88,13 @@ impl SharedUsed {
         self.entries.insert(key, entry);
     }
 
-    /// Drops every entry no element, and no other entry, holds any more.
-    pub(crate) fn sweep(&mut self) {
+    /// Drops every entry no element, and no other entry, holds any more;
+    /// whether any was dropped.
+    pub(crate) fn sweep(&mut self) -> bool {
+        let before = self.entries.len();
         self.entries
             .retain(|_, entry| Rc::strong_count(&entry.used) > 1);
+        self.entries.len() != before
     }
 
     /// Replaces every kept `Used` with `forge` of it, for the oracle's

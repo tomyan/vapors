@@ -97,6 +97,25 @@ pub(super) fn refusals(doc: &mut Document) -> Vec<String> {
     errors.iter().map(refused).collect()
 }
 
+/// The template `<div class="row"><div class="{outer}"><div
+/// class="{inner}"></div></div></div>`, each key compiled against `css`.
+pub(super) fn nested(css: &'static str, [outer, inner]: [&'static str; 2]) -> &'static Template {
+    let winners = winners(css);
+    let node = |parent, class| TemplateNode {
+        parent,
+        kind: element(key(class, None, false, winners), &[], &[]),
+    };
+    let nodes = vec![
+        node(None, "row"),
+        node(Some(0), outer),
+        node(Some(1), inner),
+    ];
+    Box::leak(Box::new(Template {
+        site: "crates/elements/tests/instance_shared.wisp",
+        nodes: leak(nodes),
+    }))
+}
+
 fn key(
     class: &'static str,
     toggle: Option<&'static str>,

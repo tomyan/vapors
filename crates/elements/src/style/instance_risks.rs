@@ -26,10 +26,13 @@ enum Taken {
     /// Hover and active: any template element could take them.
     Pointer,
     /// Every state, where a template element below the root is a control
-    /// or can take focus (`focus.rs` `focus_candidate_of`). The instance
-    /// judge admits none (it refuses interactive tags and every attribute
-    /// but `class` and `style`); a hand-built template may hold one. No
-    /// list of states is kept, so a state added later is probed too.
+    /// or can take focus (`focus.rs` `focus_candidate_of`). No compact
+    /// row holds one: the instance judge refuses interactive tags and
+    /// every attribute but `class` and `style`, and the compact mount
+    /// refuses a member's tag that is not plain and any attribute its key
+    /// carries (`instance_mount_compact.rs` `member_clause`), so this is
+    /// a defence no mount reaches. No list of states is kept, so a state
+    /// added later is probed too.
     Every,
 }
 
@@ -248,3 +251,7 @@ fn relatives_in(compound: &Compound) -> Vec<Selector> {
     }
     out
 }
+
+#[cfg(test)]
+#[path = "instance_risks_tests.rs"]
+mod tests;

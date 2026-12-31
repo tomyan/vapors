@@ -33,6 +33,9 @@ pub(crate) struct Source<'a> {
     /// Each admitted root's members as the build guard built them, for
     /// the root's first ask (`region_nested_keep.rs`).
     pub(crate) guard_built: crate::layout::region::nested::GuardBuilt,
+    /// The document's rows, asked whether each element is built as its
+    /// own box alone (`row_defer.rs`); `None` when it defers none.
+    pub(crate) rows: Option<&'a std::cell::RefCell<crate::layout::row_defer::Rows>>,
 }
 
 impl Source<'_> {
@@ -128,20 +131,12 @@ fn add_element(
 ) -> Option<usize> {
     let style = source.used_style(node);
     if style.layout.display == Display::None {
+        super::row_defer::unboxed(source, node);
         return None;
     }
     let index = boxes.len();
     let field_text = push_element_box(source, node, boxes);
-    let root = regions.then(|| super::region::build::region_root(source, node));
-    if let Some(Some(row)) = root {
-        boxes[index].region = true;
-        // The width-free walk (`tree_width_free.rs`) sees no member of a
-        // region, whose root is a leaf. A row in the form holds nothing
-        // that reads the root's parent's width (no growth, percentage,
-        // wrap or baseline alignment: `region_row_form.rs`), so its
-        // root's own style decides. No other form is proven so: its
-        // root keeps no width-free answer.
-        boxes[index].width_free &= row;
+    if super::box_alone::built_alone(source, node, &mut boxes[index], (kept.is_some(), regions)) {
         return Some(index);
     }
     if let Some(instance) = instance::node_free(source, node) {
@@ -161,7 +156,9 @@ fn add_element(
             // 2.5: `display: none` generates nothing); a scene anchor
             // keeps a `SceneUsed`, not a `Used` (`restyle_scene`).
             Kind::Element(_) if crate::check::is_scene_anchor(source.arena, child) => {}
-            Kind::Element(_) if source.used_style(child).layout.display == Display::None => {}
+            Kind::Element(_) if source.used_style(child).layout.display == Display::None => {
+                super::row_defer::unboxed(source, child);
+            }
             Kind::Element(_) if source.used_style(child).inline => {
                 add_inline(source, child, &mut run);
             }

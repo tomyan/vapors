@@ -45,9 +45,11 @@ impl<'i> Row<'i> {
         if self.views.is_some() {
             return Ok(());
         }
-        let template = self.instance.template;
-        let elements = view_elements(template, &self.instance.record, |key| texts.of(key))
-            .map_err(ElementError::Refused)?;
+        let template = self.instance.template();
+        let elements = view_elements(template, self.instance.record(), |key| {
+            texts.compact_of(key)
+        })
+        .map_err(ElementError::Refused)?;
         let interactive = holds_interactive(template, &elements);
         assert!(
             self.decided.is_none_or(|decided| decided == interactive),

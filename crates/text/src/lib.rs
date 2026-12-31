@@ -49,6 +49,9 @@ mod raster;
 mod raster_types;
 mod shaped;
 mod style;
+mod text_bound;
+mod text_bound_faces;
+pub use text_bound::{TextBound, TextBounder};
 
 pub use atlas::{AtlasConfig, AtlasError, AtlasGlyph, GlyphAtlas, PageKind};
 pub use atlas_config::{AtlasSizeError, FIRST_PAGE};

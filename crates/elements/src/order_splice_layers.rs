@@ -32,7 +32,7 @@
 
 use std::ops::Range;
 
-use super::{Children, Declined, Edit, Kept, Place, flow_and_stacked, placed};
+use super::{Children, Declined, Edit, Kept, Noted, Place, flow_and_stacked, placed};
 use crate::changed_slots::ChangedSlots;
 use crate::layout::LayoutBox;
 use crate::paint_order::{Stackings, Step};
@@ -64,7 +64,7 @@ pub(super) fn put_in(
     children: &Children<'_>,
     part: Range<usize>,
     (kept, place): (&Kept<'_>, Place<'_>),
-    added: &mut Vec<(usize, usize)>,
+    (added, thumbs): (&mut Vec<(usize, usize)>, &mut Noted),
 ) -> Result<Edit, Declined> {
     let mut inserted = Vec::new();
     // one walk's lists for every slot: a row put in is a layer, and its
@@ -84,9 +84,11 @@ pub(super) fn put_in(
             added.extend_from_slice(run);
         }
     }
-    let at = match children.next_layer(stackings, part.end) {
-        Some(next) => placed(place, Step::Box(next)),
-        None => children.after_previous_layer((boxes, stackings), (kept, place), part.start)?,
+    let at = if let Some(next) = children.next_layer(stackings, part.end) {
+        placed(place, Step::Box(next))
+    } else {
+        let order = (kept, place, thumbs);
+        children.after_previous_layer((boxes, stackings), order, part.start)?
     };
     Ok(Edit {
         at,
@@ -194,26 +196,27 @@ impl Children<'_> {
     }
 }
 
-/// `Declined` when a layer was freed and a kept thumb follows a freed
-/// step in `order`: the thumb may have been placed after it.
-pub(super) fn check_freed(
-    changed: &ChangedSlots,
-    order: &[Step],
-    place: Place<'_>,
-) -> Result<(), Declined> {
+/// The scroll containers whose kept thumbs are in the run of thumbs
+/// right after a freed step in `order` when a layer was freed, each with
+/// the decline counted if its place is not known: those thumbs were
+/// placed after the freed box, so the splice puts them back where a
+/// walk puts them (`kept_order_thumbs.rs`).
+pub(super) fn freed_thumbs(changed: &ChangedSlots, order: &[Step], place: Place<'_>) -> Noted {
     if changed.stackings.freed_layers.is_empty() {
-        return Ok(());
+        return Vec::new();
     }
     let steps = changed
         .freed
         .iter()
         .flat_map(|&(slot, _)| [Step::Box(slot), Step::Outline(slot)]);
-    for step in steps {
-        if let Some(Step::Thumb(_)) = order.get(placed(place, step) + 1) {
-            return Err(Declined::FreedBeforeThumb);
-        }
-    }
-    Ok(())
+    let after = |step| order[placed(place, step) + 1..].iter();
+    let run = |step| {
+        after(step).map_while(|step| match *step {
+            Step::Thumb(scroller) => Some((scroller, Declined::FreedBeforeThumb)),
+            Step::Box(_) | Step::Outline(_) => None,
+        })
+    };
+    steps.flat_map(run).collect()
 }
 
 #[cfg(test)]

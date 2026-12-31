@@ -85,3 +85,23 @@ fn an_update_refused_before_styling_reports_zero_work() {
     }));
     assert_eq!(doc.update_counts(), crate::UpdateCounts::default());
 }
+
+#[test]
+fn an_update_refused_for_a_hit_drops_the_last_paint() {
+    // Given: a paint, and a hit test that met a refusal
+    let (mut doc, surface) = watched();
+    assert!(doc.painted().is_some());
+    doc.kept.as_mut().expect("updated").used.remove(&surface);
+    assert_eq!(doc.hit([50.0, 50.0]), Some(surface));
+
+    // When
+    let refusal = doc.update(Viewport {
+        width: 200.0,
+        height: 200.0,
+        scale: 1.0,
+    });
+
+    // Then: no paint answers until an update succeeds
+    assert!(refusal.is_err());
+    assert!(doc.painted().is_none(), "the last paint is dropped");
+}

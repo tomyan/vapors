@@ -10,6 +10,7 @@ use std::rc::Rc;
 use vapors_dom::{Event, NodeId, PropertyValue};
 
 use crate::document::Document;
+use crate::dom_keyed::instance::queries::{Descendant, Resolved};
 use crate::events::Point;
 use crate::events::tree::dispatch_bubbling;
 use crate::keys::Modifiers;
@@ -26,6 +27,9 @@ impl Document {
     /// with a value.
     #[must_use]
     pub fn value(&self, node: NodeId) -> Option<String> {
+        if let Resolved::Reserved(member) = self.resolve(node, "value") {
+            return member_value(&member);
+        }
         self.range(node)
             .map(|range| written(range.value))
             .or_else(|| self.number_field(node).map(|field| field.value()))
@@ -155,4 +159,18 @@ pub(crate) fn fire(document: &Rc<RefCell<Document>>, node: NodeId, name: &str) {
         .with_value(&written(value))
         .with_value_number(value);
     dispatch_bubbling(document, node, event);
+}
+
+/// A compact row's member's value: `None`, as for any element but an
+/// `input` (`value`'s three cases), since the compact mount holds plain
+/// tags alone (E1). The proof mode mounts an `input` member all the same
+/// and refuses it at the next update; its value has no answer before
+/// then, so this refuses it now.
+fn member_value(member: &Descendant<'_>) -> Option<String> {
+    assert!(
+        member.tag() != Some("input"),
+        "value: the compact row at {:?} holds an <input> member, which the compact mount refuses (E1) and the proof mode mounted all the same; it has no value until the update refuses it; fix: turn the proof mode off (set_node_free_proof), or update first",
+        member.root,
+    );
+    None
 }

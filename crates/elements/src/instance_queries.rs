@@ -13,6 +13,7 @@ use vapors_dom::{NodeId, StyleKey};
 use crate::document::Document;
 use crate::dom_keyed::instance::Instance;
 use crate::dom_keyed::instance::view::{ViewElement, view_elements};
+use crate::keyed_texts::KeyedTexts;
 use crate::node::Node;
 
 /// What an id names.
@@ -27,6 +28,8 @@ pub(crate) struct Descendant<'a> {
     pub(crate) root: NodeId,
     pub(crate) index: usize,
     pub(crate) instance: &'a Instance,
+    /// The document's key texts, which its composed attributes share.
+    pub(crate) texts: &'a KeyedTexts,
 }
 
 impl Document {
@@ -39,6 +42,20 @@ impl Document {
         match self.arena.reserved_of(id, call) {
             None => Resolved::Node(self.arena.get(id, call)),
             Some((root, index)) => self.resolve_reserved(root, index, call),
+        }
+    }
+
+    /// `node`'s property `name` (`Dom::current_property`). A compact
+    /// row's member holds none: `set_property` makes its row ordinary
+    /// first.
+    pub(crate) fn property_of(
+        &self,
+        node: NodeId,
+        name: &str,
+    ) -> Option<&vapors_dom::PropertyValue> {
+        match self.resolve(node, "current_property") {
+            Resolved::Node(found) => found.element()?.properties.get(name),
+            Resolved::Reserved(_) => None,
         }
     }
 
@@ -64,6 +81,7 @@ impl Document {
             root,
             index: usize::from(index),
             instance,
+            texts: &self.keyed_texts,
         })
     }
 }
@@ -72,13 +90,13 @@ impl Node {
     /// The node-free instance rooted at this node, if it is one.
     pub(crate) fn node_free_instance(&self) -> Option<&Instance> {
         let instance = self.element()?.instance.as_deref()?;
-        instance.node_free.then_some(instance)
+        instance.is_node_free().then_some(instance)
     }
 }
 
 impl<'a> Descendant<'a> {
     fn node(&self) -> &'a TemplateNode {
-        &self.instance.template.nodes[self.index]
+        &self.instance.template().nodes[self.index]
     }
 
     pub(crate) fn key(&self) -> Option<&'static StyleKey> {
@@ -95,19 +113,22 @@ impl<'a> Descendant<'a> {
     pub(crate) fn text(&self) -> Option<&'a str> {
         match &self.node().kind {
             TemplateKind::Literal(text) => Some(text),
-            TemplateKind::Hole(slot) => Some(self.instance.record.text(*slot)),
+            TemplateKind::Hole(slot) => Some(self.instance.record().text(*slot)),
             TemplateKind::Element(_) => None,
         }
     }
 
     pub(crate) fn attribute(&self, name: &str) -> Option<&'a str> {
-        self.instance.view(self.index)?.attributes.get(name)
+        self.instance
+            .view(self.index, self.texts)?
+            .attributes
+            .get(name)
     }
 
     /// Its attributes in name order (`Attributes::iter`'s order).
     pub(crate) fn attributes(&self) -> Vec<(&'a str, &'a str)> {
         self.instance
-            .view(self.index)
+            .view(self.index, self.texts)
             .map_or_else(Vec::new, |view| view.attributes.iter().collect())
     }
 
@@ -125,7 +146,7 @@ impl<'a> Descendant<'a> {
 
     pub(crate) fn computed(&self) -> Option<&'a vapors_css::cascade::ComputedStyle> {
         self.instance
-            .styles
+            .styles()?
             .computed(self.index)
             .map(|style| &***style)
     }
@@ -137,14 +158,21 @@ impl Instance {
         if index == 0 {
             root
         } else {
-            self.reserved[index - 1]
+            self.reserved()[index - 1]
         }
+    }
+
+    /// The template indices of `parent`'s children, in order.
+    pub(crate) fn child_indices(&self, parent: u16) -> impl Iterator<Item = u16> + '_ {
+        let count = u16::try_from(self.template().nodes.len()).expect("a template's nodes fit u16");
+        (1..count)
+            .filter(move |&index| self.template().nodes[usize::from(index)].parent == Some(parent))
     }
 
     /// The ids of template node `index`'s children, in order.
     pub(crate) fn children_of(&self, root: NodeId, index: usize) -> Vec<NodeId> {
         let parent = Some(u16::try_from(index).expect("a template of fewer than 2^16 nodes"));
-        (self.template.nodes.iter().enumerate())
+        (self.template().nodes.iter().enumerate())
             .filter(|(_, node)| node.parent == parent)
             .map(|(at, _)| self.id_of(root, at))
             .collect()
@@ -153,16 +181,16 @@ impl Instance {
     /// The ids of the template's elements after the root, in template
     /// order (the template lists its nodes in document order).
     pub(crate) fn element_ids(&self, root: NodeId) -> impl Iterator<Item = NodeId> + '_ {
-        (self.template.nodes.iter().enumerate().skip(1))
+        (self.template().nodes.iter().enumerate().skip(1))
             .filter(|(_, node)| matches!(node.kind, TemplateKind::Element(_)))
             .map(move |(at, _)| self.id_of(root, at))
     }
 
     /// Template element `index`'s attributes as its node would hold them.
-    fn view(&self, index: usize) -> Option<&ViewElement> {
+    fn view(&self, index: usize, texts: &KeyedTexts) -> Option<&ViewElement> {
         let views = self.views.get_or_init(|| {
-            let keyed = |key| crate::keyed_texts::built(key);
-            view_elements(self.template, &self.record, keyed).unwrap_or_else(|refusal| {
+            let keyed = |key| texts.compact_shared(key);
+            view_elements(self.template(), self.record(), keyed).unwrap_or_else(|refusal| {
                 panic!("a mounted node-free instance's attributes refuse ({refusal}): its mount composed them")
             })
         });

@@ -12,23 +12,68 @@ use crate::tests::work_counts::{FEW, MANY, assert_pinned, assert_same_boxes};
 // (restyled +260, built +360), and its layout_calls grow by 831 and
 // boxes_laid_out by 402, more than the boxes it builds. A repin says
 // which count moved and why.
+// HIDE repinned with off-screen rows deferred, 2026-12-26. An
+// order row no part of which shows is built as its own box alone
+// (elements layout/row_defer.rs); 4 order rows meet the window here.
+// - layout_calls 686 -> 74 and 1346 -> 74, boxes_laid_out 69 -> 44 and
+//   129 -> 44, boxes_placed 72 -> 25 and 132 -> 25: the same at both
+//   sizes, where each grew with the rows kept.
+// - boxes_built 2 -> 16, boxes_painted 2 -> 16, scene_items_built
+//   4 -> 14: 14 more built and painted, one order row's boxes
+//   (BOXES_PER_ORDER in search_vacate.rs), as the rows after a hidden
+//   one move up into the window.
+// HIDE repinned with main's status-cell regions (#786) merged,
+// 2026-12-28, at both sizes: boxes_built 16 -> 14, boxes_placed
+// 25 -> 23, boxes_painted 16 -> 14 (the order row moving into the window
+// is 12 boxes, its pill and the pill's text region members);
+// layout_calls 74 -> 61 and boxes_laid_out 44 -> 37, the same at both
+// sizes, so from the rows meeting the window, not the deferred rows: the
+// status cells' members are laid out by the row program, not asked as
+// boxes. With the compiler's status-cell hints withdrawn on this tree
+// every pin before this repin holds again, in both modes.
+// HIDE and SHOW repinned with main's customer-cell regions (#790)
+// merged, 2026-12-28. The order row built in the window is 8 boxes, not
+// 12: its avatar, name and their two texts are region members. At both
+// sizes: boxes_built, boxes_placed and boxes_painted -4 (hide 14 -> 10,
+// 23 -> 19, 14 -> 10; show 34 -> 30 and 54 -> 50, 43 -> 39 and 63 -> 59,
+// 19 -> 15); layout_calls -21 (hide 61 -> 40, show 121 -> 100 and
+// 181 -> 160) and boxes_laid_out -15 (hide 37 -> 22, show 77 -> 62 and
+// 117 -> 102), the same at both sizes, from the rows meeting the window.
+// With the compiler's centred-text hints withdrawn on this tree every
+// pin before this repin holds again, in both modes.
+// HIDE and SHOW repinned with compact rows selected by default,
+// 2026-12-31: an order row that meets the window and the selection rules
+// is a compact row, one box (its root) where an ordinary row is 8, its
+// members laid out by the row program and painted with the root. Every
+// count fell; none rose. At both sizes:
+// - hide: boxes_built, boxes_placed and boxes_painted -7 (10 -> 3,
+//   19 -> 12, 10 -> 3): the order row moving into the window is 1 box;
+//   layout_calls 40 -> 18 and boxes_laid_out 22 -> 10, from the rows
+//   meeting the window.
+// - show: boxes_built, boxes_placed and boxes_painted -7 (30 -> 23 and
+//   50 -> 43, 39 -> 32 and 59 -> 52, 15 -> 8), the row built in the
+//   window 1 box; layout_calls -22 (100 -> 78, 160 -> 138) and
+//   boxes_laid_out -12 (62 -> 50, 102 -> 90), the same at both sizes;
+//   elements_restyled 263 -> 23 and 523 -> 43, 12 fewer for each of the
+//   20 and 40 rows put in: their members take their template's kept
+//   styles, so only each row's root is restyled.
 const HIDE: [(usize, Work); 2] = [
     (
         FEW,
         Work {
             rows_shown: 60,
             elements_restyled: 11,
-            boxes_built: 2,
-            layout_calls: 686,
-            boxes_laid_out: 69,
+            boxes_built: 3,
+            layout_calls: 18,
+            boxes_laid_out: 10,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 72,
-            boxes_painted: 2,
+            boxes_placed: 12,
+            boxes_painted: 3,
             boxes_shifted: 0,
-            scene_items_built: 4,
+            scene_items_built: 14,
         },
     ),
     (
@@ -36,17 +81,17 @@ const HIDE: [(usize, Work); 2] = [
         Work {
             rows_shown: 120,
             elements_restyled: 11,
-            boxes_built: 2,
-            layout_calls: 1346,
-            boxes_laid_out: 129,
+            boxes_built: 3,
+            layout_calls: 18,
+            boxes_laid_out: 10,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 132,
-            boxes_painted: 2,
+            boxes_placed: 12,
+            boxes_painted: 3,
             boxes_shifted: 0,
-            scene_items_built: 4,
+            scene_items_built: 14,
         },
     ),
 ];
@@ -98,51 +143,57 @@ const HIDE: [(usize, Work); 2] = [
 //   judged build: -2.05% at 80 orders, -1.75% at 160, -1.06% at 3,000
 //   (docs/perf/microbench.md, "Compact regions"). Follow-up kept there:
 //   a root's answer reused across rows whose items measure the same.
-//
-// Repinned again with the customer cell a region, 2026-12-28. Its avatar
-// (a centred text item), its name and their two texts are 4 members a
-// row. At 80 and 160 orders:
-// - boxes_built 242 -> 162 and 482 -> 322, boxes_placed 251 -> 171 and
-//   491 -> 331 (4 a row put in);
-// - boxes_painted 62 -> 42 (4 a row of the 5 rows painted);
-//   scene_items_built is unchanged at 55;
-// - layout_calls 929 -> 515 and 1768 -> 1015, boxes_laid_out 544 -> 250
-//   and 1015 -> 482: no sum holds these.
+// SHOW repinned with off-screen rows deferred, 2026-12-26: a
+// row put in off screen is one box. Against the pins before, at 80 and
+// 160 orders: boxes_built 282 -> 36 and 562 -> 56, boxes_placed
+// 291 -> 45 and 571 -> 65, boxes_laid_out 560 -> 84 and 1031 -> 124:
+// each now grows by 1 a row put in (20 more rows put in at 160 orders);
+// layout_calls 955 -> 134 and 1794 -> 194, 3 a row put in;
+// boxes_painted 72 -> 21 and scene_items_built 55 -> 20, the same at
+// both sizes. elements_restyled is unchanged: every row put in is
+// styled.
+// SHOW repinned with main's status-cell regions (#786) merged,
+// 2026-12-28, at 80 and 160 orders: boxes_built 36 -> 34 and 56 -> 54,
+// boxes_placed 45 -> 43 and 65 -> 63, boxes_painted 21 -> 19 (2 boxes
+// of the row built in the window are region members); layout_calls
+// 134 -> 121 and 194 -> 181, boxes_laid_out 84 -> 77 and 124 -> 117,
+// the same drop at both sizes, from the rows meeting the window. With
+// the status-cell hints withdrawn every pin before this repin holds.
 const SHOW: [(usize, Work); 2] = [
     (
         FEW,
         Work {
             rows_shown: 80,
-            elements_restyled: 263,
-            boxes_built: 162,
-            layout_calls: 515,
-            boxes_laid_out: 250,
+            elements_restyled: 23,
+            boxes_built: 23,
+            layout_calls: 78,
+            boxes_laid_out: 50,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 171,
-            boxes_painted: 42,
+            boxes_placed: 32,
+            boxes_painted: 8,
             boxes_shifted: 0,
-            scene_items_built: 55,
+            scene_items_built: 20,
         },
     ),
     (
         MANY,
         Work {
             rows_shown: 160,
-            elements_restyled: 523,
-            boxes_built: 322,
-            layout_calls: 1015,
-            boxes_laid_out: 482,
+            elements_restyled: 43,
+            boxes_built: 43,
+            layout_calls: 138,
+            boxes_laid_out: 90,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 331,
-            boxes_painted: 42,
+            boxes_placed: 52,
+            boxes_painted: 8,
             boxes_shifted: 0,
-            scene_items_built: 55,
+            scene_items_built: 20,
         },
     ),
 ];

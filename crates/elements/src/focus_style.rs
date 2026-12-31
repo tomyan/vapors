@@ -38,6 +38,12 @@ impl Document {
         if !self.contains(node) || !self.focus_candidate(node) {
             return Focus::NotFocusable;
         }
+        // a compact row's member has no node to take focus; only the proof
+        // mode mounts a focusable one (E1 refuses it), and its styles
+        // have no node to compute from
+        if self.arena.reserved_of(node, "focusability").is_some() {
+            return Focus::NotFocusable;
+        }
         let Some(styles) = self.chain_styles(node) else {
             return Focus::Pending;
         };

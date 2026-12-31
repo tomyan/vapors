@@ -8,11 +8,12 @@ use vapors_dom::{CompiledSheet, Dom, NodeId, StyleKey};
 use vapors_text::FontSystem;
 
 use crate::document::Document;
+#[cfg(feature = "e712-node-free")]
 use crate::error::ElementError;
 use crate::update::Viewport;
 
 pub(super) const SCOPE: &str = "vapors-elements/tests/instance_style.wisp";
-pub(super) const FIX: &str = "see crates/elements/src/instance_restyle.rs (the refusals of state and :has() rules) and restyle_pass.rs (the root marked when a member's style changes); reproduce: cargo nextest run -p vapors-elements --features e712-node-free instance_style";
+pub(super) const FIX: &str = "see crates/elements/src/instance_restyle.rs (the refusals of state and :has() rules) and restyle_pass.rs (the root marked when a member's style changes); reproduce: cargo nextest run -p vapors-elements instance::, with --features e712-node-free for the proof-mode tests";
 
 pub(super) static ROW: StyleKey = StyleKey {
     site: "crates/elements/tests/instance_style.wisp:1",
@@ -109,7 +110,7 @@ pub(super) fn page_with(
     rows: usize,
 ) -> (Document, Vec<NodeId>) {
     let mut doc = Document::new(FontSystem::bundle_only());
-    doc.set_node_free_proof(node_free);
+    doc.compact_for_tests(node_free);
     let text: &'static str = Box::leak(format!("{BASE} {css}").into_boxed_str());
     doc.add_style(CompiledSheet::for_tests(SCOPE, text));
     let body = doc.body();
@@ -123,17 +124,20 @@ pub(super) fn page_with(
     (doc, roots)
 }
 
-/// The refusal an update of `css`'s node-free page gives.
+/// The refusal an update of `css`'s node-free page gives (proof mode).
+#[cfg(feature = "e712-node-free")]
 pub(super) fn refusal(css: &str) -> String {
     refusal_of(&TEMPLATE, css)
 }
 
 /// [`refusal`] for `template`'s rows.
+#[cfg(feature = "e712-node-free")]
 pub(super) fn refusal_of(template: &'static Template, css: &str) -> String {
     refusal_with(template, &record(&[false]), css)
 }
 
 /// [`refusal_of`] with each row's record `record`.
+#[cfg(feature = "e712-node-free")]
 pub(super) fn refusal_with(template: &'static Template, record: &Record, css: &str) -> String {
     let (mut doc, _) = page_with(template, record, css, true, 2);
     let Err(errors) = doc.update(viewport()) else {
@@ -167,7 +171,7 @@ pub(super) fn themed(css: &str) -> ((Document, Vec<NodeId>), (Document, Vec<Node
         doc.update(viewport()).expect("updates");
     }
     assert_eq!(
-        ours.node_free_roots(),
+        ours.compact_root_ids().len(),
         2,
         "nothing named a member: the rows stay node-free\n{FIX}"
     );

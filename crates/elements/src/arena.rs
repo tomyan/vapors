@@ -191,13 +191,13 @@ impl Arena {
 
     /// Whether `node` names a live node.
     /// The nodes in the arena: inserted and not freed.
-    #[cfg(feature = "e712-node-free")]
+    #[cfg(any(test, feature = "e712-node-free"))]
     pub(crate) fn live(&self) -> usize {
         self.slots.len() - self.free.len() - self.reserved
     }
 
     /// The reserved slots held now.
-    #[cfg(feature = "e712-node-free")]
+    #[cfg(any(test, feature = "e712-node-free"))]
     pub(crate) fn reserved(&self) -> usize {
         self.reserved
     }
@@ -244,6 +244,7 @@ fn id(index: u32, generation: u32) -> NodeId {
 #[path = "arena_tests.rs"]
 mod tests;
 
+// reads the gated probe (reserved_ids, live_nodes, reserved_slots)
 #[cfg(all(test, feature = "e712-node-free"))]
 #[path = "arena_reserved_tests.rs"]
 mod reserved_tests;

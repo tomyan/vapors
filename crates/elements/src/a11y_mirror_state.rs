@@ -173,6 +173,12 @@ impl AxMirror {
         std::mem::take(&mut self.touched)
     }
 
+    /// The index kept from the last take, if any, left in place.
+    #[cfg(test)]
+    pub(crate) fn kept_index(&self) -> Option<&AxIndex> {
+        self.index.as_ref()
+    }
+
     /// The index kept from the last take, if any.
     pub(crate) fn take_index(&mut self) -> Option<AxIndex> {
         self.index.take()
@@ -280,7 +286,8 @@ impl Document {
     /// which scans.
     pub(crate) fn note_freed(&mut self, node: NodeId) {
         if !self.ax.all {
-            let elements = crate::check::elements(&self.arena, node);
+            // a compact row's members are freed with it, and a scan read them
+            let elements = self.elements_under(node);
             self.ax.touch_freed(elements);
         }
     }

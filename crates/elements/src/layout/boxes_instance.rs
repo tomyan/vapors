@@ -21,7 +21,7 @@ pub(crate) fn node_free<'a>(source: &Source<'a>, node: NodeId) -> Option<&'a Ins
     element
         .instance
         .as_deref()
-        .filter(|instance| instance.node_free)
+        .filter(|instance| instance.is_node_free())
 }
 
 /// The template's boxes and runs under the root's box `index`, in the
@@ -43,9 +43,9 @@ fn add_children(
 ) {
     let mut run = Collector::new(style.text, style.visible);
     for child in children(instance, parent) {
-        match &instance.template.nodes[usize::from(child)].kind {
+        match &instance.template().nodes[usize::from(child)].kind {
             TemplateKind::Literal(text) => run.push_text(text),
-            TemplateKind::Hole(slot) => run.push_text(instance.record.text(*slot)),
+            TemplateKind::Hole(slot) => run.push_text(instance.record().text(*slot)),
             TemplateKind::Element(element) => {
                 let used = used_of(instance, child);
                 if used.layout.display == Display::None {
@@ -71,9 +71,7 @@ fn add_children(
 
 /// The template indices of `parent`'s children, in order.
 fn children(instance: &Instance, parent: u16) -> impl Iterator<Item = u16> + '_ {
-    let count = u16::try_from(instance.template.nodes.len()).expect("a template's nodes fit u16");
-    (1..count)
-        .filter(move |&index| instance.template.nodes[usize::from(index)].parent == Some(parent))
+    instance.child_indices(parent)
 }
 
 /// Whether `element`'s one child is a text node, as a fixed-text site's
@@ -84,7 +82,7 @@ fn only_text(instance: &Instance, element: u16) -> bool {
     under.next().is_none()
         && first.is_some_and(|only| {
             !matches!(
-                instance.template.nodes[usize::from(only)].kind,
+                instance.template().nodes[usize::from(only)].kind,
                 TemplateKind::Element(_)
             )
         })
@@ -92,7 +90,10 @@ fn only_text(instance: &Instance, element: u16) -> bool {
 
 /// The used style of template element `index`.
 pub(crate) fn used_of(instance: &Instance, index: u16) -> &Rc<Used> {
-    instance.styles.used(usize::from(index)).unwrap_or_else(|| {
+    let used = instance
+        .styles()
+        .and_then(|styles| styles.used(usize::from(index)));
+    used.unwrap_or_else(|| {
         panic!(
             "a node-free instance's element {index} has no used style at layout: restyle_instance styles \
              every template element after its root (instance_restyle.rs)"
@@ -123,9 +124,9 @@ fn push_template_box(root: NodeId, used: &Used, fixed: bool, boxes: &mut Vec<Lay
 /// adds nothing to its size, so a size ask needs no member laid out.
 pub(crate) fn out_of_flow_only(instance: &Instance) -> bool {
     children(instance, 0).all(
-        |child| match &instance.template.nodes[usize::from(child)].kind {
+        |child| match &instance.template().nodes[usize::from(child)].kind {
             TemplateKind::Literal(text) => text.trim_ascii().is_empty(),
-            TemplateKind::Hole(slot) => instance.record.text(*slot).trim_ascii().is_empty(),
+            TemplateKind::Hole(slot) => instance.record().text(*slot).trim_ascii().is_empty(),
             TemplateKind::Element(_) => {
                 let layout = &used_of(instance, child).layout;
                 layout.display == Display::None || layout.position == taffy::Position::Absolute
@@ -145,7 +146,7 @@ pub(crate) fn element_indices(instance: &Instance) -> Vec<u16> {
 fn walk_elements(instance: &Instance, parent: u16, out: &mut Vec<u16>) {
     for child in children(instance, parent) {
         if !matches!(
-            instance.template.nodes[usize::from(child)].kind,
+            instance.template().nodes[usize::from(child)].kind,
             TemplateKind::Element(_)
         ) {
             continue;

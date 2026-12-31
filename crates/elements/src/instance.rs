@@ -7,89 +7,37 @@
 //! `Document::set_instances(false)` makes every later mount build node
 //! by node, so the two can be compared.
 
-use std::rc::Rc;
 use vapors_dom::instance::{Create, Record, Template, TemplateElement, TemplateKind};
 
 use vapors_dom::{Dom, NodeId};
 
-use crate::style::{Counted, Used};
-
 use crate::document::Document;
+use crate::dom_impl::insert_marked::InsertMarks;
 
-/// An instance's root's share: the template it was mounted from and
-/// its values.
-pub(crate) struct Instance {
-    pub(crate) template: &'static Template,
-    pub(crate) record: Record,
-    /// Whether its descendants have no node (the E712 proof mode).
-    pub(crate) node_free: bool,
-    /// Its template elements' styles, when node-free
-    /// (`instance_restyle.rs`).
-    pub(crate) styles: InstanceStyles,
-    /// When node-free, the reserved id of each template node after the
-    /// root, in template order (`Arena::reserve`); freed with the root.
-    pub(crate) reserved: Box<[NodeId]>,
-    /// Its template elements' attributes as their nodes would hold them,
-    /// composed at the first query (`instance_queries.rs`): the record
-    /// does not change after mount.
-    pub(crate) views:
-        std::cell::OnceCell<Vec<Option<crate::dom_keyed::instance::view::ViewElement>>>,
-}
-
-/// A node-free instance's template elements' computed and used styles,
-/// by template index; `None` for a text node.
-#[derive(Clone, Default)]
-pub(crate) struct InstanceStyles {
-    computed: Vec<Option<Rc<Counted>>>,
-    used: Vec<Option<Rc<Used>>>,
-}
-
-impl InstanceStyles {
-    pub(crate) fn sized(nodes: usize) -> Self {
-        Self {
-            computed: vec![None; nodes],
-            used: vec![None; nodes],
-        }
-    }
-
-    pub(crate) fn set(&mut self, index: usize, computed: Rc<Counted>, used: Rc<Used>) {
-        self.computed[index] = Some(computed);
-        self.used[index] = Some(used);
-    }
-
-    /// The styles of the template element at `index`, a parent.
-    pub(crate) fn parent(&self, index: usize) -> (Option<Rc<Counted>>, Option<Rc<Used>>) {
-        (self.computed[index].clone(), self.used[index].clone())
-    }
-
-    /// The computed style of the template element at `index`.
-    pub(crate) fn computed(&self, index: usize) -> Option<&Rc<Counted>> {
-        self.computed.get(index)?.as_ref()
-    }
-
-    /// The used style of the template element at `index`.
-    pub(crate) fn used(&self, index: usize) -> Option<&Rc<Used>> {
-        self.used.get(index)?.as_ref()
-    }
-
-    /// Whether every template element's used style is `other`'s, by
-    /// pointer and then by value: the used style is what layout and paint
-    /// read, so a change only to the computed style (a custom property)
-    /// moves no box. A computed style is far larger to compare.
-    pub(crate) fn same_as(&self, other: &Self) -> bool {
-        let same = |(a, b): (&Option<Rc<Used>>, &Option<Rc<Used>>)| match (a, b) {
-            (Some(a), Some(b)) => Rc::ptr_eq(a, b) || a == b,
-            (a, b) => a.is_none() && b.is_none(),
-        };
-        self.used.len() == other.used.len() && self.used.iter().zip(&other.used).all(same)
-    }
-}
+#[path = "instance_styles.rs"]
+mod styles;
+pub(crate) use styles::InstanceStyles;
+#[path = "instance_mount_compact.rs"]
+mod mount_compact;
+#[path = "instance_values.rs"]
+mod values;
+pub(crate) use values::{Instance, InstanceWrites, NodeFree};
 
 /// Whether mounts take instances, and the node list they share.
 pub(crate) struct Instances {
     pub(crate) on: bool,
     /// The proof mode: roots alone (`set_node_free_proof`).
     node_free: bool,
+    /// Production selection's state (`instance_select.rs`).
+    pub(crate) compact: select::Compact,
+    /// The compact instances whose compared values changed since the
+    /// check after a pass last read them (`instance_values.rs`).
+    pub(crate) writes: InstanceWrites,
+    /// A restyle of a compact instance leaves no mark, as a change that
+    /// forgot its mark would: for the tests of the check that refuses
+    /// what that leaves (`layout/row_defer_written.rs`).
+    #[cfg(test)]
+    pub(crate) unmarked_restyles: bool,
     made: Vec<NodeId>,
 }
 
@@ -98,6 +46,13 @@ impl Default for Instances {
         Self {
             on: true,
             node_free: false,
+            compact: select::Compact {
+                select: true,
+                ..select::Compact::default()
+            },
+            writes: InstanceWrites::default(),
+            #[cfg(test)]
+            unmarked_restyles: false,
             made: Vec::new(),
         }
     }
@@ -135,62 +90,17 @@ impl Document {
             .collect()
     }
 
-    /// Keeps on `root` the refusal of each template element's key below
-    /// it, as a node made from a key keeps its own (`node.rs` `keyed`):
-    /// the style probe trusts a key's shape.
-    fn refuse_member_shapes(&mut self, root: NodeId, template: &Template) {
-        for node in template.nodes.iter().skip(1) {
-            let TemplateKind::Element(made) = &node.kind else {
-                continue;
-            };
-            if let Some(why) = made.key.shape_refusal() {
-                self.refuse(root, format!("mount_instance: {why}"));
-            }
-        }
-    }
-
-    /// Whether `node` is the root of a node-free instance.
-    pub(crate) fn is_node_free(&self, node: NodeId) -> bool {
-        // only the feature's `set_node_free_proof` mounts one
-        if !cfg!(feature = "e712-node-free") {
-            return false;
-        }
-        let element = self.arena.get(node, "is_node_free").element();
-        element
-            .and_then(|e| e.instance.as_ref())
-            .is_some_and(|i| i.node_free)
-    }
-
     /// The root of a new instance of `template` holding `record`, not
     /// yet inserted, its subtree built from the two.
     pub(crate) fn mount_instance(&mut self, template: &'static Template, record: Record) -> NodeId {
         // an attached accessibility mirror reads descendants as nodes
-        if self.instances.node_free && self.ax.owner.none().is_ok() {
-            // a node-free root stands as a region, its members the
-            // template's boxes (layout/boxes_instance.rs)
-            let root = self.template_element(template.root(), &record, false, None);
-            (self.arena.get_mut(root, "mount_instance").element_mut())
-                .expect("a template's root is an element")
-                .region_hint = true;
-            let reserved = self.reserve_descendants(root, template);
-            self.refuse_member_shapes(root, template);
-            self.attach(
-                root,
-                Instance {
-                    template,
-                    record,
-                    node_free: true,
-                    styles: InstanceStyles::default(),
-                    reserved,
-                    views: std::cell::OnceCell::new(),
-                },
-            );
-            return root;
+        if self.mounts_compact_for(template, &record) {
+            return self.mount_compact(template, record);
         }
         let mut made = std::mem::take(&mut self.instances.made);
         made.clear();
         for node in template.nodes {
-            let id = self.template_node(&node.kind, &record, None);
+            let id = self.template_node(&node.kind, &record, None, InsertMarks::Restyle);
             if let Some(parent) = node.parent {
                 self.append(made[usize::from(parent)], id);
             }
@@ -198,17 +108,7 @@ impl Document {
         }
         let root = made[0];
         self.instances.made = made;
-        self.attach(
-            root,
-            Instance {
-                template,
-                record,
-                node_free: false,
-                styles: InstanceStyles::default(),
-                reserved: Box::default(),
-                views: std::cell::OnceCell::new(),
-            },
-        );
+        self.attach(root, Instance::ordinary(template, record));
         root
     }
 
@@ -219,17 +119,31 @@ impl Document {
         kind: &TemplateKind,
         record: &Record,
         at: Option<NodeId>,
+        marks: InsertMarks,
     ) -> NodeId {
         match kind {
-            TemplateKind::Element(element) => self.template_element(element, record, true, at),
-            TemplateKind::Literal(text) => self.create_text_at(text, at),
-            TemplateKind::Hole(slot) => self.create_text_at(record.text(*slot), at),
+            TemplateKind::Element(element) => {
+                self.template_element(element, record, (true, at), marks)
+            }
+            TemplateKind::Literal(text) => self.text_at(text, at),
+            TemplateKind::Hole(slot) => self.text_at(record.text(*slot), at),
+        }
+    }
+
+    fn text_at(&mut self, text: &str, at: Option<NodeId>) -> NodeId {
+        match at {
+            None => self.create_text(text),
+            Some(at) => self.create_text_in(text, at),
         }
     }
 
     fn attach(&mut self, root: NodeId, instance: Instance) {
         let element = self.arena.get_mut(root, "mount_instance").element_mut();
         let element = element.expect("node 0 of a template is an element (Template::root)");
+        debug_assert!(
+            element.instance.is_none(),
+            "attach: {root:?} already holds an instance"
+        );
         element.instance = Some(Box::new(instance));
     }
 
@@ -237,15 +151,18 @@ impl Document {
     /// does, its bindings and toggles set from `record`.
     /// `regions` is off for a node-free root: a region of no members is
     /// not one (the proof mode only). `at` is a reserved slot to build it
-    /// in (`instance_materialise.rs`).
+    /// in, and `marks` what its writes mark (`instance_materialise.rs`).
     fn template_element(
         &mut self,
         element: &TemplateElement,
         record: &Record,
-        regions: bool,
-        at: Option<NodeId>,
+        (regions, at): (bool, Option<NodeId>),
+        marks: InsertMarks,
     ) -> NodeId {
-        let node = self.create_keyed_at(element.key, at);
+        let node = match at {
+            None => self.create_keyed(element.key),
+            Some(at) => self.create_keyed_in(element.key, at),
+        };
         let made = self.arena.get_mut(node, "template_element").element_mut();
         let made = made.expect("created element");
         made.fixed_text_site = matches!(element.create, Create::FixedText);
@@ -255,15 +172,7 @@ impl Document {
         if element.hover_fill {
             self.hint_hover_fill(node);
         }
-        for &(property, slot) in element.bound {
-            self.bind_style(node, property, record.bound(slot));
-        }
-        if !element.toggles.is_empty() {
-            let toggles: Vec<(&str, bool)> = (element.toggles.iter())
-                .map(|&(class, slot)| (class, record.toggle(slot)))
-                .collect();
-            self.toggle_classes(node, &toggles);
-        }
+        self.write_bindings(node, (element, record), marks);
         node
     }
 }
@@ -280,18 +189,86 @@ mod materialise;
 pub(crate) mod queries;
 #[path = "instance_restyle.rs"]
 pub(crate) mod restyle;
+
 #[path = "instance_restyle_share.rs"]
 mod restyle_share;
+#[path = "instance_restyle_used.rs"]
+mod restyle_used;
 #[path = "instance_row.rs"]
 pub(crate) mod row;
 #[path = "instance_view.rs"]
 pub(crate) mod view;
 
+#[path = "instance_select.rs"]
+pub(crate) mod select;
+
+#[cfg(test)]
+#[path = "instance_select_tests.rs"]
+mod select_tests;
+
+#[cfg(test)]
+#[path = "instance_member_attribute_tests.rs"]
+mod member_attribute_tests;
 #[cfg(all(test, feature = "e712-node-free"))]
+#[path = "instance_proof_gap_tests.rs"]
+mod proof_gap_tests;
+#[cfg(test)]
+#[path = "instance_queries_tests.rs"]
+mod queries_tests;
+#[cfg(test)]
+#[path = "instance_selected_page.rs"]
+mod selected_page;
+
+#[cfg(test)]
+#[path = "instance_selected_tests.rs"]
+mod selected_tests;
+
+#[cfg(test)]
+#[path = "instance_refused_tests.rs"]
+mod refused_tests;
+
+#[cfg(test)]
+#[path = "instance_messages_tests.rs"]
+mod messages_tests;
+
+#[cfg(test)]
+#[path = "instance_round_tests.rs"]
+mod round_tests;
+
+#[cfg(test)]
+#[path = "instance_invalidate_tests.rs"]
+mod invalidate_tests;
+
+#[cfg(test)]
+#[path = "instance_root_change_tests.rs"]
+mod root_change_tests;
+
+#[cfg(test)]
+#[path = "instance_flags_reapply_tests.rs"]
+mod flags_reapply_tests;
+
+#[cfg(test)]
+#[path = "instance_eligible_again_tests.rs"]
+mod eligible_again_tests;
+
+#[cfg(test)]
+#[path = "instance_mirror_insert_tests.rs"]
+mod mirror_insert_tests;
+#[cfg(test)]
+#[path = "instance_mirror_tests.rs"]
+mod mirror_tests;
+
+#[cfg(test)]
 #[path = "instance_test_page.rs"]
 mod test_page;
 
+// proof mode only: a row the verdict refuses must stay compact
+// for its verdict to be read, which only the proof mode keeps it
 #[cfg(all(test, feature = "e712-node-free"))]
+#[path = "instance_verdict_tests.rs"]
+mod verdict_tests;
+
+#[cfg(test)]
 #[path = "instance_materialise_paint_tests.rs"]
 mod materialise_paint_tests;
 
@@ -303,18 +280,38 @@ mod shared_page;
 #[path = "instance_shared_refusal_tests.rs"]
 mod shared_refusal_tests;
 
-#[cfg(all(test, feature = "e712-node-free"))]
+#[cfg(all(test, feature = "e712-diag"))]
+#[path = "instance_sweep_tests.rs"]
+mod sweep_tests;
+
+#[cfg(test)]
 #[path = "instance_style_tests.rs"]
 mod style_tests;
 
-#[cfg(all(test, feature = "e712-node-free"))]
+#[cfg(test)]
+#[path = "instance_late_refusal_tests.rs"]
+mod late_refusal_tests;
+
+#[cfg(test)]
+#[path = "instance_rows_tests.rs"]
+mod rows_tests;
+
+#[cfg(test)]
 #[path = "instance_focus_tests.rs"]
 mod focus_tests;
 
+// proof mode only: each asserts a refusal that fails the update, where
+// selection makes the row ordinary
 #[cfg(all(test, feature = "e712-node-free"))]
 #[path = "instance_state_tests.rs"]
 mod state_tests;
 
+// proof mode only: each asserts a refusal that fails the update, where
+// selection makes the row ordinary
 #[cfg(all(test, feature = "e712-node-free"))]
 #[path = "instance_risk_tests.rs"]
 mod risk_tests;
+
+#[cfg(all(test, feature = "e712-node-free"))]
+#[path = "instance_messages_panic_tests.rs"]
+mod messages_panic_tests;

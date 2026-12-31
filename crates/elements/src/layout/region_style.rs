@@ -86,6 +86,71 @@ pub(crate) fn template_member(
     Ok(())
 }
 
+/// The answer of [`node_free_verdict`] when it does not refuse.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Verdict {
+    /// Every displayed template element, and the root, may stand compact.
+    Admitted,
+    /// The root, or a displayed template element, has no used style yet,
+    /// so the row cannot be judged (E6).
+    Unstyled,
+}
+
+/// Whether the compact instance at `root`, its root styled `root_used`,
+/// may stand compact: the root neither clips nor scrolls (E3) nor has a
+/// rounded corner (E4), and each displayed template element passes
+/// [`template_member`] (E5) and is not inline (E7). One answer for the
+/// style pass and for layout, so the two cannot disagree.
+/// Members under a `display: none` element are not judged, as layout
+/// builds no box for them. Walks the template without allocating.
+pub(crate) fn node_free_verdict(
+    root: NodeId,
+    root_used: Option<&Used>,
+    instance: &crate::dom_keyed::instance::Instance,
+) -> Result<Verdict, Refused> {
+    let Some(used) = root_used else {
+        return Ok(Verdict::Unstyled);
+    };
+    root_style(root, used)?;
+    root_part(root, used)?;
+    members_verdict((root, auto_layer(used)), instance, 0)
+}
+
+/// [`node_free_verdict`] over the displayed elements under template node
+/// `parent`, depth first.
+fn members_verdict(
+    (root, positioned): (NodeId, bool),
+    instance: &crate::dom_keyed::instance::Instance,
+    parent: u16,
+) -> Result<Verdict, Refused> {
+    use vapors_dom::instance::TemplateKind;
+    for child in instance.child_indices(parent) {
+        if !matches!(
+            instance.template().nodes[usize::from(child)].kind,
+            TemplateKind::Element(_)
+        ) {
+            continue;
+        }
+        let Some(used) = instance
+            .styles()
+            .and_then(|styles| styles.used(usize::from(child)))
+        else {
+            return Ok(Verdict::Unstyled);
+        };
+        if used.layout.display == taffy::Display::None {
+            continue;
+        }
+        if used.inline {
+            return Err(Refused::Inline(root));
+        }
+        template_member((root, positioned), used, None)?;
+        if members_verdict((root, positioned), instance, child)? == Verdict::Unstyled {
+            return Ok(Verdict::Unstyled);
+        }
+    }
+    Ok(Verdict::Admitted)
+}
+
 /// Whether a member styled `used` has a rounded corner. A root holding
 /// such a member stands only as a row of the row program's items
 /// (`region_row_form.rs`); in any other form it keeps ordinary boxes, as

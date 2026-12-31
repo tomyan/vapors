@@ -75,7 +75,7 @@ impl Document {
     #[must_use]
     pub fn instance_used_debug(&self, root: NodeId, index: usize) -> Option<String> {
         let element = self.arena.get(root, "instance_used_debug").element()?;
-        let used = element.instance.as_ref()?.styles.used(index)?;
+        let used = element.instance.as_ref()?.styles()?.used(index)?;
         Some(format!("{used:?}"))
     }
 
@@ -90,8 +90,9 @@ impl Document {
     /// What template element `index` of the node-free instance rooted
     /// at `root` is styled from, as `Debug` shows it: its template and
     /// index, its parent's computed and used styles by address, and the
-    /// toggles and bound values of its own slots; `None` for a text node
-    /// or before it is styled (the proof's tests).
+    /// toggles and bound values of its own slots; `None` for a text node,
+    /// before it is styled, or for an instance that is not node-free, which
+    /// has no template styles to answer from (the proof's tests).
     #[doc(hidden)]
     #[must_use]
     pub fn instance_element_inputs(&self, root: NodeId, index: usize) -> Option<String> {
@@ -101,7 +102,8 @@ impl Document {
             .element()?
             .instance
             .as_ref()?;
-        let node = instance.template.nodes.get(index).filter(|_| index > 0)?;
+        let styles = instance.styles()?;
+        let node = instance.template().nodes.get(index).filter(|_| index > 0)?;
         let vapors_dom::instance::TemplateKind::Element(element) = &node.kind else {
             return None;
         };
@@ -110,10 +112,10 @@ impl Document {
             let kept = self.kept.as_ref()?;
             (kept.styles.rc(root).cloned(), kept.used.get(&root).cloned())
         } else {
-            instance.styles.parent(parent)
+            styles.parent(parent)
         };
         let address = |style: Option<usize>| style.unwrap_or(0);
-        let record = &instance.record;
+        let record = instance.record();
         let toggles: Vec<bool> = element
             .toggles
             .iter()
@@ -126,7 +128,7 @@ impl Document {
             .collect();
         Some(format!(
             "{} {index} {:#x} {:#x} {toggles:?} {bound:?}",
-            instance.template.site,
+            instance.template().site,
             address(computed.map(|c| std::rc::Rc::as_ptr(&c) as usize)),
             address(used.map(|u| std::rc::Rc::as_ptr(&u) as usize)),
         ))
@@ -158,11 +160,7 @@ impl Document {
     #[doc(hidden)]
     #[must_use]
     pub fn node_free_root_ids(&self) -> Vec<NodeId> {
-        let elements = crate::check::elements(&self.arena, self.body());
-        elements
-            .into_iter()
-            .filter(|&node| self.is_node_free(node))
-            .collect()
+        self.compact_root_ids()
     }
 }
 

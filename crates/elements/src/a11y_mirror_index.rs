@@ -145,10 +145,13 @@ impl AxIndex {
     }
 
     /// The first id or element whose entry differs from `scanned`'s,
-    /// described.
-    #[cfg(debug_assertions)]
-    fn first_differing(&self, doc: &Document, scanned: &Self) -> Option<String> {
-        let tag = |node: &NodeId| doc.tag(*node).unwrap_or("not an element in the document");
+    /// described. Built for tests too, which read it in release builds.
+    #[cfg(any(test, debug_assertions))]
+    pub(crate) fn first_differing(&self, doc: &Document, scanned: &Self) -> Option<String> {
+        let tag = |node: &NodeId| {
+            let tag = doc.contains(*node).then(|| doc.tag(*node)).flatten();
+            tag.unwrap_or("not an element in the document")
+        };
         let ids = self.ids.keys().chain(scanned.ids.keys());
         if let Some(id) = ids
             .into_iter()
@@ -242,7 +245,7 @@ impl AxIndex {
 }
 
 /// Each id's referrers as a sorted list, ids with none left out.
-#[cfg(debug_assertions)]
+#[cfg(any(test, debug_assertions))]
 fn referrer_sets(referrers: &HashMap<String, Vec<NodeId>>) -> Vec<(&String, Vec<NodeId>)> {
     let mut sets: Vec<(&String, Vec<NodeId>)> = referrers
         .iter()

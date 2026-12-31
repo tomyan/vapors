@@ -12,7 +12,6 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use vapors_css::cascade::ComputedStyle;
-use vapors_css::value::Value;
 use vapors_dom::NodeId;
 
 use crate::arena::index_of;
@@ -64,7 +63,7 @@ impl Styles {
         self.live.set(self.live.get() + 1);
         let holds_calc = style
             .iter()
-            .any(|(_, value)| matches!(value, Value::Calc(_)));
+            .any(|(_, value)| crate::layout::layout_calc(value).is_some());
         Rc::new(Counted {
             style,
             holds_calc,

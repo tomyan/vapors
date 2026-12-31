@@ -26,10 +26,12 @@ impl Document {
     /// Turns holding what removals free on or off. Off drops and forgets
     /// what is held.
     pub fn hold_freed(&mut self, on: bool) {
+        let held = self.held_count();
         if !on {
             self.forget_held_used(usize::MAX);
         }
         self.arena.hold_freed(on);
+        self.unsettle_shared(held);
     }
 
     /// Drops up to `budget` held nodes and forgets up to `budget` held
@@ -37,9 +39,23 @@ impl Document {
     /// held.
     #[must_use]
     pub fn reclaim(&mut self, budget: usize) -> bool {
+        let held = self.held_count();
         let ids_left = self.forget_held_used(budget);
         let nodes_left = self.arena.drop_held(budget);
+        self.unsettle_shared(held);
         ids_left + nodes_left > 0
+    }
+
+    /// Held nodes or ids dropped since `held_before` was counted release
+    /// holders of kept styles and note nothing: the next quiet update
+    /// sweeps (`Shared::sweep_if_owed`).
+    fn unsettle_shared(&mut self, held_before: usize) {
+        if self.held_count() == held_before {
+            return;
+        }
+        if let Some(kept) = self.kept.as_mut() {
+            kept.shared.unsettle();
+        }
     }
 
     /// The freed nodes and used-style ids held now, for counters

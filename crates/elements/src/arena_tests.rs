@@ -77,17 +77,19 @@ fn once_an_id_is_reserved_a_nodes_id_and_a_reserved_id_are_told_apart() {
     assert_eq!(of_reserved, Some((index_of(node), 1)), "{FIX}");
 }
 
-#[cfg(feature = "e712-node-free")]
 #[test]
-#[should_panic(expected = "set_attribute: node")]
-fn with_no_id_reserved_a_mutation_of_a_removed_id_panics_naming_the_mutation() {
-    // Given: a node removed from a document with no id reserved
+#[should_panic(expected = "style_key: node")]
+fn with_nothing_ever_compact_a_mutation_of_a_removed_id_panics_naming_its_first_read() {
+    // Given: a node removed from a document no instance mounted compact
+    // in, where the compact lookups are skipped (instance.rs
+    // compact_mounted)
     let mut doc = Document::new(FontSystem::bundle_only());
     let body = doc.body();
     let div = doc.create_element("div");
     doc.insert_before(body, div, None);
     doc.remove(div);
 
-    // When
+    // When: the panic names set_attribute's first read, as every build
+    // without the compact machinery named it
     doc.set_attribute(div, "title", "x");
 }

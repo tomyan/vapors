@@ -61,15 +61,30 @@ impl Document {
     pub fn update(&mut self, viewport: Viewport) -> Result<&Painted, Vec<ElementError>> {
         // read before the last paint is taken: it needs one
         let quiet = self.quiet(viewport);
-        let mut last = self.painted.take();
+        if self.rows_settled(quiet) {
+            return self.update_pass(viewport, quiet);
+        }
+        self.update_deferring(viewport)?;
+        Ok(self.painted.as_ref().expect("an update keeps its paint"))
+    }
+
+    /// One pass of an update, `quiet` what [`Self::quiet`] answers now:
+    /// all of it for a document that defers no rows (`row_defer.rs`).
+    pub(crate) fn update_pass(
+        &mut self,
+        viewport: Viewport,
+        quiet: Option<u64>,
+    ) -> Result<&Painted, Vec<ElementError>> {
         self.counts = crate::UpdateCounts::default();
         let refused = self.take_hit_refusals();
         if !refused.is_empty() {
+            self.painted = None;
             return Err(refused);
         }
         if quiet.is_some() && quiet::takes_shortcut() {
-            return Ok(self.keep_quiet(last.expect("a quiet update holds a paint"), viewport));
+            return Ok(self.keep_quiet(viewport));
         }
+        let mut last = self.painted.take();
         // the kept regions, unshared, change in place (E600-S6c); after
         // the shortcut's return, which keeps the last paint sharing them
         if let Some(last) = last.as_mut() {
@@ -85,6 +100,7 @@ impl Document {
         let style = tracing::trace_span!("update phase", phase = "style").entered();
         self.styled(viewport)?;
         drop(style);
+        self.expect_rows(viewport, last.as_ref());
         let layout = tracing::trace_span!("update phase", phase = "layout").entered();
         let (slotted, rebuilt, written) = self.laid_out(viewport)?;
         #[cfg(test)]
@@ -129,26 +145,41 @@ impl Document {
     /// Shares the document's shapes with `painted`, and counts the
     /// paths tessellated this update.
     fn keep_runtime_shapes(&mut self, painted: &mut Painted) {
+        self.count_shapes();
+        painted.shapes = Some(std::rc::Rc::clone(&self.shapes));
+        self.row_defer.share(&mut painted.rows);
+    }
+
+    /// Counts the paths tessellated this update and the shapes live.
+    fn count_shapes(&mut self) {
         let mut shapes = self.shapes.borrow_mut();
         self.counts.shapes_tessellated = shapes.cache.take_tessellated();
         (self.counts.shapes_live, self.counts.shape_slots) = shapes.cache.counts();
-        drop(shapes);
-        painted.shapes = Some(std::rc::Rc::clone(&self.shapes));
     }
 
     /// Keeps `painted`, made for `viewport`, as the last update's
     /// result, and moves the hover to what it shows.
     fn shown(&mut self, painted: Painted, viewport: Viewport) {
+        self.painted = Some(painted);
+        self.shown_kept(viewport);
+    }
+
+    /// [`Self::shown`] for the paint the document holds.
+    fn shown_kept(&mut self, viewport: Viewport) {
         // Cleared before the rehover: a hover it moves is a change this
         // update did not restyle, so the a11y tree refuses until the next.
         self.changes.since_update = false;
         self.changes.shown_for = Some(viewport);
         self.settle.due = true;
-        self.rehover_in(&painted);
-        // the last paint is dropped, so text it alone held is unheld now;
+        // while an update's passes run the hover stands: it moves once,
+        // after the last (`layout/row_defer_passes.rs`)
+        if !self.row_defer.holds_hover() {
+            self.rehover_kept();
+        }
+        // text that only a paint before this one held is unheld now;
         // the trim runs before this update returns
+        let painted = self.painted.as_ref().expect("a paint is kept");
         self.texts.painted(painted.shown_texts());
-        self.painted = Some(painted);
     }
 
     /// Notes a change to anything shown, for [`Document::take_changed`]
@@ -174,6 +205,13 @@ impl Document {
         self.painted.as_ref()
     }
 
+    /// The style pass alone, for tests that judge used styles a layout
+    /// would refuse (the compact verdict's tests).
+    #[cfg(all(test, feature = "e712-node-free"))]
+    pub(crate) fn styled_for_tests(&mut self, viewport: Viewport) -> Result<(), Vec<ElementError>> {
+        self.styled(viewport)
+    }
+
     /// Checks the tree and restyles what changed, checking again only
     /// the elements changed since the last update (`style_checks`).
     fn styled(&mut self, viewport: Viewport) -> Result<(), Vec<ElementError>> {
@@ -188,7 +226,11 @@ impl Document {
             return Err(errors);
         }
         if let Err(failed) = self.restyle(viewport) {
+            self.instances.compact.refused_roots.clear();
             errors.extend(failed);
+            return Err(errors);
+        }
+        if !self.styled_refused(viewport, &mut errors) {
             return Err(errors);
         }
         let rechecked = self.rechecked(touched);

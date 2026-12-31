@@ -8,6 +8,7 @@ use vapors_css::cascade::tracking_viewport_reads;
 use vapors_dom::NodeId;
 
 use crate::document::Document;
+use crate::dom_keyed::instance::select::{Admits, RefusedRoot};
 use crate::error::ElementError;
 use crate::restyle::{Dirty, Kept};
 use crate::restyle_check::Checked;
@@ -25,6 +26,10 @@ impl Document {
     /// A computed style that does not compute (an unresolved `var()`);
     /// the next update then restyles everything.
     pub(crate) fn restyle(&mut self, viewport: Viewport) -> Result<(), Vec<ElementError>> {
+        assert!(
+            self.instances.compact.refused_roots.is_empty(),
+            "the refused compact roots of an earlier update were left (restyle_refused.rs)"
+        );
         let fresh = self.dirty.all || self.kept.as_ref().is_none_or(|k| k.stale_at(viewport));
         // a fresh restyle restyles every element: removals' records go
         // unmarked with the rest of `Dirty` (`restyle_marked`)
@@ -57,7 +62,7 @@ impl Document {
                     self.check_kept_styles(viewport, why);
                 }
                 let kept = self.kept.as_mut().expect("restyle_marked sets it");
-                kept.shared.sweep();
+                kept.shared.sweep_before_layout();
                 self.counts.styles_live = kept.styles.live();
                 Ok(())
             }
@@ -84,6 +89,8 @@ impl Document {
             .as_mut()
             .expect("set above or by an earlier update")
             .forget_restyled();
+        // before any refusal below, so a refused update keeps them
+        self.keep_seeded();
         self.restyle_all(&roots, &singles, viewport)
     }
 
@@ -113,6 +120,7 @@ impl Document {
             scene: NodeMap::default(),
             refused: NodeMap::default(),
             restyled_nodes: NodeSet::default(),
+            seeded: Vec::new(),
             calcs: crate::layout::Calcs::default(),
             shared: crate::style::Shared::default(),
             read_viewport_size: false,
@@ -209,12 +217,48 @@ impl Document {
         self.keep_used(node, viewport, path);
         // a node-free root's box holds its template elements' boxes, so a
         // change to any of their styles marks it, as its own would
-        if self.is_node_free(node) && self.restyle_instance(node, viewport)? {
-            self.boxes.marks.mark(node);
+        if self.is_node_free(node) {
+            self.restyle_compact(node, viewport)?;
         }
         Ok(changed)
     }
+
+    /// A compact root's template elements restyled; the root marked when
+    /// their boxes may move. A row that cannot stay compact, or that the
+    /// verdict layout asks refuses, is recorded and made ordinary after
+    /// the restyle, which does not change the tree (`restyle_refused.rs`).
+    fn restyle_compact(&mut self, root: NodeId, viewport: Viewport) -> Result<(), ElementError> {
+        use crate::dom_keyed::instance::restyle::InstanceVerdict;
+        #[cfg(feature = "e712-node-free")]
+        self.proof_mount_refusal(root)?;
+        let admits = match self.restyle_instance(root, viewport)? {
+            InstanceVerdict::Styled { mark } => {
+                if mark {
+                    self.boxes.marks.mark(root);
+                }
+                if self.proof_mode() {
+                    return self.proof_refusal(root);
+                }
+                self.compact_admits(root)
+            }
+            InstanceVerdict::NotCompact => Admits::No,
+        };
+        let later = self.note_compact_verdict(root, admits == Admits::Yes);
+        if admits == Admits::No {
+            (self.instances.compact.refused_roots).push(RefusedRoot { root, later });
+            #[cfg(test)]
+            if let Some(at @ crate::dom_keyed::instance::select::FailAt::Restyle) =
+                self.instances.compact.fail
+            {
+                return Err(crate::dom_keyed::instance::select::injected(at));
+            }
+        }
+        Ok(())
+    }
 }
+
+#[path = "restyle_refused.rs"]
+mod refused;
 
 #[cfg(test)]
 #[path = "restyle_walk_tests.rs"]

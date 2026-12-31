@@ -13,7 +13,9 @@ impl Painted {
     #[must_use]
     pub fn border_box(&self, node: NodeId) -> Option<BoxRect> {
         let Some(&rect) = self.rects.get(&node) else {
-            return self.member_border_box(node);
+            return self
+                .member_border_box(node)
+                .or_else(|| self.deferred_border_box(node));
         };
         Some(self.frames.rect(self.frame_of(node), rect))
     }
@@ -23,7 +25,9 @@ impl Painted {
     #[must_use]
     pub fn padding_origin(&self, node: NodeId) -> Option<[f32; 2]> {
         let Some(&origin) = self.paddings.get(&node) else {
-            return self.member_padding_origin(node);
+            return self
+                .member_padding_origin(node)
+                .or_else(|| self.deferred_padding_origin(node));
         };
         Some(self.frames.point(self.frame_of(node), origin))
     }

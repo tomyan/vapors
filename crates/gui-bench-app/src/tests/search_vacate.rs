@@ -28,8 +28,16 @@ const PINS: Pins = Pins {
 /// and its text are members too, 6 members a row forgotten. 8 with the
 /// customer cell a region, 2026-12-28: its avatar (a centred text item),
 /// its name and their two texts are members too, 10 members a row
-/// forgotten.
-const BOXES_PER_ORDER: usize = 8;
+/// forgotten. 1 with compact rows selected by default, 2026-12-31: an
+/// order row in the window is a compact row, its root its one box, the
+/// rest of the row held by its instance, so one box is vacated a row,
+/// as for a row off screen.
+const BOXES_PER_ORDER: usize = 1;
+
+/// The order rows that meet the spec's window before the search. Every
+/// other order row is its own box alone (2026-12-26: elements
+/// `layout/row_defer.rs`), so one box of it is vacated, where 14 were.
+const IN_WINDOW: usize = 4;
 
 /// The dashboard of `rows` orders laid out, then `query` typed.
 fn typed(rows: usize, query: &str) -> Mounted {
@@ -50,7 +58,7 @@ fn typing_a_search_that_hides_every_order_vacates_each_orders_boxes() {
         let counts = mounted.document.borrow().update_counts();
         assert_eq!(
             counts.boxes_vacated,
-            BOXES_PER_ORDER * rows,
+            BOXES_PER_ORDER * IN_WINDOW + (rows - IN_WINDOW),
             "at {rows} orders the hidden rows' boxes were not vacated in place; \
              run `cargo nextest run -p vapors-gui-bench-app search_vacate`"
         );

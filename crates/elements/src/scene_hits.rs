@@ -42,7 +42,10 @@ impl Document {
     /// refusing any node but a `scene`, a scene already watched and a
     /// surface already watched; the hover is tested again at the next
     /// update, as the pointer may rest on the surface.
+    /// A compact row's member is made ordinary first, so the watch and a
+    /// refusal's description of it (`check.rs` `describe`) are a node's.
     pub(crate) fn watch_scene_hits(&mut self, anchor: NodeId, surface: &str, source: HitSource) {
+        self.make_ordinary_for(anchor, "watch_hits");
         if let Some(why) = self.unwatchable_hits(anchor, surface) {
             let element = describe(&self.arena, anchor);
             return self.refuse(anchor, format!("watch_hits on {element}: {why}"));
@@ -73,6 +76,8 @@ impl Document {
     /// is over that surface or one of the scene's anchors. Refused on a
     /// node whose hits are not watched.
     pub(crate) fn scene_hits_moved(&mut self, anchor: NodeId) {
+        // as for the watch: a compact member is made ordinary first
+        self.make_ordinary_for(anchor, "hits_moved");
         let Some((surface, _)) = self.scene_hits.sources.get(&anchor) else {
             let element = describe(&self.arena, anchor);
             let why = "its hits are not watched, so nothing tests them; call it with the anchor passed to watch_hits";

@@ -72,6 +72,12 @@ impl DocumentShapes {
         Ok(refs)
     }
 
+    /// Whether anything is kept for `node`: a shape use, an svg or a tick.
+    #[cfg(test)]
+    pub(crate) fn holds(&self, node: NodeId) -> bool {
+        self.uses.contains_key(&node) || self.svgs.contains_key(&node) || self.ticks.contains(&node)
+    }
+
     /// `node` paints no shapes (it left the tree, is an svg that left
     /// the shapes route or is hidden, or a checkbox drawing no shape
     /// tick): its shapes are released.

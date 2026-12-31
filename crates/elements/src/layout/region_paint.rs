@@ -101,3 +101,63 @@ pub(crate) fn runs_plain_within(root: NodeId, input: &PaintInput<'_>, size: f32)
     let mut runs = standing(root, input).1.runs.iter();
     runs.all(|run| run.run.spans.is_empty() && run.run.style.size <= size)
 }
+
+/// How far past the border box of the region rooted at `root`, `size`
+/// wide and high, its members and runs may paint, CSS px: a member's box
+/// plus `reach` of its style, a run's box plus `glyphs` font sizes
+/// (`paint_skip_reach.rs`). Infinite when a place or reach is not finite.
+pub(crate) fn reach_past_root(
+    root: NodeId,
+    size: [f32; 2],
+    input: &PaintInput<'_>,
+    (reach, glyphs): (fn(&crate::style::Used) -> f32, f32),
+) -> f32 {
+    let (record, content) = standing(root, input);
+    let root_box = BoxRect {
+        x: 0.0,
+        y: 0.0,
+        width: size[0],
+        height: size[1],
+    };
+    let rects = record.rects(root_box);
+    let members = record.members.iter().zip(&rects).enumerate();
+    let members = members.map(|(at, (member, &rect))| {
+        let template = content.template_styles.get(at).map(|used| &**used);
+        past(root_box, rect) + reach(template.unwrap_or_else(|| &input.used[&member.node]))
+    });
+    let runs = content.runs.iter().map(|run| {
+        let parent = run.parent.map_or(root_box, |at| rects[at]);
+        let [x, y] = [parent.x + run.location[0], parent.y + run.location[1]];
+        let place = BoxRect {
+            x,
+            y,
+            width: run.size[0],
+            height: run.size[1],
+        };
+        past(root_box, place) + run.run.style.size * glyphs
+    });
+    members.chain(runs).fold(0.0, furthest)
+}
+
+/// How far `rect` lies past `root` on its furthest side, 0 inside it.
+/// No test makes this non-zero. A member placed past the root whose box
+/// meets the view keeps the row near (`layout/lane.rs`
+/// `children_between`), so the skip is not asked; one placed past the
+/// root and still off view is counted here.
+fn past(root: BoxRect, rect: BoxRect) -> f32 {
+    let right = rect.x + rect.width - (root.x + root.width);
+    let bottom = rect.y + rect.height - (root.y + root.height);
+    [root.x - rect.x, root.y - rect.y, right, bottom]
+        .into_iter()
+        .fold(0.0, furthest)
+}
+
+/// The further of two reaches; infinite when either is not finite, as
+/// `f32::max` would drop a NaN.
+fn furthest(most: f32, reach: f32) -> f32 {
+    if most.is_finite() && reach.is_finite() {
+        most.max(reach)
+    } else {
+        f32::INFINITY
+    }
+}

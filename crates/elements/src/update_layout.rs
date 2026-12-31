@@ -27,6 +27,7 @@ impl Document {
         viewport: Viewport,
     ) -> Result<(Placed, Rebuilt, Written), Vec<ElementError>> {
         let (boxes, mut built) = self.rebuilt(viewport.scale);
+        self.refuse_late(&built.late_refused)?;
         let settling = Settling {
             changed: std::mem::take(&mut built.changed),
             built: built.slots.clone(),
@@ -129,13 +130,17 @@ impl Document {
             text_marks,
             regions_on: self.regions_honoured(),
             guard_built: crate::layout::region::nested::GuardBuilt::default(),
+            rows: self.row_defer.asked(),
         };
         let layout = Inputs {
             fonts: &mut self.fonts,
             calcs: &kept.calcs,
             viewport,
         };
-        let fresh = check_layout_against_fresh(placed, &source, root, layout);
+        // the fresh build reads the rows this update deferred
+        let fresh = crate::layout::row_defer::checking(source.rows, || {
+            check_layout_against_fresh(placed, &source, root, layout)
+        });
         self.boxes.regions.assert_as_fresh(&fresh);
     }
 
@@ -153,6 +158,7 @@ impl Document {
             text_marks,
             regions_on: self.regions_honoured(),
             guard_built: crate::layout::region::nested::GuardBuilt::default(),
+            rows: self.row_defer.asked(),
         };
         let afresh = self.boxes.mark_region_roots(&self.arena, &kept.used);
         // a region root evaluated afresh takes no kept layout: one a
@@ -171,7 +177,8 @@ impl Document {
             None => source.guard_built.holds(node),
         };
         let may_keep = |node| kept.may_keep_layout(node) && !afresh(node);
-        let (boxes, built) = self.boxes.rebuild(&source, root, scale, &may_keep);
+        let (boxes, mut built) = self.boxes.rebuild(&source, root, scale, &may_keep);
+        built.late_refused = source.guard_built.take_late();
         {
             debug_assert!(
                 self.boxes.guard_built.is_empty(),
@@ -300,3 +307,6 @@ impl Document {
 
 #[path = "update_layout_regions.rs"]
 mod regions;
+
+#[path = "update_late.rs"]
+mod late;

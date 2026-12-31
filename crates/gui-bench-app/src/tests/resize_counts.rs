@@ -68,11 +68,28 @@ fn storm(
     seen
 }
 
+/// The boxes each of [`STEPS`] builds: those of the order rows that
+/// leave or enter the window as its height changes (2026-12-26:
+/// a row no part of which shows is its own box alone, elements
+/// `layout/row_defer.rs`). At 645 high 3 rows leave and none is built:
+/// the rows expected on screen are read from where the last paint has
+/// the scroller, which was 800 high, so the 3 are found gone only after
+/// this update's layout and are asked about in the next. At 800 high
+/// they are asked about, meet the window again, and are built with
+/// their 8 boxes each: 14 before main's status-cell regions (#786), 12
+/// before its customer-cell regions (#790), whose members (the pill and
+/// its text; the avatar, the name and their two texts) are not boxes.
+/// With #790's hints withdrawn it is 36 again, as before this repin.
+/// 3, a box each, with compact rows selected by default (2026-12-31): the
+/// same 3 rows meet the window again and are built as compact rows, the
+/// root their one box, the rest held by their instance.
+const BUILT: [usize; 3] = [0, 3, 0];
+
 fn assert_styles_and_boxes_kept(rows: usize, seen: &[(&str, UpdateCounts)]) {
-    for (step, counts) in seen {
+    for ((step, counts), built) in seen.iter().zip(BUILT) {
         assert_eq!(
             (counts.elements_restyled, counts.boxes_built),
-            (0, 0),
+            (0, built),
             "{rows} rows, {step}: restyled and built, of {counts:#?}"
         );
     }
@@ -95,12 +112,12 @@ fn assert_kept_and_as_first_shown(rows: usize) {
 // benchmark's 3000 rows (docs/plans/resize-keeps-styles.md, 5.1) were
 // printed by `storm(3000, ..)`, in 22 s; that is not kept as a test.
 #[test]
-fn a_resize_restyles_and_builds_nothing_at_30_rows() {
+fn a_resize_restyles_nothing_and_builds_only_rows_crossing_the_window_at_30_rows() {
     assert_kept_and_as_first_shown(30);
 }
 
 #[test]
-fn a_resize_restyles_and_builds_nothing_at_300_rows() {
+fn a_resize_restyles_nothing_and_builds_only_rows_crossing_the_window_at_300_rows() {
     assert_kept_and_as_first_shown(300);
 }
 
@@ -141,18 +158,14 @@ fn a_width_change_asks_each_order_row_once() {
     // Then: for each of the 270 rows more, the first of the content
     // column's two height queries of the orders card. The second is
     // answered from the first, and the card's layout takes the lane
-    // the query filled: no order row reads the card's height. Each row
-    // lays out 4 boxes, where it laid out 10 with its five cells and
-    // what is in them: the cells whose every box below is width-free
-    // answer from their width-free cache entries (elements
-    // layout/width_free.rs, tree_width_free.rs). It laid out 6 until the
-    // customer cell became a region, whose avatar, name and their two
-    // texts are members and not boxes.
+    // the query filled: no order row reads the card's height. Each of
+    // those rows is off screen and lays out 1 box, its own
+    // (2026-12-26: elements layout/row_defer.rs), where it laid out 6.
     let asked = many.lane_children_asked - few.lane_children_asked;
     let laid_out = many.boxes_laid_out - few.boxes_laid_out;
     assert_eq!(
         (asked, laid_out),
-        (270, 4 * 270),
+        (270, 270),
         "{few:#?} at 30 rows, {many:#?} at 300"
     );
 }

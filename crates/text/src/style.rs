@@ -182,7 +182,7 @@ pub enum LineHeight {
 }
 
 impl LineHeight {
-    fn parley(
+    pub(crate) fn parley(
         self,
         bundle: Option<&FontBundle>,
         family: &Family<'_>,

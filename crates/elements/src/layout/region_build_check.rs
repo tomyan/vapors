@@ -41,13 +41,16 @@ impl Document {
             text_marks: None,
             regions_on: false,
             guard_built: crate::layout::region::nested::GuardBuilt::default(),
+            rows: self.row_defer.asked(),
         };
         let inputs = Inputs {
             fonts: &mut self.fonts,
             calcs: &kept.calcs,
             viewport,
         };
-        let fresh = fresh_layout(&source, root, inputs);
+        // the fresh build reads the rows this update deferred
+        let fresh =
+            crate::layout::row_defer::checking(source.rows, || fresh_layout(&source, root, inputs));
         let by_node: FxHashMap<NodeId, &LayoutBox> = fresh
             .boxes
             .iter()
@@ -59,13 +62,10 @@ impl Document {
         let painted = self.painted.as_ref().map(|p| &p.rects);
         check_entries(&self.boxes.regions);
         for record in self.boxes.regions.records() {
-            // a node-free instance's record has no fresh nodes to hold it
-            // to (E712 proof mode): its tests compare frames instead
-            if record
-                .members
-                .iter()
-                .any(|member| member.template.is_some())
-            {
+            // a compact row's record has no fresh nodes to hold it to:
+            // its tests compare frames instead. Asked of the root, since
+            // a row whose members are all hidden records none
+            if self.is_node_free(record.root) {
                 continue;
             }
             check_members(record, &fresh_members(self, record.root, &by_node));

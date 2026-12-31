@@ -20,8 +20,9 @@
 //! it beside building, laying out and painting nothing: the text
 //! cache's update and trim, the shared styles' sweep, the counts' reset
 //! and gauges (the region counts and the members drawn among them), and
-//! what `update.rs` `shown` does. It returns before the last paint's
-//! regions are released (`update.rs` `update`), so that paint goes on
+//! what `update.rs` `shown_kept` does, on the paint where the document
+//! holds it. It returns before the last paint's
+//! regions are released (`update.rs` `update_pass`), so that paint goes on
 //! answering for region members. Debug builds run the full update instead,
 //! held to doing nothing by `check`, so a change made without a note
 //! fails in whichever test makes it; tests of the shortcut itself force
@@ -72,36 +73,49 @@ impl Document {
     /// text cache's update and trim, the shared styles' sweep and the
     /// counts' gauges as the full update leaves them; `layout_calls`
     /// stays 0, as nothing is asked.
-    pub(super) fn keep_quiet(&mut self, mut kept: Painted, viewport: Viewport) -> &Painted {
+    pub(super) fn keep_quiet(&mut self, viewport: Viewport) -> &Painted {
         // tessellations made outside this update are not its own
         self.shapes.borrow_mut().cache.take_tessellated();
+        // changed where it is kept: the paint is large, and moving it
+        // out of the document and back was 1,532 of this update's
+        // 14,446 instructions (docs/perf/microbench.md)
+        let kept = self.painted.as_mut().expect("a quiet update holds a paint");
         self.texts.begin(kept.shown_texts());
         kept.hits_changed = HitsChanged::Known(Vec::new());
         kept.frames_worked = 0;
         debug_assert!(
             !matches!(kept.regions, crate::painted::members::SharedRegions::Taken),
             "the shortcut keeps a paint whose regions were released: it returns before `release_regions` \
-             (update.rs update); reproduce: cargo nextest run -p vapors-elements layout::region::quiet_tests"
+             (update.rs update_pass); reproduce: cargo nextest run -p vapors-elements layout::region::quiet_tests"
         );
         // no member is drawn, as where the full update keeps the paint
         // (`kept_paint.rs` `keep`)
         kept.members_drawn = 0;
+        self.counts.lanes_framed = kept.from.lanes_framed();
+        // every paint the document keeps went through
+        // `keep_runtime_shapes`, and neither is replaced without a note
+        debug_assert!(
+            kept.shapes.is_some() && kept.rows.is_some() == self.row_defer.asked().is_some(),
+            "the kept paint does not share the document's shapes and rows (update.rs \
+             keep_runtime_shapes); reproduce: cargo nextest run -p vapors-elements quiet"
+        );
         self.boxes.reset_region_counts();
         self.sweep_shared_styles();
-        self.counts.lanes_framed = kept.from.lanes_framed();
         #[cfg(test)]
         self.boxes.last_laid_out.clear();
-        self.keep_runtime_shapes(&mut kept);
-        self.shown(kept, viewport);
-        self.painted.as_ref().expect("shown keeps the paint")
+        self.count_shapes();
+        self.shown_kept(viewport);
+        self.painted.as_ref().expect("the shortcut keeps the paint")
     }
 
-    /// Sweeps the shared styles a reclaim released, as the full update's
-    /// restyle does (`restyle_pass.rs`, `reclaim.rs`), and gauges the
-    /// live styles left, as it does.
+    /// Sweeps the shared styles a reclaim or the last update with work
+    /// released, as the full update's restyle does (`restyle_pass.rs`,
+    /// `reclaim.rs`), unless the last sweep dropped nothing and nothing
+    /// was released since (`Shared::sweep_if_owed`), and gauges the live
+    /// styles left, as it does.
     fn sweep_shared_styles(&mut self) {
         let kept_styles = self.kept.as_mut().expect("a paint is kept with its styles");
-        kept_styles.shared.sweep();
+        kept_styles.shared.sweep_if_owed();
         self.counts.styles_live = kept_styles.styles.live();
     }
 }

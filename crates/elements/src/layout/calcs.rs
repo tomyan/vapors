@@ -61,7 +61,7 @@ impl Calcs {
     ) {
         self.forget(node);
         for (property, value) in style.iter() {
-            if let Value::Calc(calc) = value {
+            if let Some(calc) = layout_calc(value) {
                 self.register(node, handle(calc), calc, property.name(), &element);
             }
         }
@@ -249,6 +249,18 @@ thread_local! {
 #[cfg(test)]
 pub(crate) fn scanned() -> usize {
     SCANNED.with(std::cell::Cell::get)
+}
+
+/// The calc layout resolves through the kept calcs by its address
+/// (`Amount::Calc`): a longhand's top-level `calc()`, which the cascade
+/// leaves unresolved only when it has a % term. The one answer to
+/// whether a style holds a calc handle (`Counted::holds_calc`,
+/// `Calcs::set`).
+pub(crate) fn layout_calc(value: &Value) -> Option<&Calc> {
+    match value {
+        Value::Calc(calc) => Some(calc),
+        _ => None,
+    }
 }
 
 /// The handle Taffy holds for `calc`: its address.
