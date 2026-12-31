@@ -1,15 +1,16 @@
 //! Node-free order rows on the benchmark's fling: the 3,000-row page
-//! mounted node-free (`mount_node_free`) draws and hits each
-//! frame as the page mounted node by node, and its window shows rows
+//! mounted node-free (`mount_node_free`, the proof mode), and mounted
+//! by default with its rows compact, draws and hits each frame as the
+//! page mounted node by node, and its window shows rows
 //! (text from at least `ROWS_SHOWN` rows), so an empty window on both
 //! pages cannot pass.
 
-use crate::app::{Mounted, mount_node_free, mount_with};
+use crate::app::{Mounted, mount_with};
 use crate::headless::{centre_of, refresh};
 use vapors_elements::Document;
 
 const FIX: &str = "node-free rows on a fling draw, hit and update as the rows of nodes; reproduce: cargo nextest run -p vapors-gui-bench-app \
-    --features e712-node-free node_free_fling";
+    node_free_fling (the proof mode's test with --features e712-node-free)";
 
 /// The benchmark's row count, so the fling runs over the list as the
 /// benchmark has it (off-screen rows deferred where the build defers).
@@ -88,18 +89,42 @@ pub(super) fn assert_same_frame(node_free: &Mounted, control: &Mounted, step: &s
     assert_eq!(hits(node_free), hits(control), "{step}: the hits\n{FIX}");
 }
 
+/// Whether `compact`'s first layout built fewer boxes than `control`'s:
+/// its order rows in the window mounted as compact rows, one box each.
+pub(super) fn assert_fewer_boxes(compact: &Mounted, control: &Mounted) {
+    let built = |mounted: &Mounted| mounted.document.borrow().update_counts().boxes_built;
+    let (few, many) = (built(compact), built(control));
+    assert!(few < many, "the default page built {few} boxes, rows of nodes {many}: its rows are not compact\n{FIX}");
+}
+
+#[cfg(feature = "e712-node-free")]
 #[test]
 fn node_free_rows_on_the_fling_draw_and_hit_as_the_rows_of_nodes() {
-    // Given: both pages laid out, the pointer at the benchmark's scroll point
-    let (node_free, control) = (mount_node_free(ROWS), mount_with(ROWS, false));
+    let (node_free, control) = (crate::app::mount_node_free(ROWS), mount_with(ROWS, false));
     refresh(&node_free);
     refresh(&control);
+    fling_alike(&node_free, &control);
+}
+
+#[test]
+fn default_mounted_rows_on_the_fling_draw_and_hit_as_the_rows_of_nodes() {
+    let (compact, control) = (mount_with(ROWS, true), mount_with(ROWS, false));
+    refresh(&compact);
+    refresh(&control);
+    assert_fewer_boxes(&compact, &control);
+    fling_alike(&compact, &control);
+}
+
+/// The fling's frames on `node_free` and on `control`, rows of nodes,
+/// both laid out: each frame's window and hits alike.
+fn fling_alike(node_free: &Mounted, control: &Mounted) {
+    // Given: the pointer at the benchmark's scroll point
     let at = centre_of(&control, "order-row", 2);
-    assert_same_frame(&node_free, &control, "mounted");
+    assert_same_frame(node_free, control, "mounted");
 
     // When, Then: each fling frame scrolls and updates both pages alike
     for (frame, dy) in STEPS.into_iter().enumerate() {
-        for mounted in [&node_free, &control] {
+        for mounted in [node_free, control] {
             let moved = mounted.document.borrow_mut().scroll_by(at, [0.0, dy]);
             assert!(
                 moved,
@@ -108,6 +133,6 @@ fn node_free_rows_on_the_fling_draw_and_hit_as_the_rows_of_nodes() {
             );
             refresh(mounted);
         }
-        assert_same_frame(&node_free, &control, &format!("fling frame {}", frame + 1));
+        assert_same_frame(node_free, control, &format!("fling frame {}", frame + 1));
     }
 }
