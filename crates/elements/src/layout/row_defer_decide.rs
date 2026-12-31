@@ -106,7 +106,7 @@ pub(crate) struct Rows {
     pub(crate) oracle_runs: usize,
     /// A build that checks an update's is asking (`row_defer.rs`
     /// `checking`): it is answered what the update decided.
-    #[cfg(debug_assertions)]
+    #[cfg(any(test, debug_assertions))]
     pub(super) checking: bool,
     /// Whether each parent asked about this pass is a list.
     is_list: FxHashMap<NodeId, bool>,
@@ -204,7 +204,7 @@ impl Rows {
     /// Whether the build makes `node`'s own box alone: asked for every
     /// element built with its subtree.
     pub(crate) fn defers(&mut self, arena: &Arena, used: &UsedMap, node: NodeId) -> bool {
-        #[cfg(debug_assertions)]
+        #[cfg(any(test, debug_assertions))]
         if self.checking {
             return self.is_deferred(node);
         }

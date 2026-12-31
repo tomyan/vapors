@@ -120,7 +120,7 @@ impl RowDefer {
 /// `row_defer_*_tests.rs` page against the same page with every box
 /// built. It would be retired by a check build that builds every row
 /// and compares the rows the update deferred through their records.
-#[cfg(debug_assertions)]
+#[cfg(any(test, debug_assertions))]
 pub(crate) fn checking<T>(rows: Option<&RefCell<Rows>>, check: impl FnOnce() -> T) -> T {
     let _checking = rows.map(Checking::begin);
     check()
@@ -128,10 +128,10 @@ pub(crate) fn checking<T>(rows: Option<&RefCell<Rows>>, check: impl FnOnce() -> 
 
 /// The rows held as checked until dropped, also when a check panics;
 /// what they were before is put back, so one check may hold another.
-#[cfg(debug_assertions)]
+#[cfg(any(test, debug_assertions))]
 struct Checking<'a>(&'a RefCell<Rows>, bool);
 
-#[cfg(debug_assertions)]
+#[cfg(any(test, debug_assertions))]
 impl<'a> Checking<'a> {
     fn begin(rows: &'a RefCell<Rows>) -> Self {
         let before = std::mem::replace(&mut rows.borrow_mut().checking, true);
@@ -139,7 +139,7 @@ impl<'a> Checking<'a> {
     }
 }
 
-#[cfg(debug_assertions)]
+#[cfg(any(test, debug_assertions))]
 impl Drop for Checking<'_> {
     fn drop(&mut self) {
         self.0.borrow_mut().checking = self.1;
