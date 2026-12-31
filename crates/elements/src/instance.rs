@@ -46,7 +46,10 @@ impl Default for Instances {
         Self {
             on: true,
             node_free: false,
-            compact: select::Compact::default(),
+            compact: select::Compact {
+                select: true,
+                ..select::Compact::default()
+            },
             writes: InstanceWrites::default(),
             #[cfg(test)]
             unmarked_restyles: false,

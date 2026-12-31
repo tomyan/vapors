@@ -1,5 +1,5 @@
 //! Production selection of compact rows: the `pub(crate)`
-//! switch, off by default, and the counters every build keeps of what
+//! switch, on by default, and the counters every build keeps of what
 //! selection did.
 //!
 //! The clauses a row must meet to stay compact, named E1 to E9 where
@@ -43,7 +43,7 @@ pub(crate) const COMPACT_TAGS: [&str; 10] = [
 /// Production selection's state on a document's instances.
 #[derive(Debug, Default)]
 pub(crate) struct Compact {
-    /// Whether selection is on: off until its default changes.
+    /// Whether selection is on: on by default (`Instances::default`).
     pub(crate) select: bool,
     /// Set by the first compact mount and never cleared: until then no
     /// root is compact, so the mutation and restyle paths skip their
@@ -141,19 +141,24 @@ pub(crate) struct CompactCounts {
 }
 
 impl Document {
-    /// Turns selection on or off for later mounts (tests only until the
-    /// default changes).
+    /// Turns selection on or off for later mounts (tests: a page mounted
+    /// both ways is compared).
     #[cfg(test)]
     pub(crate) fn select_compact(&mut self, on: bool) {
         self.instances.compact.select = on;
     }
 
     /// Compact rows for a test that holds in both modes: the
-    /// proof mode in builds with `e712-node-free`, selection otherwise.
+    /// proof mode in builds with `e712-node-free`, selection otherwise;
+    /// with `on` off, rows of nodes in both (selection, on by default,
+    /// turned off).
     #[cfg(test)]
     pub(crate) fn compact_for_tests(&mut self, on: bool) {
         #[cfg(feature = "e712-node-free")]
-        self.set_node_free_proof(on);
+        {
+            self.set_node_free_proof(on);
+            self.select_compact(false);
+        }
         #[cfg(not(feature = "e712-node-free"))]
         self.select_compact(on);
     }
