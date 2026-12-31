@@ -134,6 +134,11 @@ fn making_a_queried_row_ordinary_keeps_every_answer() {
     });
 }
 
+/// Two halves. Dropping the other document cannot move an answer: each
+/// document owns its key texts (`Document::keyed_texts`), so the two
+/// share no state, and that half only shows it. Removing a row can:
+/// state kept for the row would have to survive its removal and reach
+/// the row mounted after it.
 #[test]
 fn a_document_dropped_and_a_row_removed_leave_the_other_answers() {
     // Given: two documents of the same keys, every row queried
