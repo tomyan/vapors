@@ -118,16 +118,17 @@ Read wall-clock time through `vapors_platform::Instant`, never
   [Wisp example](https://github.com/tomyan/vapors/blob/main/plugins/vapors/skills/vapors/reference/wisp.md#classes-and-inline-style).
 - For dense custom drawing such as waveforms, a named
   `<gpu-surface name="timeline" class="timeline"></gpu-surface>`
-  needs a Rust renderer. See [Racer](https://github.com/tomyan/vapors/tree/main/crates/racer)
-  for integration. The tag alone draws no waveform and provides no Canvas 2D API.
+  needs a Rust `SurfaceRenderer` mounted under that name. See the
+  [gradient example](https://github.com/tomyan/vapors/tree/main/crates/app/examples/surface_gradient)
+  and [docs/gpu-surface.md](https://github.com/tomyan/vapors/blob/main/docs/gpu-surface.md). The tag alone draws no waveform and provides no Canvas 2D API.
 - [VirtualList](https://github.com/tomyan/vapors/blob/main/crates/components/src/virtual_list.wisp)
   in `vapors-components` keeps fixed-height rows near a vertical viewport,
   including overscan. Add the crate at the same revision as the other
   Vapors dependencies. See the [working example](https://github.com/tomyan/vapors/blob/main/crates/compiler-examples/src/virtual_rows.wisp). A time axis needs separate horizontal windowing.
-- Use Wisp pointer handlers and pointer capture for dragging. The
-  [platform gesture recogniser](https://github.com/tomyan/vapors/blob/main/crates/platform/src/gestures.rs)
-  handles pan and pinch. Check event delivery on the target platform before
-  relying on it. Only use Wisp event names listed in [supported.md](https://github.com/tomyan/vapors/blob/main/plugins/vapors/skills/vapors/reference/supported.md#events).
+- Use Wisp pointer handlers and `event.set_pointer_capture()` for dragging.
+  `ElementsApp` turns a touch pan into scrolling. It
+  [ignores the platform's pinch event](https://github.com/tomyan/vapors/blob/main/crates/app/src/pointer.rs),
+  so no Wisp handler receives a pinch. Only use Wisp event names listed in [supported.md](https://github.com/tomyan/vapors/blob/main/plugins/vapors/skills/vapors/reference/supported.md#events).
 
 ### Simple games
 

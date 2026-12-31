@@ -143,17 +143,21 @@ every page load waits 120 s.
 ## Current capabilities and upcoming work
 
 Check the app's Cargo revision before recommending an API. Both the
-starter (`8d3310c0`) and checked main (`90d7b569`) support typed style
+starter (`8d3310c0`) and checked main (`9801ffaa`) support typed style
 bindings. Use `style:left={x.get()}` for a moving 2D element. The
 compiler refuses a computed `style={...}` string. See the
 [playhead example](https://github.com/tomyan/vapors/blob/main/plugins/vapors/skills/vapors/reference/wisp.md#classes-and-inline-style)
 and [rendering and input options](https://github.com/tomyan/vapors/blob/main/plugins/vapors/skills/vapors/reference/runtime.md#interactive-2d-views).
 
-Compact subtrees are in development. The compiler will select eligible
-regions automatically to reduce the cost of creating and removing repeated
-elements. Further compiler-generated layout is planned. Keep using ordinary
-Wisp and CSS. Do not assume a particular layout engine, enable experimental
-flags or promise a speedup.
+Checked main also has compact regions
+([#771](https://github.com/tomyan/vapors/pull/771)); the starter's pin does
+not. The compiler marks eligible rows automatically, and vapors lays each
+one out from a single record. A marked row that does not qualify when the
+page runs keeps its ordinary boxes. Apps need no change.
+
+Planned, not available: further compiler-generated layout. Keep using
+ordinary Wisp and CSS. Do not assume a particular layout engine, enable
+experimental flags or promise a speedup.
 
 ## Rough edges
 
