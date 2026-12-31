@@ -36,8 +36,13 @@ fn registered(calcs: &mut Calcs, nodes: &[u64], calc: &Calc) {
 /// What layout gets for [`HANDLE`] against a 100 px basis, or `None`
 /// when the table does not hold it.
 fn resolved(calcs: &Calcs) -> Option<f32> {
+    resolved_at(calcs, HANDLE)
+}
+
+/// [`resolved`] for `handle`.
+fn resolved_at(calcs: &Calcs, handle: usize) -> Option<f32> {
     calcs.begin();
-    let px = calcs.resolve(std::ptr::without_provenance(HANDLE), 100.0);
+    let px = calcs.resolve(std::ptr::without_provenance(handle), 100.0);
     calcs.failure().is_none().then_some(px)
 }
 
@@ -125,4 +130,30 @@ fn an_address_another_calc_took_before_its_owner_was_forgotten_stays_the_new_cal
     assert_eq!(resolved(&calcs), Some(50.0));
     calcs.forget(node(SECOND));
     assert_eq!(resolved(&calcs), None);
+}
+
+#[test]
+fn an_equal_calc_at_an_address_freed_before_its_owner_was_forgotten_joins_and_stays() {
+    // Given: the first element's calc freed (its style replaced in a
+    // restyle) and its address taken by the second's equal calc before
+    // the first is kept again
+    let mut calcs = Calcs::default();
+    registered(&mut calcs, &[FIRST, SECOND], &calc(20.0, 4.0));
+
+    // When: the first is kept again with its new calc at another address
+    calcs.forget(node(FIRST));
+    let moved = HANDLE + 0x100;
+    calcs.register(node(FIRST), moved, &calc(50.0, 0.0), "width", &String::new);
+
+    // Then: each address resolves to its own calc; the shared one goes
+    // with the second, the moved one stays with the first
+    assert_eq!(
+        (resolved(&calcs), resolved_at(&calcs, moved)),
+        (Some(24.0), Some(50.0))
+    );
+    calcs.forget(node(SECOND));
+    assert_eq!(
+        (resolved(&calcs), resolved_at(&calcs, moved)),
+        (None, Some(50.0))
+    );
 }

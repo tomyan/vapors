@@ -33,10 +33,16 @@ fn viewport(width: f32) -> Viewport {
 /// Two keyed rows under the body sharing one style whose width is a
 /// calc with a % term, updated at 100 px wide.
 fn two_rows() -> (Document, [NodeId; 2]) {
+    two_rows_under("")
+}
+
+/// [`two_rows`] with `css` after the rows' rule.
+fn two_rows_under(css: &str) -> (Document, [NodeId; 2]) {
     let mut doc = Document::new(FontSystem::bundle_only());
+    let rules = format!(".row {{ width: calc(20% + 4px); height: 10px; }} {css}");
     doc.add_style(vapors_dom::CompiledSheet::for_tests(
         SCOPE,
-        ".row { width: calc(20% + 4px); height: 10px; }",
+        Box::leak(rules.into_boxed_str()),
     ));
     let body = doc.body();
     let rows = [(); 2].map(|()| {
@@ -114,4 +120,37 @@ fn a_row_restyled_into_the_shared_style_then_removed_leaves_the_other_its_calc()
     assert_eq!(laid_out(&mut doc, 150.0), None);
     let calcs = &doc.kept.as_ref().expect("updated").calcs;
     assert!(calcs.by_handle.is_empty(), "the last owner took the handle");
+}
+
+#[test]
+fn a_row_restyled_out_of_the_shared_style_takes_its_own_calc_and_leaves_the_other_its_own() {
+    // Given: the second row, the last registered, restyled to a calc of its own
+    let (mut doc, rows) = two_rows_under(".row[data-out] { width: calc(50% + 0px); }");
+    doc.set_attribute(rows[1], "data-out", "1");
+
+    // When: the page is laid out, then at 150 px
+    let relaid = (laid_out(&mut doc, 100.0), laid_out(&mut doc, 150.0));
+
+    // Then: the first keeps the shared calc (20% of 134 + 4), the second
+    // has its own (50% of 134); each holds one calc
+    assert_eq!(relaid, (None, None));
+    let widths = [width_of(&doc, rows[0]), width_of(&doc, rows[1])];
+    assert_eq!(widths, [Some(30.8), Some(67.0)]);
+    let calcs = &doc.kept.as_ref().expect("updated").calcs;
+    assert_eq!(
+        calcs.by_handle.len(),
+        2,
+        "the shared calc and the second's own"
+    );
+
+    // And: with the first removed, the shared calc goes and the second's stays
+    doc.remove(rows[0]);
+    assert_eq!(laid_out(&mut doc, 150.0), None);
+    assert_eq!(width_of(&doc, rows[1]), Some(67.0));
+    let calcs = &doc.kept.as_ref().expect("updated").calcs;
+    assert_eq!(
+        calcs.by_handle.len(),
+        1,
+        "only the second's own calc is held"
+    );
 }
