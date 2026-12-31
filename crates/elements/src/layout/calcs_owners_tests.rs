@@ -69,6 +69,11 @@ fn an_element_registered_again_is_still_one_owner() {
     calcs.forget(node(SECOND));
 
     // Then: the first holds the handle once, so forgetting it once frees it
+    assert_eq!(
+        calcs.by_node[&node(FIRST)].len(),
+        1,
+        "one registration kept"
+    );
     assert_eq!(resolved(&calcs), Some(24.0));
     calcs.forget(node(FIRST));
     assert_eq!(resolved(&calcs), None);
