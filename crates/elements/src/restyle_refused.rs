@@ -64,9 +64,12 @@ impl Document {
     /// sibling selectors see the roots, which stay; and its members are
     /// styled as the template was. So making it ordinary changes no
     /// selector match outside it, and the next round refuses nothing.
-    /// A selector reading descendants that E8 does not judge would
-    /// break that, and could take a round a row: a whole restyle each
-    /// with any `:has()` in the sheets.
+    /// It also rests on the parser refusing `:has()` inside `:has()`
+    /// (`vapors_css` `selector/pseudo.rs` `refuse_nested_has`): with
+    /// nesting, a three-round case exists, so lifting that refusal must
+    /// revisit this bound. A selector reading descendants that E8 does
+    /// not judge would break it too, and could take a round a row: a
+    /// whole restyle each with any `:has()` in the sheets.
     // COLD: this path never runs with selection off, and with selection on
     // only when the style pass refused a row; `#[cold]` keeps it out of
     // `styled`, its one caller.
@@ -92,7 +95,8 @@ impl Document {
         debug_assert!(
             rounds <= 2,
             "{rounds} materialise rounds: a row refused in a round was admitted at the first, so making it \
-             ordinary should change no selector match outside it (restyle_refused.rs restyle_materialised)"
+             ordinary should change no selector match outside it, while the parser refuses nested :has() \
+             (restyle_refused.rs restyle_materialised)"
         );
         #[cfg(test)]
         {
