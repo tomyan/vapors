@@ -128,9 +128,12 @@ fn a_far_compact_row_whose_members_paint_within_it_is_left_unpainted() {
 }
 
 /// A cell placed this far up is in the view only from a far row, where
-/// rows of nodes and compact rows paint it alike: the lane's noted ink
-/// keeps every row meeting the view painted, so neither page leaves the
-/// last row unpainted.
+/// rows of nodes and compact rows paint it alike. Neither page leaves the
+/// last row unpainted: a row is near when its box or its layout overflow
+/// meets the view (`layout/lane.rs` `children_between`, the bounds
+/// `layout/lane_tree_shape.rs` collects by), and the placed cell is the
+/// row's overflow. A shadow is not, which is why the shadow case reaches
+/// the skip.
 #[test]
 fn a_far_compact_rows_member_placed_in_the_view_is_painted_and_hit_as_rows_of_nodes() {
     // Given / When

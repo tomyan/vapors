@@ -140,6 +140,9 @@ pub(crate) fn reach_past_root(
 }
 
 /// How far `rect` lies past `root` on its furthest side, 0 inside it.
+/// Defensive: no test reaches a non-zero answer. A member or run placed past the
+/// root is the row's layout overflow, which keeps the row near the view
+/// and so painted (`layout/lane.rs` `children_between`).
 fn past(root: BoxRect, rect: BoxRect) -> f32 {
     let right = rect.x + rect.width - (root.x + root.width);
     let bottom = rect.y + rect.height - (root.y + root.height);

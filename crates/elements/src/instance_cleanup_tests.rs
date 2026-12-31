@@ -102,6 +102,22 @@ fn holdings(doc: &Document) -> [usize; 5] {
     ]
 }
 
+/// Whether `doc`'s hover-fill sites, kept checks or shapes hold `node`:
+/// the tables a removal's `forget_subtree` clears by arena nodes alone,
+/// so no compact member may ever enter them.
+fn kept_for(doc: &Document, node: NodeId) -> bool {
+    let checks = &doc.checks;
+    let sets = [
+        &checks.marked,
+        &checks.tree,
+        &checks.style_attribute,
+        &checks.styled,
+    ];
+    doc.hover_fill_sites.contains(&node)
+        || sets.iter().any(|set| set.contains(&node))
+        || doc.shapes.borrow().holds(node)
+}
+
 /// Removes the list holding `rows` from `doc` and updates.
 fn remove_list(doc: &mut Document, rows: &[NodeId]) {
     let list = doc.parent(rows[0]).expect("the rows' list");
@@ -119,6 +135,15 @@ fn removed_list_frees_its_compact_rows(defer: bool) {
         compact.arena.reserved() > 0,
         "{case}: compact rows hold reserved ids; {FIX}"
     );
+    let members = rows
+        .iter()
+        .flat_map(|&row| ids_of(&compact, row).split_off(1));
+    for member in members {
+        assert!(
+            !kept_for(&compact, member),
+            "{case}: {member:?} is kept for while compact; {FIX}"
+        );
+    }
 
     // When: the container goes, not the rows one by one
     remove_list(&mut compact, &rows);
@@ -135,6 +160,10 @@ fn removed_list_frees_its_compact_rows(defer: bool) {
             compact.boxes.slot_of(node),
             None,
             "{case}: {node:?} keeps no box; {FIX}"
+        );
+        assert!(
+            !kept_for(&compact, node),
+            "{case}: nothing is kept for {node:?}; {FIX}"
         );
     }
     assert_eq!(
