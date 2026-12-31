@@ -6,8 +6,13 @@
 
 use vapors_dom::{Dom, NodeId};
 
-use super::{FIX, ROWS, TEMPLATE, VIEWPORT, built, record};
+use super::{ROWS, TEMPLATE, VIEWPORT, built, record};
+use crate::a11y_mirror_index::AxIndex;
 use crate::document::Document;
+
+const FIX: &str = "the take's index patch walks a compact row's members as a scan does (a11y_mirror_diff.rs \
+    ax_index_nodes, a11y_mirror_state.rs note_freed, Document::elements_under); reproduce: \
+    cargo nextest run -p vapors-elements ax_take_tests";
 
 /// A change between two takes.
 type Change = fn(&mut Document, &[NodeId]);
@@ -36,6 +41,17 @@ const CHANGES: [(&str, Change); 3] = [
     ("a row removed", remove),
 ];
 
+/// Panics, naming what differs, when the index the last take kept is
+/// not a scan of `doc`: a member entry missing after a mount or kept
+/// after a removal. The takes compared below differ only when a member
+/// carries an id or a name reference, which these members do not; this
+/// reads the index itself, in release builds too.
+fn assert_index_scanned(doc: &Document, step: &str) {
+    let kept = doc.ax.kept_index().expect("the take kept its index");
+    let differing = kept.first_differing(doc, &AxIndex::of(doc));
+    assert_eq!(differing, None, "{step}: the kept index is a scan; {FIX}");
+}
+
 /// The page with selection on or off; its first take, then after each
 /// change an update, the take and the snapshot; and how many rows were
 /// compact after each take.
@@ -56,6 +72,7 @@ fn takes(selected: bool, defer: bool) -> (Vec<String>, Vec<usize>) {
         doc.update(VIEWPORT).expect("updates");
         let take = doc.take_ax_update().expect("the take");
         let snapshot = doc.ax_mirror_snapshot().expect("updated");
+        assert_index_scanned(&doc, name);
         taken.push(format!("{name}: {take:?}\n{snapshot:?}"));
         compact.push(doc.compact_root_ids().len());
     }

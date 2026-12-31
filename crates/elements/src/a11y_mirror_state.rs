@@ -173,6 +173,12 @@ impl AxMirror {
         std::mem::take(&mut self.touched)
     }
 
+    /// The index kept from the last take, if any, left in place.
+    #[cfg(test)]
+    pub(crate) fn kept_index(&self) -> Option<&AxIndex> {
+        self.index.as_ref()
+    }
+
     /// The index kept from the last take, if any.
     pub(crate) fn take_index(&mut self) -> Option<AxIndex> {
         self.index.take()
