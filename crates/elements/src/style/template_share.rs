@@ -232,7 +232,7 @@ fn live((owned, styled): &(Owned, Styled)) -> bool {
     parent && styled.computed.strong_count() > 0 && styled.used.strong_count() > 0
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "e712-diag"))]
 impl TemplateShare {
     /// Keeps an entry whose styles have gone, as no sweep would leave.
     pub(crate) fn insert_dead(&mut self) {
