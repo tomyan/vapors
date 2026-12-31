@@ -1,6 +1,8 @@
 //! How far past its border box a box may paint: what `paint_skip.rs`
 //! asks before it leaves one unpainted.
 
+use vapors_dom::NodeId;
+
 use crate::layout::{Content, LayoutBox};
 use crate::paint::PaintInput;
 use crate::style::Used;
@@ -32,17 +34,22 @@ pub(crate) fn paints_within(
         Content::Element(node) => {
             let holds_rows =
                 input.stackings.scrolls(slot) || input.placement.framing.contains_key(&slot);
-            // a region root's part paints its members' runs too, whose
-            // glyphs reach as a text box's do
-            let runs_within = !layout_box.region
-                || crate::layout::region::paint::runs_plain_within(
-                    *node,
-                    input,
-                    limit / GLYPH_REACH,
-                );
-            !holds_rows && is_plain(layout_box) && reach(&input.used[node]) <= limit && runs_within
+            let members_within = !layout_box.region || region_within(*node, layout_box, input, limit);
+            !holds_rows && is_plain(layout_box) && reach(&input.used[node]) <= limit && members_within
         }
     }
+}
+
+/// Whether the members and runs of the region rooted at `node` paint
+/// within `limit` of its border box. Its part paints them all: a
+/// member's shadows and outline reach past the member's box as an
+/// element's do, and a run's glyphs as a text box's; and either may be
+/// placed past the root, which `paint_skip.rs` reads alone.
+fn region_within(node: NodeId, layout_box: &LayoutBox, input: &PaintInput<'_>, limit: f32) -> bool {
+    use crate::layout::region::paint::{reach_past_root, runs_plain_within};
+    let size = layout_box.layout.size;
+    let past = reach_past_root(node, [size.width, size.height], input, (reach, GLYPH_REACH));
+    runs_plain_within(node, input, limit / GLYPH_REACH) && past <= limit
 }
 
 /// Whether an element's box is no image, icon, surface or control.

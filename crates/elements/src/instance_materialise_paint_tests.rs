@@ -255,3 +255,6 @@ mod cleanup;
 
 #[path = "instance_reorder_tests.rs"]
 mod reorder;
+
+#[path = "instance_member_reach_tests.rs"]
+mod member_reach_tests;
