@@ -89,3 +89,50 @@ fn removing_compact_rows_ordinary_rows_and_a_run_of_both_frees_their_ids_and_box
     removed_rows_free_everything(false);
     removed_rows_free_everything(true);
 }
+
+/// What `doc` holds: live ids, reserved ids, region records, the row
+/// program's shapes, compact roots.
+fn holdings(doc: &Document) -> [usize; 5] {
+    [
+        doc.arena.live(),
+        doc.arena.reserved(),
+        doc.boxes.regions.records().count(),
+        doc.boxes.region_rows.len(),
+        doc.compact_root_ids().len(),
+    ]
+}
+
+/// Removes the list holding `rows` from `doc` and updates.
+fn remove_list(doc: &mut Document, rows: &[NodeId]) {
+    let list = doc.parent(rows[0]).expect("the rows' list");
+    doc.remove(list);
+    doc.update(VIEWPORT).expect("the removal's update");
+}
+
+fn removed_list_frees_its_compact_rows(defer: bool) {
+    // Given: the list with compact rows, and with rows of nodes
+    let case = if defer { "deferring" } else { "not deferring" };
+    let (mut compact, rows) = built(defer, |doc| doc.select_compact(true));
+    let (mut nodes, node_rows) = built(defer, |doc| doc.select_compact(false));
+    let held: Vec<NodeId> = rows.iter().flat_map(|&row| ids_of(&compact, row)).collect();
+    assert!(compact.arena.reserved() > 0, "{case}: compact rows hold reserved ids; {FIX}");
+
+    // When: the container goes, not the rows one by one
+    remove_list(&mut compact, &rows);
+    remove_list(&mut nodes, &node_rows);
+
+    // Then: no id held and no box kept; nothing more held than by the
+    // page of rows of nodes, and no reserved id
+    for node in held {
+        assert!(!compact.arena.contains(node), "{case}: {node:?} is freed; {FIX}");
+        assert_eq!(compact.boxes.slot_of(node), None, "{case}: {node:?} keeps no box; {FIX}");
+    }
+    assert_eq!(holdings(&compact), holdings(&nodes), "{case}: live, reserved, records, shapes, compact roots; {FIX}");
+    assert_eq!(compact.arena.reserved(), 0, "{case}: reserved ids; {FIX}");
+}
+
+#[test]
+fn removing_the_container_of_compact_rows_frees_all_they_held_as_rows_of_nodes() {
+    removed_list_frees_its_compact_rows(false);
+    removed_list_frees_its_compact_rows(true);
+}

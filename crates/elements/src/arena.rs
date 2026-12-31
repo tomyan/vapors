@@ -191,7 +191,7 @@ impl Arena {
 
     /// Whether `node` names a live node.
     /// The nodes in the arena: inserted and not freed.
-    #[cfg(feature = "e712-node-free")]
+    #[cfg(any(test, feature = "e712-node-free"))]
     pub(crate) fn live(&self) -> usize {
         self.slots.len() - self.free.len() - self.reserved
     }
