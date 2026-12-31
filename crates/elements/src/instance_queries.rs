@@ -13,6 +13,7 @@ use vapors_dom::{NodeId, StyleKey};
 use crate::document::Document;
 use crate::dom_keyed::instance::Instance;
 use crate::dom_keyed::instance::view::{ViewElement, view_elements};
+use crate::keyed_texts::KeyedTexts;
 use crate::node::Node;
 
 /// What an id names.
@@ -27,6 +28,8 @@ pub(crate) struct Descendant<'a> {
     pub(crate) root: NodeId,
     pub(crate) index: usize,
     pub(crate) instance: &'a Instance,
+    /// The document's key texts, which its composed attributes share.
+    pub(crate) texts: &'a KeyedTexts,
 }
 
 impl Document {
@@ -78,6 +81,7 @@ impl Document {
             root,
             index: usize::from(index),
             instance,
+            texts: &self.keyed_texts,
         })
     }
 }
@@ -115,13 +119,16 @@ impl<'a> Descendant<'a> {
     }
 
     pub(crate) fn attribute(&self, name: &str) -> Option<&'a str> {
-        self.instance.view(self.index)?.attributes.get(name)
+        self.instance
+            .view(self.index, self.texts)?
+            .attributes
+            .get(name)
     }
 
     /// Its attributes in name order (`Attributes::iter`'s order).
     pub(crate) fn attributes(&self) -> Vec<(&'a str, &'a str)> {
         self.instance
-            .view(self.index)
+            .view(self.index, self.texts)
             .map_or_else(Vec::new, |view| view.attributes.iter().collect())
     }
 
@@ -180,9 +187,9 @@ impl Instance {
     }
 
     /// Template element `index`'s attributes as its node would hold them.
-    fn view(&self, index: usize) -> Option<&ViewElement> {
+    fn view(&self, index: usize, texts: &KeyedTexts) -> Option<&ViewElement> {
         let views = self.views.get_or_init(|| {
-            let keyed = |key| crate::keyed_texts::built(key);
+            let keyed = |key| texts.compact_shared(key);
             view_elements(self.template(), self.record(), keyed).unwrap_or_else(|refusal| {
                 panic!("a mounted node-free instance's attributes refuse ({refusal}): its mount composed them")
             })
