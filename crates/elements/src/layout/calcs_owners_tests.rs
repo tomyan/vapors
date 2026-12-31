@@ -139,9 +139,11 @@ fn an_equal_calc_at_an_address_freed_before_its_owner_was_forgotten_joins_and_st
     // the first is kept again
     let mut calcs = Calcs::default();
     registered(&mut calcs, &[FIRST, SECOND], &calc(20.0, 4.0));
+    assert_eq!(calcs.by_handle[&HANDLE].owners, 2, "the equal calc joins");
 
     // When: the first is kept again with its new calc at another address
     calcs.forget(node(FIRST));
+    assert_eq!(calcs.by_handle[&HANDLE].owners, 1, "the first has left");
     let moved = HANDLE + 0x100;
     calcs.register(node(FIRST), moved, &calc(50.0, 0.0), "width", &String::new);
 
