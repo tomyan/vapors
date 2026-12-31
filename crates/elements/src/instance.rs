@@ -133,6 +133,10 @@ impl Document {
     fn attach(&mut self, root: NodeId, instance: Instance) {
         let element = self.arena.get_mut(root, "mount_instance").element_mut();
         let element = element.expect("node 0 of a template is an element (Template::root)");
+        debug_assert!(
+            element.instance.is_none(),
+            "attach: {root:?} already holds an instance"
+        );
         element.instance = Some(Box::new(instance));
     }
 

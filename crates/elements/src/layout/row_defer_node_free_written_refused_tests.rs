@@ -139,8 +139,10 @@ fn a_refused_restyle_of_a_deferred_rows_instance_records_its_write() {
 #[test]
 fn a_real_restyle_that_left_no_mark_is_found_by_the_narrowed_check() {
     // Given: the last two rows deferred, and a sheet restyling a row's
-    // name after a row with an attribute, which reaches the last row with
-    // no mark of its own (`restyle.rs` `mark_changed`)
+    // name after a row with an attribute, which reaches the last row
+    // through its sibling's write (`restyle.rs` `mark_changed`); the
+    // restyle's own mark on the root (`instance_restyle.rs`) would have
+    // the row decided again, and the test flag suppresses it
     let (_, mut skip) = pages();
     let (before, last) = (skip.rows[ROWS - 2], skip.rows[ROWS - 1]);
     {

@@ -98,7 +98,7 @@ impl Document {
             .expect("a node-free root holds its instance");
         let styled = match self.style_template(root, &instance, viewport) {
             Ok(TemplateStyles::NotCompact(why)) => {
-                self.element_mut(root, "restyle_instance").instance = Some(instance);
+                self.put_back(root, instance);
                 return self.not_compact(why);
             }
             Ok(TemplateStyles::Styled(styles)) => Ok(styles),
@@ -116,7 +116,7 @@ impl Document {
         if changed {
             instance.replace_styles(root, held, &mut self.instances.writes);
         }
-        self.element_mut(root, "restyle_instance").instance = Some(instance);
+        self.put_back(root, instance);
         // a change to computed styles alone moves no box: only a deferred
         // row's record, which holds the styles it was decided with, needs
         // the mark (`layout/row_defer_written.rs`)
@@ -124,6 +124,17 @@ impl Document {
         #[cfg(test)]
         let mark = mark && !self.instances.unmarked_restyles;
         Ok(InstanceVerdict::Styled { mark })
+    }
+
+    /// Puts back the instance [`Self::restyle_instance`] took from
+    /// `root`, whose slot is empty meanwhile.
+    fn put_back(&mut self, root: NodeId, instance: Box<Instance>) {
+        let element = self.element_mut(root, "restyle_instance");
+        debug_assert!(
+            element.instance.is_none(),
+            "restyle: {root:?} took an instance meanwhile"
+        );
+        element.instance = Some(instance);
     }
 
     /// A row that cannot stay compact: made ordinary after the restyle,

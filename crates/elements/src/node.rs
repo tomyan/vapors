@@ -43,7 +43,13 @@ pub(crate) struct Element {
     /// element's own slots, read as inline style (`bound_style`).
     pub(crate) bound: Vec<(vapors_dom::BoundProperty, String)>,
     /// The template and record of the instance this element is the root
-    /// of (`instance.rs`, E712).
+    /// of (`instance.rs`). Written only by the mount's `attach`, on a root
+    /// that holds none, and by the restyle putting back the instance it
+    /// took (`instance_restyle.rs`); each asserts the slot is empty in
+    /// debug builds. A deferred row's record compares the instance's
+    /// values (`layout/row_defer_written.rs`), and only the writes
+    /// `instance_values.rs` names are recorded for that check: any other
+    /// write here, a swap or a `None`, would change them unseen.
     pub(crate) instance: Option<Box<crate::dom_keyed::instance::Instance>>,
 }
 
