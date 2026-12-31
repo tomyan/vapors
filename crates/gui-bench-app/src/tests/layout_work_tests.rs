@@ -122,6 +122,22 @@ const RENAMED: [(usize, Work); 2] = [
 // 190 -> 186 and 270 -> 266: the same at both sizes, from the rows
 // meeting the window (the deferred rows lay out their own box alone).
 // With the centred-text hints withdrawn every pin before holds.
+// NARROWED repinned with compact rows selected by default, 2026-12-31,
+// at 80 and 160 orders. An order row in the window is a compact row: one
+// box, its members laid out by the row program. Fell, the same at both
+// sizes: layout_calls -48 (387 -> 339, 467 -> 419), boxes_laid_out -12
+// (130 -> 118, 210 -> 198), boxes_placed -8 (186 -> 178, 266 -> 258).
+// Rose: scene_items_built +36 (101 -> 137, 181 -> 217). The 4 order rows
+// in the window are repainted because narrowing changes their rect; a
+// compact row's members have no boxes, so their 9 items (the number's
+// text, the avatar's circle and initials, the name, the status pill and
+// its label, the amount bar's track and fill, the amount's text) are
+// part of the root's paint and are built again with it, where an
+// ordinary row repaints only its root's border and keeps its members'
+// items. 4 rows x 9 items. Rows of nodes built 101 and 181 (the pins
+// before this repin, measured with them). To be
+// retired back to those counts by keeping a compact row's member items
+// across a repaint of its root that only moves or resizes it.
 const NARROWED: [(usize, Work); 2] = [
     (
         FEW,
@@ -129,16 +145,16 @@ const NARROWED: [(usize, Work); 2] = [
             rows_shown: 80,
             elements_restyled: 0,
             boxes_built: 0,
-            layout_calls: 387,
-            boxes_laid_out: 130,
+            layout_calls: 339,
+            boxes_laid_out: 118,
             children_edited: 0,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 0,
-            boxes_placed: 186,
+            boxes_placed: 178,
             boxes_painted: 99,
             boxes_shifted: 128,
-            scene_items_built: 101,
+            scene_items_built: 137,
         },
     ),
     (
@@ -147,16 +163,16 @@ const NARROWED: [(usize, Work); 2] = [
             rows_shown: 160,
             elements_restyled: 0,
             boxes_built: 0,
-            layout_calls: 467,
-            boxes_laid_out: 210,
+            layout_calls: 419,
+            boxes_laid_out: 198,
             children_edited: 0,
             children_edits_declined: 0,
             order_splices: 0,
             order_walks: 0,
-            boxes_placed: 266,
+            boxes_placed: 258,
             boxes_painted: 179,
             boxes_shifted: 128,
-            scene_items_built: 181,
+            scene_items_built: 217,
         },
     ),
 ];
