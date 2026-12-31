@@ -103,3 +103,21 @@ fn an_address_taken_by_another_calc_after_its_last_owner_resolves_to_the_new_cal
     // Then: layout gets the new calc, not the freed one
     assert_eq!(resolved(&calcs), Some(50.0));
 }
+
+#[test]
+fn an_address_another_calc_took_before_its_owner_was_forgotten_stays_the_new_calcs() {
+    // Given: the first element's calc freed (its style replaced in a
+    // restyle) and its address taken by the second's other calc before
+    // the first is kept again
+    let mut calcs = Calcs::default();
+    registered(&mut calcs, &[FIRST], &calc(20.0, 4.0));
+    registered(&mut calcs, &[SECOND], &calc(50.0, 0.0));
+
+    // When: the first is forgotten
+    calcs.forget(node(FIRST));
+
+    // Then: the second's calc stays, and goes with the second
+    assert_eq!(resolved(&calcs), Some(50.0));
+    calcs.forget(node(SECOND));
+    assert_eq!(resolved(&calcs), None);
+}
