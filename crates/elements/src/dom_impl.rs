@@ -191,25 +191,7 @@ impl Dom for Document {
     /// Also marks what the move restyles (`mark_moved_out`, `mark_inserted`).
     fn insert_before(&mut self, parent: NodeId, child: NodeId, before: Option<NodeId>) {
         self.make_ordinary_around(parent, child, before);
-        // A new node put under a parent outside the document is only placed: nothing in a
-        // detached tree is styled, laid out, painted or mirrored. When its top goes into the
-        // document, that insert records it as added (its subtree is gathered from it,
-        // `style_checks_added.rs`), marks it and its subtree restyled, and notes it inserted,
-        // so its boxes are built with their descendants.
-        if self.parent(child).is_none() && !self.attached(parent) {
-            self.arena.place("insert_before", parent, child, before);
-            return;
-        }
-        self.note_replaced(child);
-        let old = self.parent(child);
-        if let Some(old) = old {
-            self.boxes.note_removed(&self.arena, old, child);
-            self.mark_moved_out(old, child, parent);
-        }
-        self.arena.place("insert_before", parent, child, before);
-        self.checks.added.push(child);
-        self.boxes.note_inserted(parent, child);
-        self.mark_inserted(old, parent, child);
+        self.insert_marked(parent, child, before, insert_marked::InsertMarks::Restyle);
     }
 
     /// Detaches the node and frees it with its subtree: its id and its
@@ -317,3 +299,6 @@ mod detached_tests;
 #[cfg(test)]
 #[path = "dom_impl_removal_walk_tests.rs"]
 mod removal_walk_tests;
+
+#[path = "insert_marked.rs"]
+pub(crate) mod insert_marked;

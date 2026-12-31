@@ -64,6 +64,14 @@ pub(crate) struct Compact {
     /// (`restyle_refused.rs`).
     #[cfg(test)]
     pub(crate) rounds: usize,
+    /// The rows made ordinary with their members' styles taken from
+    /// their instance (`instance_seed.rs`).
+    #[cfg(test)]
+    pub(crate) seeded: usize,
+    /// Makes the seed give each member its root's style, for the test
+    /// that the debug fresh restyle catches a wrong seed.
+    #[cfg(test)]
+    pub(crate) forge_seed: bool,
 }
 
 /// The style pass's verdict on a compact row (`compact_admits`).

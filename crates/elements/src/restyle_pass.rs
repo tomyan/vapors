@@ -89,6 +89,8 @@ impl Document {
             .as_mut()
             .expect("set above or by an earlier update")
             .forget_restyled();
+        // before any refusal below, so a refused update keeps them
+        self.keep_seeded();
         self.restyle_all(&roots, &singles, viewport)
     }
 
@@ -118,6 +120,7 @@ impl Document {
             scene: NodeMap::default(),
             refused: NodeMap::default(),
             restyled_nodes: NodeSet::default(),
+            seeded: Vec::new(),
             calcs: crate::layout::Calcs::default(),
             shared: crate::style::Shared::default(),
             read_viewport_size: false,

@@ -77,6 +77,12 @@ pub(crate) struct Kept {
     /// Which elements the last update restyled: their computed styles,
     /// and so the addresses their calc handles hold, are new.
     pub(crate) restyled_nodes: NodeSet,
+    /// The members of rows made ordinary since the last restyle with
+    /// their styles taken from their instance (`instance_seed.rs`): the
+    /// next restyle counts them restyled, so their styles are checked and
+    /// their calcs kept as a restyled element's are. Unpinned defence
+    /// (`Document::keep_seeded`).
+    pub(crate) seeded: Vec<NodeId>,
     /// The calcs of the kept styles, by the handles boxes hold.
     pub(crate) calcs: crate::layout::Calcs,
     /// The styles keyed elements share (`restyle_share`).

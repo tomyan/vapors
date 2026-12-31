@@ -11,6 +11,7 @@ use vapors_dom::{NodeId, StyleKey};
 use crate::document::Document;
 use crate::dom_keyed::instance::select::RefusedRoot;
 use crate::node::{Element, Kind, Node};
+use seed::Seed;
 
 impl Document {
     // The ordinary mount and the materialise each have their own
@@ -70,7 +71,7 @@ impl Document {
         }
         if let Some((root, _)) = self.arena.reserved_of(node, call) {
             let root = self.arena.id_at(root);
-            self.materialise_for_mutation(root);
+            self.materialise_for_mutation(root, Seed::FromInstance);
         }
     }
 
@@ -88,9 +89,10 @@ impl Document {
         for node in [Some(parent), Some(child), before].into_iter().flatten() {
             self.make_ordinary_for(node, "insert_before");
         }
-        // a reserved parent is a node now
+        // a reserved parent is a node now; seeded as for any mutation:
+        // the child's own insert, after, marks what it restyles
         if self.is_node_free(parent) {
-            self.materialise_for_mutation(parent);
+            self.materialise_for_mutation(parent, Seed::FromInstance);
         }
         if self.ax.owner.none().is_err() && self.attached(parent) {
             self.make_inserted_ordinary(child);
@@ -106,30 +108,34 @@ impl Document {
         let roots: Vec<NodeId> = (self.arena.each_element_under(top))
             .filter(|&node| self.is_node_free(node))
             .collect();
+        // not seeded: the mirror's refusal is the whole document's, and
+        // its rows restyle as inserted nodes
         for root in roots {
-            self.materialise_for_mutation(root);
+            self.materialise_for_mutation(root, Seed::No);
         }
     }
 
-    /// Makes every node-free instance in the document ordinary.
+    /// Makes every node-free instance in the document ordinary, for the
+    /// accessibility mirror: not seeded, as `make_inserted_ordinary`.
     pub(crate) fn make_every_instance_ordinary(&mut self) {
         for root in self.compact_root_ids() {
-            self.materialise_for_mutation(root);
+            self.materialise_for_mutation(root, Seed::No);
         }
     }
 
     /// [`Document::make_ordinary`] for a mutation or the accessibility
     /// mirror, counted.
-    fn materialise_for_mutation(&mut self, root: NodeId) {
+    fn materialise_for_mutation(&mut self, root: NodeId, seed: Seed) {
         self.instances.compact.counts.materialised_by_mutation += 1;
-        self.make_ordinary(root);
+        self.make_ordinary(root, seed);
     }
 
     /// [`Document::make_ordinary`] for a root layout refused after the
     /// style pass admitted it (`update_late.rs`), counted.
     pub(crate) fn materialise_late(&mut self, root: NodeId) {
         self.instances.compact.counts.late_refusals += 1;
-        self.make_ordinary(root);
+        // not seeded: the refusal said its styles are not to be relied on
+        self.make_ordinary(root, Seed::No);
     }
 
     /// [`Document::make_ordinary`] for a root the style pass refused,
@@ -142,18 +148,20 @@ impl Document {
         } else {
             counts.refused_style += 1;
         }
-        self.make_ordinary(refused.root);
+        // not seeded: its round restyles the subtree (`restyle_refused.rs`)
+        self.make_ordinary(refused.root, Seed::No);
     }
 
     /// Builds the descendants of the node-free instance at `root` in
     /// their reserved slots and inserts them; `take_node_free` clears
     /// the styles and views the node-free path kept.
-    fn make_ordinary(&mut self, root: NodeId) {
+    fn make_ordinary(&mut self, root: NodeId, seed: Seed) {
         let NodeFreeTaken {
             template,
             record,
             reserved,
             stored,
+            styles,
         } = self.take_node_free(root);
         assert_eq!(
             reserved.len(),
@@ -179,11 +187,12 @@ impl Document {
         self.check_rebuilt_refusals(root, &made[1..], &stored);
         #[cfg(not(debug_assertions))]
         let _ = stored;
+        let marks = self.seeded_marks((root, template, &made[1..]), &styles, seed);
         // the inserts rebuild the root's box, so the next layout drops
         // its kept node-free run: held again as a region
         // (`NestedBoxes::hold_guard_builds`) or gone as one (`keep_regions`)
         for top in tops {
-            vapors_dom::Dom::insert_before(self, root, top, None);
+            self.insert_marked(root, top, None, marks);
         }
         self.reapply_pointer_flags(&made[1..]);
     }
@@ -200,6 +209,7 @@ impl Document {
         let free = instance.end_node_free(root, &mut self.instances.writes);
         let free = free.expect("make_ordinary: a node-free root holds node-free values");
         let record = std::rc::Rc::clone(free.record_rc());
+        let styles = std::rc::Rc::clone(free.styles_rc());
         let stored = free.member_refused;
         let template = instance.template();
         let taken = NodeFreeTaken {
@@ -207,6 +217,7 @@ impl Document {
             record,
             reserved,
             stored,
+            styles,
         };
         let element = self.arena.get_mut(root, "make_ordinary").element_mut();
         element.expect("checked above").region_hint = template.root().region_root;
@@ -217,6 +228,9 @@ impl Document {
 #[cfg(debug_assertions)]
 #[path = "instance_materialise_check.rs"]
 mod check;
+
+#[path = "instance_seed.rs"]
+mod seed;
 
 #[cfg(test)]
 #[path = "instance_creators_tests.rs"]
@@ -230,4 +244,7 @@ struct NodeFreeTaken {
     reserved: Box<[NodeId]>,
     /// Its members' refusals as the compact mount kept them.
     stored: Box<[String]>,
+    /// Its members' styles as its last restyle left them, for the seed
+    /// (`instance_seed.rs`).
+    styles: std::rc::Rc<crate::dom_keyed::instance::InstanceStyles>,
 }

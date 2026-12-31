@@ -32,6 +32,17 @@ impl InstanceStyles {
         (self.computed[index].clone(), self.used[index].clone())
     }
 
+    /// Whether every element of `template` has its computed and used
+    /// style: not before the row's first restyle, nor after a refused one.
+    pub(crate) fn full(&self, template: &vapors_dom::instance::Template) -> bool {
+        let element = |(_, node): &(usize, &vapors_dom::instance::TemplateNode)| {
+            matches!(node.kind, vapors_dom::instance::TemplateKind::Element(_))
+        };
+        (template.nodes.iter().enumerate().skip(1))
+            .filter(element)
+            .all(|(index, _)| self.computed(index).is_some() && self.used(index).is_some())
+    }
+
     /// The computed style of the template element at `index`.
     pub(crate) fn computed(&self, index: usize) -> Option<&Rc<Counted>> {
         self.computed.get(index)?.as_ref()
