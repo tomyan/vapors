@@ -55,7 +55,11 @@ fn page(cell: &str, compact: bool) -> (Document, Vec<NodeId>) {
     rows.extend(mounted(&mut doc, list, FIRST..ROWS));
     doc.update(VIEWPORT).expect("updates");
     let compact_rows = doc.compact_root_ids().len();
-    assert_eq!(compact_rows, if compact { ROWS } else { 0 }, "rows mounted as asked; {FIX}");
+    assert_eq!(
+        compact_rows,
+        if compact { ROWS } else { 0 },
+        "rows mounted as asked; {FIX}"
+    );
     (doc, rows)
 }
 
@@ -69,7 +73,10 @@ const VIEW: Rect = Rect {
 };
 
 fn meets(rect: Rect) -> bool {
-    rect.left < VIEW.right && rect.right > VIEW.left && rect.top < VIEW.bottom && rect.bottom > VIEW.top
+    rect.left < VIEW.right
+        && rect.right > VIEW.left
+        && rect.top < VIEW.bottom
+        && rect.bottom > VIEW.top
 }
 
 /// The fills and shadows `doc` paints in the view, in a set's order.
@@ -114,7 +121,10 @@ fn a_far_compact_row_whose_members_paint_within_it_is_left_unpainted() {
     let (compact, rows) = page("top: 25px;", true);
 
     // Then: the far rows are still left unpainted
-    assert!(left_unpainted(&compact, rows[ROWS - 1]), "the last row is left unpainted; {FIX}");
+    assert!(
+        left_unpainted(&compact, rows[ROWS - 1]),
+        "the last row is left unpainted; {FIX}"
+    );
 }
 
 /// A cell placed this far up is in the view only from a far row, where
@@ -130,7 +140,11 @@ fn a_far_compact_rows_member_placed_in_the_view_is_painted_and_hit_as_rows_of_no
     // Then: the last row's cell is in the view on both pages
     let point = [163.0, 197.0];
     let hit = hit_at(&nodes, &node_rows, point);
-    assert_eq!(hit, Some((ROWS - 1, 1)), "rows of nodes hit the last row's cell; {FIX}");
+    assert_eq!(
+        hit,
+        Some((ROWS - 1, 1)),
+        "rows of nodes hit the last row's cell; {FIX}"
+    );
     assert_eq!(hit_at(&compact, &compact_rows, point), hit, "{FIX}");
     assert_eq!(fills_in_view(&compact), fills_in_view(&nodes), "{FIX}");
 }
@@ -145,6 +159,9 @@ fn a_far_compact_rows_member_shadow_cast_into_the_view_is_painted_as_rows_of_nod
 
     // Then
     let in_view = fills_in_view(&nodes);
-    assert!(in_view.iter().any(|item| item.starts_with("Shadow")), "rows of nodes paint a shadow in view; {FIX}");
+    assert!(
+        in_view.iter().any(|item| item.starts_with("Shadow")),
+        "rows of nodes paint a shadow in view; {FIX}"
+    );
     assert_eq!(fills_in_view(&compact), in_view, "{FIX}");
 }

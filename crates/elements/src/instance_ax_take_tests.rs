@@ -47,7 +47,10 @@ fn takes(selected: bool, defer: bool) -> (Vec<String>, Vec<usize>) {
     };
     let (mut doc, rows) = built(defer, select);
     let first = doc.take_ax_update().expect("the first take");
-    let (mut taken, mut compact) = (vec![format!("{first:?}")], vec![doc.compact_root_ids().len()]);
+    let (mut taken, mut compact) = (
+        vec![format!("{first:?}")],
+        vec![doc.compact_root_ids().len()],
+    );
     for (name, change) in CHANGES {
         change(&mut doc, &rows);
         doc.update(VIEWPORT).expect("updates");
@@ -67,14 +70,19 @@ fn incremental_takes_as_with_selection_off(defer: bool) {
     // Then: the takes left the rows compact, but the one written; and
     // each take and snapshot is as with selection off
     let case = if defer { "deferring" } else { "not deferring" };
-    assert_eq!(compact, [ROWS, ROWS + 1, ROWS, ROWS - 1], "{case}: compact rows after each take; {FIX}");
+    assert_eq!(
+        compact,
+        [ROWS, ROWS + 1, ROWS, ROWS - 1],
+        "{case}: compact rows after each take; {FIX}"
+    );
     for (step, (ours, theirs)) in ours.iter().zip(&theirs).enumerate() {
         assert_eq!(ours, theirs, "{case}: take {step}; {FIX}");
     }
 }
 
 #[test]
-fn takes_with_no_consumer_over_compact_rows_mounted_written_and_removed_are_as_with_selection_off() {
+fn takes_with_no_consumer_over_compact_rows_mounted_written_and_removed_are_as_with_selection_off()
+{
     incremental_takes_as_with_selection_off(false);
     incremental_takes_as_with_selection_off(true);
 }

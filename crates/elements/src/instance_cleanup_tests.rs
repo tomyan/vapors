@@ -115,7 +115,10 @@ fn removed_list_frees_its_compact_rows(defer: bool) {
     let (mut compact, rows) = built(defer, |doc| doc.select_compact(true));
     let (mut nodes, node_rows) = built(defer, |doc| doc.select_compact(false));
     let held: Vec<NodeId> = rows.iter().flat_map(|&row| ids_of(&compact, row)).collect();
-    assert!(compact.arena.reserved() > 0, "{case}: compact rows hold reserved ids; {FIX}");
+    assert!(
+        compact.arena.reserved() > 0,
+        "{case}: compact rows hold reserved ids; {FIX}"
+    );
 
     // When: the container goes, not the rows one by one
     remove_list(&mut compact, &rows);
@@ -124,10 +127,21 @@ fn removed_list_frees_its_compact_rows(defer: bool) {
     // Then: no id held and no box kept; nothing more held than by the
     // page of rows of nodes, and no reserved id
     for node in held {
-        assert!(!compact.arena.contains(node), "{case}: {node:?} is freed; {FIX}");
-        assert_eq!(compact.boxes.slot_of(node), None, "{case}: {node:?} keeps no box; {FIX}");
+        assert!(
+            !compact.arena.contains(node),
+            "{case}: {node:?} is freed; {FIX}"
+        );
+        assert_eq!(
+            compact.boxes.slot_of(node),
+            None,
+            "{case}: {node:?} keeps no box; {FIX}"
+        );
     }
-    assert_eq!(holdings(&compact), holdings(&nodes), "{case}: live, reserved, records, shapes, compact roots; {FIX}");
+    assert_eq!(
+        holdings(&compact),
+        holdings(&nodes),
+        "{case}: live, reserved, records, shapes, compact roots; {FIX}"
+    );
     assert_eq!(compact.arena.reserved(), 0, "{case}: reserved ids; {FIX}");
 }
 

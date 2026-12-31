@@ -94,7 +94,10 @@ pub(super) fn assert_same_frame(node_free: &Mounted, control: &Mounted, step: &s
 pub(super) fn assert_fewer_boxes(compact: &Mounted, control: &Mounted) {
     let built = |mounted: &Mounted| mounted.document.borrow().update_counts().boxes_built;
     let (few, many) = (built(compact), built(control));
-    assert!(few < many, "the default page built {few} boxes, rows of nodes {many}: its rows are not compact\n{FIX}");
+    assert!(
+        few < many,
+        "the default page built {few} boxes, rows of nodes {many}: its rows are not compact\n{FIX}"
+    );
 }
 
 #[cfg(feature = "e712-node-free")]

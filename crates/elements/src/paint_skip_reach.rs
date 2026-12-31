@@ -34,8 +34,12 @@ pub(crate) fn paints_within(
         Content::Element(node) => {
             let holds_rows =
                 input.stackings.scrolls(slot) || input.placement.framing.contains_key(&slot);
-            let members_within = !layout_box.region || region_within(*node, layout_box, input, limit);
-            !holds_rows && is_plain(layout_box) && reach(&input.used[node]) <= limit && members_within
+            let members_within =
+                !layout_box.region || region_within(*node, layout_box, input, limit);
+            !holds_rows
+                && is_plain(layout_box)
+                && reach(&input.used[node]) <= limit
+                && members_within
         }
     }
 }

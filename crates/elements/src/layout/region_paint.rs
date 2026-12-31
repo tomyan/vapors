@@ -113,7 +113,12 @@ pub(crate) fn reach_past_root(
     (reach, glyphs): (fn(&crate::style::Used) -> f32, f32),
 ) -> f32 {
     let (record, content) = standing(root, input);
-    let root_box = BoxRect { x: 0.0, y: 0.0, width: size[0], height: size[1] };
+    let root_box = BoxRect {
+        x: 0.0,
+        y: 0.0,
+        width: size[0],
+        height: size[1],
+    };
     let rects = record.rects(root_box);
     let members = record.members.iter().zip(&rects).enumerate();
     let members = members.map(|(at, (member, &rect))| {
@@ -123,7 +128,12 @@ pub(crate) fn reach_past_root(
     let runs = content.runs.iter().map(|run| {
         let parent = run.parent.map_or(root_box, |at| rects[at]);
         let [x, y] = [parent.x + run.location[0], parent.y + run.location[1]];
-        let place = BoxRect { x, y, width: run.size[0], height: run.size[1] };
+        let place = BoxRect {
+            x,
+            y,
+            width: run.size[0],
+            height: run.size[1],
+        };
         past(root_box, place) + run.run.style.size * glyphs
     });
     members.chain(runs).fold(0.0, furthest)
@@ -133,7 +143,9 @@ pub(crate) fn reach_past_root(
 fn past(root: BoxRect, rect: BoxRect) -> f32 {
     let right = rect.x + rect.width - (root.x + root.width);
     let bottom = rect.y + rect.height - (root.y + root.height);
-    [root.x - rect.x, root.y - rect.y, right, bottom].into_iter().fold(0.0, furthest)
+    [root.x - rect.x, root.y - rect.y, right, bottom]
+        .into_iter()
+        .fold(0.0, furthest)
 }
 
 /// The further of two reaches; infinite when either is not finite, as
