@@ -124,30 +124,21 @@ fn hinted_root(source: &Source<'_>, node: NodeId) -> Option<bool> {
     None
 }
 
-/// A node-free instance's root (E712 proof mode) stands as a region:
-/// its members are its template's boxes, held for its first ask, each
-/// judged by its template style as a node member is. A refusal panics:
-/// the proof mode has no node-by-node fallback for a row it mounted.
+/// A compact instance's root stands as a region: its members are its
+/// template's boxes, held for its first ask, each judged by its
+/// template style as a node member is; `false`, no row of the row
+/// program's form. A root the verdict refuses is refused late
+/// (`refuse_late`) and stands with no build held: the update is refused
+/// after the box build, before any layout reads it (`update_late.rs`).
 fn node_free_root(
     source: &Source<'_>,
     root: NodeId,
     instance: &crate::dom_keyed::instance::Instance,
 ) -> bool {
-    use super::guard_style::{Verdict, node_free_verdict};
     use crate::layout::boxes::instance::element_indices;
-    let refuse = |why: Refused| -> ! {
-        panic!(
-            "the node-free instance at {root:?} is refused as a region ({why:?}); only an admitted row reaches layout \
-             compact: the proof mode admits no other, and with selection the style pass makes a refused row ordinary \
-             first (restyle_refused.rs)"
-        )
-    };
-    // the style pass asks the same verdict of the same styles, so a row
-    // it admitted is admitted here
-    match node_free_verdict(root, source.used.get(&root).map(|used| &**used), instance) {
-        Ok(Verdict::Admitted) => {}
-        Ok(Verdict::Unstyled) => refuse(Refused::Unresolved(root)),
-        Err(why) => refuse(why),
+    if let Some(refusal) = late_refusal(source, root, instance) {
+        refuse_late(source, root, refusal);
+        return false;
     }
     let mut scratch = BuildScratch::new();
     build_members(source, root, &mut scratch);
@@ -162,6 +153,40 @@ fn node_free_root(
         .guard_built
         .hold(root, std::mem::take(&mut scratch.boxes));
     false
+}
+
+/// Why layout's verdict refuses the compact root `root`, if it does,
+/// and whether a test injected the refusal. The style pass asks the
+/// same verdict of the same styles, so a row it admitted is admitted
+/// here.
+fn late_refusal(
+    source: &Source<'_>,
+    root: NodeId,
+    instance: &crate::dom_keyed::instance::Instance,
+) -> Option<(String, bool)> {
+    use super::guard_style::{Verdict, node_free_verdict};
+    #[cfg(test)]
+    if REFUSE_LATE.with(std::cell::Cell::get) == Some(root) {
+        return Some(("a refusal the test injected".to_owned(), true));
+    }
+    match node_free_verdict(root, source.used.get(&root).map(|used| &**used), instance) {
+        Ok(Verdict::Admitted) => None,
+        Ok(Verdict::Unstyled) => Some((format!("{:?}", Refused::Unresolved(root)), false)),
+        Err(why) => Some((format!("{why:?}"), false)),
+    }
+}
+
+/// Records `root`, refused late for `why`, for the update to refuse
+/// (`update_late.rs`). Debug builds panic first, as the proof mode
+/// does, unless a test injected the refusal to reach this path.
+fn refuse_late(source: &Source<'_>, root: NodeId, (why, injected): (String, bool)) {
+    assert!(
+        !cfg!(debug_assertions) || injected,
+        "the compact instance at {root:?} is refused as a region ({why}); only an admitted row reaches layout \
+         compact: the style pass makes a refused row ordinary first (restyle_refused.rs), and the proof mode \
+         admits no other; reproduce: cargo nextest run -p vapors-elements instance::"
+    );
+    source.guard_built.refuse_late(root, why);
 }
 
 /// Notes, for the tests, why `node` is no region root.
@@ -259,4 +284,18 @@ fn judge(
         stack.extend(source.arena.each_child(node));
     }
     Ok((members, rounded))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The root layout refuses late, for the test of the release path
+    /// (`instance_late_refusal_tests.rs`).
+    static REFUSE_LATE: std::cell::Cell<Option<NodeId>> = const { std::cell::Cell::new(None) };
+}
+
+/// Makes layout refuse `root` late, or no root with `None`; the test
+/// resets it when done.
+#[cfg(test)]
+pub(crate) fn refuse_late_for_tests(root: Option<NodeId>) {
+    REFUSE_LATE.with(|cell| cell.set(root));
 }

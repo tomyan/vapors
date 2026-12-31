@@ -48,6 +48,10 @@ pub(crate) struct Rebuilt {
     /// those `Placed::note_scanned` counted, and each old children list a
     /// reshaped slot compared (`reshaped`); 0 when the lanes answered.
     pub(crate) children_scanned: usize,
+    /// The compact roots layout refused after the style pass admitted
+    /// them, each with why: drained from the build into this alone
+    /// (`Document::rebuilt`), for the update to refuse (`update_late.rs`).
+    pub(crate) late_refused: Vec<(vapors_dom::NodeId, String)>,
 }
 
 /// How many elements with recorded edits were edited, how many
@@ -106,6 +110,7 @@ impl Rebuilt {
             take_counts: TakenCounts::default(),
             to_chain: rustc_hash::FxHashMap::default(),
             children_scanned: 0,
+            late_refused: Vec::new(),
         }
     }
 
@@ -136,6 +141,7 @@ impl Rebuilt {
             take_counts: TakenCounts::default(),
             to_chain: rustc_hash::FxHashMap::default(),
             children_scanned: compared,
+            late_refused: Vec::new(),
         }
     }
 

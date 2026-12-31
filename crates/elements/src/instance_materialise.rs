@@ -125,6 +125,13 @@ impl Document {
         self.make_ordinary(root);
     }
 
+    /// [`Document::make_ordinary`] for a root layout refused after the
+    /// style pass admitted it (`update_late.rs`), counted.
+    pub(crate) fn materialise_late(&mut self, root: NodeId) {
+        self.instances.compact.counts.late_refusals += 1;
+        self.make_ordinary(root);
+    }
+
     /// [`Document::make_ordinary`] for a root the style pass refused,
     /// counted at its first restyle or as an invalidation after
     /// (`restyle_refused.rs`).

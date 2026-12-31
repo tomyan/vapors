@@ -28,7 +28,29 @@ pub(crate) struct GuardBuilt(
     /// Whether the guard was asked of a hinted element this build, past
     /// its style pre-check (`region_build.rs` `hinted_root`).
     std::cell::Cell<bool>,
+    LateRefused,
 );
+
+/// The compact roots layout refused after the style pass admitted them
+/// (`region_build.rs` `refuse_late`), each with why: drained once, by
+/// the box build into its result (`Document::rebuilt`), so the list
+/// never outlives the build. Any other build that meets one panics when
+/// it is dropped, in every build: a refusal is never dropped unhandled.
+#[derive(Default)]
+pub(crate) struct LateRefused(RefCell<Vec<(NodeId, String)>>);
+
+impl Drop for LateRefused {
+    fn drop(&mut self) {
+        let left = self.0.get_mut();
+        // an unwinding panic already says what went wrong
+        assert!(
+            left.is_empty() || std::thread::panicking(),
+            "layout refused compact rows late in a build that does not hand them to the update: {left:?}; \
+             only Document::rebuilt drains them (update_late.rs); reproduce: cargo nextest run -p \
+             vapors-elements instance::"
+        );
+    }
+}
 
 impl GuardBuilt {
     pub(crate) fn hold(&self, root: NodeId, boxes: Vec<LayoutBox>) {
@@ -61,6 +83,21 @@ impl GuardBuilt {
 
     pub(crate) fn admitted_mut(&self) -> std::cell::RefMut<'_, super::super::repeat::Admitted> {
         self.1.borrow_mut()
+    }
+
+    /// Notes `root` refused late for `why` (`region_build.rs`), once: a
+    /// build may ask of a root more than once.
+    pub(crate) fn refuse_late(&self, root: NodeId, why: String) {
+        let mut refused = self.3.0.borrow_mut();
+        if refused.iter().all(|(noted, _)| *noted != root) {
+            refused.push((root, why));
+        }
+    }
+
+    /// The roots refused late this build, taken: the box build's alone
+    /// (`Document::rebuilt`).
+    pub(crate) fn take_late(&self) -> Vec<(NodeId, String)> {
+        std::mem::take(&mut *self.3.0.borrow_mut())
     }
 
     pub(crate) fn take(&self) -> FxHashMap<NodeId, Vec<LayoutBox>> {

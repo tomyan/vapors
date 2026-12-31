@@ -27,6 +27,7 @@ impl Document {
         viewport: Viewport,
     ) -> Result<(Placed, Rebuilt, Written), Vec<ElementError>> {
         let (boxes, mut built) = self.rebuilt(viewport.scale);
+        self.refuse_late(&built.late_refused)?;
         let settling = Settling {
             changed: std::mem::take(&mut built.changed),
             built: built.slots.clone(),
@@ -176,7 +177,8 @@ impl Document {
             None => source.guard_built.holds(node),
         };
         let may_keep = |node| kept.may_keep_layout(node) && !afresh(node);
-        let (boxes, built) = self.boxes.rebuild(&source, root, scale, &may_keep);
+        let (boxes, mut built) = self.boxes.rebuild(&source, root, scale, &may_keep);
+        built.late_refused = source.guard_built.take_late();
         {
             debug_assert!(
                 self.boxes.guard_built.is_empty(),
@@ -305,3 +307,6 @@ impl Document {
 
 #[path = "update_layout_regions.rs"]
 mod regions;
+
+#[path = "update_late.rs"]
+mod late;

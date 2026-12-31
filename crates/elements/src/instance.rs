@@ -286,6 +286,10 @@ mod shared_refusal_tests;
 mod style_tests;
 
 #[cfg(test)]
+#[path = "instance_late_refusal_tests.rs"]
+mod late_refusal_tests;
+
+#[cfg(test)]
 #[path = "instance_rows_tests.rs"]
 mod rows_tests;
 

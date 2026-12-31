@@ -120,6 +120,10 @@ pub(crate) struct CompactCounts {
     /// Compact rows materialised by a mutation or the accessibility
     /// mirror.
     pub(crate) materialised_by_mutation: usize,
+    /// Compact rows refused by layout after the style pass admitted
+    /// them, made ordinary and their update refused (`update_late.rs`):
+    /// never expected, since both ask the same verdict.
+    pub(crate) late_refusals: usize,
     /// Compact roots now in the document.
     pub(crate) live: usize,
 }
