@@ -54,8 +54,12 @@ impl Document {
         // restyle, `restyle_check.rs`), and the seed tests compare what is
         // painted with selection off. It relies on the template view
         // answering every selector for a member as its node does (this
-        // module's doc). A release check of a sample of seeded rows, or
-        // dropping the seed, would retire it.
+        // module's doc). The debug comparison covers computed styles only:
+        // a seeded used style equals a restyle's because both are derived
+        // the same way from the same computed styles, through the same
+        // shared table (`instance_restyle_used.rs` `template_used`,
+        // `restyle_used.rs` `find_used`). A release check of a sample of
+        // seeded rows, or dropping the seed, would retire it.
         self.seed_members((root, template, made), styles);
         #[cfg(test)]
         {

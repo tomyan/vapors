@@ -220,6 +220,8 @@ fn a_seeded_row_removed_before_the_next_update_leaves_nothing_for_the_node_in_it
     assert_eq!((ours.0.0, ours.0.1), (theirs.0.0, theirs.0.1), "{FIX}");
 }
 
+// debug builds only: the fresh restyle it relies on runs only there
+#[cfg(debug_assertions)]
 #[test]
 #[should_panic(expected = "differs from a fresh one")]
 fn a_wrong_seed_is_caught_by_the_debug_builds_fresh_restyle() {
