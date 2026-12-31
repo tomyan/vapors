@@ -80,7 +80,10 @@ fn storm(
 /// before its customer-cell regions (#790), whose members (the pill and
 /// its text; the avatar, the name and their two texts) are not boxes.
 /// With #790's hints withdrawn it is 36 again, as before this repin.
-const BUILT: [usize; 3] = [0, 24, 0];
+/// 3, a box each, with compact rows selected by default (2026-12-31): the
+/// same 3 rows meet the window again and are built as compact rows, the
+/// root their one box, the rest held by their instance.
+const BUILT: [usize; 3] = [0, 3, 0];
 
 fn assert_styles_and_boxes_kept(rows: usize, seen: &[(&str, UpdateCounts)]) {
     for ((step, counts), built) in seen.iter().zip(BUILT) {
