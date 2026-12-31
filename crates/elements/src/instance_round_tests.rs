@@ -6,7 +6,9 @@ use vapors_dom::Dom;
 use crate::update::Viewport;
 
 use super::select::FailAt;
-use super::selected_page::{FIX, ROWS, page, page_with, scene, viewport};
+use super::selected_page::{
+    FIX, ROWS, empty_page, mount_root_only, mount_row, page, page_with, scene, viewport,
+};
 
 /// Rows E4 refuses, whatever the rest of the sheet.
 const ROUNDED: &str = ".row { border-radius: 4px; }";
@@ -135,4 +137,73 @@ fn the_first_update_refuses_rounded_rows_below_the_viewport_as_on_screen_ones() 
         (ROWS, 0),
         "every rounded row refused at the first update\n{FIX}"
     );
+}
+
+#[test]
+fn a_compact_sibling_a_has_rule_reaches_once_its_neighbour_is_materialised_is_made_ordinary() {
+    // Given: a row with a cell, which E8 refuses (the `:has()` finds its
+    // cell), then a root-only row, which E8 admits; the rule clips the
+    // root-only row (E3) only once the first row's cell is a node
+    let css = ".row:has(.cell) + .row { overflow: hidden; }";
+    let [ours, theirs] = [true, false].map(|selected| {
+        let mut doc = empty_page(css, selected);
+        mount_row(&mut doc);
+        let second = mount_root_only(&mut doc);
+        let body = doc.body();
+        doc.append(body, second);
+
+        // When: the first update refuses the first row and materialises
+        // it, and its round restyles the second row
+        doc.update(viewport()).expect("the page updates");
+        (scene(&doc), doc.compact_counts())
+    });
+
+    // Then: the second row is made ordinary in the same update, its
+    // refusal counted as an invalidation, and the page paints as with
+    // selection off
+    let counts = ours.1;
+    assert_eq!(
+        (counts.refused_style, counts.invalidated, counts.live),
+        (1, 1, 0),
+        "{FIX}"
+    );
+    assert_eq!(ours.0, theirs.0, "{FIX}");
+}
+
+/// `pairs` of a row with a cell then a root-only row, under a rule that
+/// clips a row after one whose cell is a node; updated once, with
+/// selection on or off. The scene and what selection did.
+fn pairs_updated(pairs: usize, selected: bool) -> (String, super::select::CompactCounts, usize) {
+    let css = ".row:has(.cell) + .row { overflow: hidden; }";
+    let mut doc = empty_page(css, selected);
+    let body = doc.body();
+    for _ in 0..pairs {
+        mount_row(&mut doc);
+        let second = mount_root_only(&mut doc);
+        doc.append(body, second);
+    }
+    doc.update(viewport()).expect("the page updates");
+    let rounds = doc.instances.compact.rounds;
+    (scene(&doc), doc.compact_counts(), rounds)
+}
+
+#[test]
+fn rows_a_materialise_round_refuses_are_made_ordinary_in_one_more_round_however_many() {
+    for pairs in [1, 3] {
+        // Given: `pairs` rows E8 refuses, each followed by a row E8
+        // admits and the first round's materialise makes the rule clip
+        // When: the page updates
+        let (ours, counts, rounds) = pairs_updated(pairs, true);
+        let (theirs, ..) = pairs_updated(pairs, false);
+
+        // Then: the cell rows go in the first round, every root-only row
+        // in the second, and the page paints as with selection off
+        assert_eq!(rounds, 2, "{pairs} pairs\n{FIX}");
+        assert_eq!(
+            (counts.refused_style, counts.invalidated, counts.live),
+            (pairs, pairs, 0),
+            "{pairs} pairs\n{FIX}"
+        );
+        assert_eq!(ours, theirs, "{pairs} pairs\n{FIX}");
+    }
 }

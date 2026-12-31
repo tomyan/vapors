@@ -60,6 +60,10 @@ pub(crate) struct Compact {
     /// `refused_roots` (`instance_round_tests.rs`).
     #[cfg(test)]
     pub(crate) fail: Option<FailAt>,
+    /// The materialise rounds the last update with refused rows ran
+    /// (`restyle_refused.rs`).
+    #[cfg(test)]
+    pub(crate) rounds: usize,
 }
 
 /// The style pass's verdict on a compact row (`compact_admits`).

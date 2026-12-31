@@ -1,9 +1,11 @@
 //! Compact roots the style pass refused. `restyle_one` records
 //! each refused root and leaves the tree as it is; after the restyle,
-//! each is materialised, and one bounded round checks and restyles the
-//! new nodes and whatever the materialise marked, adding to the first
-//! round's kept state, so layout meets the rows as ordinary ones in the
-//! same update.
+//! each is materialised, and a round checks and restyles the new nodes
+//! and whatever the materialise marked, adding to the first round's
+//! kept state, so layout meets the rows as ordinary ones in the same
+//! update. A round may refuse a compact row it restyled (a `:has()` rule
+//! that now finds a materialised row's members); those are materialised
+//! in another round, until one refuses none.
 
 use vapors_css::cascade::tracking_viewport_reads;
 use vapors_dom::NodeId;
@@ -46,9 +48,25 @@ impl Document {
         unparsed.is_empty()
     }
 
-    /// `roots` made ordinary, their new nodes tree-checked and restyled
-    /// with every mark the materialise wrote, none left for the next
+    /// `refused` made ordinary in rounds, each round's new nodes
+    /// tree-checked and restyled with every mark its materialise wrote,
+    /// until a round refuses no compact row; none left for the next
     /// update.
+    ///
+    /// Each round that loops makes at least one compact row ordinary, and
+    /// nothing makes a row compact inside an update (only a mount does),
+    /// so the rounds number at most the compact rows (asserted). Two
+    /// rounds at most are expected (debug-asserted): a row refused only
+    /// in a round was admitted at the first, so no `:has()` can find its
+    /// members (E8, `style/instance_risks.rs`, judges every `:has()` that
+    /// could); a compact root answers `:empty` from its template
+    /// (`instance_view.rs` `template_empty`), as it does once ordinary;
+    /// sibling selectors see the roots, which stay; and its members are
+    /// styled as the template was. So making it ordinary changes no
+    /// selector match outside it, and the next round refuses nothing.
+    /// A selector reading descendants that E8 does not judge would
+    /// break that, and could take a round a row: a whole restyle each
+    /// with any `:has()` in the sheets.
     // COLD: this path never runs with selection off, and with selection on
     // only when the style pass refused a row; `#[cold]` keeps it out of
     // `styled`, its one caller.
@@ -58,8 +76,41 @@ impl Document {
         refused: &[RefusedRoot],
         viewport: Viewport,
     ) -> Result<(), ElementError> {
-        // `restyle_marked` resets the marks and `restyle_one` writes none,
-        // so every mark here is the materialise's
+        let bound = self.compact_rows_bound();
+        let mut refused = refused.to_vec();
+        let mut rounds = 0;
+        while !refused.is_empty() {
+            rounds += 1;
+            assert!(
+                rounds <= bound,
+                "materialise round {rounds} with at most {bound} compact rows: each round makes one ordinary \
+                 and none becomes compact in an update (restyle_refused.rs); reproduce with the failing test"
+            );
+            self.materialise_round(&refused, viewport)?;
+            refused = std::mem::take(&mut self.instances.compact.refused_roots);
+        }
+        debug_assert!(
+            rounds <= 2,
+            "{rounds} materialise rounds: a row refused in a round was admitted at the first, so making it \
+             ordinary should change no selector match outside it (restyle_refused.rs restyle_materialised)"
+        );
+        #[cfg(test)]
+        {
+            self.instances.compact.rounds = rounds;
+        }
+        Ok(())
+    }
+
+    /// One round: `refused` made ordinary, their new nodes tree-checked
+    /// and restyled with every mark the materialise wrote.
+    fn materialise_round(
+        &mut self,
+        refused: &[RefusedRoot],
+        viewport: Viewport,
+    ) -> Result<(), ElementError> {
+        // `restyle_marked` and each round's restyle reset the marks, and
+        // `restyle_one` writes none, so every mark here is the
+        // materialise's
         debug_assert!(
             self.dirty.is_empty(),
             "marks before the materialise (restyle_refused.rs)"
@@ -71,13 +122,25 @@ impl Document {
         self.recheck_materialised(&roots);
         let count = self.restyle_round(&roots, viewport)?;
         self.counts.elements_restyled += count;
-        let left = std::mem::take(&mut self.instances.compact.refused_roots);
-        assert!(
-            left.is_empty(),
-            "compact roots {left:?} were refused after the round that materialised {roots:?}: a materialised \
-             root is ordinary, and an admitted one was admitted with these styles (restyle_refused.rs)"
-        );
         Ok(())
+    }
+
+    /// At least the compact rows in the document, counted without a
+    /// walk: those mounted compact and not yet materialised, removed
+    /// ones included.
+    fn compact_rows_bound(&self) -> usize {
+        let counts = &self.instances.compact.counts;
+        let made_ordinary = counts.refused_style
+            + counts.invalidated
+            + counts.materialised_by_mutation
+            + counts.late_refusals;
+        counts.mounted.checked_sub(made_ordinary).unwrap_or_else(|| {
+            panic!(
+                "{made_ordinary} compact rows made ordinary of {} mounted compact: a materialise was counted \
+                 twice (instance_select.rs CompactCounts)",
+                counts.mounted
+            )
+        })
     }
 
     /// The tree checks of the materialised subtrees, counted with the
