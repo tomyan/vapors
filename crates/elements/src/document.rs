@@ -304,8 +304,7 @@ impl Document {
         self.elements_under(self.root)
     }
 
-    /// Every element under `root`, `root` first, in document order, a
-    /// node-free root's members among them.
+    /// As [`Document::elements`], under `root`: compact members included.
     pub(crate) fn elements_under(&self, root: NodeId) -> Vec<NodeId> {
         let mut elements = Vec::new();
         for node in crate::check::elements(&self.arena, root) {
