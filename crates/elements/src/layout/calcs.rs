@@ -13,13 +13,28 @@ use vapors_dom::NodeId;
 
 use crate::style::Counted;
 
-/// One calc, and where it came from, for a failure to name.
+/// One calc, how many elements hold it, and one of them for a failure
+/// to name.
 struct Entry {
     calc: Calc,
-    node: NodeId,
-    /// The element, as errors name it (`<div class="panel">`).
-    element: String,
+    /// The distinct elements that registered this handle in this
+    /// generation: elements that share one style share its calcs.
+    owners: usize,
+    /// Which allocation at this address the entry is for (`register`).
+    generation: u64,
+    /// The latest owner registered and the element as errors name it
+    /// (`<div class="panel">`); `None` once that owner is forgotten
+    /// while others still hold the calc.
+    named: Option<(NodeId, String)>,
     property: &'static str,
+}
+
+/// A handle an element registered, and the generation of the entry it
+/// registered under.
+#[derive(Clone, Copy)]
+struct Held {
+    handle: usize,
+    generation: u64,
 }
 
 /// The calcs of every styled element, by handle, kept between updates
@@ -28,7 +43,9 @@ struct Entry {
 #[derive(Default)]
 pub(crate) struct Calcs {
     by_handle: HashMap<usize, Entry>,
-    by_node: HashMap<NodeId, Vec<usize>>,
+    by_node: HashMap<NodeId, Vec<Held>>,
+    /// The generation the last new entry took.
+    generation: u64,
     failure: RefCell<Option<String>>,
 }
 
@@ -51,7 +68,7 @@ impl Calcs {
     }
 
     /// Records that `node`'s `property` is `calc`, which layout asks for
-    /// by `handle`.
+    /// by `handle`. An element registered again is still one owner.
     fn register(
         &mut self,
         node: NodeId,
@@ -60,13 +77,58 @@ impl Calcs {
         property: &'static str,
         element: &impl Fn() -> String,
     ) {
+        if self.holds(node, handle) {
+            return;
+        }
+        let generation = self.owned(handle, calc, property, || (node, element()));
+        self.by_node
+            .entry(node)
+            .or_default()
+            .push(Held { handle, generation });
+    }
+
+    /// Whether `node` is an owner of the entry `handle` names now.
+    fn holds(&self, node: NodeId, handle: usize) -> bool {
+        let Some(entry) = self.by_handle.get(&handle) else {
+            return false;
+        };
+        let current = |held: &Held| held.handle == handle && held.generation == entry.generation;
+        self.by_node
+            .get(&node)
+            .is_some_and(|held| held.iter().any(current))
+    }
+
+    /// One more owner of `calc` at `handle`; its entry's generation. The
+    /// entry there is joined when it holds the same calc; one holding
+    /// another is for an allocation freed since, whose owners are
+    /// forgotten later in the same pass (every style is replaced before
+    /// any is kept again), so a new generation starts.
+    fn owned(
+        &mut self,
+        handle: usize,
+        calc: &Calc,
+        property: &'static str,
+        named: impl FnOnce() -> (NodeId, String),
+    ) -> u64 {
+        if let Some(entry) = self
+            .by_handle
+            .get_mut(&handle)
+            .filter(|entry| entry.calc == *calc)
+        {
+            entry.owners += 1;
+            entry.named.get_or_insert_with(named);
+            return entry.generation;
+        }
+        self.generation += 1;
         let entry = Entry {
             calc: calc.clone(),
-            node,
-            element: element(),
+            owners: 1,
+            generation: self.generation,
+            named: Some(named()),
             property,
         };
-        self.insert(handle, entry);
+        self.by_handle.insert(handle, entry);
+        self.generation
     }
 
     /// [`Calcs::set`] for a kept style allocation: one that holds no
@@ -84,27 +146,38 @@ impl Calcs {
         }
     }
 
-    fn insert(&mut self, handle: usize, entry: Entry) {
-        self.by_node.entry(entry.node).or_default().push(handle);
-        self.by_handle.insert(handle, entry);
-    }
-
-    /// Drops `node`'s calcs. An address another element's calc took
-    /// since is that element's, and stays.
+    /// Drops `node` as an owner of its calcs; a calc goes with its last
+    /// owner.
     pub(crate) fn forget(&mut self, node: NodeId) {
         // no element has a calc on most pages, and every element styled
         // or removed comes through here
         if self.by_node.is_empty() {
             return;
         }
-        for handle in self.by_node.remove(&node).unwrap_or_default() {
-            if self
-                .by_handle
-                .get(&handle)
-                .is_some_and(|entry| entry.node == node)
-            {
-                self.by_handle.remove(&handle);
-            }
+        for held in self.by_node.remove(&node).unwrap_or_default() {
+            self.release(node, held);
+        }
+    }
+
+    /// `node` no longer owns `held`. An entry of another generation is
+    /// another allocation's, which took the address since; with none,
+    /// that allocation's owners have all gone too.
+    fn release(&mut self, node: NodeId, held: Held) {
+        let Some(entry) = self.by_handle.get_mut(&held.handle) else {
+            return;
+        };
+        if entry.generation != held.generation {
+            return;
+        }
+        entry.owners -= 1;
+        if entry.owners == 0 {
+            self.by_handle.remove(&held.handle);
+        } else if entry
+            .named
+            .as_ref()
+            .is_some_and(|(named, _)| *named == node)
+        {
+            entry.named = None;
         }
     }
 
@@ -113,6 +186,14 @@ impl Calcs {
     #[cfg(debug_assertions)]
     pub(crate) fn handles(&self) -> std::collections::BTreeSet<usize> {
         self.by_handle.keys().copied().collect()
+    }
+
+    /// Each handle held and its owners, for a debug build's check
+    /// against calcs collected afresh.
+    #[cfg(debug_assertions)]
+    pub(crate) fn owners(&self) -> std::collections::BTreeMap<usize, usize> {
+        let owners = |(&handle, entry): (&usize, &Entry)| (handle, entry.owners);
+        self.by_handle.iter().map(owners).collect()
     }
 
     /// Clears the last update's failure, before layout asks again.
@@ -135,9 +216,10 @@ impl Calcs {
         match entry.calc.evaluate(&context(basis)) {
             Ok(px) => px as f32,
             Err(error) => {
+                let element = (entry.named.as_ref())
+                    .map_or("an element sharing this style", |(_, element)| element);
                 self.fail(format!(
-                    "{}: `{}: {}` does not evaluate when % is {basis} px: {error}",
-                    entry.element,
+                    "{element}: `{}: {}` does not evaluate when % is {basis} px: {error}",
                     entry.property,
                     Value::Calc(entry.calc.clone()).to_css()
                 ));
