@@ -221,9 +221,9 @@ impl Document {
             fresh.set(node, kept.styles.of(node), String::new);
         }
         assert_eq!(
-            kept.calcs.handles(),
-            fresh.handles(),
-            "the kept calcs differ from the calcs of the kept styles: an element restyled or removed was not checked again (docs/plans/iu3.md, PR 3a); reproduce with the failing test"
+            kept.calcs.owners(),
+            fresh.owners(),
+            "the kept calcs, or how many elements hold each, differ from the calcs of the kept styles: an element restyled or removed was not checked again, or an owner was counted twice (layout/calcs.rs, docs/plans/iu3.md PR 3a); reproduce with the failing test"
         );
     }
 }
