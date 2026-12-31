@@ -92,7 +92,7 @@ fn rows_removed_and_mounted_again_in_one_update_style_as_a_fresh_mount_does() {
     let _ = removed_and_mounted_in_one_update(&mounted);
 
     // Then
-    let fresh = crate::app::mount_with(ROWS, true);
+    let fresh = crate::app::mount_with(ROWS, false);
     refresh(&fresh);
     assert_styles_match(&mounted, &fresh, "removed and mounted in one update");
 }

@@ -105,7 +105,7 @@ fn each_search_step_styles_every_shown_row_as_a_fresh_mount_of_its_search_does()
         let _ = search(&mounted, text);
 
         // Then
-        let fresh = crate::app::mount_with(ROWS, true);
+        let fresh = crate::app::mount_with(ROWS, false);
         fresh.search.set(text.into());
         refresh(&fresh);
         assert_styles_match(&mounted, &fresh, &format!("search {text:?}"));
