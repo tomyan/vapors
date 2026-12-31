@@ -95,7 +95,7 @@ use taffy::{AvailableSpace, NodeId, Size, compute_root_layout};
 use vapors_text::FontSystem;
 
 pub(crate) use boxes::{Content, LayoutBox};
-pub(crate) use calcs::Calcs;
+pub(crate) use calcs::{Calcs, layout_calc};
 pub(crate) use inline::{Collector, InlineRun, InlineSpan, ShapeHash};
 mod row_bound;
 pub(crate) mod row_defer;

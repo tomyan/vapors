@@ -123,11 +123,7 @@ impl Kept {
     /// by address (see `layout::keep`).
     pub(crate) fn may_keep_layout(&self, node: NodeId) -> bool {
         !self.restyled_nodes.contains(&node)
-            || !self.styles.get(node).is_some_and(|style| {
-                style
-                    .iter()
-                    .any(|(_, value)| matches!(value, vapors_css::value::Value::Calc(_)))
-            })
+            || !self.styles.rc(node).is_some_and(|style| style.holds_calc())
     }
 }
 

@@ -174,26 +174,29 @@ fn a_quiet_update_after_holding_is_turned_off_drops_the_template_styles_the_held
 }
 
 #[test]
-fn quiet_updates_after_rows_were_removed_drop_the_parent_styles_their_entries_pinned() {
+fn a_quiet_update_after_a_sweep_that_dropped_entries_sweeps_again() {
     // Given: every compact row removed with nothing held, then one quiet
-    // update, whose sweep drops entries that pinned their parents' styles
+    // update, whose sweep drops the rows' entries. An entry pins its
+    // parent's styles, and one pass visits entries in the order of their
+    // Rc addresses, so the table may empty in that pass or in the next:
+    // neither is asserted
     let mut doc = rows_removed(false);
     quiet_update(&mut doc);
-    let shared = &doc.kept.as_ref().expect("styled").shared;
-    assert_ne!(
-        shared.kept_counts(),
-        (0, 0),
-        "a parent pinned until the next sweep, or nothing is tested\n{FIX}"
-    );
+    let before = sweeps(&doc);
 
     // When
     quiet_update(&mut doc);
 
-    // Then
+    // Then: the dropping sweep left the table unsettled, so this update
+    // swept, and nothing the removed rows pinned is left
     let shared = &doc.kept.as_ref().expect("styled").shared;
     assert_eq!(
-        (shared.kept_counts(), shared.templates.len()),
-        ((0, 0), 0),
+        (
+            sweeps(&doc) - before,
+            shared.kept_counts(),
+            shared.templates.len()
+        ),
+        (1, (0, 0), 0),
         "{FIX}"
     );
 }
