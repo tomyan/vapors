@@ -162,11 +162,9 @@ impl Document {
     /// whether an earlier one admitted it.
     pub(crate) fn note_compact_verdict(&mut self, root: NodeId, admitted: bool) -> bool {
         let element = self.element_mut(root, "note_compact_verdict");
-        let values = element.instance.as_mut().and_then(|i| i.node_free_mut());
-        let values = values.expect("a compact root (restyle_pass.rs restyle_compact)");
-        let before = values.admitted;
-        values.admitted |= admitted;
-        before
+        let instance = element.instance.as_mut();
+        let instance = instance.expect("a compact root (restyle_pass.rs restyle_compact)");
+        instance.note_admitted(admitted)
     }
 
     /// The node-free roots in document order.

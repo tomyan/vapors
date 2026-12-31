@@ -107,14 +107,14 @@ impl Document {
         let held = styled
             .as_ref()
             .map_or_else(|_| InstanceStyles::default(), Clone::clone);
-        let values = (instance.node_free_mut())
-            .expect("restyle_instance: a node-free root holds node-free values");
-        let moved = !values.styles_rc().same_as(&held);
-        let changed = moved || !values.styles_rc().same_in_full(&held);
+        let current =
+            (instance.styles()).expect("restyle_instance: a node-free root holds node-free values");
+        let moved = !current.same_as(&held);
+        let changed = moved || !current.same_in_full(&held);
         // recorded on the write itself, refused restyle included (its
         // styles are emptied and it returns with no mark below)
         if changed {
-            values.replace_styles(root, held, &mut self.instances.writes);
+            instance.replace_styles(root, held, &mut self.instances.writes);
         }
         self.element_mut(root, "restyle_instance").instance = Some(instance);
         // a change to computed styles alone moves no box: only a deferred

@@ -202,3 +202,5 @@ mod screen;
 mod unmarked;
 #[path = "row_defer_node_free_written_tests.rs"]
 mod written;
+#[path = "row_defer_node_free_written_refused_tests.rs"]
+mod written_refused;

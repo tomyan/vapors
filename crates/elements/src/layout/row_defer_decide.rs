@@ -102,7 +102,7 @@ pub(crate) struct Rows {
     #[cfg(test)]
     pub(crate) whole_checks: usize,
     /// Times the debug builds' whole check ran beside it.
-    #[cfg(test)]
+    #[cfg(all(test, debug_assertions))]
     pub(crate) oracle_runs: usize,
     /// A build that checks an update's is asking (`row_defer.rs`
     /// `checking`): it is answered what the update decided.

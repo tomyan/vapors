@@ -10,7 +10,9 @@
 //! module. After mount they change at two writes alone, each recording
 //! the root in the document's instance writes (`InstanceWrites`), which
 //! the check after each pass reads (`layout/row_defer_written.rs`):
-//! [`NodeFree::replace_styles`] and [`Instance::end_node_free`]. None of
+//! [`Instance::replace_styles`] and [`Instance::end_node_free`]; a
+//! mounted instance's node-free values are reached by `&` alone, and
+//! only the compact mount builds them (`NodeFree::new`). None of
 //! the compared values holds interior mutability, so no value changes
 //! behind an unchanged pointer: `Record` is plain data; the styles'
 //! computed and used styles hold none but the computed styles'
@@ -80,7 +82,7 @@ pub(crate) struct NodeFree {
 
 impl NodeFree {
     /// The values of a compact row at mount: no styles yet, not admitted.
-    pub(crate) fn new(
+    pub(super) fn new(
         record: Record,
         reserved: Box<[NodeId]>,
         member_refused: Box<[String]>,
@@ -108,16 +110,13 @@ impl NodeFree {
         &self.reserved
     }
 
-    /// Replaces its styles with `styles`, recording `root` in `writes`:
-    /// the one write of its styles after mount.
-    pub(crate) fn replace_styles(
-        &mut self,
-        root: NodeId,
-        styles: InstanceStyles,
-        writes: &mut InstanceWrites,
-    ) {
-        self.styles = Rc::new(styles);
-        writes.insert(root);
+    /// These values with the proof mode's refusal at mount.
+    #[cfg(feature = "e712-node-free")]
+    pub(super) fn refused_at_mount(self, mount_refused: Option<String>) -> Self {
+        Self {
+            mount_refused,
+            ..self
+        }
     }
 }
 
@@ -181,12 +180,39 @@ impl Instance {
         }
     }
 
-    /// [`Self::node_free`], for the values a row's record does not
-    /// compare, and to replace its styles.
-    pub(crate) fn node_free_mut(&mut self) -> Option<&mut NodeFree> {
+    /// Replaces its node-free styles with `styles`, its root `root`,
+    /// recording `root` in `writes`: the one write of its styles after
+    /// mount.
+    ///
+    /// # Panics
+    /// When it is not node-free: only a compact instance has styles.
+    pub(crate) fn replace_styles(
+        &mut self,
+        root: NodeId,
+        styles: InstanceStyles,
+        writes: &mut InstanceWrites,
+    ) {
+        let free = self.node_free_values_mut("replace_styles");
+        free.styles = Rc::new(styles);
+        writes.insert(root);
+    }
+
+    /// Notes the style pass's verdict, `admitted` or not; whether an
+    /// earlier verdict admitted it.
+    ///
+    /// # Panics
+    /// When it is not node-free.
+    pub(crate) fn note_admitted(&mut self, admitted: bool) -> bool {
+        let free = self.node_free_values_mut("note_admitted");
+        let before = free.admitted;
+        free.admitted |= admitted;
+        before
+    }
+
+    fn node_free_values_mut(&mut self, by: &str) -> &mut NodeFree {
         match &mut self.values {
-            Values::NodeFree(values) => Some(values),
-            Values::Ordinary(_) => None,
+            Values::NodeFree(values) => values,
+            Values::Ordinary(_) => panic!("{by}: an ordinary instance has no node-free values"),
         }
     }
 

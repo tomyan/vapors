@@ -153,9 +153,8 @@ fn a_deferred_node_free_rows_instance_changed_with_no_mark_is_refused_naming_the
             .element_mut()
             .expect("an element");
         let instance = element.instance.as_mut().expect("a node-free root");
-        let values = instance.node_free_mut().expect("node-free values");
-        let same = (**values.styles_rc()).clone();
-        values.replace_styles(last, same, &mut doc.instances.writes);
+        let same = instance.styles().expect("node-free styles").clone();
+        instance.replace_styles(last, same, &mut doc.instances.writes);
         doc.note_change();
     }
     skip.doc.borrow_mut().update(VIEWPORT).expect("updates");
@@ -180,17 +179,14 @@ fn a_deferred_node_free_rows_member_restyled_otherwise_with_no_mark_is_refused_n
             .element_mut()
             .expect("an element");
         let instance = element.instance.as_mut().expect("a node-free root");
-        let values = instance.node_free_mut().expect("node-free values");
-        let mut styles = (**values.styles_rc()).clone();
+        let mut styles = instance.styles().expect("node-free styles").clone();
         let (Some(computed), Some(used)) = styles.parent(3) else {
             panic!("the cell is styled");
         };
         styles.set(1, computed, used);
-        assert!(
-            !styles.same_as(values.styles_rc()),
-            "the name's style changed"
-        );
-        values.replace_styles(last, styles, &mut doc.instances.writes);
+        let before = instance.styles().expect("node-free styles");
+        assert!(!styles.same_as(before), "the name's style changed");
+        instance.replace_styles(last, styles, &mut doc.instances.writes);
         doc.note_change();
     }
     skip.doc.borrow_mut().update(VIEWPORT).expect("updates");

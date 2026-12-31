@@ -60,14 +60,15 @@ impl Document {
         self.instances.compact.counts.mounted += 1;
         let reserved = self.reserve_descendants(root, template);
         let member_refused = self.member_refusals(root, template);
-        #[allow(unused_mut)] // the proof mode's refusal is set only with the feature
-        let mut instance =
-            Instance::compact(template, NodeFree::new(record, reserved, member_refused));
         #[cfg(feature = "e712-node-free")]
-        if let Some(free) = instance.node_free_mut().filter(|_| self.proof_mode()) {
-            free.mount_refused = mount_clause(template, free.record_rc());
-        }
-        self.attach(root, instance);
+        let refused = self
+            .proof_mode()
+            .then(|| mount_clause(template, &record))
+            .flatten();
+        let values = NodeFree::new(record, reserved, member_refused);
+        #[cfg(feature = "e712-node-free")]
+        let values = values.refused_at_mount(refused);
+        self.attach(root, Instance::compact(template, values));
         root
     }
 
