@@ -41,21 +41,37 @@ use crate::tests::work_counts::{FEW, MANY, assert_pinned, assert_same_boxes};
 // 117 -> 102), the same at both sizes, from the rows meeting the window.
 // With the compiler's centred-text hints withdrawn on this tree every
 // pin before this repin holds again, in both modes.
+// HIDE and SHOW repinned with compact rows selected by default,
+// 2026-12-31: an order row that meets the window and the selection rules
+// is a compact row, one box (its root) where an ordinary row is 8, its
+// members laid out by the row program and painted with the root. Every
+// count fell; none rose. At both sizes:
+// - hide: boxes_built, boxes_placed and boxes_painted -7 (10 -> 3,
+//   19 -> 12, 10 -> 3): the order row moving into the window is 1 box;
+//   layout_calls 40 -> 18 and boxes_laid_out 22 -> 10, from the rows
+//   meeting the window.
+// - show: boxes_built, boxes_placed and boxes_painted -7 (30 -> 23 and
+//   50 -> 43, 39 -> 32 and 59 -> 52, 15 -> 8), the row built in the
+//   window 1 box; layout_calls -22 (100 -> 78, 160 -> 138) and
+//   boxes_laid_out -12 (62 -> 50, 102 -> 90), the same at both sizes;
+//   elements_restyled 263 -> 23 and 523 -> 43, 12 fewer for each of the
+//   20 and 40 rows put in: their members take their template's kept
+//   styles, so only each row's root is restyled.
 const HIDE: [(usize, Work); 2] = [
     (
         FEW,
         Work {
             rows_shown: 60,
             elements_restyled: 11,
-            boxes_built: 10,
-            layout_calls: 40,
-            boxes_laid_out: 22,
+            boxes_built: 3,
+            layout_calls: 18,
+            boxes_laid_out: 10,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 19,
-            boxes_painted: 10,
+            boxes_placed: 12,
+            boxes_painted: 3,
             boxes_shifted: 0,
             scene_items_built: 14,
         },
@@ -65,15 +81,15 @@ const HIDE: [(usize, Work); 2] = [
         Work {
             rows_shown: 120,
             elements_restyled: 11,
-            boxes_built: 10,
-            layout_calls: 40,
-            boxes_laid_out: 22,
+            boxes_built: 3,
+            layout_calls: 18,
+            boxes_laid_out: 10,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 19,
-            boxes_painted: 10,
+            boxes_placed: 12,
+            boxes_painted: 3,
             boxes_shifted: 0,
             scene_items_built: 14,
         },
@@ -148,16 +164,16 @@ const SHOW: [(usize, Work); 2] = [
         FEW,
         Work {
             rows_shown: 80,
-            elements_restyled: 263,
-            boxes_built: 30,
-            layout_calls: 100,
-            boxes_laid_out: 62,
+            elements_restyled: 23,
+            boxes_built: 23,
+            layout_calls: 78,
+            boxes_laid_out: 50,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 39,
-            boxes_painted: 15,
+            boxes_placed: 32,
+            boxes_painted: 8,
             boxes_shifted: 0,
             scene_items_built: 20,
         },
@@ -166,16 +182,16 @@ const SHOW: [(usize, Work); 2] = [
         MANY,
         Work {
             rows_shown: 160,
-            elements_restyled: 523,
-            boxes_built: 50,
-            layout_calls: 160,
-            boxes_laid_out: 102,
+            elements_restyled: 43,
+            boxes_built: 43,
+            layout_calls: 138,
+            boxes_laid_out: 90,
             children_edited: 1,
             children_edits_declined: 0,
             order_splices: 1,
             order_walks: 0,
-            boxes_placed: 59,
-            boxes_painted: 15,
+            boxes_placed: 52,
+            boxes_painted: 8,
             boxes_shifted: 0,
             scene_items_built: 20,
         },
