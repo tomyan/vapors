@@ -220,6 +220,9 @@ mod member_attribute_tests;
 #[path = "instance_proof_gap_tests.rs"]
 mod proof_gap_tests;
 #[cfg(test)]
+#[path = "instance_queries_tests.rs"]
+mod queries_tests;
+#[cfg(test)]
 #[path = "instance_selected_page.rs"]
 mod selected_page;
 

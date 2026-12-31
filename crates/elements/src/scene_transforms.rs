@@ -51,7 +51,10 @@ impl Document {
     /// Holds `value` for `anchor` and calls its sink when the bits
     /// differ from the held one; before the watch, keeps it for the
     /// watch. Refused on any node but a scene node's anchor.
+    /// A compact row's member is made ordinary first, so the watch and a
+    /// refusal's description of it (`check.rs` `describe`) are a node's.
     pub(crate) fn set_transform(&mut self, anchor: NodeId, value: Transform) {
+        self.make_ordinary_for(anchor, "set_scene_transform");
         if !self.holds_transform(anchor, "set_scene_transform") {
             return self.refuse_transform(anchor, "set_scene_transform", NO_SCENE_NODE);
         }
@@ -70,6 +73,8 @@ impl Document {
     /// if one was. Refused on any node but a scene node's anchor, and on
     /// one already watched.
     pub(crate) fn watch_transform(&mut self, anchor: NodeId, sink: SceneTransformSink) {
+        // as for set_transform: a compact member is made ordinary first
+        self.make_ordinary_for(anchor, "watch_scene_transform");
         if let Some(why) = self.unwatchable_transform(anchor) {
             return self.refuse_transform(anchor, "watch_scene_transform", why);
         }

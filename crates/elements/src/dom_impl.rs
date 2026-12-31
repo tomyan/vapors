@@ -43,6 +43,7 @@ impl Dom for Document {
     }
 
     fn hint_hover_fill(&mut self, node: NodeId) {
+        self.make_ordinary_for(node, "hint_hover_fill");
         self.arena
             .get(node, "hint_hover_fill")
             .element()
@@ -51,6 +52,7 @@ impl Dom for Document {
     }
 
     fn __hint_region_root(&mut self, node: NodeId) {
+        self.make_ordinary_for(node, "__hint_region_root");
         self.arena
             .get_mut(node, "__hint_region_root")
             .element_mut()
@@ -166,6 +168,7 @@ impl Dom for Document {
     /// `checked` restyles for `:checked` (3-E3b); `value` for a number
     /// field's `:invalid` (3-E3c).
     fn set_property(&mut self, node: NodeId, name: &str, value: PropertyValue) {
+        self.make_ordinary_for(node, "set_property");
         self.note_change();
         self.element_mut(node, "set_property")
             .properties
@@ -290,13 +293,9 @@ impl Dom for Document {
 
     /// The properties map, which the person's edits also write: a typed
     /// `value` (`text_from_editor`, `write_number_text`), a toggled
-    /// `checked` (`set_checked`), a dragged range.
+    /// `checked` (`set_checked`), a dragged range (`property_of`).
     fn current_property(&self, node: NodeId, name: &str) -> Option<&PropertyValue> {
-        self.arena
-            .get(node, "current_property")
-            .element()?
-            .properties
-            .get(name)
+        self.property_of(node, name)
     }
 }
 

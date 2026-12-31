@@ -3,8 +3,7 @@
 //! and the accessibility walks its `role`, through paths that need a
 //! node (`focus_style.rs` `chain_styles`, `a11y_title.rs`). Pins the clause
 //! beside the tag clause, as the tag allowlist is pinned; in the proof
-//! mode, which has no fallback, such a row fails the update instead. Red
-//! until the mount judges member attributes.
+//! mode, which has no fallback, such a row fails the update instead.
 
 use vapors_dom::instance::{
     Create, RecordBuilder, Template, TemplateElement, TemplateKind, TemplateNode,

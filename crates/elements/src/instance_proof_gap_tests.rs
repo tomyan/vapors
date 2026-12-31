@@ -53,6 +53,12 @@ const fn element(key: &'static StyleKey) -> TemplateKind {
     })
 }
 
+static INPUT: StyleKey = StyleKey {
+    site: "crates/elements/tests/instance_proof_gap.wisp:3",
+    tag: "input",
+    ..BUTTON
+};
+
 const fn row_holding(member: &'static StyleKey) -> [TemplateNode; 2] {
     [
         TemplateNode {
@@ -67,9 +73,14 @@ const fn row_holding(member: &'static StyleKey) -> [TemplateNode; 2] {
 }
 
 static BUTTON_NODES: [TemplateNode; 2] = row_holding(&BUTTON);
+static INPUT_NODES: [TemplateNode; 2] = row_holding(&INPUT);
 static BUTTON_ROW: Template = Template {
     site: "crates/elements/tests/instance_proof_gap.wisp",
     nodes: &BUTTON_NODES,
+};
+static INPUT_ROW: Template = Template {
+    site: "crates/elements/tests/instance_proof_gap.wisp",
+    nodes: &INPUT_NODES,
 };
 
 /// A proof-mode document holding one row of `template` in its body, not
@@ -124,6 +135,28 @@ fn assert_refused_at_mount(updated: Result<(), Vec<ElementError>>) {
         errors.iter().any(names),
         "no refusal names the clause: {errors:?}\n{FIX}"
     );
+}
+
+#[test]
+fn a_button_members_value_before_the_update_answers_none_as_its_node_would() {
+    // Given
+    let (doc, _, button) = mounted(&BUTTON_ROW);
+
+    // When
+    let value = doc.borrow().value(button);
+
+    // Then
+    assert_eq!(value, None, "{FIX}");
+}
+
+#[test]
+#[should_panic(expected = "value: the compact row at NodeId(2) holds an <input> member")]
+fn an_input_members_value_before_the_update_is_refused() {
+    // Given
+    let (doc, _, input) = mounted(&INPUT_ROW);
+
+    // When, Then
+    let _ = doc.borrow().value(input);
 }
 
 /// A proof-mode document updated once with no row, then one button row

@@ -13,7 +13,10 @@ use crate::style::{SceneUsed, refuse_translucent};
 impl Document {
     /// Keeps `sink` for `anchor`, refusing any node but a `mesh`, and a
     /// mesh already watched.
+    /// A compact row's member is made ordinary first, so the watch and a
+    /// refusal's description of it (`check.rs` `describe`) are a node's.
     pub(crate) fn watch(&mut self, anchor: NodeId, sink: AppearanceSink) {
+        self.make_ordinary_for(anchor, "watch_appearance");
         if let Some(why) = self.unwatchable(anchor) {
             let element = describe(&self.arena, anchor);
             return self.refuse(anchor, format!("watch_appearance on {element}: {why}"));

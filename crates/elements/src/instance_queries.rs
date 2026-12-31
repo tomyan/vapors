@@ -42,6 +42,20 @@ impl Document {
         }
     }
 
+    /// `node`'s property `name` (`Dom::current_property`). A compact
+    /// row's member holds none: `set_property` makes its row ordinary
+    /// first.
+    pub(crate) fn property_of(
+        &self,
+        node: NodeId,
+        name: &str,
+    ) -> Option<&vapors_dom::PropertyValue> {
+        match self.resolve(node, "current_property") {
+            Resolved::Node(found) => found.element()?.properties.get(name),
+            Resolved::Reserved(_) => None,
+        }
+    }
+
     /// [`Document::parent`] once an id is reserved.
     #[inline(never)]
     pub(crate) fn parent_resolved(&self, node: NodeId) -> Option<NodeId> {
