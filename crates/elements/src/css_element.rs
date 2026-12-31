@@ -107,7 +107,7 @@ impl CssElement for ElementRef<'_> {
     fn is_empty(&self) -> bool {
         if let Some(instance) = self.data().instance.as_ref().filter(|i| i.is_node_free()) {
             return crate::dom_keyed::instance::view::template_empty(
-                instance.template,
+                instance.template(),
                 instance.record(),
             );
         }

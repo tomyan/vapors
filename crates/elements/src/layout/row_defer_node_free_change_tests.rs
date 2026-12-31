@@ -111,7 +111,7 @@ fn a_changed_member_style_of_deferred_node_free_rows_shows_as_the_full_build_onc
 
     // When: each name's colour changes, nothing else of the rows; the
     // restyle marks each instance's root (`restyle_pass.rs`), which
-    // `Rows::check_instances` holds it to
+    // the check after each pass (`row_defer_written.rs`) holds it to
     both(&mut full, &mut skip, "the names' colour changed", |page| {
         page.doc
             .borrow_mut()
@@ -146,6 +146,7 @@ fn a_deferred_node_free_rows_instance_changed_with_no_mark_is_refused_naming_the
     // as a change that forgot its mark would leave it
     {
         let mut doc = skip.doc.borrow_mut();
+        let doc = &mut *doc;
         let element = doc
             .arena
             .get_mut(last, "test")
@@ -153,7 +154,8 @@ fn a_deferred_node_free_rows_instance_changed_with_no_mark_is_refused_naming_the
             .expect("an element");
         let instance = element.instance.as_mut().expect("a node-free root");
         let values = instance.node_free_mut().expect("node-free values");
-        values.styles = std::rc::Rc::new((*values.styles).clone());
+        let same = (**values.styles_rc()).clone();
+        values.replace_styles(last, same, &mut doc.instances.writes);
         doc.note_change();
     }
     skip.doc.borrow_mut().update(VIEWPORT).expect("updates");
@@ -171,6 +173,7 @@ fn a_deferred_node_free_rows_member_restyled_otherwise_with_no_mark_is_refused_n
     // marked, as a restyle that forgot its mark would leave it
     {
         let mut doc = skip.doc.borrow_mut();
+        let doc = &mut *doc;
         let element = doc
             .arena
             .get_mut(last, "test")
@@ -178,13 +181,16 @@ fn a_deferred_node_free_rows_member_restyled_otherwise_with_no_mark_is_refused_n
             .expect("an element");
         let instance = element.instance.as_mut().expect("a node-free root");
         let values = instance.node_free_mut().expect("node-free values");
-        let mut styles = (*values.styles).clone();
+        let mut styles = (**values.styles_rc()).clone();
         let (Some(computed), Some(used)) = styles.parent(3) else {
             panic!("the cell is styled");
         };
         styles.set(1, computed, used);
-        assert!(!styles.same_as(&values.styles), "the name's style changed");
-        values.styles = std::rc::Rc::new(styles);
+        assert!(
+            !styles.same_as(values.styles_rc()),
+            "the name's style changed"
+        );
+        values.replace_styles(last, styles, &mut doc.instances.writes);
         doc.note_change();
     }
     skip.doc.borrow_mut().update(VIEWPORT).expect("updates");

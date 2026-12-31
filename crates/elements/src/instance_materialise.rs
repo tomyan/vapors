@@ -190,13 +190,11 @@ impl Document {
         let instance =
             instance.expect("a node-free root holds its instance (Document::mount_instance)");
         let reserved: Box<[NodeId]> = instance.reserved().into();
-        let free = instance.node_free_mut();
+        let free = instance.end_node_free(root, &mut self.instances.writes);
         let free = free.expect("make_ordinary: a node-free root holds node-free values");
-        let record = std::rc::Rc::clone(&free.record);
-        let stored = std::mem::take(&mut free.member_refused);
-        instance.values = super::Values::Ordinary((*record).clone());
-        instance.views = std::cell::OnceCell::new();
-        let template = instance.template;
+        let record = std::rc::Rc::clone(free.record_rc());
+        let stored = free.member_refused;
+        let template = instance.template();
         let taken = NodeFreeTaken {
             template,
             record,

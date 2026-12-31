@@ -92,7 +92,7 @@ impl Node {
 
 impl<'a> Descendant<'a> {
     fn node(&self) -> &'a TemplateNode {
-        &self.instance.template.nodes[self.index]
+        &self.instance.template().nodes[self.index]
     }
 
     pub(crate) fn key(&self) -> Option<&'static StyleKey> {
@@ -157,15 +157,15 @@ impl Instance {
 
     /// The template indices of `parent`'s children, in order.
     pub(crate) fn child_indices(&self, parent: u16) -> impl Iterator<Item = u16> + '_ {
-        let count = u16::try_from(self.template.nodes.len()).expect("a template's nodes fit u16");
+        let count = u16::try_from(self.template().nodes.len()).expect("a template's nodes fit u16");
         (1..count)
-            .filter(move |&index| self.template.nodes[usize::from(index)].parent == Some(parent))
+            .filter(move |&index| self.template().nodes[usize::from(index)].parent == Some(parent))
     }
 
     /// The ids of template node `index`'s children, in order.
     pub(crate) fn children_of(&self, root: NodeId, index: usize) -> Vec<NodeId> {
         let parent = Some(u16::try_from(index).expect("a template of fewer than 2^16 nodes"));
-        (self.template.nodes.iter().enumerate())
+        (self.template().nodes.iter().enumerate())
             .filter(|(_, node)| node.parent == parent)
             .map(|(at, _)| self.id_of(root, at))
             .collect()
@@ -174,7 +174,7 @@ impl Instance {
     /// The ids of the template's elements after the root, in template
     /// order (the template lists its nodes in document order).
     pub(crate) fn element_ids(&self, root: NodeId) -> impl Iterator<Item = NodeId> + '_ {
-        (self.template.nodes.iter().enumerate().skip(1))
+        (self.template().nodes.iter().enumerate().skip(1))
             .filter(|(_, node)| matches!(node.kind, TemplateKind::Element(_)))
             .map(move |(at, _)| self.id_of(root, at))
     }
@@ -183,7 +183,7 @@ impl Instance {
     fn view(&self, index: usize) -> Option<&ViewElement> {
         let views = self.views.get_or_init(|| {
             let keyed = |key| crate::keyed_texts::built(key);
-            view_elements(self.template, self.record(), keyed).unwrap_or_else(|refusal| {
+            view_elements(self.template(), self.record(), keyed).unwrap_or_else(|refusal| {
                 panic!("a mounted node-free instance's attributes refuse ({refusal}): its mount composed them")
             })
         });

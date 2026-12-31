@@ -116,8 +116,8 @@ pub(super) fn only_absolute_children(arena: &Arena, used: &UsedMap, node: NodeId
 /// [`only_absolute_children`] of a node-free instance's root, read from
 /// its template: each text blank, each element absolute or not shown.
 fn members_absolute(instance: &Instance) -> bool {
-    instance.child_indices(0).all(
-        |index| match &instance.template.nodes[usize::from(index)].kind {
+    instance.child_indices(0).all(|index| {
+        match &instance.template().nodes[usize::from(index)].kind {
             TemplateKind::Literal(text) => text.trim().is_empty(),
             TemplateKind::Hole(slot) => instance.record().text(*slot).trim().is_empty(),
             TemplateKind::Element(_) => instance
@@ -127,8 +127,8 @@ fn members_absolute(instance: &Instance) -> bool {
                     used.layout.display == Display::None
                         || used.layout.position == Position::Absolute
                 }),
-        },
-    )
+        }
+    })
 }
 
 /// `from` and the boxes above it that clip its y, as far as an

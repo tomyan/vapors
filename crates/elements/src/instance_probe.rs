@@ -103,7 +103,7 @@ impl Document {
             .instance
             .as_ref()?;
         let styles = instance.styles()?;
-        let node = instance.template.nodes.get(index).filter(|_| index > 0)?;
+        let node = instance.template().nodes.get(index).filter(|_| index > 0)?;
         let vapors_dom::instance::TemplateKind::Element(element) = &node.kind else {
             return None;
         };
@@ -128,7 +128,7 @@ impl Document {
             .collect();
         Some(format!(
             "{} {index} {:#x} {:#x} {toggles:?} {bound:?}",
-            instance.template.site,
+            instance.template().site,
             address(computed.map(|c| std::rc::Rc::as_ptr(&c) as usize)),
             address(used.map(|u| std::rc::Rc::as_ptr(&u) as usize)),
         ))

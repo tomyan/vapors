@@ -5,7 +5,7 @@
 //! when a reader asks (`RowRecord::laid_out`, `RowRecord::elements`).
 //! Each pass checks that the values are still the instance's, by its
 //! root's id (generation included) and by pointer
-//! (`Rows::check_instances`, which refuses an unmarked mismatch): a
+//! (`row_defer_written.rs`, which refuses an unmarked mismatch): a
 //! restyle replaces the styles whole, a materialisation ends the
 //! node-free state, and a removal frees the root, so a record of any of
 //! them is no longer current.
@@ -37,10 +37,10 @@ impl Shared {
             .expect("Shared::of: a node-free instance (RowRecord::of takes no other)");
         Self {
             root,
-            template: instance.template,
-            record: Rc::clone(&values.record),
-            styles: Rc::clone(&values.styles),
-            reserved: Rc::clone(&values.reserved),
+            template: instance.template(),
+            record: Rc::clone(values.record_rc()),
+            styles: Rc::clone(values.styles_rc()),
+            reserved: Rc::clone(values.reserved_rc()),
         }
     }
 
@@ -57,16 +57,16 @@ impl Shared {
         let Some((instance, values)) = instance.and_then(|i| Some((i, i.node_free()?))) else {
             return Some("the instance is no longer node-free");
         };
-        if !std::ptr::eq(instance.template, self.template) {
+        if !std::ptr::eq(instance.template(), self.template) {
             return Some("another template");
         }
-        if !Rc::ptr_eq(&values.record, &self.record) {
+        if !Rc::ptr_eq(values.record_rc(), &self.record) {
             return Some("another record");
         }
-        if !Rc::ptr_eq(&values.styles, &self.styles) {
+        if !Rc::ptr_eq(values.styles_rc(), &self.styles) {
             return Some("other styles");
         }
-        (!Rc::ptr_eq(&values.reserved, &self.reserved)).then_some("other reserved ids")
+        (!Rc::ptr_eq(values.reserved_rc(), &self.reserved)).then_some("other reserved ids")
     }
 
     /// The members that are elements, by reserved id, in template order.
@@ -101,7 +101,7 @@ impl Shared {
                 let style = self.styles.used(index).unwrap_or_else(|| {
                     panic!(
                         "a deferred row's node-free member {index} of {} has no used style: a record is current \
-                         only while its instance's styles are the ones it holds (Rows::check_instances)",
+                         only while its instance's styles are the ones it holds (row_defer_written.rs)",
                         self.template.site
                     )
                 });

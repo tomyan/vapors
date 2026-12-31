@@ -1,19 +1,51 @@
-//! What an instance's root holds of its values: the record alone when
-//! its subtree is built node by node, or, when node-free (the E712 proof
-//! mode), the record, its template elements' styles and its reserved
-//! ids, each shared with a deferred row's record
-//! (`layout/row_record_members.rs`), which tells a replaced one apart by
-//! pointer. An ordinary instance allocates none of the three.
+//! An instance and what its root holds of its values: the record alone
+//! when its subtree is built node by node, or, when node-free, the
+//! record, its template elements' styles and its reserved ids, each
+//! shared with a deferred row's record (`layout/row_record_members.rs`),
+//! which tells a replaced one apart by pointer. An ordinary instance
+//! allocates none of the three.
+//!
+//! The values a deferred row's record compares (the template, and the
+//! record, styles and reserved ids by pointer) are private to this
+//! module. After mount they change at two writes alone, each recording
+//! the root in the document's instance writes (`InstanceWrites`), which
+//! the check after each pass reads (`layout/row_defer_written.rs`):
+//! [`NodeFree::replace_styles`] and [`Instance::end_node_free`]. None of
+//! the compared values holds interior mutability, so no value changes
+//! behind an unchanged pointer: `Record` is plain data; the styles'
+//! computed and used styles hold none but the computed styles'
+//! allocation count (`style/styles.rs` `Counted::live`), which no row's
+//! record answers with. A value a record answers with that read it, or
+//! any `Cell` added to these values, would change unseen by the check.
 
 use std::rc::Rc;
 
 use vapors_dom::NodeId;
-use vapors_dom::instance::Record;
+use vapors_dom::instance::{Record, Template};
 
-use super::{Instance, InstanceStyles};
+use super::InstanceStyles;
+use super::view::ViewElement;
+
+/// The roots of the instances whose compared values changed since the
+/// check after a pass last read them: a set, so writes while no check
+/// runs (an update refused before it) stay bounded by the roots.
+pub(crate) type InstanceWrites = rustc_hash::FxHashSet<NodeId>;
+
+/// An instance's root's share: the template it was mounted from and
+/// its values.
+pub(crate) struct Instance {
+    template: &'static Template,
+    /// Its values: the record, and when node-free its styles and
+    /// reserved ids.
+    values: Values,
+    /// Its template elements' attributes as their nodes would hold them,
+    /// composed at the first query (`instance_queries.rs`): the record
+    /// does not change after mount.
+    pub(crate) views: std::cell::OnceCell<Vec<Option<ViewElement>>>,
+}
 
 /// An instance's values, as its subtree is built.
-pub(crate) enum Values {
+enum Values {
     /// Its subtree built node by node.
     Ordinary(Record),
     /// Its descendants have no node.
@@ -22,13 +54,13 @@ pub(crate) enum Values {
 
 /// A node-free instance's values.
 pub(crate) struct NodeFree {
-    pub(crate) record: Rc<Record>,
+    record: Rc<Record>,
     /// Its template elements' styles (`instance_restyle.rs`), replaced
     /// whole by a restyle.
-    pub(crate) styles: Rc<InstanceStyles>,
+    styles: Rc<InstanceStyles>,
     /// The reserved id of each template node after the root, in template
     /// order (`Arena::reserve`); freed with the root.
-    pub(crate) reserved: Rc<[NodeId]>,
+    reserved: Rc<[NodeId]>,
     /// Whether the style pass's verdict has admitted it: a later refusal
     /// is then an invalidation (`restyle_pass.rs`).
     pub(crate) admitted: bool,
@@ -46,7 +78,93 @@ pub(crate) struct NodeFree {
     pub(crate) mount_refused: Option<String>,
 }
 
+impl NodeFree {
+    /// The values of a compact row at mount: no styles yet, not admitted.
+    pub(crate) fn new(
+        record: Record,
+        reserved: Box<[NodeId]>,
+        member_refused: Box<[String]>,
+    ) -> Self {
+        Self {
+            record: Rc::new(record),
+            styles: Rc::default(),
+            reserved: reserved.into(),
+            admitted: false,
+            member_refused,
+            #[cfg(feature = "e712-node-free")]
+            mount_refused: None,
+        }
+    }
+
+    pub(crate) fn record_rc(&self) -> &Rc<Record> {
+        &self.record
+    }
+
+    pub(crate) fn styles_rc(&self) -> &Rc<InstanceStyles> {
+        &self.styles
+    }
+
+    pub(crate) fn reserved_rc(&self) -> &Rc<[NodeId]> {
+        &self.reserved
+    }
+
+    /// Replaces its styles with `styles`, recording `root` in `writes`:
+    /// the one write of its styles after mount.
+    pub(crate) fn replace_styles(
+        &mut self,
+        root: NodeId,
+        styles: InstanceStyles,
+        writes: &mut InstanceWrites,
+    ) {
+        self.styles = Rc::new(styles);
+        writes.insert(root);
+    }
+}
+
 impl Instance {
+    /// An instance built node by node, holding `record`.
+    pub(crate) fn ordinary(template: &'static Template, record: Record) -> Self {
+        Self::of(template, Values::Ordinary(record))
+    }
+
+    /// A compact instance holding `values`.
+    pub(crate) fn compact(template: &'static Template, values: NodeFree) -> Self {
+        Self::of(template, Values::NodeFree(values))
+    }
+
+    fn of(template: &'static Template, values: Values) -> Self {
+        Self {
+            template,
+            values,
+            views: std::cell::OnceCell::new(),
+        }
+    }
+
+    pub(crate) fn template(&self) -> &'static Template {
+        self.template
+    }
+
+    /// Ends its node-free state, its root `root`, recording `root` in
+    /// `writes`: it holds its record alone after, and its attributes are
+    /// composed again. The node-free values it held; `None` when it held
+    /// none, and nothing is recorded then.
+    pub(crate) fn end_node_free(
+        &mut self,
+        root: NodeId,
+        writes: &mut InstanceWrites,
+    ) -> Option<NodeFree> {
+        let Values::NodeFree(free) = &self.values else {
+            return None;
+        };
+        let ordinary = Values::Ordinary((*free.record).clone());
+        let Values::NodeFree(free) = std::mem::replace(&mut self.values, ordinary) else {
+            unreachable!("matched as node-free above");
+        };
+        self.views = std::cell::OnceCell::new();
+        writes.insert(root);
+        Some(free)
+    }
+
     /// Its record: the values its template's holes and toggles read.
     pub(crate) fn record(&self) -> &Record {
         match &self.values {
@@ -63,7 +181,8 @@ impl Instance {
         }
     }
 
-    /// [`Self::node_free`], to replace its styles.
+    /// [`Self::node_free`], for the values a row's record does not
+    /// compare, and to replace its styles.
     pub(crate) fn node_free_mut(&mut self) -> Option<&mut NodeFree> {
         match &mut self.values {
             Values::NodeFree(values) => Some(values),

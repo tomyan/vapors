@@ -43,7 +43,7 @@ fn add_children(
 ) {
     let mut run = Collector::new(style.text, style.visible);
     for child in children(instance, parent) {
-        match &instance.template.nodes[usize::from(child)].kind {
+        match &instance.template().nodes[usize::from(child)].kind {
             TemplateKind::Literal(text) => run.push_text(text),
             TemplateKind::Hole(slot) => run.push_text(instance.record().text(*slot)),
             TemplateKind::Element(element) => {
@@ -82,7 +82,7 @@ fn only_text(instance: &Instance, element: u16) -> bool {
     under.next().is_none()
         && first.is_some_and(|only| {
             !matches!(
-                instance.template.nodes[usize::from(only)].kind,
+                instance.template().nodes[usize::from(only)].kind,
                 TemplateKind::Element(_)
             )
         })
@@ -124,7 +124,7 @@ fn push_template_box(root: NodeId, used: &Used, fixed: bool, boxes: &mut Vec<Lay
 /// adds nothing to its size, so a size ask needs no member laid out.
 pub(crate) fn out_of_flow_only(instance: &Instance) -> bool {
     children(instance, 0).all(
-        |child| match &instance.template.nodes[usize::from(child)].kind {
+        |child| match &instance.template().nodes[usize::from(child)].kind {
             TemplateKind::Literal(text) => text.trim_ascii().is_empty(),
             TemplateKind::Hole(slot) => instance.record().text(*slot).trim_ascii().is_empty(),
             TemplateKind::Element(_) => {
@@ -146,7 +146,7 @@ pub(crate) fn element_indices(instance: &Instance) -> Vec<u16> {
 fn walk_elements(instance: &Instance, parent: u16, out: &mut Vec<u16>) {
     for child in children(instance, parent) {
         if !matches!(
-            instance.template.nodes[usize::from(child)].kind,
+            instance.template().nodes[usize::from(child)].kind,
             TemplateKind::Element(_)
         ) {
             continue;

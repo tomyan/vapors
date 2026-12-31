@@ -103,7 +103,7 @@ impl Rows {
             if instanced {
                 self.instanced.remove(&node);
             }
-            any |= self.deferred.remove(&node).is_some();
+            any |= self.deferred.remove(node).is_some();
             any |= self.built.remove(&node) | self.left.remove(&node) | self.leaving.remove(&node);
         }
         if any {

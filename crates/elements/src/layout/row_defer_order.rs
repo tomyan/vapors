@@ -86,7 +86,7 @@ impl Rows {
         if !arena.contains(list) {
             return Vec::new();
         }
-        let held = |row: &NodeId| self.deferred.contains_key(row) || self.built.contains(row);
+        let held = |row: &NodeId| self.deferred.contains_key(*row) || self.built.contains(row);
         arena.each_child(list).filter(held).collect()
     }
 

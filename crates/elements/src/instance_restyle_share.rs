@@ -36,7 +36,7 @@ impl Document {
         let styles = self.style_elements(root, instance, viewport, share)?;
         #[cfg(feature = "e712-diag")]
         if share.is_none() {
-            let elements = instance.template.nodes.iter().skip(1);
+            let elements = instance.template().nodes.iter().skip(1);
             let count = elements
                 .filter(|n| matches!(n.kind, TemplateKind::Element(_)))
                 .count();
@@ -55,7 +55,7 @@ impl Document {
         viewport: Viewport,
     ) -> Result<MemberStyle, ElementError> {
         let inputs = ElementInputs {
-            template: row.instance.template,
+            template: row.instance.template(),
             index,
             element,
             parent: (parent.0.as_ref(), parent.1.as_ref()),
@@ -99,7 +99,7 @@ impl Document {
         taken: &(Rc<Counted>, Rc<Used>),
     ) -> Result<(), ElementError> {
         row.compose(&mut self.keyed_texts)?;
-        let site = row.instance.template.site;
+        let site = row.instance.template().site;
         let refused = |error: &dyn std::fmt::Display| -> ! {
             panic!(
                 "element {} of {site} took kept styles, yet styled one by one it is refused: {error} (instance_restyle_share.rs); reproduce: cargo nextest run -p vapors-gui-bench-app --features e712-diag template_share",
@@ -117,7 +117,7 @@ impl Document {
             **style == **taken.0 && used == taken.1,
             "the kept styles of element {} of {} differ from its own (instance_restyle_share.rs); reproduce: cargo nextest run -p vapors-gui-bench-app --features e712-diag template_share",
             at.0,
-            row.instance.template.site
+            row.instance.template().site
         );
         Ok(())
     }
@@ -130,7 +130,7 @@ impl Document {
         root: NodeId,
         instance: &Instance,
     ) -> Result<Option<bool>, ElementError> {
-        let template = instance.template;
+        let template = instance.template();
         let key = self
             .arena
             .get(root, "template_shares")
@@ -155,7 +155,7 @@ impl Document {
         root: NodeId,
         instance: &Instance,
     ) -> Result<Decided, ElementError> {
-        let template = instance.template;
+        let template = instance.template();
         if !self.compact_shareable(template.root().key)? {
             return Ok(Decided::Alone);
         }

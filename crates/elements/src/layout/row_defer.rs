@@ -162,13 +162,19 @@ pub(crate) fn defers(source: &crate::layout::Source<'_>, node: NodeId, shallow: 
 
 impl Document {
     /// After a pass's layout: the deferred rows whose node-free instances
-    /// changed and were not built again (`Rows::check_instances`), a row
-    /// having a box when the paint holds one of its own.
-    fn instances_checked(&self) {
+    /// changed and were not built again (`row_defer_written.rs`), a row
+    /// having a box when the paint holds one of its own. Reads the
+    /// instances written since the last check, which an update refused
+    /// before it leaves for the next.
+    fn instances_checked(&mut self) {
+        let written = std::mem::take(&mut self.instances.writes);
         let painted = self.painted.as_ref();
         let boxed = |row| painted.is_some_and(|painted| painted.has_own_box(row));
-        let rows = self.row_defer.rows.borrow();
-        rows.check_instances(&self.arena, boxed);
+        let mut rows = self.row_defer.rows.borrow_mut();
+        let found = rows.written_mismatches(&self.arena, &boxed, written);
+        #[cfg(debug_assertions)]
+        rows.assert_agrees(&self.arena, &boxed, &found);
+        decide::written::refuse_mismatched(&found);
     }
 
     /// Whether `node` is a deferred row or under one: a node-free

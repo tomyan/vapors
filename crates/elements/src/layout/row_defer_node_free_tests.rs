@@ -190,6 +190,8 @@ mod custom;
 mod deferral;
 #[path = "row_defer_node_free_hidden_tests.rs"]
 mod hidden;
+#[path = "row_defer_node_free_holder_tests.rs"]
+mod holder;
 #[path = "row_defer_node_free_input_tests.rs"]
 mod input;
 #[path = "row_defer_node_free_region_tests.rs"]
@@ -198,3 +200,5 @@ mod region;
 mod screen;
 #[path = "row_defer_node_free_unmarked_tests.rs"]
 mod unmarked;
+#[path = "row_defer_node_free_written_tests.rs"]
+mod written;

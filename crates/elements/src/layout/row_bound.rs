@@ -191,7 +191,7 @@ impl<'a> Bounder<'a> {
     ) -> Result<(), Refused> {
         let mut run = Collector::new(used.text, used.visible);
         for index in instance.child_indices(parent) {
-            match &instance.template.nodes[usize::from(index)].kind {
+            match &instance.template().nodes[usize::from(index)].kind {
                 TemplateKind::Literal(text) => run.push_text(text),
                 TemplateKind::Hole(slot) => run.push_text(instance.record().text(*slot)),
                 TemplateKind::Element(element) => {

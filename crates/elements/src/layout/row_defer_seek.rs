@@ -41,7 +41,7 @@ impl Rows {
             let window = self.window(painted, list, height);
             on_screen.extend(self.meeting(painted, list, 0.0, window));
         }
-        let deferred = |row: &&NodeId| self.deferred.contains_key(*row);
+        let deferred = |row: &&NodeId| self.deferred.contains_key(**row);
         let show: Vec<NodeId> = on_screen.iter().filter(deferred).copied().collect();
         let gone = |row: &&NodeId| !on_screen.contains(*row);
         self.leaving = self.built.iter().filter(gone).copied().collect();
@@ -69,7 +69,7 @@ impl Rows {
             window,
         };
         let near = view.near(self.order.of(list), self.reach);
-        let shows = move |row: &NodeId| match self.deferred.get(row) {
+        let shows = move |row: &NodeId| match self.deferred.get(*row) {
             Some(deferred) => view.meets(*row, deferred.reach),
             None => true,
         };

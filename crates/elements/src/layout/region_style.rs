@@ -126,7 +126,7 @@ fn members_verdict(
     use vapors_dom::instance::TemplateKind;
     for child in instance.child_indices(parent) {
         if !matches!(
-            instance.template.nodes[usize::from(child)].kind,
+            instance.template().nodes[usize::from(child)].kind,
             TemplateKind::Element(_)
         ) {
             continue;

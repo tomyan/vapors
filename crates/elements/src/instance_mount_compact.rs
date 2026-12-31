@@ -2,13 +2,11 @@
 //! compact (E1, its tags; E9, right-to-left text in a literal or a hole)
 //! and the row it mounts, its members' refusals kept on its values.
 
-use std::rc::Rc;
-
 use vapors_dom::NodeId;
 use vapors_dom::instance::{Record, Template, TemplateKind};
 
 use super::select::COMPACT_TAGS;
-use super::{Instance, NodeFree, Values};
+use super::{Instance, NodeFree};
 use crate::document::Document;
 
 impl Document {
@@ -63,10 +61,11 @@ impl Document {
         let reserved = self.reserve_descendants(root, template);
         let member_refused = self.member_refusals(root, template);
         #[allow(unused_mut)] // the proof mode's refusal is set only with the feature
-        let mut instance = compact_instance(template, record, reserved, member_refused);
+        let mut instance =
+            Instance::compact(template, NodeFree::new(record, reserved, member_refused));
         #[cfg(feature = "e712-node-free")]
         if let Some(free) = instance.node_free_mut().filter(|_| self.proof_mode()) {
-            free.mount_refused = mount_clause(template, &free.record);
+            free.mount_refused = mount_clause(template, free.record_rc());
         }
         self.attach(root, instance);
         root
@@ -122,30 +121,6 @@ impl Document {
             self.checks.marked.insert(root);
         }
         refused.into()
-    }
-}
-
-/// A compact row's instance: its record shared, no styles yet, its
-/// reserved ids and its members' refusals, not yet admitted by a verdict.
-fn compact_instance(
-    template: &'static Template,
-    record: Record,
-    reserved: Box<[NodeId]>,
-    member_refused: Box<[String]>,
-) -> Instance {
-    let values = NodeFree {
-        record: Rc::new(record),
-        styles: Rc::default(),
-        reserved: reserved.into(),
-        admitted: false,
-        member_refused,
-        #[cfg(feature = "e712-node-free")]
-        mount_refused: None,
-    };
-    Instance {
-        template,
-        values: Values::NodeFree(values),
-        views: std::cell::OnceCell::new(),
     }
 }
 

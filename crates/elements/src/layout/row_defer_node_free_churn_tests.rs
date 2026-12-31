@@ -5,7 +5,7 @@
 //! wrapper made absolute the outer rows off screen defer and forget the
 //! inner rows deferred under them (`row_defer_moves.rs` `forget_under`).
 //! A row forgotten so is no longer checked on each pass
-//! (`check_instances`), whether or not it is freed.
+//! (`row_defer_written.rs`), whether or not it is freed.
 //!
 //! An inner list in an absolute box would need a clip of its own to be a
 //! list (`x_clipped` stops at an unclipped box out of flow), and a clip

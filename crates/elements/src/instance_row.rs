@@ -45,7 +45,7 @@ impl<'i> Row<'i> {
         if self.views.is_some() {
             return Ok(());
         }
-        let template = self.instance.template;
+        let template = self.instance.template();
         let elements = view_elements(template, self.instance.record(), |key| {
             texts.compact_of(key)
         })

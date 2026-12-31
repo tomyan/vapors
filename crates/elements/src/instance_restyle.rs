@@ -109,16 +109,20 @@ impl Document {
             .map_or_else(|_| InstanceStyles::default(), Clone::clone);
         let values = (instance.node_free_mut())
             .expect("restyle_instance: a node-free root holds node-free values");
-        let moved = !values.styles.same_as(&held);
-        let changed = moved || !values.styles.same_in_full(&held);
+        let moved = !values.styles_rc().same_as(&held);
+        let changed = moved || !values.styles_rc().same_in_full(&held);
+        // recorded on the write itself, refused restyle included (its
+        // styles are emptied and it returns with no mark below)
         if changed {
-            values.styles = Rc::new(held);
+            values.replace_styles(root, held, &mut self.instances.writes);
         }
         self.element_mut(root, "restyle_instance").instance = Some(instance);
         // a change to computed styles alone moves no box: only a deferred
         // row's record, which holds the styles it was decided with, needs
-        // the mark (`Rows::check_instances`)
+        // the mark (`layout/row_defer_written.rs`)
         let mark = styled.map(|_| moved || (changed && self.in_deferred_row(root)))?;
+        #[cfg(test)]
+        let mark = mark && !self.instances.unmarked_restyles;
         Ok(InstanceVerdict::Styled { mark })
     }
 
@@ -145,9 +149,9 @@ impl Document {
     ) -> Result<TemplateStyles, ElementError> {
         let kept = self.kept.as_ref().expect("restyle sets it");
         let root_parent: Parent = (kept.styles.rc(root).cloned(), kept.used.get(&root).cloned());
-        let mut styles = InstanceStyles::sized(instance.template.nodes.len());
+        let mut styles = InstanceStyles::sized(instance.template().nodes.len());
         let mut row = Row::new(root, instance, share);
-        for (index, node) in instance.template.nodes.iter().enumerate().skip(1) {
+        for (index, node) in instance.template().nodes.iter().enumerate().skip(1) {
             let TemplateKind::Element(element) = &node.kind else {
                 continue;
             };
@@ -186,7 +190,7 @@ impl Document {
         let view = TemplateRef {
             arena: &self.arena,
             root: row.root,
-            template: row.instance.template,
+            template: row.instance.template(),
             record: row.instance.record(),
             elements,
             index,

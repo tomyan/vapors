@@ -125,6 +125,23 @@ impl RowRecord {
             .filter_map(move |shared| Some((shared.root(), shared.mismatch(arena)?)))
     }
 
+    /// The roots of the node-free instances it holds.
+    pub(crate) fn instance_roots(&self) -> impl Iterator<Item = NodeId> + '_ {
+        self.instances.iter().map(|(_, shared)| shared.root())
+    }
+
+    /// What differs for the instance it holds at `root`, as
+    /// [`Self::mismatched`] answers it; `None` when the values are all
+    /// its own, when it holds no instance there, or when `arena` no
+    /// longer holds the root.
+    pub(crate) fn mismatch_at(&self, arena: &Arena, root: NodeId) -> Option<&'static str> {
+        let (_, shared) = self
+            .instances
+            .iter()
+            .find(|(_, shared)| shared.root() == root)?;
+        arena.contains(root).then(|| shared.mismatch(arena))?
+    }
+
     /// The elements under the row, each with its place among the entries.
     pub(crate) fn elements(&self) -> impl Iterator<Item = NodeId> + '_ {
         let element = |entry: &&Entry| matches!(entry.kind, EntryKind::Element(..));

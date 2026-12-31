@@ -13,20 +13,6 @@ use vapors_dom::{Dom, NodeId};
 
 use crate::document::Document;
 
-/// An instance's root's share: the template it was mounted from and
-/// its values.
-pub(crate) struct Instance {
-    pub(crate) template: &'static Template,
-    /// Its values: the record, and when node-free its styles and
-    /// reserved ids (`instance_values.rs`).
-    pub(crate) values: Values,
-    /// Its template elements' attributes as their nodes would hold them,
-    /// composed at the first query (`instance_queries.rs`): the record
-    /// does not change after mount.
-    pub(crate) views:
-        std::cell::OnceCell<Vec<Option<crate::dom_keyed::instance::view::ViewElement>>>,
-}
-
 #[path = "instance_styles.rs"]
 mod styles;
 pub(crate) use styles::InstanceStyles;
@@ -34,7 +20,7 @@ pub(crate) use styles::InstanceStyles;
 mod mount_compact;
 #[path = "instance_values.rs"]
 mod values;
-pub(crate) use values::{NodeFree, Values};
+pub(crate) use values::{Instance, InstanceWrites, NodeFree};
 
 /// Whether mounts take instances, and the node list they share.
 pub(crate) struct Instances {
@@ -43,6 +29,14 @@ pub(crate) struct Instances {
     node_free: bool,
     /// Production selection's state (`instance_select.rs`).
     pub(crate) compact: select::Compact,
+    /// The compact instances whose compared values changed since the
+    /// check after a pass last read them (`instance_values.rs`).
+    pub(crate) writes: InstanceWrites,
+    /// A restyle of a compact instance leaves no mark, as a change that
+    /// forgot its mark would: for the tests of the check that refuses
+    /// what that leaves (`layout/row_defer_written.rs`).
+    #[cfg(test)]
+    pub(crate) unmarked_restyles: bool,
     made: Vec<NodeId>,
 }
 
@@ -52,6 +46,9 @@ impl Default for Instances {
             on: true,
             node_free: false,
             compact: select::Compact::default(),
+            writes: InstanceWrites::default(),
+            #[cfg(test)]
+            unmarked_restyles: false,
             made: Vec::new(),
         }
     }
@@ -107,14 +104,7 @@ impl Document {
         }
         let root = made[0];
         self.instances.made = made;
-        self.attach(
-            root,
-            Instance {
-                template,
-                values: Values::Ordinary(record),
-                views: std::cell::OnceCell::new(),
-            },
-        );
+        self.attach(root, Instance::ordinary(template, record));
         root
     }
 

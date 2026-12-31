@@ -3,7 +3,7 @@
 //! computed style does, so each instance takes the new styles
 //! (`instance_restyle.rs`) and `computed_style` answers the new value.
 //! A deferred row's root is marked for it: unmarked, the row's record
-//! would hold the old styles and `check_instances` would panic.
+//! would hold the old styles and the check after each pass (`row_defer_written.rs`) would panic.
 //! The page against the same page with every box built.
 
 use vapors_dom::Dom;

@@ -29,12 +29,16 @@ pub(super) struct Deferred {
     record: RowRecord,
 }
 
+#[path = "row_defer_held.rs"]
+mod held;
 #[path = "row_defer_list.rs"]
 mod list;
 #[path = "row_defer_margins.rs"]
 mod margins;
 #[path = "row_defer_moves.rs"]
 mod moves;
+#[path = "row_defer_written.rs"]
+pub(super) mod written;
 
 use list::{long_enough, only_absolute_children};
 
@@ -49,11 +53,14 @@ pub(crate) struct Rows {
     /// Rows that stopped being built in this update, until the build
     /// asks about each again.
     pub(super) left: FxHashSet<NodeId>,
-    /// Rows built as their own box alone.
-    pub(super) deferred: FxHashMap<NodeId, Deferred>,
-    /// The deferred rows whose records hold a node-free instance, checked
-    /// current at each pass (`check_instances`).
+    /// Rows built as their own box alone, and the row holding each
+    /// node-free instance their records hold.
+    pub(super) deferred: held::DeferredRows,
+    /// The deferred rows whose records hold a node-free instance.
     instanced: FxHashSet<NodeId>,
+    /// Instance roots written whose rows had no box at a check: compared
+    /// once they have one (`row_defer_written.rs`).
+    waiting: FxHashSet<NodeId>,
     /// The row each element under a deferred row is under: made when a
     /// reader first asks, dropped when the deferred rows change.
     under: Option<FxHashMap<NodeId, NodeId>>,
@@ -84,6 +91,19 @@ pub(crate) struct Rows {
     /// Times a row was decided deferred.
     #[cfg(test)]
     pub(super) decisions: usize,
+    /// Times the check after a pass ran (`row_defer_written.rs`).
+    #[cfg(test)]
+    pub(crate) checks: usize,
+    /// Written instances the check after a pass compared with their
+    /// rows' records, one by one (`row_defer_written.rs`).
+    #[cfg(test)]
+    pub(crate) compared: usize,
+    /// Times that check compared every row instead.
+    #[cfg(test)]
+    pub(crate) whole_checks: usize,
+    /// Times the debug builds' whole check ran beside it.
+    #[cfg(test)]
+    pub(crate) oracle_runs: usize,
     /// A build that checks an update's is asking (`row_defer.rs`
     /// `checking`): it is answered what the update decided.
     #[cfg(debug_assertions)]
@@ -119,13 +139,13 @@ impl Rows {
 
     #[cfg(all(test, feature = "e712-node-free"))]
     pub(super) fn instanced_not_deferred(&self) -> usize {
-        let deferred = |row: &&NodeId| self.deferred.contains_key(*row);
+        let deferred = |row: &&NodeId| self.deferred.contains_key(**row);
         self.instanced.len() - self.instanced.iter().filter(deferred).count()
     }
 
     /// Whether `row` is built as its own box alone.
     pub(super) fn is_deferred(&self, row: NodeId) -> bool {
-        self.deferred.contains_key(&row)
+        self.deferred.contains_key(row)
     }
 
     pub(super) fn take_deferred(&mut self) -> Vec<NodeId> {
@@ -138,44 +158,11 @@ impl Rows {
     /// Forgets `row` as deferred; whether it was.
     pub(super) fn built_now(&mut self, row: NodeId) -> bool {
         self.instanced.remove(&row);
-        let was = self.deferred.remove(&row).is_some();
+        let was = self.deferred.remove(row).is_some();
         if was {
             self.under = None;
         }
         was
-    }
-
-    /// After a pass's layout, refuses a deferred row whose node-free
-    /// instance changed (restyled or made ordinary) and that the pass did
-    /// not build again, when the row has a box of its own (`boxed`): every
-    /// change to an instance marks the row or the root (`restyle_pass.rs`,
-    /// the inserts of `make_ordinary`), and a mark reaches a row with a
-    /// box. A row with none (under a `display: none` ancestor, or
-    /// detached, where a mark's owner is above it or no mark is kept) is
-    /// passed over: no reader reads its record (`painted_rows.rs` asks for
-    /// the row's own rect first), and the build that gives it a box
-    /// decides it afresh (`Rows::defers`), replacing the record; this
-    /// check refuses it at that pass's end if not. A freed root's row goes
-    /// with its marks or its list's order (`row_defer_order.rs`).
-    ///
-    /// # Panics
-    /// Naming the row, the root and what differs, when a row with a box
-    /// holds a changed instance: the change left no mark, and the row's
-    /// record would answer for values the instance no longer has.
-    pub(super) fn check_instances(&self, arena: &Arena, boxed: impl Fn(NodeId) -> bool) {
-        for &row in self.instanced.iter().filter(|row| boxed(**row)) {
-            let Some(deferred) = self.deferred.get(&row) else {
-                continue;
-            };
-            if let Some((root, why)) = deferred.record.mismatched(arena).next() {
-                panic!(
-                    "deferred row {row:?} holds node-free instance {root:?} with {why}, and neither is marked: \
-                     a change to the instance left no mark, so the row's record answers for old values \
-                     (row_defer_decide.rs check_instances, restyle_pass.rs); reproduce: cargo nextest run \
-                     -p vapors-elements --features e712-node-free row_defer::tests::node_free"
-                );
-            }
-        }
     }
 
     /// The deferred row `node` is an element under.
@@ -196,7 +183,7 @@ impl Rows {
         let fonts = self
             .alone
             .get_or_insert_with(|| FontSystem::bundle_only_with(bundle.clone()));
-        let record = &mut self.deferred.get_mut(&row)?.record;
+        let record = &mut self.deferred.get_mut(row)?.record;
         Some(record.places(size, self.scale, fonts))
     }
 
@@ -205,7 +192,7 @@ impl Rows {
     pub(super) fn no_longer_listed(&self, arena: &Arena) -> Vec<NodeId> {
         let short = |list: &&NodeId| arena.contains(**list) && !long_enough(arena, **list);
         let rows = |list: &NodeId| arena.each_child(*list).collect::<Vec<_>>();
-        let deferred = |row: &NodeId| self.deferred.contains_key(row);
+        let deferred = |row: &NodeId| self.deferred.contains_key(*row);
         self.lists
             .iter()
             .filter(short)
@@ -247,10 +234,14 @@ impl Rows {
         {
             self.decisions += 1;
         }
+        // the rows under this one are forgotten, and their instances with
+        // them, before its own are indexed (`row_defer_held.rs`)
+        self.forget_under(&row.record);
         if row.record.has_instances() {
             self.instanced.insert(node);
+        } else {
+            self.instanced.remove(&node);
         }
-        self.forget_under(&row.record);
         let known = self.left.remove(&node);
         if self.deferred.insert(node, row).is_none() && !known {
             self.order.stale(parent);
