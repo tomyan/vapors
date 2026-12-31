@@ -1,6 +1,6 @@
 # The .wisp format
 
-Every example on this page was compiled with `vapors-compiler` at the
+Each example except the playhead was compiled with `vapors-compiler` at the
 pinned rev and mounted into a document whose first update reported no
 refusal. The full rules, with every refusal, are in
 [docs/components.md](https://github.com/tomyan/vapors/blob/main/docs/components.md);
@@ -176,9 +176,36 @@ let reverse = move || tasks.update(|all| all.reverse());
 
 `class="a b"` is fixed. `class:name={bool}` adds `name` while the
 expression is true. `style="..."` may be written as literal text.
-`class={..}` and `style={..}` are refused: the compiler must see every
-class and declaration an element can have. To move or resize something
-every frame, use the 3D scene ([runtime.md](https://github.com/tomyan/vapors/blob/main/plugins/vapors/skills/vapors/reference/runtime.md)).
+`class={..}` and `style={..}` are refused. Bind individual properties
+on an element with `style:property={expression}`. Write the property
+name literally and bind it once. Component tags cannot take these
+bindings. For other properties, toggle a class with a fixed declaration.
+
+The [playhead](https://github.com/tomyan/vapors/blob/main/crates/compiler-examples/src/playhead.wisp)
+is tested on main. Pass a pixel position as a signal and call
+`x.set(80.0)` on the caller's signal to move the cursor.
+
+`playhead.wisp`:
+
+```html
+<script>
+#[prop]
+let x: Signal<f32> = Signal::new(0.0);
+</script>
+
+<style>
+.track { position: relative; width: 180px; height: 40px; }
+.cursor { position: absolute; top: 0; width: 2px; height: 40px; background-color: #f80; }
+</style>
+
+<div class="track">
+    <div class="cursor" style:left={x.get()}></div>
+</div>
+```
+
+Use `style:top={y.get()}` for the vertical offset and
+`style:width={duration_px.get()}` for a note's width. For colours use
+`vapors_elements::Rgba`. See [all reactive properties](https://github.com/tomyan/vapors/blob/main/plugins/vapors/skills/vapors/reference/supported.md#reactive-style-bindings).
 
 `classes.wisp`:
 

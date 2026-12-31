@@ -43,10 +43,32 @@ const KNOWN: &str = "## Known refusals
   properties listed for `mesh` under Scene tags.
 ";
 
+fn bindings() -> String {
+    use vapors_dom::{BoundKind, BoundProperty};
+
+    let names = |kind| {
+        codes(
+            BoundProperty::ALL
+                .iter()
+                .filter(|p| p.kind() == kind)
+                .map(|p| p.css_name()),
+        )
+    };
+    format!(
+        "## Reactive style bindings\n\nOn an element, use `style:left={{x.get()}}` with a literal property name. \
+         A dynamic `style={{...}}` string is refused. See [Wisp examples](https://github.com/tomyan/vapors/blob/main/plugins/vapors/skills/vapors/reference/wisp.md#classes-and-inline-style).\n\n\
+         - Finite `f32` pixels (sizes and padding must be non-negative) — {}.\n\
+         - `Rgba` — {}.\n",
+        names(BoundKind::Length),
+        names(BoundKind::Color),
+    )
+}
+
 fn generated() -> String {
     [
         HEADER.to_owned(),
         template::section(),
+        bindings(),
         css::section(),
         KNOWN.to_owned(),
     ]
