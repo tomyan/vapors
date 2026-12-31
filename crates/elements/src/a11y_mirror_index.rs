@@ -148,7 +148,10 @@ impl AxIndex {
     /// described.
     #[cfg(debug_assertions)]
     fn first_differing(&self, doc: &Document, scanned: &Self) -> Option<String> {
-        let tag = |node: &NodeId| doc.tag(*node).unwrap_or("not an element in the document");
+        let tag = |node: &NodeId| {
+            let tag = doc.contains(*node).then(|| doc.tag(*node)).flatten();
+            tag.unwrap_or("not an element in the document")
+        };
         let ids = self.ids.keys().chain(scanned.ids.keys());
         if let Some(id) = ids
             .into_iter()

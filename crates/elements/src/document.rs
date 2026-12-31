@@ -301,8 +301,14 @@ impl Document {
     /// Every element under the root, the root first, in document order.
     #[must_use]
     pub fn elements(&self) -> Vec<NodeId> {
+        self.elements_under(self.root)
+    }
+
+    /// Every element under `root`, `root` first, in document order, a
+    /// node-free root's members among them.
+    pub(crate) fn elements_under(&self, root: NodeId) -> Vec<NodeId> {
         let mut elements = Vec::new();
-        for node in crate::check::elements(&self.arena, self.root) {
+        for node in crate::check::elements(&self.arena, root) {
             elements.push(node);
             // a node-free root's descendants follow it, as its subtree would
             let found = self.arena.get(node, "elements");

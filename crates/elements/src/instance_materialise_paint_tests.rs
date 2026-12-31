@@ -258,3 +258,6 @@ mod reorder;
 
 #[path = "instance_member_reach_tests.rs"]
 mod member_reach_tests;
+
+#[path = "instance_ax_take_tests.rs"]
+mod ax_take_tests;

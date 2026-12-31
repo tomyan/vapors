@@ -186,7 +186,8 @@ impl Document {
         let mut inserted = Vec::new();
         let roots = touched.replaced.iter().filter(|&&node| self.contains(node));
         for &root in roots {
-            let elements = crate::check::elements(&self.arena, root);
+            // a compact row's members are elements too, as a scan reads them
+            let elements = self.elements_under(root);
             nodes.extend(elements.iter().copied());
             if self.attached(root) {
                 inserted.extend(elements);

@@ -280,7 +280,8 @@ impl Document {
     /// which scans.
     pub(crate) fn note_freed(&mut self, node: NodeId) {
         if !self.ax.all {
-            let elements = crate::check::elements(&self.arena, node);
+            // a compact row's members are freed with it, and a scan read them
+            let elements = self.elements_under(node);
             self.ax.touch_freed(elements);
         }
     }
