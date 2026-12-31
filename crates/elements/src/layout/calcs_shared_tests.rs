@@ -76,7 +76,8 @@ fn either_row_removed_leaves_the_other_its_calc_at_the_next_layout() {
         let after_removal = laid_out(&mut doc, 100.0);
         let relaid = laid_out(&mut doc, 150.0);
 
-        // Then: the other row's width is still its calc, 20% of 150 + 4
+        // Then: the other row's width is still its calc: 20% of the body's
+        // 134 px (150 less its 8 px margins) + 4
         assert_eq!(
             (after_removal, relaid),
             (None, None),
@@ -84,7 +85,7 @@ fn either_row_removed_leaves_the_other_its_calc_at_the_next_layout() {
         );
         assert_eq!(
             width_of(&doc, rows[1 - removed]),
-            Some(34.0),
+            Some(30.8),
             "row {removed} removed"
         );
     }
@@ -108,7 +109,7 @@ fn a_row_restyled_into_the_shared_style_then_removed_leaves_the_other_its_calc()
 
     // Then: the second keeps its calc; with it gone too, no calc is held
     assert_eq!(relaid, (None, None));
-    assert_eq!(width_of(&doc, rows[1]), Some(34.0));
+    assert_eq!(width_of(&doc, rows[1]), Some(30.8));
     doc.remove(rows[1]);
     assert_eq!(laid_out(&mut doc, 150.0), None);
     let calcs = &doc.kept.as_ref().expect("updated").calcs;
