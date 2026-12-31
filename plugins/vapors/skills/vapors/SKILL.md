@@ -140,13 +140,26 @@ VK_DRIVER_FILES=<the browser's directory>/vk_swiftshader_icd.json
 `DBUS_SESSION_BUS_ADDRESS`: with a session bus but no desktop portal,
 every page load waits 120 s.
 
+## Current capabilities and upcoming work
+
+Check the app's Cargo revision before recommending an API. Both the
+starter (`8d3310c0`) and checked main (`90d7b569`) support typed style
+bindings. Use `style:left={x.get()}` for a moving 2D element. The
+compiler refuses a computed `style={...}` string. See the
+[playhead example](https://github.com/tomyan/vapors/blob/main/plugins/vapors/skills/vapors/reference/wisp.md#classes-and-inline-style)
+and [rendering and input options](https://github.com/tomyan/vapors/blob/main/plugins/vapors/skills/vapors/reference/runtime.md#interactive-2d-views).
+
+Compact subtrees are in development. The compiler will select eligible
+regions automatically to reduce the cost of creating and removing repeated
+elements. Further compiler-generated layout is planned. Keep using ordinary
+Wisp and CSS. Do not assume a particular layout engine, enable experimental
+flags or promise a speedup.
+
 ## Rough edges
 
 - A `<button>` or `<input>` must be a flex or grid item, and a text
   input needs a width; otherwise the page shows an error when it runs.
   `br`, lists, tables and `label` are not drawn yet (supported.md).
-- An element's position cannot follow a signal (`style={..}` is
-  refused), so anything that moves is a mesh in the 3D scene.
 - The 3D scene has meshes, flat CSS colours, and directional and point
   lights (at most 8). It has no shadows, textures, transparency or
   model files yet; do not imitate them. Build models from the starter's

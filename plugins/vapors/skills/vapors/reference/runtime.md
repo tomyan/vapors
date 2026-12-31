@@ -110,20 +110,35 @@ redraws only when something changed.
 Read wall-clock time through `vapors_platform::Instant`, never
 `std::time::Instant`, which panics in the browser.
 
+### Interactive 2D views
+
+- Position a playhead or note inside a relatively positioned track with
+  `position: absolute` and reactive `style:left` and `style:top` bindings.
+  Bind `style:width` and `style:height` for resizing. See the
+  [Wisp example](https://github.com/tomyan/vapors/blob/main/plugins/vapors/skills/vapors/reference/wisp.md#classes-and-inline-style).
+- For dense custom drawing such as waveforms, a named
+  `<gpu-surface name="timeline" class="timeline"></gpu-surface>`
+  needs a Rust renderer. See [Racer](https://github.com/tomyan/vapors/tree/main/crates/racer)
+  for integration. The tag alone draws no waveform and provides no Canvas 2D API.
+- [VirtualList](https://github.com/tomyan/vapors/blob/main/crates/components/src/virtual_list.wisp)
+  in `vapors-components` keeps fixed-height rows near a vertical viewport,
+  including overscan. Add the crate at the same revision as the other
+  Vapors dependencies. See the [working example](https://github.com/tomyan/vapors/blob/main/crates/compiler-examples/src/virtual_rows.wisp). A time axis needs separate horizontal windowing.
+- Use Wisp pointer handlers and pointer capture for dragging. The
+  [platform gesture recogniser](https://github.com/tomyan/vapors/blob/main/crates/platform/src/gestures.rs)
+  handles pan and pinch. Check event delivery on the target platform before
+  relying on it. Only use Wisp event names listed in [supported.md](https://github.com/tomyan/vapors/blob/main/plugins/vapors/skills/vapors/reference/supported.md#events).
+
 ### Simple games
 
-A game uses the same three pieces: the frame clock to move things each
-frame, `<vapors:window onkeydown={..} onkeyup={..} />` to read keys
-whatever has focus (the canvas holds focus from the start), and the 3D
-scene for anything that moves, since an element's position cannot
-follow a signal. Keep the game's state and rules in a plain Rust module
-with unit tests, and let the `.wisp` component read it through signals.
+Use the frame clock to update signals and
+`<vapors:window onkeydown={..} onkeyup={..} />` to read keys regardless
+of focus. Keep game rules in a plain Rust module with unit tests.
 
 ## The 3D scene
 
-An element's position cannot follow a signal (`style={..}` is refused),
-so anything that moves is a mesh in a 3D scene, with HTML drawn over it. Reference:
-[docs/scene3d.md](https://github.com/tomyan/vapors/blob/main/docs/scene3d.md).
+For meshes, depth and lighting, use the 3D scene. HTML can overlay the scene.
+See [docs/scene3d.md](https://github.com/tomyan/vapors/blob/main/docs/scene3d.md).
 
 ### What the scene has, and what it does not
 
