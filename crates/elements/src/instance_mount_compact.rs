@@ -65,8 +65,8 @@ impl Document {
         #[allow(unused_mut)] // the proof mode's refusal is set only with the feature
         let mut instance = compact_instance(template, record, reserved, member_refused);
         #[cfg(feature = "e712-node-free")]
-        if let Some(free) = instance.node_free_mut() {
-            free.mount_refused = self.proof_mode().then(|| member_clause(template)).flatten();
+        if let Some(free) = instance.node_free_mut().filter(|_| self.proof_mode()) {
+            free.mount_refused = mount_clause(template, &free.record);
         }
         self.attach(root, instance);
         root
@@ -159,11 +159,33 @@ fn compact_instance(
 /// (`check.rs`), which equals the ordinary walk's only for a template
 /// listed in document order, as the compiler lists one.
 fn judged(template: &Template) -> bool {
-    let texts = template.nodes.iter().all(|node| match &node.kind {
-        TemplateKind::Literal(text) => !right_to_left(text),
-        _ => true,
-    });
-    member_clause(template).is_none() && texts && in_preorder(template)
+    template_clause(template).is_none()
+}
+
+/// The first clause of [`judged`] `template` fails, in the order it
+/// judges them; `None` when it passes.
+fn template_clause(template: &Template) -> Option<String> {
+    let literal = |node: &vapors_dom::instance::TemplateNode| matches!(&node.kind, TemplateKind::Literal(text) if right_to_left(text));
+    member_clause(template)
+        .or_else(|| {
+            let found = template.nodes.iter().any(literal);
+            found.then(|| "a literal holds right-to-left text (E9)".to_owned())
+        })
+        .or_else(|| {
+            let listed = in_preorder(template);
+            (!listed).then(|| "its nodes are not listed in document order".to_owned())
+        })
+}
+
+/// The first clause a row of `template` holding `record` fails at mount,
+/// in production's order (`mounts_compact_for`): the template's, then a
+/// record hole's right-to-left text (E9).
+#[cfg(feature = "e712-node-free")]
+fn mount_clause(template: &Template, record: &Record) -> Option<String> {
+    template_clause(template).or_else(|| {
+        let found = holes_right_to_left(template, record);
+        found.then(|| "a record hole holds right-to-left text (E9)".to_owned())
+    })
 }
 
 /// The first of `template`'s elements whose tag is not plain (E1), or

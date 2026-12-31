@@ -251,3 +251,7 @@ fn relatives_in(compound: &Compound) -> Vec<Selector> {
     }
     out
 }
+
+#[cfg(test)]
+#[path = "instance_risks_tests.rs"]
+mod tests;

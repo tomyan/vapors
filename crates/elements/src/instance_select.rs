@@ -245,6 +245,10 @@ mod mount_page;
 #[path = "instance_mount_tests.rs"]
 mod mount_tests;
 
+#[cfg(all(test, feature = "e712-node-free"))]
+#[path = "instance_mount_proof_tests.rs"]
+mod mount_proof_tests;
+
 #[cfg(test)]
 #[path = "instance_mount_errors_tests.rs"]
 mod mount_errors_tests;
