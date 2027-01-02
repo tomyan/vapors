@@ -59,7 +59,10 @@ fn assert_groups_in_slot_order(tree: &ClipTree) {
 #[test]
 fn freeing_every_row_of_a_long_list_reads_each_group_entry_a_bounded_number_of_times() {
     // Given: 3000 rows under one box, freed first to last, as a search
-    // matching nothing frees them; a shift per row moves 4.5 million
+    // matching nothing frees them; a shift per row moves 4.5 million.
+    // The count is reported by the code it measures: taking the slots
+    // out one at a time counts its shifts and fails here, but extra
+    // work inside the group pass that does not add to the count passes.
     let rows = 3000;
     let mut tree = list(rows);
     super::VISITED.with(|visited| visited.set(0));
@@ -70,8 +73,9 @@ fn freeing_every_row_of_a_long_list_reads_each_group_entry_a_bounded_number_of_t
     // Then
     let visited = super::VISITED.with(std::cell::Cell::get);
     assert!(
-        visited <= 2 * rows,
-        "{visited} group entries moved or read freeing {rows} rows: leaving must be linear \
+        (rows..=2 * rows).contains(&visited),
+        "{visited} group entries moved or read freeing {rows} rows, not between {rows} and \
+         twice that: leaving must read each entry and be linear \
          (clip_tree.rs `spliced`); reproduce with `cargo xtask test`"
     );
     assert_eq!(tree.dependents(0), &[] as &[usize]);

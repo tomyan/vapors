@@ -10,8 +10,10 @@ use crate::slot_list::SlotList;
 
 #[cfg(test)]
 thread_local! {
-    /// How many group entries freeing slots read on this thread, for
-    /// the test that freeing every row of a long list is linear.
+    /// How many group entries taking slots out of their groups moved
+    /// or read on this thread: each entry a group pass reads, and each
+    /// entry a single slot's removal shifts. For the test that freeing
+    /// every row of a long list is linear.
     pub(crate) static VISITED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
@@ -104,6 +106,9 @@ impl ClipTree {
             .binary_search(&slot)
             .unwrap_or_else(|_| not_among_dependents(slot, parent));
         group.remove(at);
+        // the entries after `at`, each moved down one
+        #[cfg(test)]
+        VISITED.with(|visited| visited.set(visited.get() + group.len() - at));
     }
 
     /// Takes each of `slots` that has a parent out of its parent's
