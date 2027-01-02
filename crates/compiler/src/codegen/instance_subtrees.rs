@@ -9,6 +9,8 @@
 //! mount compact. An element inside a block or a component's children
 //! is never one: names bound there (a loop's item, a snippet's
 //! parameter) are not the script's, which the judge's bare names are.
+//! Nor is an element holding a list of as many children as a lane
+//! frames (`crowded`): its rows take templates of their own instead.
 
 use std::collections::BTreeMap;
 
@@ -58,12 +60,27 @@ fn walk(node: &Node, reactive: &dyn Fn(&str) -> bool, found: &mut Subtrees) {
 /// subtree and no value names a signal.
 fn own_template(element: &Element, reactive: &dyn Fn(&str) -> bool) -> Option<Judged> {
     let holds_element = (element.children.iter()).any(|node| matches!(node, Node::Element(_)));
-    if !holds_element {
+    if !holds_element || crowded(element) {
         return None;
     }
     judge_element(element)
         .ok()
         .filter(|judged| !judged.reads_any(reactive))
+}
+
+/// Whether `element` or an element under it has as many children as a
+/// lane frames (`vapors_dom::instance::FRAMED_CHILDREN`). The region
+/// that a template's root lays out as refuses such a box, because
+/// framing its children needs boxes of their own, so a list of that
+/// many rows keeps its lane only if the list stays node by node and
+/// each row takes a template of its own (`walk` goes on to them). Text
+/// children count: each may be a box.
+fn crowded(element: &Element) -> bool {
+    let boxes =
+        (element.children.iter()).filter(|node| matches!(node, Node::Element(_) | Node::Text(_)));
+    boxes.count() >= vapors_dom::instance::FRAMED_CHILDREN
+        || (element.children.iter())
+            .any(|node| matches!(node, Node::Element(child) if crowded(child)))
 }
 
 #[cfg(test)]

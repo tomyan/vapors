@@ -2,6 +2,8 @@
 //! template of their own: the largest outside a block that the judge
 //! admits, holding an element, reading no signal.
 
+use std::fmt::Write as _;
+
 use super::subtrees;
 
 /// Where a failure here points, and how to rerun it.
@@ -129,4 +131,47 @@ fn a_component_instanceable_as_a_whole_has_no_subtrees() {
 
     // Then
     assert!(found.is_empty(), "{found:?}\n{FIX}");
+}
+
+/// A list of `rows` rows, each `<div class="rN"><span>x</span></div>`,
+/// beside a header, in a `wrap` of one more level when `nested`.
+fn list_page(rows: usize, nested: bool) -> String {
+    let rows = (0..rows).fold(String::new(), |mut all, n| {
+        let _ = write!(all, "<div class=\"r{n}\"><span>x</span></div>");
+        all
+    });
+    let list = format!("<div class=\"list\">{rows}</div>");
+    let list = if nested {
+        format!("<div class=\"wrap\">{list}</div>")
+    } else {
+        list
+    };
+    format!("<div class=\"head\"></div>{list}")
+}
+
+#[test]
+fn a_list_of_as_many_rows_as_a_lane_frames_stays_ordinary_and_each_row_gets_a_template() {
+    // Given: 32 rows, the fewest a lane frames
+    let rows = vapors_dom::instance::FRAMED_CHILDREN;
+    let (flat, nested) = (list_page(rows, false), list_page(rows, true));
+
+    // When
+    let (flat, nested) = (selected(&flat), selected(&nested));
+
+    // Then: neither the list nor its wrapper is a template's root
+    let each: Vec<String> = (0..rows).map(|n| format!("r{n}")).collect();
+    assert_eq!(flat, each, "{FIX}");
+    assert_eq!(nested, each, "{FIX}");
+}
+
+#[test]
+fn a_list_of_fewer_rows_than_a_lane_frames_is_one_template() {
+    // Given
+    let text = list_page(vapors_dom::instance::FRAMED_CHILDREN - 1, false);
+
+    // When
+    let found = selected(&text);
+
+    // Then
+    assert_eq!(found, ["list"], "{FIX}");
 }

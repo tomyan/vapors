@@ -53,6 +53,7 @@ mod instance_rows_reserved;
 mod instance_rows_sweep_quiet;
 #[cfg(feature = "e712-diag")]
 mod instance_rows_template_share;
+mod lane_rows;
 mod layout;
 mod layout_work;
 mod list_behaviour;

@@ -12,6 +12,14 @@
 
 use crate::{BoundProperty, BoundValue, StyleKey};
 
+/// How many children a block container or flex column needs before its
+/// lane frames them (`vapors-elements` `layout/lane.rs`, which reads it
+/// here). A region refuses a box with this many children, as framing
+/// them needs boxes of their own (`layout/region_build.rs`), so the
+/// compiler gives no template of its own to a subtree holding such an
+/// element (`instance_subtrees.rs`).
+pub const FRAMED_CHILDREN: usize = 32;
+
 /// A component's element tree, shared by all its instances.
 #[derive(Debug)]
 pub struct Template {
