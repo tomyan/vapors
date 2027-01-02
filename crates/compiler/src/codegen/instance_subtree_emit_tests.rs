@@ -92,8 +92,8 @@ fn a_component_with_a_listener_and_only_leaf_siblings_has_no_template() {
 }
 
 #[test]
-fn mount_before_allows_cognitive_complexity_only_with_a_compact_hand_over() {
-    // Given: a component with subtrees, and one without
+fn mount_before_allows_cognitive_complexity_with_a_hand_over_and_not_without_one_or_a_hole() {
+    // Given: a component with subtrees, and one with neither subtrees nor holes
     let leaves =
         "<script>let go = || {};</script><div><span>a</span><span onclick={go}>x</span></div>";
 

@@ -5,11 +5,11 @@
 //! wrote: those stay checked. Three sit on `mount_before` because they
 //! judge the function itself: `too_many_lines` is about its length,
 //! which follows the template's size; `cognitive_complexity`, when the
-//! mount hands a whole component or its subtrees to compact templates
-//! (`instance_emit.rs`, `instance_subtree_emit.rs`): each hand-over adds
-//! an `if`/`else` beside the node-by-node code, in which each text hole
-//! that may be set once adds two branches, so the score follows the
-//! count of hand-overs and holes; and `missing_panics_doc`, when a numeric or checked
+//! mount holds a text hole that may be set once (`text.rs`), which adds
+//! two branches, or hands a whole component or its subtrees to compact
+//! templates (`instance_emit.rs`, `instance_subtree_emit.rs`), which adds
+//! an `if`/`else` each, so the score follows the count of holes and
+//! hand-overs; and `missing_panics_doc`, when a numeric or checked
 //! binding's listener expects what its control's own event always
 //! carries (a missing one is a bug in the tree, said loudly). None can hide
 //! another lint. The first two also cover the script's own top-level
@@ -63,7 +63,7 @@ impl Allowance {
                 "a row's key is cloned into the map and kept for the cleanup; the compiler cannot see a Copy key"
             }
             Allowance::CognitiveComplexity => {
-                "each compact hand-over adds an if/else beside the node-by-node code, in which each text hole that may be set once adds two more; a whole component's template with six such holes passes the limit"
+                "each text hole that may be set once adds two branches to the node-by-node code, and each compact hand-over one more; six such holes pass the limit with a hand-over or beside other dynamic children"
             }
             Allowance::ImplicitClone => {
                 "a text hole or expression attribute shows any Display value through to_string; the compiler cannot see when it is already a String"
@@ -109,7 +109,7 @@ pub(crate) fn shown_text(expr: &str) -> [String; 3] {
 /// numeric binding's listener makes (`element_bind`).
 pub(crate) fn mount_allowances(body: &str) -> String {
     let mut allowances = format!("    {}\n", Allowance::TooManyLines.attribute());
-    if body.contains(super::instance_emit::MOUNTS) {
+    if body.contains(super::instance_emit::MOUNTS) || body.contains(super::text::SET_ONCE_BRANCH) {
         let _ = writeln!(
             allowances,
             "    {}",

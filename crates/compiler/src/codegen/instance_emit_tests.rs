@@ -108,3 +108,22 @@ fn a_whole_component_hand_over_allows_cognitive_complexity_on_its_mount() {
     );
     assert!(code.contains(lint), "no {lint} on:\n{code}\n{FIX}");
 }
+
+#[test]
+fn a_mount_with_set_once_holes_and_no_hand_over_allows_cognitive_complexity() {
+    // Given: six set-once holes in an element with a listener, so the
+    // component has no template and no subtree
+    let holes = "<script>\nlet go = || {};\nlet (a, b, c, d, e, f) = (1, 2, 3, 4, 5, 6);\n</script>\n\
+                 <div onclick={go}>{a}{b}{c}{d}{e}{f}</div>";
+
+    // When
+    let code = generated(holes);
+
+    // Then
+    let lint = "clippy::cognitive_complexity";
+    assert!(
+        !code.contains("__instances()"),
+        "a hand-over in:\n{code}\n{FIX}"
+    );
+    assert!(code.contains(lint), "no {lint} on:\n{code}\n{FIX}");
+}

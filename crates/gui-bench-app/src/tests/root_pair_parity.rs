@@ -75,7 +75,7 @@ const STEPS: [Step; 5] = [
     ("show the if", |pairs| pairs.shown.set(true)),
     ("add a row", |pairs| pairs.keys.update(|keys| keys.push(3))),
     ("remove row 1", |pairs| {
-        pairs.keys.update(|keys| keys.retain(|&k| k != 1))
+        pairs.keys.update(|keys| keys.retain(|&k| k != 1));
     }),
     ("remove every row", |pairs| pairs.keys.set(Vec::new())),
 ];
