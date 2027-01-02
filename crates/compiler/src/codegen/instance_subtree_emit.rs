@@ -14,10 +14,6 @@ use crate::ast::Element;
 /// its own.
 const ROOT: &str = "compact_root";
 
-/// The line that opens a compact subtree's hand-over, by which
-/// `allowances.rs` knows the function holds one.
-pub(super) const HAND_OVER: &str = "let compact_root = ";
-
 impl Emitter<'_> {
     /// `element`, the root of a subtree with a template of its own:
     /// its node-by-node code, wrapped in the hand-over. The judge and
@@ -54,7 +50,7 @@ impl Emitter<'_> {
                 // an `if`, whose condition's borrow of the dom ends
                 // before the mount borrows it mutably
                 emitter.line(format!("if {takes} {{"));
-                emitter.line(format!("{HAND_OVER}{mount};"));
+                emitter.line(format!("let {ROOT} = {mount};"));
                 emitter.attach(ROOT, place);
                 emitter.line("} else {");
             },

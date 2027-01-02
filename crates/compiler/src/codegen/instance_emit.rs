@@ -169,6 +169,10 @@ fn branch(judged: &Judged, returned: &str) -> String {
     )
 }
 
+/// The call every compact hand-over makes, a whole component's or a
+/// subtree's, by which `allowances.rs` finds one in a mount.
+pub(super) const MOUNTS: &str = "__mount_instance(";
+
 /// What asks for and makes an instance of the template static `name`:
 /// the condition that the dom takes instances and every hole's type is
 /// sealed, whose borrow of the dom ends with it, and the expression that
@@ -191,7 +195,7 @@ pub(crate) fn hand_over(judged: &Judged, name: &str) -> (String, String) {
     let mount = format!(
         "vapors_signals::batch(|| {{\n\
          let record = {INSTANCE}::RecordBuilder::new({holes}, {bound}){record}.finish();\n\
-         dom.borrow_mut().__mount_instance(&{name}, record)\n\
+         dom.borrow_mut().{MOUNTS}&{name}, record)\n\
          }})"
     );
     (format!("dom.borrow().__instances(){sealed}"), mount)

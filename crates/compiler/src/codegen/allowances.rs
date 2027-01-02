@@ -5,9 +5,11 @@
 //! wrote: those stay checked. Three sit on `mount_before` because they
 //! judge the function itself: `too_many_lines` is about its length,
 //! which follows the template's size; `cognitive_complexity`, when the
-//! component has compact subtrees, each of which adds one `if`/`else`
-//! hand-over (`instance_subtree_emit.rs`), so the score follows their
-//! count; and `missing_panics_doc`, when a numeric or checked
+//! mount hands a whole component or its subtrees to compact templates
+//! (`instance_emit.rs`, `instance_subtree_emit.rs`): each hand-over adds
+//! an `if`/`else` beside the node-by-node code, in which each text hole
+//! that may be set once adds two branches, so the score follows the
+//! count of hand-overs and holes; and `missing_panics_doc`, when a numeric or checked
 //! binding's listener expects what its control's own event always
 //! carries (a missing one is a bug in the tree, said loudly). None can hide
 //! another lint. The first two also cover the script's own top-level
@@ -61,7 +63,7 @@ impl Allowance {
                 "a row's key is cloned into the map and kept for the cleanup; the compiler cannot see a Copy key"
             }
             Allowance::CognitiveComplexity => {
-                "each compact subtree adds one if/else hand-over beside its node-by-node code, so the score follows the count of subtrees"
+                "each compact hand-over adds an if/else beside the node-by-node code, in which each text hole that may be set once adds two more; a whole component's template with six such holes passes the limit"
             }
             Allowance::ImplicitClone => {
                 "a text hole or expression attribute shows any Display value through to_string; the compiler cannot see when it is already a String"
@@ -107,7 +109,7 @@ pub(crate) fn shown_text(expr: &str) -> [String; 3] {
 /// numeric binding's listener makes (`element_bind`).
 pub(crate) fn mount_allowances(body: &str) -> String {
     let mut allowances = format!("    {}\n", Allowance::TooManyLines.attribute());
-    if body.contains(super::instance_subtree_emit::HAND_OVER) {
+    if body.contains(super::instance_emit::MOUNTS) {
         let _ = writeln!(
             allowances,
             "    {}",

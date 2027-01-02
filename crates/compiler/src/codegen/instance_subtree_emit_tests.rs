@@ -92,7 +92,7 @@ fn a_component_with_a_listener_and_only_leaf_siblings_has_no_template() {
 }
 
 #[test]
-fn mount_before_allows_cognitive_complexity_only_with_a_subtree_hand_over() {
+fn mount_before_allows_cognitive_complexity_only_with_a_compact_hand_over() {
     // Given: a component with subtrees, and one without
     let leaves =
         "<script>let go = || {};</script><div><span>a</span><span onclick={go}>x</span></div>";
@@ -107,10 +107,4 @@ fn mount_before_allows_cognitive_complexity_only_with_a_subtree_hand_over() {
         !plain.contains(lint),
         "{lint} without a hand-over:\n{plain}\n{FIX}"
     );
-}
-
-#[test]
-fn the_hand_over_line_binds_the_root_the_attachment_names() {
-    // Then: allowances.rs finds the hand-over by the line that binds ROOT
-    assert_eq!(super::HAND_OVER, format!("let {} = ", super::ROOT), "{FIX}");
 }
