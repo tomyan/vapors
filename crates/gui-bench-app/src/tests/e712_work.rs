@@ -164,12 +164,32 @@ fn alive(mounted: &Mounted) -> String {
     let doc = mounted.document.borrow();
     let live = vapors_signals::live_counts();
     let (nodes, rows) = shown(&doc);
+    let compact = doc.compact_counts();
     format!(
-        "nodes {nodes} owners {} reactive {} rows {rows} rss_kib {}{}",
+        "nodes {nodes} owners {} reactive {} rows {rows} rss_kib {}{} compact {}",
         live.owners,
         live.nodes,
         resident_kib(),
-        slots(&doc)
+        slots(&doc),
+        compact_line(&compact)
+    )
+}
+
+/// The compact counters, cumulative since the mount began, as
+/// `key=value` pairs: a step's own counts are the difference from the
+/// line before (`Document::compact_counts`).
+fn compact_line(counts: &vapors_elements::CompactCounts) -> String {
+    format!(
+        "instances={} mounted={} refused_mount={} refused_style={} invalidated={} \
+         materialised_by_mutation={} late_refusals={} live={}",
+        counts.instances,
+        counts.mounted,
+        counts.refused_mount,
+        counts.refused_style,
+        counts.invalidated,
+        counts.materialised_by_mutation,
+        counts.late_refusals,
+        counts.live
     )
 }
 
