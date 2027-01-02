@@ -262,6 +262,9 @@ fn placed(place: Place<'_>, step: Step) -> usize {
 #[path = "order_splice_anchors.rs"]
 mod anchors;
 #[cfg(test)]
+#[path = "order_splice_clip_groups_tests.rs"]
+mod clip_groups_tests;
+#[cfg(test)]
 #[path = "order_splice_removals_tests.rs"]
 mod removals_tests;
 
