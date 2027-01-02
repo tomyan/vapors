@@ -11,10 +11,15 @@
 //! parameter) are not the script's, which the judge's bare names are.
 //! Nor is an element holding a list of as many children as a lane
 //! frames (`crowded`): its rows take templates of their own instead.
+//! Nor is one that a rule of the component's sheet testing `:hover`,
+//! `:active` or `:has()` could reach (`instance_subtree_style.rs`): the
+//! runtime would make it ordinary at its first restyle, which costs
+//! more than building it node by node.
 
 use std::collections::BTreeMap;
 
 use super::instance_judge::{Judged, judge, judge_element};
+use super::instance_subtree_style::Risks;
 use crate::ast::{Document, Element, Node};
 
 /// The subtrees with a template of their own, by their root element's
@@ -24,15 +29,26 @@ pub(crate) type Subtrees = BTreeMap<usize, Judged>;
 /// The subtrees of `template` with a template of their own; none when
 /// the whole template is instanceable. `reactive` says which script
 /// names change after mount.
-pub(crate) fn subtrees(template: &Document, reactive: &dyn Fn(&str) -> bool) -> Subtrees {
+pub(crate) fn subtrees(
+    template: &Document,
+    reactive: &dyn Fn(&str) -> bool,
+    risks: &Risks,
+) -> Subtrees {
     let mut found = Subtrees::new();
     if whole(template, reactive).is_some() {
         return found;
     }
+    let select = Select { reactive, risks };
     for node in &template.children {
-        walk(node, reactive, &mut found);
+        select.walk(node, &mut found);
     }
     found
+}
+
+/// What selection reads besides the template.
+struct Select<'a> {
+    reactive: &'a dyn Fn(&str) -> bool,
+    risks: &'a Risks,
 }
 
 /// The one template the whole of `template` compiles to, if it does
@@ -43,29 +59,32 @@ pub(crate) fn whole(template: &Document, reactive: &dyn Fn(&str) -> bool) -> Opt
         .filter(|judged| !judged.reads_any(reactive))
 }
 
-fn walk(node: &Node, reactive: &dyn Fn(&str) -> bool, found: &mut Subtrees) {
-    let Node::Element(element) = node else {
-        return;
-    };
-    if let Some(judged) = own_template(element, reactive) {
-        found.insert(element.offset, judged);
-        return;
+impl Select<'_> {
+    fn walk(&self, node: &Node, found: &mut Subtrees) {
+        let Node::Element(element) = node else {
+            return;
+        };
+        if let Some(judged) = self.own_template(element) {
+            found.insert(element.offset, judged);
+            return;
+        }
+        for child in &element.children {
+            self.walk(child, found);
+        }
     }
-    for child in &element.children {
-        walk(child, reactive, found);
-    }
-}
 
-/// `element`'s template when it holds an element, the judge admits its
-/// subtree and no value names a signal.
-fn own_template(element: &Element, reactive: &dyn Fn(&str) -> bool) -> Option<Judged> {
-    let holds_element = (element.children.iter()).any(|node| matches!(node, Node::Element(_)));
-    if !holds_element || crowded(element) {
-        return None;
+    /// `element`'s template when it holds an element, is not crowded,
+    /// the judge admits its subtree, no value names a signal and no
+    /// risky rule of the sheet reaches it (`instance_subtree_style.rs`).
+    fn own_template(&self, element: &Element) -> Option<Judged> {
+        let holds_element = (element.children.iter()).any(|node| matches!(node, Node::Element(_)));
+        if !holds_element || crowded(element) || self.risks.reach(element) {
+            return None;
+        }
+        judge_element(element)
+            .ok()
+            .filter(|judged| !judged.reads_any(self.reactive))
     }
-    judge_element(element)
-        .ok()
-        .filter(|judged| !judged.reads_any(reactive))
 }
 
 /// Whether `element` or an element under it has as many children as a

@@ -69,6 +69,7 @@ mod long_search;
 mod menu;
 mod menu_anchor;
 mod mixed_controls;
+mod mixed_css_work;
 mod mixed_read;
 mod mixed_rows_counts;
 mod mixed_rows_parity;

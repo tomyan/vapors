@@ -13,7 +13,8 @@ const FIX: &str = "see crates/compiler/src/codegen/instance_subtrees.rs; reprodu
 /// order; `count` is the one script name that is a signal.
 fn selected(text: &str) -> Vec<String> {
     let component = crate::parse_str("row.wisp", text).expect("parses");
-    let found = subtrees(&component.template, &|name| name == "count");
+    let risks = super::super::instance_subtree_style::risks(component.style.as_ref());
+    let found = subtrees(&component.template, &|name| name == "count", &risks);
     found.keys().map(|&offset| class_at(text, offset)).collect()
 }
 

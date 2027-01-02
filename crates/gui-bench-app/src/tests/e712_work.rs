@@ -125,7 +125,7 @@ fn e712_drain(mounted: &Mounted) -> usize {
 
 /// The one function Callgrind collects inside, so each part is one dump.
 #[inline(never)]
-fn e712_measured(part: &mut dyn FnMut()) {
+pub(super) fn e712_measured(part: &mut dyn FnMut()) {
     part();
 }
 
