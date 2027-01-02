@@ -2,6 +2,7 @@
 //! (E712 R2): each id paired by its place in
 //! `elements()` with a control mounted node by node, after mounting and
 //! each search step.
+use super::instance_rows_order::{order_row_roots, order_rows};
 use crate::app::{Mounted, mount_with};
 use crate::headless::refresh_at;
 use std::collections::HashMap;
@@ -88,10 +89,7 @@ fn a_node_free_rows_descendants_answer_the_tree_queries_their_nodes_answer() {
 
         // Then
         let (ours, theirs) = (node_free.document.borrow(), control.document.borrow());
-        assert!(
-            ours.node_free_roots() > 0,
-            "{name}: no node-free row\n{FIX}"
-        );
+        assert!(order_rows(&ours) > 0, "{name}: no node-free row\n{FIX}");
         assert_eq!(described(&ours), described(&theirs), "{name}\n{FIX}");
         assert_eq!(
             ours.inner_html(ours.body()),
@@ -134,7 +132,7 @@ fn a_kept_node_free_rows_descendant_ids_stay_the_same_through_a_search_step() {
     let (node_free, _) = both(1280.0);
     let before: HashMap<NodeId, Vec<NodeId>> = {
         let doc = node_free.document.borrow();
-        doc.node_free_root_ids()
+        order_row_roots(&doc)
             .into_iter()
             .map(|root| (root, doc.reserved_ids(root)))
             .collect()
@@ -146,7 +144,7 @@ fn a_kept_node_free_rows_descendant_ids_stay_the_same_through_a_search_step() {
 
     // Then: each kept row holds the same ids, each still held
     let doc = node_free.document.borrow();
-    let kept = doc.node_free_root_ids();
+    let kept = order_row_roots(&doc);
     assert!(
         !kept.is_empty() && kept.len() < ROWS,
         "the step kept {} of {ROWS}\n{FIX}",

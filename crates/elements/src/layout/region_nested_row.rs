@@ -101,13 +101,16 @@ impl NestedBoxes<'_> {
     ) -> (RegionRecord, RegionContent) {
         let (mut members, mut content) =
             (Vec::with_capacity(items.len()), RegionContent::default());
+        // a node-free root's items are its template's elements, named
+        // as the nested tree's record names them
+        let mut template = super::instance_part::template_walk(self.source, root);
         for (at, item) in items.iter().enumerate() {
             let Content::Element(node) = boxes[item.at].content else {
                 unreachable!("a row's item is an element's box (region_row.rs sized)");
             };
             let used = &self.source.used[&node];
             content.order.push(Entry::Member(at));
-            members.push(Member {
+            let mut member = Member {
                 node,
                 slot: item.at,
                 parent: None,
@@ -118,7 +121,11 @@ impl NestedBoxes<'_> {
                 takes_pointer: used.takes_pointer,
                 visible: used.visible,
                 template: None,
-            });
+            };
+            if let Some(walk) = template.as_mut() {
+                super::instance_part::name_member(root, &mut member, walk, &mut content);
+            }
+            members.push(member);
             if let Some((slot, size)) = item.text {
                 content.order.push(Entry::Run(content.runs.len()));
                 content
@@ -152,3 +159,7 @@ fn run_record(
         run,
     }
 }
+
+#[cfg(test)]
+#[path = "region_nested_row_form_tests.rs"]
+mod form_tests;

@@ -4,6 +4,7 @@
 //! recorded neighbour's slot first. That neighbour's old id is refused
 //! by generation, the new row holds new ids, and the update starts one
 //! or two walks for its one removed run.
+use super::instance_rows_order::order_row_roots;
 use super::instance_rows_removed_reuse::{FIX, slot};
 use super::instance_rows_removed_runs::mounted;
 use crate::app::Mounted;
@@ -37,13 +38,12 @@ fn ids_of(doc: &Document, root: NodeId) -> Vec<NodeId> {
 /// which marks the records before any reservation. The rows are removed
 /// past their keyed block, which the test does not update again.
 fn rows_removed_then_a_row_mounted_into_their_slots(mounted: &Mounted) -> DirectMount {
-    let rows = mounted.document.borrow().node_free_root_ids();
+    let rows = order_row_roots(&mounted.document.borrow());
     let removed = remove_rows_1_and_2(mounted, &rows);
     mount_a_row_before(mounted, rows[3]);
     refresh(mounted);
     let doc = mounted.document.borrow();
-    let new_root = doc
-        .node_free_root_ids()
+    let new_root = order_row_roots(&doc)
         .into_iter()
         .find(|root| !rows.contains(root));
     let new_row = ids_of(

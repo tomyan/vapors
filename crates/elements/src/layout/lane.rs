@@ -18,7 +18,7 @@ use crate::lane_decline::LaneDecline;
 /// The fewest children a lane frames (`Lane::framing`): enough that
 /// framing pays for its frames, set from no measurement yet; the rows
 /// page's list has thousands, a row's cells a handful.
-pub(super) const FRAMED_CHILDREN: usize = 32;
+pub(super) const FRAMED_CHILDREN: usize = vapors_dom::instance::FRAMED_CHILDREN;
 
 /// How far down its scroll frame a lane's children may start before it
 /// frames them whatever their number (`Lane::framing`): 2^16 CSS px,

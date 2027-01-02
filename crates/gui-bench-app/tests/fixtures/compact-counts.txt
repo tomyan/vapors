@@ -1,8 +1,8 @@
-compact-counts page=dashboard rows=3000 instances=3000 mounted=3000 refused_mount=0 refused_style=0 invalidated=0 materialised_by_mutation=0 late_refusals=0 live=3000
-compact-counts page=dashboard-swept rows=3000 instances=3000 mounted=3000 refused_mount=0 refused_style=0 invalidated=0 materialised_by_mutation=0 late_refusals=0 live=3000
+compact-counts page=dashboard rows=3000 instances=3002 mounted=3002 refused_mount=0 refused_style=0 invalidated=0 materialised_by_mutation=0 late_refusals=0 live=3002
+compact-counts page=dashboard-swept rows=3000 instances=3002 mounted=3002 refused_mount=0 refused_style=0 invalidated=0 materialised_by_mutation=0 late_refusals=0 live=3002
 compact-counts page=list rows=10000 instances=19 mounted=19 refused_mount=0 refused_style=0 invalidated=0 materialised_by_mutation=0 late_refusals=0 live=19
 compact-counts page=list-swept rows=10000 instances=19 mounted=19 refused_mount=0 refused_style=0 invalidated=0 materialised_by_mutation=0 late_refusals=0 live=19
 compact-counts page=list rows=1000000 instances=19 mounted=19 refused_mount=0 refused_style=0 invalidated=0 materialised_by_mutation=0 late_refusals=0 live=19
 compact-counts page=list-swept rows=1000000 instances=19 mounted=19 refused_mount=0 refused_style=0 invalidated=0 materialised_by_mutation=0 late_refusals=0 live=19
-compact-counts page=messages rows=3000 instances=3000 mounted=3000 refused_mount=0 refused_style=3000 invalidated=0 materialised_by_mutation=0 late_refusals=0 live=0
-compact-counts page=messages-swept rows=3000 instances=3000 mounted=3000 refused_mount=0 refused_style=3000 invalidated=0 materialised_by_mutation=0 late_refusals=0 live=0
+compact-counts page=messages rows=3000 instances=3002 mounted=3002 refused_mount=0 refused_style=3000 invalidated=0 materialised_by_mutation=0 late_refusals=0 live=2
+compact-counts page=messages-swept rows=3000 instances=3002 mounted=3002 refused_mount=0 refused_style=3000 invalidated=0 materialised_by_mutation=0 late_refusals=0 live=2

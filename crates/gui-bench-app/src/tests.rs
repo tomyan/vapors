@@ -6,6 +6,7 @@ mod chart_heights;
 mod chart_oracle;
 mod chart_rows;
 mod compact_expected;
+mod compact_rows_run;
 mod compare_splice;
 mod content_rows;
 mod controls_behaviour;
@@ -33,6 +34,8 @@ mod instance_rows_mutation;
 #[cfg(feature = "e712-node-free")]
 mod instance_rows_node_free;
 #[cfg(feature = "e712-node-free")]
+mod instance_rows_order;
+#[cfg(feature = "e712-node-free")]
 mod instance_rows_pointer;
 #[cfg(feature = "e712-node-free")]
 mod instance_rows_queries;
@@ -50,6 +53,7 @@ mod instance_rows_reserved;
 mod instance_rows_sweep_quiet;
 #[cfg(feature = "e712-diag")]
 mod instance_rows_template_share;
+mod lane_rows;
 mod layout;
 mod layout_work;
 mod list_behaviour;
@@ -64,6 +68,12 @@ mod live_switch;
 mod long_search;
 mod menu;
 mod menu_anchor;
+mod mixed_controls;
+mod mixed_css_work;
+mod mixed_read;
+mod mixed_rows_counts;
+mod mixed_rows_parity;
+mod mixed_support;
 mod node_free_fling;
 mod node_free_interactions;
 mod order_parts;
@@ -74,8 +84,10 @@ mod orders_clip;
 mod pages;
 mod progress_fill;
 mod resize_counts;
+mod root_pair_parity;
 mod search_hint;
 mod search_vacate;
+mod sidebar_regions_parity;
 mod stale_scroll_target;
 mod support;
 mod switch_keys;

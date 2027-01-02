@@ -4,6 +4,7 @@
 //! roots, each step styles every shown row as a fresh mount of its
 //! search does, and the damage is declined as on main.
 use super::instance_rows_node_free::assert_styles_match;
+use super::instance_rows_order::order_row_roots;
 use crate::app::{Mounted, mount_node_free};
 use crate::headless::refresh;
 use vapors_dom::NodeId;
@@ -20,7 +21,7 @@ pub(super) fn mounted() -> Mounted {
 }
 
 fn roots(mounted: &Mounted) -> Vec<NodeId> {
-    mounted.document.borrow().node_free_root_ids()
+    order_row_roots(&mounted.document.borrow())
 }
 
 /// `text` typed and laid out; the sibling walks and marks the removals

@@ -138,6 +138,14 @@ const RENAMED: [(usize, Work); 2] = [
 // before this repin, measured with them). To be
 // retired back to those counts by keeping a compact row's member items
 // across a repaint of its root that only moves or resizes it.
+// NARROWED repinned with mixed compact regions, 2027-01-02, at 80 and
+// 160 orders: boxes_shifted fell 128 -> 119 at both sizes, every other
+// count unchanged. The sidebar is not instanceable as a whole (its nav
+// is a block), so its brand and user cells now mount as compact
+// regions of their own. The 9 boxes below those two roots (the brand's
+// logo and text; the user's avatar, the names' box, the name and the
+// role, and their 3 texts) are now members held by the instances, with
+// no box of their own to shift.
 const NARROWED: [(usize, Work); 2] = [
     (
         FEW,
@@ -153,7 +161,7 @@ const NARROWED: [(usize, Work); 2] = [
             order_walks: 0,
             boxes_placed: 178,
             boxes_painted: 99,
-            boxes_shifted: 128,
+            boxes_shifted: 119,
             scene_items_built: 137,
         },
     ),
@@ -171,7 +179,7 @@ const NARROWED: [(usize, Work); 2] = [
             order_walks: 0,
             boxes_placed: 258,
             boxes_painted: 179,
-            boxes_shifted: 128,
+            boxes_shifted: 119,
             scene_items_built: 217,
         },
     ),

@@ -89,3 +89,41 @@ fn a_hole_that_reads_a_signal_keeps_the_component_node_by_node() {
         generated("<script>let count: Signal<i32> = Signal::new(0);</script><div>{count}</div>");
     assert!(!code.contains("WISP_TEMPLATE"), "{code}\n{FIX}");
 }
+
+#[test]
+fn a_whole_component_hand_over_allows_cognitive_complexity_on_its_mount() {
+    // Given: six set-once holes, each adding two branches to the
+    // node-by-node code beside the hand-over (clippy scores 14 of 12)
+    let holes = "<script>\nlet (a, b, c, d, e, f) = (1, 2, 3, 4, 5, 6);\n</script>\n\
+                 <div><span>{a}{b}</span><span>{c}{d}</span><span>{e}{f}</span></div>";
+
+    // When
+    let code = generated(holes);
+
+    // Then
+    let lint = "clippy::cognitive_complexity";
+    assert!(
+        code.contains("__instances()"),
+        "no hand-over in:\n{code}\n{FIX}"
+    );
+    assert!(code.contains(lint), "no {lint} on:\n{code}\n{FIX}");
+}
+
+#[test]
+fn a_mount_with_set_once_holes_and_no_hand_over_allows_cognitive_complexity() {
+    // Given: six set-once holes in an element with a listener, so the
+    // component has no template and no subtree
+    let holes = "<script>\nlet go = || {};\nlet (a, b, c, d, e, f) = (1, 2, 3, 4, 5, 6);\n</script>\n\
+                 <div onclick={go}>{a}{b}{c}{d}{e}{f}</div>";
+
+    // When
+    let code = generated(holes);
+
+    // Then
+    let lint = "clippy::cognitive_complexity";
+    assert!(
+        !code.contains("__instances()"),
+        "a hand-over in:\n{code}\n{FIX}"
+    );
+    assert!(code.contains(lint), "no {lint} on:\n{code}\n{FIX}");
+}

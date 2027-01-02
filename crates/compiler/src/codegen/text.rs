@@ -19,6 +19,10 @@ use crate::CompileError;
 use crate::ast::{Expr, Part, Text};
 use crate::build::{DomPath, GENERATED_DOM as DOM};
 
+/// How a text hole that may be set once opens its direct branch, by
+/// which `allowances.rs` finds one in a mount.
+pub(super) const SET_ONCE_BRANCH: &str = ".text_is_sealed() {";
+
 impl Emitter<'_> {
     pub fn emit_text(&mut self, text: &Text, place: &Place) -> Result<(), CompileError> {
         for part in &text.parts {
@@ -85,7 +89,7 @@ impl Emitter<'_> {
         ));
         let hole = self.fresh("hole");
         self.line(format!("let {hole} = &{DOM}::text_hole::Hole(&{name});"));
-        self.line(format!("if {hole}.text_is_sealed() {{"));
+        self.line(format!("if {hole}{SET_ONCE_BRANCH}"));
         self.indent(1);
         // the scope's one dom clone, where its first hole effect was,
         // inside the batch as that effect's first run was

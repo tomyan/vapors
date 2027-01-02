@@ -302,12 +302,12 @@ pub use tags::FIRED as FIRED_EVENTS;
 pub use tags::{LATER as LATER_TAGS, SUPPORTED as SUPPORTED_TAGS};
 pub use text_bridge::{TextEdit, TextInput};
 pub use update::Viewport;
-pub use update_counts::UpdateCounts;
 pub use vapors_dom::Rgba;
 pub use viewport_signals::{
     Orientation, PrimaryInput, Size, orientation, set_primary_input, set_viewport_size,
     viewport_size,
 };
+pub use {dom_keyed::instance::select::CompactCounts, update_counts::UpdateCounts};
 
 /// What generated `.wisp` code names, so a page's crate need not depend
 /// on `vapors-dom` itself. Not for use outside generated code.

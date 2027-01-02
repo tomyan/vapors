@@ -4,6 +4,7 @@
 //! being node-free, and the row's markup, styles and scene equal the
 //! control's after the same call. Removal stays synchronous.
 use super::instance_rows_node_free::{creation_order, scene_of};
+use super::instance_rows_order::{order_row_roots, order_rows, other_reserved_slots};
 use crate::app::{Mounted, mount_with};
 use crate::headless::{by_class, refresh};
 use vapors_dom::{BoundProperty, BoundValue, Dom, Event, NodeId};
@@ -131,7 +132,7 @@ fn apply(case: &Case, node_free: &Mounted, control: &Mounted) {
     let index = template_index(&control.document.borrow(), &case.target);
     let theirs = control_row(&control.document.borrow())[index];
     (case.call)(&mut control.document.borrow_mut(), theirs);
-    let root = node_free.document.borrow().node_free_root_ids()[0];
+    let root = order_row_roots(&node_free.document.borrow())[0];
     let ours = node_free_id(&node_free.document.borrow(), root, index);
     (case.call)(&mut node_free.document.borrow_mut(), ours);
     refresh(node_free);
@@ -143,7 +144,7 @@ fn a_mutation_makes_the_row_ordinary_with_its_ids() {
     for case in CASES {
         // Given
         let (node_free, control) = both();
-        let root = node_free.document.borrow().node_free_root_ids()[0];
+        let root = order_row_roots(&node_free.document.borrow())[0];
         let ours_before = creation_order(&node_free.document.borrow(), root);
         let theirs_before = control_row(&control.document.borrow());
 
@@ -153,7 +154,7 @@ fn a_mutation_makes_the_row_ordinary_with_its_ids() {
         // Then
         let (ours, theirs) = (node_free.document.borrow(), control.document.borrow());
         let name = case.name;
-        assert_eq!(ours.node_free_roots(), ROWS - 1, "{name}\n{FIX}");
+        assert_eq!(order_rows(&ours), ROWS - 1, "{name}\n{FIX}");
         let (ours_row, theirs_row) = (creation_order(&ours, root), control_row(&theirs));
         assert_eq!(
             as_indices(&ours_row, &ours_before),
@@ -173,7 +174,7 @@ fn a_mutated_row_takes_the_controls_styles_and_scene() {
     for case in CASES {
         // Given
         let (node_free, control) = both();
-        let root = node_free.document.borrow().node_free_root_ids()[0];
+        let root = order_row_roots(&node_free.document.borrow())[0];
 
         // When
         apply(case, &node_free, &control);
@@ -196,7 +197,7 @@ fn a_mutated_row_takes_the_controls_styles_and_scene() {
 fn a_mutated_rows_nodes_are_freed_in_its_removal() {
     // Given: the first row made ordinary by a mutation
     let (node_free, control) = both();
-    let root = node_free.document.borrow().node_free_root_ids()[0];
+    let root = order_row_roots(&node_free.document.borrow())[0];
     apply(&CASES[0], &node_free, &control);
     let row = creation_order(&node_free.document.borrow(), root);
 
@@ -206,5 +207,5 @@ fn a_mutated_rows_nodes_are_freed_in_its_removal() {
     // Then: freed in the edit, before any frame
     let doc = node_free.document.borrow();
     assert!(row.iter().all(|&id| !doc.contains(id)), "{FIX}");
-    assert_eq!(doc.reserved_slots(), 0, "{FIX}");
+    assert_eq!(doc.reserved_slots(), other_reserved_slots(&doc), "{FIX}");
 }

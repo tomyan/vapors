@@ -3,6 +3,7 @@
 //! targets since reserved ids (`instance_rows_queries.rs`,
 //! `instance_rows_pointer.rs`), the accessibility mirror since R5
 //! (`instance_rows_mirror.rs`).
+use super::instance_rows_order::order_row_roots;
 use crate::app::{Mounted, mount_with};
 use crate::headless::{by_class, refresh};
 use vapors_elements::{Document, Point};
@@ -27,7 +28,7 @@ fn centre_of(class: &str) -> Point {
 /// The first node-free row's root, found without a walk the proof
 /// mode refuses (`elements`, which `by_class` reads).
 fn first_row(doc: &Document) -> vapors_dom::NodeId {
-    doc.node_free_root_ids()[0]
+    order_row_roots(doc)[0]
 }
 
 /// Rows mounted node-free and painted.

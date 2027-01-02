@@ -5,6 +5,7 @@
 //! is styled once; and through every step each row's styles and the
 //! scene are those of the rows mounted node by node.
 use super::instance_rows_node_free::{assert_styles_match, refresh_tall, scene_of};
+use super::instance_rows_order::{order_row_roots, order_rows, other_template_inputs};
 use crate::app::{Mounted, mount_node_free, mount_with};
 use crate::dashboard::WINDOW;
 use crate::headless::{centre_of, refresh};
@@ -23,13 +24,19 @@ const NODES: usize = 64;
 fn elements_and_inputs(mounted: &Mounted) -> (usize, usize) {
     let held = mounted.document.borrow();
     let doc = &*held;
-    let roots = doc.node_free_root_ids();
+    let roots = order_row_roots(doc);
     let each = roots
         .iter()
         .flat_map(|&root| (1..NODES).filter_map(move |at| doc.instance_element_inputs(root, at)));
     let inputs: Vec<String> = each.collect();
     let distinct: HashSet<&String> = inputs.iter().collect();
     (inputs.len(), distinct.len())
+}
+
+/// The kept template entries beyond those the sidebar's regions hold.
+fn row_entries(mounted: &Mounted) -> usize {
+    let doc = mounted.document.borrow();
+    doc.node_free_template_entries() - other_template_inputs(&doc)
 }
 
 /// Updates after the rows went: each sweep of the share tables drops
@@ -42,7 +49,7 @@ const SWEEPS: usize = 8;
 fn remove_every_row(mounted: &Mounted) {
     mounted.search.set("z".into());
     refresh(mounted);
-    let rows = mounted.document.borrow().node_free_roots();
+    let rows = order_rows(&mounted.document.borrow());
     assert_eq!(rows, 0, "z left rows\n{FIX}");
     for _ in 0..100 {
         let _ = vapors_signals::reclaim(usize::MAX);
@@ -86,15 +93,21 @@ fn kept_element_styles_end_with_the_rows_that_hold_them() {
     let mounted = mount_node_free(ROWS);
     refresh(&mounted);
     let (_, inputs) = elements_and_inputs(&mounted);
-    let entries = mounted.document.borrow().node_free_template_entries();
-    assert_eq!(entries, inputs, "one kept entry per distinct input\n{FIX}");
+    assert_eq!(
+        row_entries(&mounted),
+        inputs,
+        "one kept entry per distinct input\n{FIX}"
+    );
 
     // When
     remove_every_row(&mounted);
 
     // Then
-    let entries = mounted.document.borrow().node_free_template_entries();
-    assert_eq!(entries, 0, "entries kept with no row shown\n{FIX}");
+    assert_eq!(
+        row_entries(&mounted),
+        0,
+        "entries kept with no row shown\n{FIX}"
+    );
 }
 
 #[test]
@@ -117,8 +130,11 @@ fn rows_restyled_at_another_window_width_take_the_entries_kept_before() {
 
     // Then
     let (_, inputs) = elements_and_inputs(&mounted);
-    let entries = mounted.document.borrow().node_free_template_entries();
-    assert_eq!(entries, inputs, "one kept entry per distinct input\n{FIX}");
+    assert_eq!(
+        row_entries(&mounted),
+        inputs,
+        "one kept entry per distinct input\n{FIX}"
+    );
 }
 
 /// One step's edit, given to both mounts.

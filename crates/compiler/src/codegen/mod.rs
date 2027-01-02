@@ -28,6 +28,9 @@ mod format;
 mod handler_capture;
 mod instance_emit;
 mod instance_judge;
+mod instance_subtree_emit;
+mod instance_subtree_style;
+mod instance_subtrees;
 pub(crate) mod key_parts;
 mod key_winners;
 pub(crate) mod known_dom;
@@ -87,6 +90,12 @@ fn emit_template<'a>(
     emitter.dom_path = dom;
     emitter.winners = winners;
     emitter.known_names = known_names;
+    if dom == DomPath::Elements {
+        let reactive = |name: &str| info.unwrappable.iter().any(|signal| signal == name);
+        let risks = instance_subtree_style::risks(component.style.as_ref());
+        emitter.instance_subtrees =
+            instance_subtrees::subtrees(&component.template, &reactive, &risks);
+    }
     component.site_name().clone_into(&mut emitter.site_name);
     if let Some(index) = index {
         emitter = emitter.with_index(index);

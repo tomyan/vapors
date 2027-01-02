@@ -75,9 +75,35 @@ pub(crate) fn judge(template: &Document) -> Result<Judged, Refusal> {
         let offset = template.children.first().map_or(0, offset_of);
         return Err(refuse("one root element", offset));
     };
+    judge_element(root)
+}
+
+/// The nodes and record slots of the template rooted at `root`, or why
+/// it is not instanceable: the whole component's root, or the root of
+/// a subtree that compiles to a template of its own
+/// (`instance_subtrees.rs`).
+pub(crate) fn judge_element(root: &Element) -> Result<Judged, Refusal> {
     let mut walk = Walk::default();
     walk.element(root, None)?;
     Ok(walk.judged)
+}
+
+impl Judged {
+    /// Whether any slot's value is one of the names `reactive` says
+    /// change after mount: such a template keeps its nodes, whose
+    /// effects follow the change.
+    pub(crate) fn reads_any(&self, reactive: impl Fn(&str) -> bool) -> bool {
+        self.slots.iter().any(|slot| reactive(slot.name()))
+    }
+}
+
+impl Slot {
+    /// The script name the slot's value is.
+    pub(crate) fn name(&self) -> &str {
+        match self {
+            Slot::Text { name, .. } | Slot::Bound { name, .. } | Slot::Toggle { name, .. } => name,
+        }
+    }
 }
 
 /// The toggles one record holds, as the bits of one `u64`
