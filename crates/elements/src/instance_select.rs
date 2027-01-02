@@ -111,33 +111,35 @@ pub(crate) fn injected(at: FailAt) -> crate::error::ElementError {
     ))
 }
 
-/// What selection did since the document was created, `live` aside.
+/// What selection did since the document was created, `live` aside:
+/// which template rows mounted compact and which were sent ordinary.
+/// Read by [`Document::compact_counts`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct CompactCounts {
+pub struct CompactCounts {
     /// Template instances mounted, compact or not.
-    pub(crate) instances: usize,
+    pub instances: usize,
     /// Instances mounted compact.
-    pub(crate) mounted: usize,
+    pub mounted: usize,
     /// Instances mounted ordinary with selection or the proof mode on:
     /// their template's tags (E1) or texts (E9) refuse it, or an
     /// accessibility mirror is attached, a refusal for the whole document.
     /// With either mode on, `mounted + refused_mount == instances`.
-    pub(crate) refused_mount: usize,
+    pub refused_mount: usize,
     /// Compact rows materialised at their first restyle, refused by the
     /// verdict (E3 to E8).
-    pub(crate) refused_style: usize,
+    pub refused_style: usize,
     /// Compact rows materialised at a later restyle, refused by the
     /// verdict after it admitted them.
-    pub(crate) invalidated: usize,
+    pub invalidated: usize,
     /// Compact rows materialised by a mutation or the accessibility
     /// mirror.
-    pub(crate) materialised_by_mutation: usize,
+    pub materialised_by_mutation: usize,
     /// Compact rows refused by layout after the style pass admitted
     /// them, made ordinary and their update refused (`update_late.rs`):
     /// never expected, since both ask the same verdict.
-    pub(crate) late_refusals: usize,
+    pub late_refusals: usize,
     /// Compact roots now in the document.
-    pub(crate) live: usize,
+    pub live: usize,
 }
 
 impl Document {
@@ -197,9 +199,11 @@ impl Document {
             .collect()
     }
 
-    /// What selection did, `live` counted now. Read by tests.
-    #[cfg(test)]
-    pub(crate) fn compact_counts(&self) -> CompactCounts {
+    /// What selection did since the document was created, with `live`
+    /// counted now by a walk of the document's elements: the diagnostic
+    /// tests and benchmarks read to say which rows stay compact.
+    #[must_use]
+    pub fn compact_counts(&self) -> CompactCounts {
         CompactCounts {
             live: self.compact_root_ids().len(),
             ..self.instances.compact.counts
