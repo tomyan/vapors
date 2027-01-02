@@ -8,6 +8,13 @@
 use crate::layout::{LayoutBox, containing_blocks};
 use crate::slot_list::SlotList;
 
+#[cfg(test)]
+thread_local! {
+    /// How many group entries freeing slots read on this thread, for
+    /// the test that freeing every row of a long list is linear.
+    pub(crate) static VISITED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Each slot's clip parent and depth, and the slots each passes its
 /// clip to.
 #[derive(Debug, Default, PartialEq)]
@@ -79,11 +86,9 @@ impl ClipTree {
         // every freed slot out of its group before any group is cleared:
         // a freed slot's parent can be freed too
         let freed: Vec<usize> = freed.collect();
+        self.leave_all(&freed);
         for &slot in &freed {
-            self.leave(slot);
             self.depth[slot] = 0;
-        }
-        for &slot in &freed {
             self.dependents[slot].clear();
         }
     }
@@ -95,14 +100,27 @@ impl ClipTree {
             return;
         };
         let group = &mut self.dependents[parent];
-        let at = group.binary_search(&slot).unwrap_or_else(|_| {
-            panic!(
-                "slot {slot} has clip parent {parent} but is not among its dependents: the \
-                 groups are out of slot order or were not kept by a splice (clip_tree.rs \
-                 `spliced`); reproduce with `cargo xtask test`"
-            )
-        });
+        let at = group
+            .binary_search(&slot)
+            .unwrap_or_else(|_| not_among_dependents(slot, parent));
         group.remove(at);
+    }
+
+    /// Takes each of `slots` that has a parent out of its parent's
+    /// group, one pass over each group they leave: removing them one at
+    /// a time shifted the rest of the group each time, quadratic when
+    /// a long list's rows all go. A panic names a slot its group does
+    /// not hold.
+    fn leave_all(&mut self, slots: &[usize]) {
+        let mut leaving: Vec<(usize, usize)> = slots
+            .iter()
+            .filter_map(|&slot| self.parent[slot].take().map(|parent| (parent, slot)))
+            .collect();
+        leaving.sort_unstable();
+        for run in leaving.chunk_by(|a, b| a.0 == b.0) {
+            let parent = run[0].0;
+            leave_group(&mut self.dependents[parent], parent, run);
+        }
     }
 
     /// The slots in the tree: one past the last.
@@ -134,6 +152,27 @@ impl ClipTree {
     fn at(&self, slot: usize) -> Option<(Option<usize>, usize, &[usize])> {
         (slot < self.len()).then(|| (self.parent(slot), self.depth(slot), self.dependents(slot)))
     }
+}
+
+/// `group`, the dependents of `parent` in slot order, without the
+/// slots of `leaving`, (parent, slot) pairs in slot order; a panic
+/// naming the first it does not hold.
+fn leave_group(group: &mut Vec<usize>, parent: usize, leaving: &[(usize, usize)]) {
+    #[cfg(test)]
+    VISITED.with(|visited| visited.set(visited.get() + group.len()));
+    let mut next = leaving.iter().map(|&(_, slot)| slot).peekable();
+    group.retain(|&dependent| next.next_if_eq(&dependent).is_none());
+    if let Some(slot) = next.next() {
+        not_among_dependents(slot, parent);
+    }
+}
+
+fn not_among_dependents(slot: usize, parent: usize) -> ! {
+    panic!(
+        "slot {slot} has clip parent {parent} but is not among its dependents: the groups are \
+         out of slot order or were not kept by a splice (clip_tree.rs `spliced`); reproduce \
+         with `cargo xtask test`"
+    )
 }
 
 /// Each box's clip parent, the containing block of an out-of-flow box
