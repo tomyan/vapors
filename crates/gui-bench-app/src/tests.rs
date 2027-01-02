@@ -83,6 +83,7 @@ mod orders_clip;
 mod pages;
 mod progress_fill;
 mod resize_counts;
+mod root_pair_parity;
 mod search_hint;
 mod search_vacate;
 mod sidebar_regions_parity;
