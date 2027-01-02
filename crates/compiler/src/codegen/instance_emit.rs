@@ -13,7 +13,8 @@ use std::fmt::Write as _;
 use vapors_dom::{BoundKind, BoundProperty};
 
 use super::allowances::Allowance;
-use super::instance_judge::{Judged, ShapeKind, Slot, judge};
+use super::instance_judge::{Judged, ShapeKind, Slot};
+use super::instance_subtrees::whole;
 use super::script::ScriptInfo;
 use crate::ast::Component;
 use crate::build::DomPath;
@@ -51,32 +52,33 @@ pub(crate) fn instance_code(
     if dom != DomPath::Elements {
         return None;
     }
-    let judged = judge(&component.template).ok()?;
     let reactive = |name: &str| info.unwrappable.iter().any(|signal| signal == name);
-    if judged.slots.iter().any(|slot| reactive(slot_name(slot))) {
-        return None;
-    }
-    let elements = judged
-        .nodes
-        .iter()
-        .filter(|node| node.kind == ShapeKind::Element);
-    if elements.count() != recorded.len() {
+    let judged = whole(&component.template, &reactive)?;
+    if !recorded_match(&judged, recorded) {
         return None;
     }
     Some(InstanceCode {
-        statics: template_static(component.site_name(), &judged, recorded),
+        statics: template_static(("WISP_TEMPLATE", component.site_name()), &judged, recorded),
         branch: branch(&judged, returned),
     })
 }
 
-fn slot_name(slot: &Slot) -> &str {
-    match slot {
-        Slot::Text { name, .. } | Slot::Bound { name, .. } | Slot::Toggle { name, .. } => name,
-    }
+/// Whether `recorded` holds one element for each of `judged`'s, as the
+/// template static pairs them.
+pub(crate) fn recorded_match(judged: &Judged, recorded: &[Recorded]) -> bool {
+    let elements = judged
+        .nodes
+        .iter()
+        .filter(|node| node.kind == ShapeKind::Element);
+    elements.count() == recorded.len()
 }
 
-/// `static WISP_TEMPLATE: Template = ..;`
-fn template_static(site: &str, judged: &Judged, recorded: &[Recorded]) -> String {
+/// `static {name}: Template = ..;`, its site `site`.
+pub(crate) fn template_static(
+    (name, site): (&str, &str),
+    judged: &Judged,
+    recorded: &[Recorded],
+) -> String {
     let mut elements = recorded.iter();
     let mut nodes = String::new();
     for (at, node) in judged.nodes.iter().enumerate() {
@@ -101,7 +103,7 @@ fn template_static(site: &str, judged: &Judged, recorded: &[Recorded]) -> String
     }
     format!(
         "/// The template every instance shares (E712): its nodes in creation order.\n\
-         static WISP_TEMPLATE: {INSTANCE}::Template = {INSTANCE}::Template {{ site: {site:?}, nodes: &[\n{nodes}] }};\n"
+         static {name}: {INSTANCE}::Template = {INSTANCE}::Template {{ site: {site:?}, nodes: &[\n{nodes}] }};\n"
     )
 }
 
@@ -156,6 +158,48 @@ fn bound_property(css: &str) -> BoundProperty {
 /// sealed, the record is filled in slot order, the root made and placed,
 /// and the closure returns before the node-by-node code.
 fn branch(judged: &Judged, returned: &str) -> String {
+    let (takes, mount) = hand_over(judged, "WISP_TEMPLATE");
+    format!(
+        "if {takes} {{\n\
+         let root = {mount};\n\
+         dom.borrow_mut().insert_before(parent, root, before);\n\
+         roots.push(Root::Node(root));\n\
+         return {returned};\n\
+         }}\n"
+    )
+}
+
+/// What asks for and makes an instance of the template static `name`:
+/// the condition that the dom takes instances and every hole's type is
+/// sealed, whose borrow of the dom ends with it, and the expression that
+/// fills the record in slot order and mounts the instance, giving its
+/// root.
+pub(crate) fn hand_over(judged: &Judged, name: &str) -> (String, String) {
+    let (holes, bound, record, probes) = record_code(judged);
+    let sealed = if probes.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " && {{ {allow} use {DOM}::text_hole::{{Sealed as _, ViaEffect as _}}; {} }}",
+            probes.join(" && "),
+            allow = Allowance::SealedProbe.attribute()
+        )
+    };
+    // inside `batch`, as the set-once path's holes are (`text.rs`
+    // `emit_batched`): a top-level mount flushes effects a caught panic
+    // left scheduled where the node-by-node mount would
+    let mount = format!(
+        "vapors_signals::batch(|| {{\n\
+         let record = {INSTANCE}::RecordBuilder::new({holes}, {bound}){record}.finish();\n\
+         dom.borrow_mut().__mount_instance(&{name}, record)\n\
+         }})"
+    );
+    (format!("dom.borrow().__instances(){sealed}"), mount)
+}
+
+/// The holes and bound values counted, the record builder's calls in
+/// slot order, and each hole's sealed probe.
+fn record_code(judged: &Judged) -> (usize, usize, String, Vec<String>) {
     let mut record = String::new();
     let (mut holes, mut bound) = (0, 0);
     let mut probes = Vec::new();
@@ -179,29 +223,7 @@ fn branch(judged: &Judged, returned: &str) -> String {
             }
         }
     }
-    let sealed = if probes.is_empty() {
-        String::new()
-    } else {
-        format!(
-            " && {{ {allow} use {DOM}::text_hole::{{Sealed as _, ViaEffect as _}}; {} }}",
-            probes.join(" && "),
-            allow = Allowance::SealedProbe.attribute()
-        )
-    };
-    // inside `batch`, as the set-once path's holes are (`text.rs`
-    // `emit_batched`): a top-level mount flushes effects a caught panic
-    // left scheduled where the node-by-node mount would
-    format!(
-        "if dom.borrow().__instances(){sealed} {{\n\
-         let root = vapors_signals::batch(|| {{\n\
-         let record = {INSTANCE}::RecordBuilder::new({holes}, {bound}){record}.finish();\n\
-         dom.borrow_mut().__mount_instance(&WISP_TEMPLATE, record)\n\
-         }});\n\
-         dom.borrow_mut().insert_before(parent, root, before);\n\
-         roots.push(Root::Node(root));\n\
-         return {returned};\n\
-         }}\n"
-    )
+    (holes, bound, record, probes)
 }
 
 #[cfg(test)]

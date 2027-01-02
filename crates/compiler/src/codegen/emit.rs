@@ -61,6 +61,9 @@ pub(crate) struct Emitter<'a> {
     /// order: an instanceable component's template lists them (E712,
     /// `instance_emit.rs`).
     pub instance_elements: Vec<super::instance_emit::Recorded>,
+    /// The subtrees that mount from a template of their own when the
+    /// component is not instanceable as a whole (`instance_subtrees.rs`).
+    pub instance_subtrees: super::instance_subtrees::Subtrees,
 }
 
 impl<'a> Emitter<'a> {
@@ -86,6 +89,7 @@ impl<'a> Emitter<'a> {
             winners: None,
             known_names: None,
             instance_elements: Vec::new(),
+            instance_subtrees: super::instance_subtrees::Subtrees::new(),
         }
     }
 
@@ -100,6 +104,21 @@ impl<'a> Emitter<'a> {
     pub fn line(&mut self, text: impl AsRef<str>) {
         self.lines
             .push(format!("{}{}", "    ".repeat(self.depth), text.as_ref()));
+    }
+
+    /// How many lines are emitted so far: where [`Self::wrap_from`] may
+    /// later wrap what follows.
+    pub fn lines_so_far(&self) -> usize {
+        self.lines.len()
+    }
+
+    /// Wraps the lines emitted since `at` in `open` and `close`, which
+    /// emit their own lines before and after them.
+    pub fn wrap_from(&mut self, at: usize, open: impl FnOnce(&mut Self), close: &str) {
+        let body = self.lines.split_off(at);
+        open(self);
+        self.lines.extend(body);
+        self.line(close);
     }
 
     /// The lines emitted.

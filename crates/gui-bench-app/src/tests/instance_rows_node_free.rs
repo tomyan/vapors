@@ -3,6 +3,7 @@
 //! reaching a node-free row refuses, and each template element takes
 //! its node's used style, paints its node's scene, and is laid out by
 //! the same program where its node is.
+use super::instance_rows_order::order_row_roots;
 use crate::app::{Mounted, mount_with};
 use crate::headless::{by_class, refresh};
 use std::fmt::Write as _;
@@ -28,7 +29,7 @@ pub(super) fn creation_order(doc: &Document, root: NodeId) -> Vec<NodeId> {
 
 pub(super) fn assert_styles_match(node_free: &Mounted, control: &Mounted, step: &str) {
     let (free, plain) = (node_free.document.borrow(), control.document.borrow());
-    let roots = free.node_free_root_ids();
+    let roots = order_row_roots(&free);
     let rows = by_class(&plain, "order-row");
     assert_eq!(
         roots.len(),
@@ -203,7 +204,7 @@ fn a_node_free_rows_cells_in_the_row_programs_form_are_laid_out_by_the_program()
         "{window} of {ROWS} rows in the window: rows outside it defer\n{FIX}"
     );
     assert_eq!(
-        node_free.document.borrow().node_free_roots(),
+        super::instance_rows_order::order_rows(&node_free.document.borrow()),
         ROWS,
         "every row stays node-free\n{FIX}"
     );
@@ -234,7 +235,7 @@ fn a_node_free_row_kept_through_a_search_step_is_not_laid_out_again() {
     // window after the step, 1 of them built before and 3 entering:
     // 4 cells times (1 + 3 times 2) is 28, in one pass. Before node-free
     // rows deferred every kept row was built: 4 times 17 is 68.
-    let rows = node_free.document.borrow().node_free_roots();
+    let rows = super::instance_rows_order::order_rows(&node_free.document.borrow());
     assert!(
         rows > 0 && rows < ROWS,
         "the step kept {rows} of {ROWS} rows\n{FIX}"

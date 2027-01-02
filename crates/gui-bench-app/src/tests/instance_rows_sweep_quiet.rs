@@ -5,6 +5,7 @@
 //! update's shortcut here, so an update there that skips its sweep of
 //! the shared styles must still do this; a debug build runs the full
 //! update, which always sweeps.
+use super::instance_rows_order::{order_rows, other_template_inputs};
 use crate::app::{Mounted, mount_node_free};
 use crate::headless::refresh;
 
@@ -20,8 +21,10 @@ const ROWS: usize = 40;
 /// level a sweep; more updates than an order row's template is deep.
 const SWEEPS: usize = 8;
 
+/// The kept template entries beyond those the sidebar's regions hold.
 fn entries(mounted: &Mounted) -> usize {
-    mounted.document.borrow().node_free_template_entries()
+    let doc = mounted.document.borrow();
+    doc.node_free_template_entries() - other_template_inputs(&doc)
 }
 
 /// The rows mounted and styled, freed nodes held or not, then every row
@@ -37,7 +40,7 @@ fn rows_removed(hold: bool) -> Mounted {
     mounted.search.set("z".into());
     refresh(&mounted);
     assert_eq!(
-        mounted.document.borrow().node_free_roots(),
+        order_rows(&mounted.document.borrow()),
         0,
         "z left rows\n{FIX}"
     );

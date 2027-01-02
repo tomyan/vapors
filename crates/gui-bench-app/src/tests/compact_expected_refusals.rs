@@ -28,7 +28,7 @@ fn a_fixture_line_outside_the_format_is_refused_naming_its_line_and_the_fault() 
             1,
             "key late_refusals missing",
         ),
-        (format!("{DASHBOARD} live=3000"), 1, "key live repeated"),
+        (format!("{DASHBOARD} live=3002"), 1, "key live repeated"),
         (
             format!("{DASHBOARD} window=1280x800"),
             1,
@@ -40,12 +40,12 @@ fn a_fixture_line_outside_the_format_is_refused_naming_its_line_and_the_fault() 
             "page \"overview\"",
         ),
         (
-            with(DASHBOARD, "mounted", "3000", "3e3"),
+            with(DASHBOARD, "mounted", "3002", "3e3"),
             1,
             "is not a decimal or `unresolved`",
         ),
         (
-            with(DASHBOARD, "live", "3000", "3000\r"),
+            with(DASHBOARD, "live", "3002", "3002\r"),
             1,
             "is not a decimal",
         ),
@@ -61,7 +61,7 @@ fn a_fixture_line_no_correct_build_gives_or_given_twice_is_refused_naming_its_li
     let cases: Cases = vec![
         (format!("{DASHBOARD}\n{DASHBOARD}\n"), 2, "appears twice"),
         (
-            with(DASHBOARD, "instances", "3000", "2999"),
+            with(DASHBOARD, "instances", "3002", "2999"),
             1,
             "!= instances 2999",
         ),
@@ -72,12 +72,12 @@ fn a_fixture_line_no_correct_build_gives_or_given_twice_is_refused_naming_its_li
         ),
         (
             with(
-                &with(DASHBOARD, "mounted", "3000", "0"),
+                &with(DASHBOARD, "mounted", "3002", "0"),
                 "instances",
-                "3000",
+                "3002",
                 "0",
             )
-            .replace("live=3000", "live=0"),
+            .replace("live=3002", "live=0"),
             1,
             "live 0 on dashboard",
         ),

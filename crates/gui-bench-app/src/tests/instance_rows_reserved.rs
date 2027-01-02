@@ -2,6 +2,7 @@
 //! template node after the root, freed with the row in the same
 //! removal, refused by generation once freed (an engine read of one
 //! refuses by name: `arena_tests.rs`).
+use super::instance_rows_order::{order_row_roots, order_rows, other_reserved_slots};
 use crate::app::Mounted;
 use crate::headless::refresh;
 use vapors_dom::NodeId;
@@ -23,7 +24,7 @@ fn node_free() -> Mounted {
 /// The first row's reserved ids.
 fn first_reserved(mounted: &Mounted) -> Vec<NodeId> {
     let doc = mounted.document.borrow();
-    doc.reserved_ids(doc.node_free_root_ids()[0])
+    doc.reserved_ids(order_row_roots(&doc)[0])
 }
 
 #[test]
@@ -33,9 +34,10 @@ fn each_node_free_row_reserves_an_id_for_each_descendant() {
     let doc = mounted.document.borrow();
 
     // Then
-    let rows = doc.node_free_roots();
-    assert_eq!(doc.reserved_slots(), DESCENDANTS * rows);
-    let ids = doc.reserved_ids(doc.node_free_root_ids()[0]);
+    let rows = order_rows(&doc);
+    let others = other_reserved_slots(&doc);
+    assert_eq!(doc.reserved_slots(), DESCENDANTS * rows + others);
+    let ids = doc.reserved_ids(order_row_roots(&doc)[0]);
     assert_eq!(ids.len(), DESCENDANTS);
     assert!(ids.iter().all(|&id| doc.contains(id)));
 }
@@ -49,9 +51,10 @@ fn a_removed_rows_reserved_ids_are_freed_in_the_removal() {
     // When: the search hides every row
     mounted.search.set("z".into());
 
-    // Then: freed in the edit, before any frame
+    // Then: freed in the edit, before any frame; the sidebar's regions
+    // keep theirs
     let doc = mounted.document.borrow();
-    assert_eq!(doc.reserved_slots(), 0);
+    assert_eq!(doc.reserved_slots(), other_reserved_slots(&doc));
     assert!(ids.iter().all(|&id| !doc.contains(id)));
 }
 
@@ -67,7 +70,11 @@ fn a_freed_reserved_id_stays_refused_after_its_slot_is_reused() {
 
     // Then: the slots are reused, the old ids are not
     let doc = mounted.document.borrow();
-    assert_eq!(doc.reserved_slots(), DESCENDANTS * doc.node_free_roots());
+    let others = other_reserved_slots(&doc);
+    assert_eq!(
+        doc.reserved_slots(),
+        DESCENDANTS * order_rows(&doc) + others
+    );
     assert!(ids.iter().all(|&id| !doc.contains(id)));
 }
 

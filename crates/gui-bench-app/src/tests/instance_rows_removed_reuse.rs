@@ -6,6 +6,7 @@
 //! mount does. A row mounted outside a keyed block reaches the reuse
 //! before marking (`instance_rows_removed_direct_mount.rs`).
 use super::instance_rows_node_free::assert_styles_match;
+use super::instance_rows_order::order_row_roots;
 use super::instance_rows_removed_runs::{ROWS, mounted};
 use crate::app::Mounted;
 use crate::headless::refresh;
@@ -23,7 +24,7 @@ pub(super) fn slot(id: NodeId) -> u64 {
 /// Every id the rows hold: their roots and their reserved ids.
 fn row_ids(mounted: &Mounted) -> Vec<NodeId> {
     let doc = mounted.document.borrow();
-    let roots = doc.node_free_root_ids();
+    let roots = order_row_roots(&doc);
     let reserved = roots.iter().flat_map(|&root| doc.reserved_ids(root));
     roots.iter().copied().chain(reserved).collect()
 }

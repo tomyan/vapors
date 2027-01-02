@@ -69,10 +69,10 @@ fn a_run_with_a_wrong_count_fails_though_it_also_lacks_a_page() {
     // Given
     let expected = committed();
     let wrong = with(
-        &with(DASHBOARD, "live", "3000", "2999"),
+        &with(DASHBOARD, "live", "3002", "3001"),
         "mounted",
-        "3000",
-        "2999",
+        "3002",
+        "3001",
     )
     .replace("refused_mount=0", "refused_mount=1");
     let lines = run(Some("messages"), &[]).replace(DASHBOARD, &wrong);

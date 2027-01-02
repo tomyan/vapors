@@ -9,9 +9,9 @@ const FIX: &str = "see crates/gui-bench-app/src/tests/compact_expected.rs; \
                    reproduce: cargo nextest run -p vapors-gui-bench-app compact_expected";
 
 /// The dashboard's line in the fixture's figures.
-const DASHBOARD: &str = "compact-counts page=dashboard rows=3000 instances=3000 mounted=3000 \
+const DASHBOARD: &str = "compact-counts page=dashboard rows=3000 instances=3002 mounted=3002 \
                          refused_mount=0 refused_style=0 invalidated=0 \
-                         materialised_by_mutation=0 late_refusals=0 live=3000";
+                         materialised_by_mutation=0 late_refusals=0 live=3002";
 
 /// The fixture as committed (`include_str!`).
 fn committed() -> super::Expected {
@@ -78,7 +78,7 @@ fn a_wrong_count_fails_naming_page_rows_key_expected_and_got() {
     // Given
     let expected = committed();
     let got = with(
-        &with(DASHBOARD, "mounted", "3000", "2999"),
+        &with(DASHBOARD, "mounted", "3002", "3001"),
         "refused_mount",
         "0",
         "1",
@@ -89,7 +89,7 @@ fn a_wrong_count_fails_naming_page_rows_key_expected_and_got() {
 
     // Then
     let wanted = vec![
-        "dashboard rows 3000: mounted expected 3000, got 2999".to_owned(),
+        "dashboard rows 3000: mounted expected 3002, got 3001".to_owned(),
         "dashboard rows 3000: refused_mount expected 0, got 1".to_owned(),
     ];
     assert_eq!(answer, Answer::Mismatch(wanted), "{FIX}");
@@ -100,9 +100,9 @@ fn a_selection_off_count_line_fails_against_the_dashboard() {
     // Given: selection off mounts every instance ordinary and counts none
     let expected = committed();
     let off = with(
-        &with(DASHBOARD, "mounted", "3000", "0"),
+        &with(DASHBOARD, "mounted", "3002", "0"),
         "live",
-        "3000",
+        "3002",
         "0",
     );
 
@@ -111,9 +111,9 @@ fn a_selection_off_count_line_fails_against_the_dashboard() {
 
     // Then: the invariant fails, beside each counter that differs
     let wanted = vec![
-        "dashboard rows 3000: mounted + refused_mount 0 != instances 3000".to_owned(),
-        "dashboard rows 3000: mounted expected 3000, got 0".to_owned(),
-        "dashboard rows 3000: live expected 3000, got 0".to_owned(),
+        "dashboard rows 3000: mounted + refused_mount 0 != instances 3002".to_owned(),
+        "dashboard rows 3000: mounted expected 3002, got 0".to_owned(),
+        "dashboard rows 3000: live expected 3002, got 0".to_owned(),
     ];
     assert_eq!(answer, Answer::Mismatch(wanted), "{FIX}");
 }
@@ -155,7 +155,7 @@ fn a_count_line_for_a_page_the_fixture_lacks_or_holding_unresolved_is_refused() 
     let expected = committed();
     let cases = [
         with(DASHBOARD, "rows", "3000", "30"),
-        with(DASHBOARD, "live", "3000", "unresolved"),
+        with(DASHBOARD, "live", "3002", "unresolved"),
         "compact-counts page=dashboard".to_owned(),
     ];
 

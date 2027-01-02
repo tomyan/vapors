@@ -30,6 +30,18 @@ impl Emitter<'_> {
     }
 
     pub fn emit_element(&mut self, element: &Element, place: &Place) -> Result<(), CompileError> {
+        if self.instance_subtrees.contains_key(&element.offset) {
+            return self.emit_subtree(element, place);
+        }
+        self.emit_element_nodes(element, place)
+    }
+
+    /// `element` built node by node.
+    pub(super) fn emit_element_nodes(
+        &mut self,
+        element: &Element,
+        place: &Place,
+    ) -> Result<(), CompileError> {
         let var = self.fresh(&element.tag);
         for attribute in &element.attributes.0 {
             super::attribute_refusals::refuse_misleading(self.source, attribute)?;
