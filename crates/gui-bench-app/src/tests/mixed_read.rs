@@ -1,9 +1,9 @@
 //! What the mixed-row tests read of a document, free of node ids: its
 //! tree, each element's border box, its scene, what each point of a
-//! grid hits and which element that is.
+//! grid hits, which element that is, and its accessibility snapshot.
 
 use vapors_dom::NodeId;
-use vapors_elements::{Document, Viewport};
+use vapors_elements::{AxMirrorNode, Document, Viewport};
 
 /// Points the hits are read at: every 8 px across and down, over the
 /// top `HIT_HEIGHT` px, which hold every row a test mounts.
@@ -94,4 +94,21 @@ fn identity_among(doc: &Document, elements: &[NodeId], node: NodeId) -> String {
     let at = elements.iter().position(|&element| element == node);
     let class = doc.attribute(node, "class").unwrap_or("");
     format!("element {at:?} .{class}")
+}
+
+/// The accessibility snapshot, each node renumbered by its place among
+/// the document's elements so two documents compare.
+pub(super) fn ax(doc: &Document) -> Vec<AxMirrorNode> {
+    let elements = doc.elements();
+    let place = |id: NodeId| {
+        let at = elements.iter().position(|&node| node == id);
+        NodeId(at.expect("a record names an element") as u64)
+    };
+    let records = doc.ax_mirror_snapshot().expect("a snapshot");
+    let renumber = |mut record: AxMirrorNode| {
+        record.node = place(record.node);
+        record.parent = record.parent.map(place);
+        record
+    };
+    records.into_iter().map(renumber).collect()
 }

@@ -1,7 +1,7 @@
 //! Mixed rows with their cells compact against the same rows mounted
 //! node by node (the ordinary control), at each cell count and each
-//! number of dynamic children: the same tree, boxes, scene, hits, focus
-//! and checkboxes after mounting and after each step that toggles,
+//! number of dynamic children: the same tree, boxes, scene, hits, focus,
+//! checkboxes and accessibility snapshot after mounting and after each step that toggles,
 //! edits, presses, ticks, focuses, hovers, removes and reinserts; and
 //! removing every row frees every node it held, as the control does.
 
@@ -111,8 +111,9 @@ fn the_button_in_a_mixed_row_counts_its_presses_as_in_the_control() {
     }
 }
 
-/// Counts the document's nodes, which only the node-free feature's
-/// probe reads (`Document::live_nodes`); the unit tier runs this test
+/// Counts the document's nodes and reserved slots, which only the
+/// node-free feature's probes read (`Document::live_nodes`,
+/// `Document::reserved_slots`); the unit tier runs this test
 /// with it (xtask `steps_node_free.rs`).
 #[cfg(feature = "e712-node-free")]
 #[test]
@@ -127,8 +128,12 @@ fn removing_every_mixed_row_frees_every_node_it_held() {
             page.keys.set(Vec::new());
             page.layout();
 
-            // Then
-            let nodes = |page: &MixedPage| page.dom.borrow().live_nodes();
+            // Then: the nodes and the slots reserved for node-free
+            // members, which the live count leaves out
+            let nodes = |page: &MixedPage| {
+                let doc = page.dom.borrow();
+                (doc.live_nodes(), doc.reserved_slots())
+            };
             assert_eq!(
                 nodes(&page),
                 nodes(&empty),

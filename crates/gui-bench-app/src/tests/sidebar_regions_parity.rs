@@ -1,16 +1,19 @@
 //! The dashboard sidebar's brand and user cells, which mount as compact
 //! regions beside the nav's block (`ui/sidebar.wisp`), against the same
 //! dashboard with instances off: the same tree, boxes, scene, hits over
-//! the sidebar, accessibility snapshot and focus order, through choosing
-//! a nav item, and the same document left once the dashboard is dropped.
-//! Static text outside a text field takes no selection in vapors, so
-//! the sidebar's only selection is the current nav item.
+//! the sidebar and focus order, through choosing a nav item, and the
+//! same document left once the dashboard is dropped. Static text outside
+//! a text field takes no selection in vapors, so the sidebar's only
+//! selection is the current nav item. No accessibility snapshot is
+//! compared here: the cells hold plain tags, which have no record, so
+//! none of the snapshot's records reads them; the mixed rows compare it
+//! (`mixed_rows_parity.rs`), where a cell's width places the row's
+//! button record.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use vapors_dom::NodeId;
-use vapors_elements::{AxMirrorNode, Document, Modifiers};
+use vapors_elements::{Document, Modifiers};
 
 use super::mixed_read::{boxes, identity, scene, tree};
 use crate::app::{Mounted, mount_with};
@@ -104,40 +107,13 @@ fn choosing_a_nav_item_leaves_the_sidebar_as_the_control_leaves_it() {
 }
 
 #[test]
-fn the_accessibility_snapshot_matches_the_controls() {
-    // Given, When
-    let (ours, control) = both();
-
-    // Then
-    assert_eq!(ax(&ours), ax(&control), "{FIX}");
-}
-
-/// The accessibility snapshot, each node renumbered by its place among
-/// the document's elements so two documents compare.
-fn ax(mounted: &Mounted) -> Vec<AxMirrorNode> {
-    let doc = mounted.document.borrow();
-    let elements = doc.elements();
-    let place = |id: NodeId| {
-        let at = elements.iter().position(|&node| node == id);
-        NodeId(at.expect("a record names an element") as u64)
-    };
-    let records = doc.ax_mirror_snapshot().expect("a snapshot");
-    let renumber = |mut record: AxMirrorNode| {
-        record.node = place(record.node);
-        record.parent = record.parent.map(place);
-        record
-    };
-    records.into_iter().map(renumber).collect()
-}
-
-#[test]
 fn tab_moves_focus_through_the_same_elements_as_the_control() {
     // Given
     let (ours, control) = both();
 
     // When, Then: each of the first eight Tabs focuses the same element
     for press in 0..8 {
-        let focused: Vec<Option<String>> = [&ours, &control].map(|mounted| tab(mounted)).into();
+        let focused: Vec<Option<String>> = [&ours, &control].map(tab).into();
         assert_eq!(focused[0], focused[1], "Tab {press}\n{FIX}");
     }
 }

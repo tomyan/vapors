@@ -133,8 +133,12 @@ impl MixedPage {
         Some([rect.x + rect.width / 2.0, rect.y + rect.height / 2.0])
     }
 
-    /// What the tests compare between the page and its control.
+    /// What the tests compare between the page and its control, after
+    /// one more update: moving a keyed row leaves a change behind its
+    /// update on either page, and the accessibility snapshot refuses a
+    /// document changed since its last update.
     pub(super) fn seen(&self) -> Seen {
+        self.layout();
         let doc = self.dom.borrow();
         Seen {
             tree: super::mixed_read::tree(&doc),
@@ -147,6 +151,7 @@ impl MixedPage {
             checked: (doc.elements().into_iter())
                 .filter_map(|node| doc.checked(node))
                 .collect(),
+            ax: super::mixed_read::ax(&doc),
         }
     }
 }
@@ -167,4 +172,5 @@ pub(super) struct Seen {
     pub hits: Vec<String>,
     pub focus: Option<String>,
     pub checked: Vec<bool>,
+    pub ax: Vec<vapors_elements::AxMirrorNode>,
 }
